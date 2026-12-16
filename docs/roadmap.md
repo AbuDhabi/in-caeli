@@ -53,7 +53,7 @@ running clock and an empty map screen.
 - [x] **M0.1 Window.** `main.go` opens a window with Ebitengine.
   Done when: `go run .` shows a window titled "In Caeli".
 
-- [ ] **M0.2 Package skeleton.** Create `internal/sim` with a `World` struct
+- [x] **M0.2 Package skeleton.** Create `internal/sim` with a `World` struct
   holding the game time (`sim.Time`, int64 seconds) and a `Tick()` method
   that advances time by one hour. Add the physical constants table from
   [architecture.md](architecture.md#space-and-units) to `sim`. Create
@@ -63,14 +63,14 @@ running clock and an empty map screen.
   Done when: `internal/sim` has no Ebitengine import; a test checks that 24
   ticks advance time by 86 400 s.
 
-- [ ] **M0.3 Calendar.** Add date conversion to `sim`: `Time` to
+- [x] **M0.3 Calendar.** Add date conversion to `sim`: `Time` to
   year/month/day/hour with 30-day months and 360-day years, year 1 first;
   `Time.String()` returns `Y1 M01 D01 00:00`. Add daily and monthly
   boundary helpers (`IsDayStart`, `IsMonthStart`).
   Done when: table-driven tests cover the epoch, end of a month, end of a
   year, and a large time (year 500).
 
-- [ ] **M0.4 Speed control.** In `internal/game`, implement speeds 0 to 4 as
+- [x] **M0.4 Speed control.** In `internal/game`, implement speeds 0 to 4 as
   in [architecture.md](architecture.md#speed-control). Keys: Space pauses
   and resumes, `1` to `4` set speed. Show the date and speed with
   `ebitenutil.DebugPrint` for now.
@@ -79,7 +79,7 @@ running clock and an empty map screen.
   counter in, tick count out) is a plain function with a table-driven test
   covering all five speeds.
 
-- [ ] **M0.5 Text rendering.** Create `internal/ui` with a text helper:
+- [x] **M0.5 Text rendering.** Create `internal/ui` with a text helper:
   load Go Regular and Go Mono from `golang.org/x/image/font/gofont/goregular`
   and `.../gomono` with `text/v2` (this dependency is pre-approved in
   AGENTS.md), and draw a string at a position with a size and color.
@@ -87,14 +87,14 @@ running clock and an empty map screen.
   Done when: date and speed are drawn with the Go font; font sources load
   once at startup; `internal/ui` does not import `internal/game`.
 
-- [ ] **M0.6 Screen stack.** Add a `Screen` interface (`Update`, `Draw`) and
+- [x] **M0.6 Screen stack.** Add a `Screen` interface (`Update`, `Draw`) and
   a stack in `Game`. This interface is requested on purpose although it
   starts with one implementation: menus and maps follow in M2 and M4.
   Start with one screen: the system map (empty). Escape on the top screen
   does nothing yet.
   Done when: `Game.Update` and `Game.Draw` delegate to the top screen.
 
-- [ ] **M0.7 Camera.** Add a camera type with world center (`float64`
+- [x] **M0.7 Camera.** Add a camera type with world center (`float64`
   meters) and zoom (meters per pixel). Functions: world to screen, screen to
   world, zoom at a screen point (keeps the world point under the cursor
   fixed). Mouse wheel zooms with logarithmic steps; right or middle drag and
@@ -103,7 +103,7 @@ running clock and an empty map screen.
   keeps the anchor point fixed); the system map draws a circle at the
   origin that zooms and pans.
 
-- [ ] **M0.8 Debug overlay.** F12 toggles an overlay with actual TPS, actual
+- [x] **M0.8 Debug overlay.** F12 toggles an overlay with actual TPS, actual
   FPS, date, speed, camera center and zoom.
   Done when: the overlay toggles and shows all values.
 
