@@ -103,10 +103,21 @@ func (w *World) resettlement() {
 		}
 		load := s.Stats.PeopleCapacity()
 		var target *Colony
-		if s.Colonists > 0 {
+		switch {
+		case s.Colonists > 0:
 			target = w.nearestDestination(s, s.Colonists)
-		} else if here != nil && w.canSpare(here, load) {
+		case here != nil && w.canSpare(here, load):
 			target = w.nearestDestination(s, load)
+		case w.wantsSettlers(load):
+			// Empty and away from a source: fly to the nearest source.
+			if src := w.nearestSource(s, load); src != nil {
+				if a.Mode == Advised {
+					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: src.Body})
+				} else if (MoveShip{Ship: s.ID, Target: src.Body}).apply(w) == nil {
+					w.event(EventLogistics, src.ID, true, "%s returns to %s for settlers", s.Name, src.Name)
+				}
+			}
+			continue
 		}
 		if target == nil {
 			continue
@@ -147,6 +158,39 @@ func (w *World) nearestDestination(s *Ship, n int64) *Colony {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Body == s.Body || !w.canTake(c, n+w.incoming(c.ID)) {
+			continue
+		}
+		d := w.SystemDistance(w.SystemOf(s.Body), w.SystemOf(c.Body)) * LightYear
+		if d == 0 {
+			x, y := w.BodyPosition(c.Body, w.Time)
+			d = math.Hypot(x-sx, y-sy)
+		}
+		if d < bestD {
+			best, bestD = c, d
+		}
+	}
+	return best
+}
+
+// wantsSettlers reports whether some destination can take n more people.
+func (w *World) wantsSettlers(n int64) bool {
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; w.canTake(c, n+w.incoming(c.ID)) {
+			return true
+		}
+	}
+	return false
+}
+
+// nearestSource returns the source nearest to s that can spare n people, or
+// nil.
+func (w *World) nearestSource(s *Ship, n int64) *Colony {
+	sx, sy := w.BodyPosition(s.Body, w.Time)
+	var best *Colony
+	bestD := math.Inf(1)
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c.Body == s.Body || !w.canSpare(c, n) {
 			continue
 		}
 		d := w.SystemDistance(w.SystemOf(s.Body), w.SystemOf(c.Body)) * LightYear

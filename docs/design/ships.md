@@ -275,8 +275,10 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   housing for the load (plus people already on their way), and daily food
   production covering its people and the newcomers without a food
   shortage. A source keeps at least twice the load. With no destination
-  that fits, the liner waits. On arrival it settles its passengers.
-  Advised mode proposes the trips.
+  that fits, the liner waits. On arrival it settles its passengers. An
+  idle, empty liner away from a source flies to the nearest source that can
+  spare a load, when some destination can take one. Advised mode proposes
+  the trips.
 - Class designer (M11): "Design a ship class" on F7 opens it. The player
   starts from an empty design, a copy of any class, or a suggestion; sets
   component counts with - and +; names it; and sees the derived numbers

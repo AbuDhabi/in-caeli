@@ -55,6 +55,12 @@ func TestResettlement(t *testing.T) {
 	if mars.Population() != pop+6000 || s.Colonists != 0 || s.Task.Kind != TaskNone {
 		t.Errorf("not settled: Mars %d (was %d), %d aboard", mars.Population(), pop, s.Colonists)
 	}
+	// Mars could take more: the empty liner flies back to the source.
+	mars.Produced[Food] = float64(mars.Population()+10000) * FoodPerPerson
+	w.resettlement()
+	if s.Trip == nil || s.Trip.Target != w.Home || s.Colonists != 0 {
+		t.Errorf("empty liner did not return to the source: trip %+v", s.Trip)
+	}
 
 	// A source and a destination are not enough: Mars has no spare food.
 	w, mars, s = resettleWorld()
