@@ -19,5 +19,5 @@ TODO: This section should describe what to do to get the game running.
 - [docs/building.md] - reference on building the code.
 - [docs/testing.md] - how tests should work.
 - [docs/sketch.md] - broad, human-written outline of the project.
-- [docs/roadmap.md] - detailed, AI-written implementation plan.
+- [docs/roadmap.md] - detailed implementation plan.
 
