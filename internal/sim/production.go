@@ -16,6 +16,9 @@ const (
 // facility that uses power also takes the power plant workers that power
 // it, so a short colony runs its first facilities instead of staffing a
 // farm with no power to run it. Power plants then take any workers left.
+// Farms and consumer goods factories of a colony with enough stock staff
+// only for what its people use, and facilities missing an input take
+// nobody, so the workers go where they are needed.
 func (c *Colony) staff() {
 	workers := float64(c.Population()) * WorkforceShare
 	plantWorkers := float64(Facilities[PowerPlant].Workers)
@@ -30,7 +33,7 @@ func (c *Colony) staff() {
 		pw := min(Facilities[f.Type].Power*float64(f.Count)/PowerOutput*plantWorkers, plantFree-powerStaff)
 		f.Staffed = 1
 		if need+pw > 0 {
-			f.Staffed = min(1, workers/(need+pw))
+			f.Staffed = min(1, workers/(need+pw), c.usefulStaff(f))
 		}
 		workers -= f.Staffed * (need + pw)
 		powerStaff += f.Staffed * pw
@@ -39,6 +42,36 @@ func (c *Colony) staff() {
 		f := &c.Facilities[i]
 		f.Staffed = min(1, (powerStaff+workers)/plantFree)
 	}
+}
+
+// Staffing caps for goods people use.
+const (
+	stockedDays = 90  // days of use in stock above which output is capped
+	useMargin   = 1.1 // capped output is this times daily use
+)
+
+// usefulStaff caps the staffing of facility f: 0 when an input is out of
+// stock; for food and consumer goods, what colony c's people use, with a
+// margin, when c has stockedDays of it; else 1.
+func (c *Colony) usefulStaff(f *Facility) float64 {
+	rec, ok := Facilities[f.Type].Recipes[f.Product]
+	if !ok || f.Count == 0 {
+		return 1
+	}
+	for _, in := range rec.Inputs {
+		if c.Stock[in.Resource] <= 0 {
+			return 0
+		}
+	}
+	per := map[Resource]float64{Food: FoodPerPerson, ConsumerGoods: GoodsPerPerson}[f.Product]
+	if per == 0 {
+		return 1
+	}
+	use := per * float64(c.Population())
+	if c.Stock[f.Product] < stockedDays*use {
+		return 1
+	}
+	return min(1, useMargin*use/(rec.Output*float64(f.Count)))
 }
 
 // powerFactor is the share of power demand that supply covers, 0 to 1.
@@ -100,7 +133,17 @@ func (w *World) produce(c *Colony) {
 			continue
 		}
 		rec, ok := Facilities[f.Type].Recipes[f.Product]
-		if !ok || scale == 0 {
+		if !ok {
+			continue
+		}
+		if scale == 0 {
+			// Unstaffed for want of an input: still a shortage, so
+			// automation builds what supplies it.
+			for _, in := range rec.Inputs {
+				if f.Count > 0 && c.Stock[in.Resource] <= 0 {
+					c.Short[in.Resource] = true
+				}
+			}
 			continue
 		}
 		s := 1.0

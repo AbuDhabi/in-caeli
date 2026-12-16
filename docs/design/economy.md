@@ -111,6 +111,11 @@ Production details:
   power it, so a small colony (10 000 colonists are 0.4% of a farm's
   workers) still runs its farm with power; power plants take any workers
   left over.
+- Facilities take only workers they can use. A colony with 90 days of food
+  or consumer goods in stock staffs its farms or goods factories for 1.1
+  times what its people use, not more. A factory or refinery with an input
+  out of stock takes nobody (and still reports the shortage). The workers
+  this frees go to the next facilities.
 - Power supply covers demand or all facilities slow down in proportion.
 - Facilities run in table order, so mines run before the factories that
   use their output. Goods reserved for unpaid construction are off limits

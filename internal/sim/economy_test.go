@@ -265,3 +265,32 @@ func TestShipFuelShortage(t *testing.T) {
 		t.Error("shortage with plenty in stock")
 	}
 }
+
+func TestStaffWhereUseful(t *testing.T) {
+	// A small habitat: one farm, one factory, one yard; 10 000 people,
+	// 4 000 workers, far fewer than one farm wants.
+	w, c := bareColony(10000, Facility{Type: Farm, Product: Food, Count: 1},
+		Facility{Type: Factory, Product: ConsumerGoods, Count: 1}, Facility{Type: ConstructionYard, Count: 1})
+	farm := func() *Facility { i, _ := c.findFacility(Farm, Food); return &c.Facilities[i] }
+	factory := func() *Facility { i, _ := c.findFacility(Factory, ConsumerGoods); return &c.Facilities[i] }
+	yard := func() *Facility { i, _ := c.findFacility(ConstructionYard, 0); return &c.Facilities[i] }
+
+	// Little food in stock: the farm takes everyone.
+	c.staff()
+	if yard().Staffed != 0 {
+		t.Errorf("hungry colony staffed the yard: %g", yard().Staffed)
+	}
+	// A year of food: the farm staffs for what people eat, the factory has
+	// no components and takes nobody, and the yard gets the rest.
+	c.Stock[Food] = 365 * FoodPerPerson * 10000
+	c.staff()
+	want := useMargin * FoodPerPerson * 10000 / Facilities[Farm].Recipes[Food].Output
+	if !near(farm().Staffed, want) || factory().Staffed != 0 || yard().Staffed == 0 {
+		t.Errorf("farm %g (want %g), factory %g, yard %g", farm().Staffed, want, factory().Staffed, yard().Staffed)
+	}
+	// The idle factory still reports its missing input.
+	w.produce(c)
+	if !c.Short[Components] {
+		t.Error("missing components not reported as a shortage")
+	}
+}
