@@ -21,6 +21,7 @@ type Trip struct {
 	Depart, Arrive Time
 	Accel          float64 // m/s², constant (the planner ignores mass lost to burning)
 	Cruise         float64 // m/s, top speed
+	FTL            *FTL    // set for a trip to another system; then the fields above span the whole trip
 }
 
 // profile returns the brachistochrone trip over distance d (m) with
@@ -60,12 +61,15 @@ func (tr *Trip) distanceAt(tau float64) float64 {
 	}
 }
 
-// ShipPosition returns where ship s is at time t, in m in the system frame.
+// ShipPosition returns where ship s is at time t, in m in the frame of the
+// system it is in (see ShipPlace).
 func (w *World) ShipPosition(s *Ship, t Time) (x, y float64) {
-	if s.Trip == nil {
-		return w.BodyPosition(s.Body, t)
-	}
-	tr := s.Trip
+	p := w.ShipPlace(s, t)
+	return p.X, p.Y
+}
+
+// position returns where a sublight trip is at time t, m.
+func (tr *Trip) position(t Time) (x, y float64) {
 	d := math.Hypot(tr.ToX-tr.FromX, tr.ToY-tr.FromY)
 	if d == 0 {
 		return tr.ToX, tr.ToY
@@ -92,10 +96,31 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	cargo := s.Cargo.Total() * tonne
 	a := s.Stats.Acceleration(s.Propellant, cargo)
 	dv := tripDeltaVShare * s.Stats.DeltaV(s.Propellant, cargo)
-	x0, y0 := w.ShipPosition(s, w.Time)
-	// g(T) is the trip time to the target's position at now+T, minus T.
+	p := w.ShipPlace(s, w.Time)
+	var tr Trip
+	var used float64
+	var err error
+	if !p.Warp && p.System == w.SystemOf(target) {
+		tr, used, err = w.sublight(s, p.X, p.Y, w.Time, target, a, dv)
+	} else {
+		tr, used, err = w.planFTL(s, p, target, a, dv)
+	}
+	if err != nil {
+		return Trip{}, 0, err
+	}
+	if s.Crew > 0 && float64(tr.Arrive-tr.Depart)/float64(Day) > s.Supplies/float64(s.Crew) {
+		return Trip{}, 0, fmt.Errorf("%s has supplies for %.0f days; the trip takes %.0f days",
+			s.Name, s.Supplies/float64(s.Crew), float64(tr.Arrive-tr.Depart)/float64(Day))
+	}
+	return tr, used, nil
+}
+
+// sublight plans a sublight flight from (x0, y0) at time t0 to target,
+// with acceleration a and delta-v cap dv.
+func (w *World) sublight(s *Ship, x0, y0 float64, t0 Time, target BodyID, a, dv float64) (Trip, float64, error) {
+	// g(T) is the trip time to the target's position at t0+T, minus T.
 	g := func(T float64) float64 {
-		tx, ty := w.BodyPosition(target, w.Time+Time(T))
+		tx, ty := w.BodyPosition(target, t0+Time(T))
 		dur, _, _ := profile(math.Hypot(tx-x0, ty-y0), a, dv)
 		return dur - T
 	}
@@ -114,16 +139,11 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 			hi = mid
 		}
 	}
-	arrive := w.Time + Time(math.Ceil(hi))
+	arrive := t0 + Time(math.Ceil(hi))
 	tx, ty := w.BodyPosition(target, arrive)
 	dur, used, cruise := profile(math.Hypot(tx-x0, ty-y0), a, dv)
-	tr := Trip{Target: target, FromX: x0, FromY: y0, ToX: tx, ToY: ty,
-		Depart: w.Time, Arrive: w.Time + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}
-	if s.Crew > 0 && float64(tr.Arrive-tr.Depart)/float64(Day) > s.Supplies/float64(s.Crew) {
-		return Trip{}, 0, fmt.Errorf("%s has supplies for %.0f days; the trip takes %.0f days",
-			s.Name, s.Supplies/float64(s.Crew), float64(tr.Arrive-tr.Depart)/float64(Day))
-	}
-	return tr, used, nil
+	return Trip{Target: target, FromX: x0, FromY: y0, ToX: tx, ToY: ty,
+		Depart: t0, Arrive: t0 + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}, used, nil
 }
 
 // moveShips ends trips that have arrived. It runs every tick.
@@ -133,6 +153,7 @@ func (w *World) moveShips() {
 		if s.Trip != nil && w.Time >= s.Trip.Arrive {
 			s.Body = s.Trip.Target
 			s.Trip = nil
+			w.visit(w.SystemOf(s.Body))
 			w.event(EventShipArrived, -1, false, "%s arrived at %s", s.Name, w.Bodies[s.Body].Name)
 		}
 	}
@@ -153,7 +174,11 @@ func (c MoveShip) apply(w *World) error {
 	if err != nil {
 		return err
 	}
+	s.WarpFuel += w.unusedWarpFuel(s)
 	s.Propellant -= s.Stats.PropellantFor(dv, s.Propellant, s.Cargo.Total()*tonne)
+	if tr.FTL != nil {
+		s.WarpFuel -= tr.FTL.Fuel
+	}
 	s.Body, s.Trip = NoBody, &tr
 	return nil
 }

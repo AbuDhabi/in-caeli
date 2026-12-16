@@ -105,6 +105,25 @@ After FTL communication, objects with a relay have no delay.
 - Ships in warp cannot be fired on or intercepted. (Interception in warp is
   an open question.)
 
+### As implemented (M7)
+
+- Warp fuel is helium-3, refilled at spaceports from the colony's stock.
+  The drive uses 1 t to engage and 0.5 t per light-year. The warp drive
+  component flies 0.1 ly per day; the warp fuel tank holds 20 t.
+- Ships leave the warp limit in a straight line toward the destination and
+  drop out at the warp limit on the side facing where they came from. The
+  two sublight legs share half the ship's usable delta-v each.
+- Trips go to a body; "send to system" targets the system's primary star.
+  Destinations between systems and drifting without fuel are not built
+  yet: a trip without enough warp fuel is refused.
+- A course change gets back the warp fuel not yet burned; a new course from
+  warp pays no engage cost.
+- Orders to a ship in warp without a relay are refused ("out of contact").
+  Light lag between systems is the light time over the galaxy distance.
+- FTL classes in the starting designs: Wayfarer scout, Drover freighter and
+  Exodus colony ship. They can be built once the warp drive is known.
+  Automatic logistics uses FTL freighters for colonies in other systems.
+
 ## Survey
 
 What the player knows about a body grows in steps:

@@ -47,6 +47,8 @@ type Game struct {
 	selected sim.BodyID   // selected body, or sim.NoBody
 	ship     sim.ShipID   // selected ship, or 0
 	colony   sim.ColonyID // colony shown on colony screens
+	system   sim.SystemID // system shown on the system map
+	star     sim.SystemID // system selected on the galaxy map, or -1
 
 	speed       int    // 0 is paused
 	resumeSpeed int    // speed that Space resumes to
@@ -123,11 +125,13 @@ func (g *Game) notify(msg string) {
 func (g *Game) startGame(w *sim.World) {
 	g.world, g.overlay = w, nil
 	g.selected, g.ship, g.colony, g.current = sim.NoBody, 0, 0, navSystem
+	g.system, g.star = w.HomeSystem(), -1
 	g.speed, g.resumeSpeed = 0, 1
 	for i, n := range navItems {
 		g.screens[i] = &placeholder{g: g, name: n.name}
 	}
 	g.screens[navSystem] = newSystemMap(g)
+	g.screens[navGalaxy] = &galaxyMap{g: g}
 	g.screens[navColonies] = &coloniesScreen{g: g}
 	g.screens[navEconomy] = &economyScreen{g: g}
 	g.screens[navResearch] = &researchScreen{g: g, drag: -1}

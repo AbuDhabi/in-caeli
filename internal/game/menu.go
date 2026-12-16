@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -126,11 +127,16 @@ type setup struct {
 	Seed   uint64
 	Empire string
 	Luck   sim.TechLuck
+	Galaxy gen.Options // zero means the defaults
 }
 
 // newWorld generates the world for s.
 func (s setup) newWorld() *sim.World {
-	w := gen.NewWorld(s.Seed)
+	opt := s.Galaxy
+	if opt.Systems == 0 {
+		opt = gen.DefaultOptions()
+	}
+	w := gen.NewWorld(s.Seed, opt)
 	w.Empire = s.Empire
 	w.Research.Luck = s.Luck
 	return w
@@ -138,22 +144,26 @@ func (s setup) newWorld() *sim.World {
 
 var luckNames = [...]string{sim.LuckNormal: "normal", sim.LuckHarsh: "harsh", sim.LuckKind: "kind"}
 
+// systemCounts are the galaxy sizes the new game screen cycles through.
+var systemCounts = []int{50, 100, 300, 600, 1000, 2000}
+
 // newGame is the new game setup screen.
 type newGame struct {
 	g      *Game
 	seed   string
 	empire string
 	luck   sim.TechLuck
+	galaxy gen.Options
 	focus  int // 0 none, 1 seed, 2 empire name
 }
 
 func newNewGame(g *Game) *newGame {
-	return &newGame{g: g, seed: strconv.FormatUint(rand.Uint64(), 10), empire: defaultEmpire}
+	return &newGame{g: g, seed: strconv.FormatUint(rand.Uint64(), 10), empire: defaultEmpire, galaxy: gen.DefaultOptions()}
 }
 
 // rows: title, seed label, seed box + random, empire label, empire box,
-// tech luck, start, back.
-func (s *newGame) rows() []ui.Rect { return s.g.column(420*s.g.scale, 8) }
+// tech luck, systems, shape, density, start, back.
+func (s *newGame) rows() []ui.Rect { return s.g.column(420*s.g.scale, 11) }
 
 func (s *newGame) Update() error {
 	g := s.g
@@ -193,6 +203,13 @@ func (s *newGame) Update() error {
 	case g.in.Clicked(rs[5]):
 		s.luck = (s.luck + 1) % sim.TechLuck(len(luckNames))
 	case g.in.Clicked(rs[6]):
+		i := slices.Index(systemCounts, s.galaxy.Systems)
+		s.galaxy.Systems = systemCounts[(i+1)%len(systemCounts)]
+	case g.in.Clicked(rs[7]):
+		s.galaxy.Shape = (s.galaxy.Shape + 1) % sim.NumShapes
+	case g.in.Clicked(rs[8]):
+		s.galaxy.Density = (s.galaxy.Density + 1) % sim.NumDensities
+	case g.in.Clicked(rs[9]):
 		seed, err := strconv.ParseUint(s.seed, 10, 64)
 		if err != nil {
 			g.notify("The seed must be a whole number from 0 to 18446744073709551615.")
@@ -202,8 +219,8 @@ func (s *newGame) Update() error {
 		if empire == "" {
 			empire = defaultEmpire
 		}
-		g.startGame(setup{Seed: seed, Empire: empire, Luck: s.luck}.newWorld())
-	case g.in.Clicked(rs[7]) || (g.escape && s.focus == 0):
+		g.startGame(setup{Seed: seed, Empire: empire, Luck: s.luck, Galaxy: s.galaxy}.newWorld())
+	case g.in.Clicked(rs[10]) || (g.escape && s.focus == 0):
 		g.menuBack()
 	}
 	if g.escape {
@@ -215,11 +232,11 @@ func (s *newGame) Update() error {
 func (s *newGame) Draw(dst *ebiten.Image) {
 	p, in := &s.g.p, s.g.in
 	rs := s.rows()
-	p.Panel(dst, ui.Rect{X: rs[0].X, Y: rs[0].Y, W: rs[0].W, H: rs[7].Y + rs[7].H - rs[0].Y}.Inset(-2*p.Pad()))
+	p.Panel(dst, ui.Rect{X: rs[0].X, Y: rs[0].Y, W: rs[0].W, H: rs[10].Y + rs[10].H - rs[0].Y}.Inset(-2*p.Pad()))
 	_, h := p.Measure("Ag")
 	text := func(r ui.Rect, t string) { p.Label(dst, t, r.X, r.Y+(r.H-h)/2, ui.ColorDim) }
 	p.Label(dst, "New game", rs[0].X, rs[0].Y+(rs[0].H-h)/2, ui.ColorAccent)
-	text(rs[1], "Seed (same seed, same home system)")
+	text(rs[1], "Seed (same seed and settings, same galaxy)")
 	seedBox, random := rs[2].SplitLeft(rs[2].W * 0.7)
 	random.X += p.Pad()
 	random.W -= p.Pad()
@@ -228,8 +245,15 @@ func (s *newGame) Draw(dst *ebiten.Image) {
 	text(rs[3], "Empire name")
 	p.TextBox(dst, rs[4], s.empire, defaultEmpire, s.focus == 2)
 	p.Button(dst, rs[5], "Tech luck: "+luckNames[s.luck], rs[5].Contains(in.X, in.Y), false)
-	p.Button(dst, rs[6], "Start", rs[6].Contains(in.X, in.Y), false)
-	p.Button(dst, rs[7], "Back", rs[7].Contains(in.X, in.Y), false)
+	for i, t := range []string{
+		fmt.Sprintf("Star systems: %d", s.galaxy.Systems),
+		"Galaxy shape: " + s.galaxy.Shape.String(),
+		"Galaxy density: " + s.galaxy.Density.String(),
+	} {
+		p.Button(dst, rs[6+i], t, rs[6+i].Contains(in.X, in.Y), false)
+	}
+	p.Button(dst, rs[9], "Start", rs[9].Contains(in.X, in.Y), false)
+	p.Button(dst, rs[10], "Back", rs[10].Contains(in.X, in.Y), false)
 }
 
 // loadScreen lists the saves with Load and Delete buttons.

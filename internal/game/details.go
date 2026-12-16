@@ -28,7 +28,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Orbit       %.3g to %.3g AU", (b.Orbit.A-b.BeltWidth/2)/sim.AU, (b.Orbit.A+b.BeltWidth/2)/sim.AU)
 		deposits(w, id, line)
 		return sb.String()
-	case b.Parent != 0:
+	case w.Bodies[b.Parent].Kind != sim.KindStar:
 		line("%v moon of %s", b.Kind, w.Bodies[b.Parent].Name)
 	default:
 		line("%v planet", b.Kind)
@@ -36,7 +36,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	line("Mass        %.3g Earth masses", b.Mass/sim.EarthMass)
 	line("Radius      %.0f km", b.Radius/1e3)
 	o := b.Orbit
-	if b.Parent == 0 {
+	if w.Bodies[b.Parent].Kind == sim.KindStar {
 		line("Orbit       %.3f AU, e %.3f", o.A/sim.AU, o.E)
 	} else {
 		line("Orbit       %.0f km, e %.3f", o.A/1e3, o.E)

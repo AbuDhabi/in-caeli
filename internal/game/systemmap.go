@@ -70,10 +70,10 @@ func (m *systemMap) views() []view {
 	var vs []view
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
-		if b.Kind.IsBelt() {
+		if b.Kind.IsBelt() || b.System != m.g.system {
 			continue
 		}
-		moon := b.Parent != sim.NoBody && b.Parent != 0
+		moon := b.Parent != sim.NoBody && w.Bodies[b.Parent].Kind != sim.KindStar
 		if moon && b.Orbit.A/c.Zoom < minMoonOrbit*scale {
 			continue
 		}
@@ -97,8 +97,13 @@ func (m *systemMap) Update() error {
 	main := g.frame.main
 	c.CX, c.CY = main.X+main.W/2, main.Y+main.H/2
 	if c.Zoom == 0 && main.W > 0 {
-		// Start with the home world's orbit filling a third of the view.
-		c.Zoom = 6 * w.Bodies[w.Home].Orbit.A / math.Min(main.W, main.H)
+		// Start with the home world's orbit (elsewhere the warp limit)
+		// filling a third of the view.
+		r := w.WarpLimit(g.system)
+		if g.system == w.HomeSystem() {
+			r = w.Bodies[w.Home].Orbit.A
+		}
+		c.Zoom = 6 * r / math.Min(main.W, main.H)
 	}
 
 	cx, cy := ebiten.CursorPosition()
@@ -157,10 +162,13 @@ func (m *systemMap) handleKeys() {
 	c, w := &m.cam, m.g.world
 	if inpututil.IsKeyJustPressed(ebiten.KeyHome) {
 		id := m.g.selected
-		if id == sim.NoBody {
+		if id == sim.NoBody && m.g.system == w.HomeSystem() {
 			id = w.Home
 		}
-		c.X, c.Y = w.BodyPosition(id, w.Time)
+		c.X, c.Y = 0, 0
+		if id != sim.NoBody {
+			c.X, c.Y = w.BodyPosition(id, w.Time)
+		}
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF) && m.g.selected != sim.NoBody {
 		m.follow = !m.follow
@@ -200,6 +208,9 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	sx, sy := c.WorldToScreen(0, 0)
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
+		if b.System != m.g.system {
+			continue
+		}
 		if b.Kind.IsBelt() {
 			vector.StrokeCircle(dst, float32(sx), float32(sy), float32(b.Orbit.A/c.Zoom),
 				float32(math.Max(b.BeltWidth/c.Zoom, scale)), colorBelt, true)

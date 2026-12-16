@@ -29,7 +29,12 @@ func (m *systemMap) shipViews() []shipView {
 	vs := make([]shipView, 0, len(w.Ships))
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		x, y := c.WorldToScreen(w.ShipPosition(s, w.Time-w.ShipReportAge(s)))
+		t := w.Time - w.ShipReportAge(s)
+		p := w.ShipPlace(s, t)
+		if p.Warp || p.System != m.g.system {
+			continue
+		}
+		x, y := c.WorldToScreen(p.X, p.Y)
 		v := shipView{id: s.ID, x: x, y: y, tx: x, ty: y}
 		if s.Trip == nil {
 			k := perBody[s.Body]
@@ -38,7 +43,14 @@ func (m *systemMap) shipViews() []shipView {
 			v.y -= 10 * scale
 			v.tx, v.ty = v.x, v.y
 		} else {
-			v.tx, v.ty = c.WorldToScreen(s.Trip.ToX, s.Trip.ToY)
+			leg := s.Trip
+			if f := leg.FTL; f != nil {
+				leg = &f.In
+				if t < f.Engage() {
+					leg = &f.Out
+				}
+			}
+			v.tx, v.ty = c.WorldToScreen(leg.ToX, leg.ToY)
 		}
 		vs = append(vs, v)
 	}

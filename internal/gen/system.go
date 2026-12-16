@@ -12,24 +12,27 @@ const gyr = 1e9 * sim.JulianYear // s
 
 // system is a generated star system in solar units, before conversion to sim bodies.
 type system struct {
-	star    Star
-	planets []planet // sorted by a
-	moons   []planet // parent indexes into planets
-	belts   []planet
+	star      Star
+	companion *Star
+	sep       float64  // AU, companion separation
+	planets   []planet // sorted by a
+	moons     []planet // parent indexes into planets
+	belts     []planet
 }
 
-// generate runs the per-system pipeline. home applies the home system rules.
-func generate(seed uint64, index int, home bool) system {
+// generate runs the per-system pipeline. home applies the home system
+// rules; forced replaces the star with a home star and drops any companion.
+func generate(seed uint64, index int, home, forced bool) system {
 	var sys system
-	if home {
+	if forced {
 		sys.star = homeStar(newRand(seed, index, stepStar))
 	} else {
 		sys.star = GenerateStar(seed, index)
+		sys.companion, sys.sep = companion(seed, index, &sys.star)
 	}
 	s := &sys.star
-	// TODO(M7): companion stars (stepCompanion).
 	rp := newRand(seed, index, stepPlanets)
-	sys.planets = generatePlanets(rp, s)
+	sys.planets = limitPlanets(generatePlanets(rp, s), sys.sep)
 	if home {
 		sys.planets = forceHome(rp, s, sys.planets)
 	}
@@ -45,19 +48,37 @@ func generate(seed uint64, index int, home bool) system {
 	return sys
 }
 
-// NewWorld creates a world whose home system is system index 0.
-// TODO(M7): the galaxy-level pass picks the home system.
-func NewWorld(seed uint64) *sim.World {
-	w := &sim.World{Seed: seed, Home: sim.NoBody}
-	sys := generate(seed, 0, true)
-	w.Bodies = sys.bodies(seed, 0)
-	for _, b := range w.Bodies {
+func init() {
+	sim.GenerateSystem = func(w *sim.World, id sim.SystemID) []sim.Body {
+		sys := generate(w.Seed, int(id), false, false)
+		bs := sys.bodies(w.Seed, int(id))
+		addDeposits(w.Seed, int(id), bs, sim.NoBody)
+		return bs
+	}
+}
+
+// NewWorld creates a world: the galaxy, the home system and the home colony.
+func NewWorld(seed uint64, opt Options) *sim.World {
+	systems, home, forced := galaxy(seed, opt)
+	w := &sim.World{Seed: seed, Home: sim.NoBody, Systems: systems}
+	sys := generate(seed, home, true, forced)
+	if forced {
+		hs := &w.Systems[home]
+		hs.Star, hs.Companion, hs.Separation = summary(&sys.star), nil, 0
+	}
+	w.Bodies = sys.bodies(seed, home)
+	for i := range w.Bodies {
+		b := &w.Bodies[i]
+		b.System = sim.SystemID(home)
 		if b.Biosphere == 3 && b.Parent == 0 {
 			w.Home = b.ID
 		}
 	}
-	addDeposits(seed, 0, w.Bodies, w.Home)
+	addDeposits(seed, home, w.Bodies, w.Home)
+	hs := &w.Systems[home]
+	hs.Generated, hs.FirstBody, hs.NumBodies, hs.Visited = true, 0, len(w.Bodies), true
 	w.FoundHomeColony()
+	w.Observe()
 	return w
 }
 
@@ -75,13 +96,11 @@ func addDeposits(seed uint64, index int, bs []sim.Body, home sim.BodyID) {
 	}
 }
 
-var catalogs = []string{"HD", "HIP", "Gliese", "GJ", "Wolf", "Ross", "LHS", "Lacaille", "Struve", "BD"}
-
 // bodies converts the system to sim bodies in SI units: the star, then
 // planets, then moons, then belts. The index in the slice is the body ID.
 func (sys *system) bodies(seed uint64, index int) []sim.Body {
 	r := newRand(seed, index, stepFinish)
-	name := fmt.Sprintf("%s %d", catalogs[r.IntN(len(catalogs))], 100+r.IntN(99900))
+	name := systemName(r)
 	s := &sys.star
 	star := sim.Body{
 		ID: 0, Name: name, Kind: sim.KindStar, Parent: sim.NoBody,
@@ -116,6 +135,17 @@ func (sys *system) bodies(seed uint64, index int) []sim.Body {
 			bname = name + " comet belt"
 		}
 		bs = append(bs, b.body(r, sim.BodyID(len(bs)), 0, bname, starGM))
+	}
+	if c := sys.companion; c != nil {
+		// The companion orbits the primary; planets orbit the primary only.
+		bs = append(bs, sim.Body{
+			ID: sim.BodyID(len(bs)), Name: name + " B", Kind: sim.KindStar, Parent: 0,
+			Mass: c.Mass * sim.SolarMass, Radius: c.Radius * sim.SolarRadius, Temperature: c.Temperature,
+			Orbit: sim.Orbit{A: sys.sep * sim.AU, E: math.Min(rayleigh(r, 0.3), 0.8), GM: sim.SolarGM * (s.Mass + c.Mass),
+				ArgPeriapsis: uniform(r, 0, 2*math.Pi), MeanAnomaly0: uniform(r, 0, 2*math.Pi)},
+			Star: &sim.Star{Stage: c.Stage, Class: c.Class, Subclass: c.Subclass, Luminosity: c.Luminosity * sim.SolarLuminosity,
+				Age: c.Age * gyr, Lifetime: c.Lifetime * gyr, Metallicity: c.FeH},
+		})
 	}
 	return bs
 }

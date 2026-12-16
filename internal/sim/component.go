@@ -24,6 +24,8 @@ const (
 	CompCargo
 	CompColonyModule
 	CompRelay
+	CompWarpDrive
+	CompWarpTank
 
 	NumComponents
 )
@@ -45,6 +47,8 @@ type Component struct {
 	Cargo           float64  // kg of goods it holds
 	Colonists       int64    // people it carries to a new colony
 	Relay           bool     // FTL communication
+	WarpSpeed       float64  // ly/day
+	WarpFuel        float64  // t of helium-3 it holds
 }
 
 // IsDrive reports whether c is a drive.
@@ -83,6 +87,10 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 100}, {Components, 50}, {ConsumerGoods, 50}}},
 	CompRelay: {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Relay: true,
 		Cost: []Amount{{Electronics, 5}}},
+	CompWarpDrive: {Name: "warp drive", Tech: TechWarpDrive, Mass: 60 * tonne, Crew: 4, WarpSpeed: 0.1,
+		Cost: []Amount{{Alloys, 40}, {Components, 30}, {Electronics, 20}, {RareElements, 10}}},
+	CompWarpTank: {Name: "warp fuel tank", Tech: TechWarpDrive, Mass: 2 * tonne, WarpFuel: 20,
+		Cost: []Amount{{Alloys, 4}}},
 }
 
 // shipWorkPerTonne is the shipyard work to build one tonne of dry ship mass.
@@ -113,6 +121,8 @@ type ClassStats struct {
 	Cargo           float64 // kg capacity
 	Colonists       int64
 	Relay           bool
+	WarpSpeed       float64               // ly/day; 0 without a warp drive
+	WarpFuel        float64               // t of helium-3 capacity
 	Cost            [NumResources]float64 // t
 	Work            float64               // shipyard work points
 }
@@ -137,6 +147,8 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Cargo += comp.Cargo * n
 		s.Colonists += comp.Colonists * int64(p.Count)
 		s.Relay = s.Relay || comp.Relay
+		s.WarpSpeed = max(s.WarpSpeed, comp.WarpSpeed)
+		s.WarpFuel += comp.WarpFuel * n
 		for _, a := range comp.Cost {
 			s.Cost[a.Resource] += a.Tonnes * n
 		}
@@ -219,5 +231,13 @@ func StartingClasses() []ShipClass {
 			{CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 2}}},
 		{Name: "Ark colony ship", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
 			{CompColonyModule, 1}, {CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 3}}},
+		{Name: "Wayfarer scout", Parts: []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 4},
+			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompSurveySensors, 1}, {CompRelay, 1},
+			{CompQuarters, 2}, {CompSupplies, 3}}},
+		{Name: "Drover FTL freighter", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
+			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompCargo, 3}, {CompQuarters, 2}, {CompSupplies, 3}}},
+		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompTank, 10},
+			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColonyModule, 1}, {CompCargo, 2},
+			{CompQuarters, 2}, {CompSupplies, 4}}},
 	}
 }

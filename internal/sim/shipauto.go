@@ -68,7 +68,7 @@ func (w *World) nearestUnsurveyed(s *Ship, claimed map[BodyID]bool) (BodyID, boo
 	sx, sy := w.ShipPosition(s, w.Time)
 	best, bestD := NoBody, math.Inf(1)
 	for _, b := range w.Bodies {
-		if b.Kind == KindStar || w.DepositsKnown(b.ID) || claimed[b.ID] {
+		if b.Kind == KindStar || b.System != w.SystemOf(s.Body) || w.DepositsKnown(b.ID) || claimed[b.ID] {
 			continue
 		}
 		x, y := w.BodyPosition(b.ID, w.Time)

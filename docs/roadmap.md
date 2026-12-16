@@ -449,13 +449,55 @@ colonies become passive computer polities (polity AI comes in M9).
   Done when: tests cover the automation choices; a human confirms the
   screen.
 
-## M7 Galaxy and FTL travel (outline)
+## M7 Galaxy and FTL travel
 
-Galaxy layout and shapes; the galaxy-level pass (home system choice, alien
-civilization hosts); lazy per-system generation; companion stars;
-observation (detection by brightness, resolution, sensor technology); galaxy
-map screen; warp limit, warp fuel, free movement and course changes in
-warp; ships out of contact without relays; interstellar logistics.
+Goal: a galaxy of star systems per [design/galaxy.md](design/galaxy.md),
+and FTL travel per [design/ships.md](design/ships.md#ftl-travel). Alien
+civilization hosts wait for M8.
+
+- [x] **M7.1 Galaxy layout.** `World.Systems` with positions in
+  light-years and a star summary from the star step; the four shapes; the
+  density setting; at least 1 ly between systems; `galaxy.systems`,
+  `galaxy.shape` and `galaxy.density` on the new game screen.
+  Done when: tests show the median nearest-neighbor distance follows the
+  density, no two systems are closer than 1 ly, and the same seed gives the
+  same galaxy.
+
+- [x] **M7.2 Home system and companions.** The galaxy-level pass picks the
+  home system by the rules in galaxy.md; the companion step adds companion
+  stars and limits planets around binaries.
+  Done when: tests show the home system meets the rules (or is forced), and
+  companion shares and separations follow galaxy.md.
+
+- [x] **M7.3 Lazy systems.** Bodies belong to a system; a system's bodies
+  are generated the first time a ship is sent there, and are the same
+  whatever order systems are generated in.
+  Done when: a test generates two systems in both orders and gets the same
+  bodies, and a save round trip keeps generated systems.
+
+- [x] **M7.4 Observation.** Systems are detected by apparent brightness
+  from the player's colonies and ships; sensor technology raises the
+  sensitivity; companions resolve by angular separation.
+  Done when: tests cover detection at the starting sensitivity, after a
+  sensor technology, and binary resolution by distance.
+
+- [x] **M7.5 FTL travel.** Warp drive and warp fuel tank components; ships
+  fly sublight to the warp limit, warp in a straight line at their FTL
+  speed, and fly sublight to the target; fuel, supplies and course
+  changes; ships in warp without a relay are out of contact; light lag
+  between systems.
+  Done when: tests cover the warp limit, trip legs and duration, fuel use,
+  refused trips, course changes with and without a relay, and lag.
+
+- [ ] **M7.6 Galaxy map.** F2 shows detected systems colored by class and
+  sized by brightness, owned and visited systems, and ships in warp with
+  course lines; selecting a system shows its summary; double click opens
+  its system map. Fleets can send ships to other systems.
+  Done when: a human confirms the screen.
+
+- [x] **M7.7 Interstellar logistics.** Automatic logistics serves colonies
+  in other systems with FTL freighters.
+  Done when: a test colony in another system receives a delivery.
 
 ## M8 Alien life (outline)
 

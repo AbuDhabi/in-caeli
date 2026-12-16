@@ -18,9 +18,9 @@ document in the same change that adds it to the code.
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
 | `seed` | uint64 | random | any | done | Seed for all generation. Same seed and same settings give the same galaxy. Shown so players can share it. |
-| `galaxy.systems` | int | 300 | 50 to 2000 | planned | Number of star systems. The galaxy is stylized: these stand for the notable stars of a whole galaxy (see [design/galaxy.md](design/galaxy.md#galaxy-layout)). |
-| `galaxy.shape` | enum | `disk` | `disk`, `spiral`, `cluster`, `ring` | planned | Layout of systems on the galaxy map. |
-| `galaxy.density` | enum | `normal` | `sparse`, `normal`, `dense` | planned | Typical distance to the nearest neighbor system: 10, 6 or 4 light-years. |
+| `galaxy.systems` | int | 300 | 50 to 2000 | done | Number of star systems. The galaxy is stylized: these stand for the notable stars of a whole galaxy (see [design/galaxy.md](design/galaxy.md#galaxy-layout)). |
+| `galaxy.shape` | enum | `disk` | `disk`, `spiral`, `cluster`, `ring` | done | Layout of systems on the galaxy map. |
+| `galaxy.density` | enum | `normal` | `sparse`, `normal`, `dense` | done | Typical distance to the nearest neighbor system: 10, 6 or 4 light-years. |
 | `galaxy.age` | enum | `normal` | `young`, `normal`, `old` | planned | Shifts star shares: more massive stars and fewer white dwarfs when young, the reverse when old. See [design/galaxy.md](design/galaxy.md#stars). |
 | `galaxy.metallicity` | enum | `normal` | `low`, `normal`, `high` | planned | Shifts heavy element content: more and larger planets when high. |
 

@@ -25,6 +25,7 @@ type Ship struct {
 	Crew       int
 	Supplies   float64   // crew-days
 	Propellant float64   // kg
+	WarpFuel   float64   // t of helium-3
 	Cargo      Stockpile // t
 	Colonists  int64
 }
@@ -97,6 +98,7 @@ func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
 func (w *World) service(s *Ship, c *Colony) {
 	need := (s.Stats.Propellant - s.Propellant) / tonne
 	s.Propellant += c.Stock.Take(Propellant, need) * tonne
+	s.WarpFuel += c.Stock.Take(Helium3, s.Stats.WarpFuel-s.WarpFuel)
 	if s.Crew > 0 {
 		need = (s.Stats.Supplies - s.Supplies) * FoodPerPerson
 		s.Supplies += c.Stock.Take(Food, need) / FoodPerPerson

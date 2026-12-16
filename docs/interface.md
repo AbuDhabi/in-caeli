@@ -102,7 +102,11 @@ observatories get closer.
 - Shows explored status, owned systems, known alien territory, and ships in
   warp at their current positions with their course lines.
 - Selecting a system shows its summary in the details panel; double click
-  opens its system map.
+  opens its system map (explored systems only).
+- As implemented (M7): explored systems have a thin ring, systems with a
+  colony a green ring; names show for owned and selected systems and when
+  zoomed in. Fleets (F7) offers "send to" the system selected on the galaxy
+  map for ships with a warp drive. Known alien territory waits for M8.
 
 ### Management screens
 

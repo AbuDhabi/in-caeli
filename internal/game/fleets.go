@@ -80,8 +80,18 @@ func (s *fleetsScreen) items() []item {
 	setCol(2, shares)
 	if sh != nil {
 		label("Send to")
+		here := w.ShipPlace(sh, w.Time).System
+		if sh.Stats.WarpSpeed > 0 {
+			if g.star >= 0 && g.star != here {
+				its = append(its, item{r: row(), text: w.Systems[g.star].Name + " (galaxy map selection)",
+					cmd: sim.SendToSystem{Ship: sh.ID, System: g.star}})
+			}
+			if here != w.HomeSystem() {
+				its = append(its, item{r: row(), text: "Home: " + w.Bodies[w.Home].Name, cmd: sim.MoveShip{Ship: sh.ID, Target: w.Home}})
+			}
+		}
 		for _, b := range w.Bodies {
-			if b.Kind == sim.KindStar || b.ID == sh.Body {
+			if b.Kind == sim.KindStar || b.ID == sh.Body || b.System != here {
 				continue
 			}
 			mark := ""

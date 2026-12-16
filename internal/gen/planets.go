@@ -43,7 +43,7 @@ type zones struct {
 }
 
 // zonesFor returns the formation zones around a star of luminosity l (L☉) and mass m (M☉).
-// TODO(M7): a wide companion limits the outer edge to s/3.
+// Companions are applied afterwards by limitPlanets.
 func zonesFor(l, m float64) zones {
 	sl := math.Sqrt(l)
 	return zones{

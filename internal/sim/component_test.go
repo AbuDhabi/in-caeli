@@ -62,12 +62,22 @@ func TestClassStats(t *testing.T) {
 }
 
 func TestClassValidate(t *testing.T) {
-	w := &World{}
+	w, all := &World{}, &World{}
+	for i := range all.Research.Known {
+		all.Research.Known[i] = true
+	}
 	for _, c := range StartingClasses() {
+		s := c.Stats()
+		if s.WarpSpeed > 0 {
+			// FTL classes wait for the warp drive.
+			if c.validate(w) == nil || c.validate(all) != nil {
+				t.Errorf("%s: %v with no technology, %v with all", c.Name, c.validate(w), c.validate(all))
+			}
+			continue
+		}
 		if err := c.validate(w); err != nil {
 			t.Errorf("starting class: %v", err)
 		}
-		s := c.Stats()
 		if dv := s.DeltaV(s.Propellant, 0); dv < 12000 || dv > 25000 {
 			t.Errorf("%s: delta-v %.0f m/s, want 12 to 25 km/s", c.Name, dv)
 		}

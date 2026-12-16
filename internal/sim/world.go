@@ -8,6 +8,7 @@ type World struct {
 	Seed     uint64 // seed for all generation
 	Empire   string // display name of the player's empire
 	Time     Time
+	Systems  []System // index is SystemID; empty in single-system test worlds
 	Bodies   []Body   // index is BodyID
 	Home     BodyID   // the player's home world
 	Colonies []Colony // index is ColonyID
@@ -62,6 +63,7 @@ func (w *World) Tick() {
 			w.grow(&w.Colonies[i])
 		}
 		w.automateResearch()
+		w.observe()
 		w.politicsStep()
 		w.checkLoss()
 	}

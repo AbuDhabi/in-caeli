@@ -2,6 +2,7 @@ package gen
 
 import (
 	"bytes"
+	"math"
 	"reflect"
 	"testing"
 
@@ -48,7 +49,7 @@ func checkSystem(t *testing.T, label string, sys *system) {
 
 func TestSystemInvariants(t *testing.T) {
 	for i := range 1000 {
-		sys := generate(1, i, false)
+		sys := generate(1, i, false, false)
 		checkSystem(t, "system "+sys.star.Class.String(), &sys)
 	}
 }
@@ -59,7 +60,7 @@ func TestHabitableZoneShare(t *testing.T) {
 		if s := GenerateStar(3, i); s.Stage != sim.MainSequence || s.Class != sim.ClassG {
 			continue
 		}
-		sys := generate(3, i, false)
+		sys := generate(3, i, false, false)
 		n++
 		z := sys.star.zones()
 		for _, p := range sys.planets {
@@ -76,26 +77,46 @@ func TestHabitableZoneShare(t *testing.T) {
 
 func TestSystemDeterministic(t *testing.T) {
 	for i := range 50 {
-		a, b := generate(5, i, false), generate(5, i, false)
+		a, b := generate(5, i, false, false), generate(5, i, false, false)
 		if !reflect.DeepEqual(a.bodies(5, i), b.bodies(5, i)) {
 			t.Fatalf("system %d differs between runs", i)
 		}
 	}
-	if reflect.DeepEqual(NewWorld(5).Bodies, NewWorld(6).Bodies) {
+	if reflect.DeepEqual(NewWorld(5, DefaultOptions()).Bodies, NewWorld(6, DefaultOptions()).Bodies) {
 		t.Error("different seeds give the same home system")
 	}
 }
 
 func TestHomeSystem(t *testing.T) {
+	opt := DefaultOptions()
+	opt.Systems = 100
+	forcedCount := 0
 	for seed := range uint64(100) {
-		sys := generate(seed, 0, true)
+		systems, home, forced := galaxy(seed, opt)
+		if forced {
+			forcedCount++
+		}
+		sys := generate(seed, home, true, forced)
 		s := &sys.star
+		if !qualifiesAsHome(s, sys.companion, sys.sep) {
+			t.Errorf("seed %d: home system does not qualify", seed)
+		}
+		edge := 0.0
+		for _, o := range systems {
+			edge = max(edge, math.Hypot(o.X, o.Y))
+		}
+		if rad := math.Hypot(systems[home].X, systems[home].Y) / edge; !forced && (rad < 1.0/3 || rad > 2.0/3) {
+			t.Errorf("seed %d: home at %.2f of the radius", seed, rad)
+		}
 		if s.Stage != sim.MainSequence || (s.Class != sim.ClassG && s.Class != sim.ClassK) || s.Age < 3 || s.Age > 8 {
 			t.Errorf("seed %d: home star %v%d stage %d age %g", seed, s.Class, s.Subclass, s.Stage, s.Age)
 		}
 		checkSystem(t, "home", &sys)
 
-		w := NewWorld(seed)
+		w := NewWorld(seed, opt)
+		if w.HomeSystem() != sim.SystemID(home) || w.Systems[home].Star.Mass != s.Mass*sim.SolarMass {
+			t.Errorf("seed %d: world home system differs", seed)
+		}
 		if w.Home == sim.NoBody {
 			t.Fatalf("seed %d: no home world", seed)
 		}
@@ -118,6 +139,9 @@ func TestHomeSystem(t *testing.T) {
 		case h.Biosphere != 3:
 			t.Errorf("seed %d: home biosphere %d", seed, h.Biosphere)
 		}
+	}
+	if forcedCount > 25 { // 100-system galaxies have few G and K stars in the band
+		t.Errorf("home star forced in %d of 100 galaxies", forcedCount)
 	}
 }
 
@@ -146,7 +170,7 @@ func TestHabitability(t *testing.T) {
 
 func TestGeneratedWorldSaves(t *testing.T) {
 	for seed := range uint64(50) {
-		w := NewWorld(seed)
+		w := NewWorld(seed, DefaultOptions())
 		var b bytes.Buffer
 		if err := w.Save(&b); err != nil {
 			t.Fatalf("seed %d: %v", seed, err)

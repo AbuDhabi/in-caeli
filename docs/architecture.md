@@ -197,6 +197,9 @@ because the simulation and the client run on the same goroutine.
   failed save never destroys the previous one.
 - Lazily generated systems that the player has not interacted with are not
   saved; they regenerate from the seed.
+  The galaxy list (positions and star summaries) is saved. A system's
+  bodies are generated when a ship is first sent there (`sim.GenerateSystem`,
+  which `gen` sets, since `sim` cannot import `gen`) and are saved from then on.
 
 ## Client
 

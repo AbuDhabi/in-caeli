@@ -20,6 +20,7 @@ type navItem struct {
 // Indexes into navItems for the screens that exist.
 const (
 	navSystem   = 0
+	navGalaxy   = 1
 	navColonies = 2
 	navEconomy  = 3
 	navResearch = 4
@@ -110,10 +111,13 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 
 	// Details panel: shown when something is selected, or always when there is room.
 	ship := g.world.Ship(g.ship)
-	if g.selected != sim.NoBody || ship != nil || !f.overlay {
+	onGalaxy := g.current == navGalaxy && g.star >= 0
+	if g.selected != sim.NoBody || ship != nil || onGalaxy || !f.overlay {
 		p.Panel(dst, f.details)
 		d := f.details.Inset(pad)
 		switch {
+		case onGalaxy:
+			p.Mono(dst, systemDetails(g.world, g.star), d.X, d.Y, colorText)
 		case g.selected != sim.NoBody:
 			p.Mono(dst, bodyDetails(g.world, g.selected), d.X, d.Y, colorText)
 		case ship != nil:

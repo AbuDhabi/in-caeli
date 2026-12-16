@@ -68,7 +68,8 @@ type Body struct {
 	ID     BodyID
 	Name   string
 	Kind   BodyKind
-	Parent BodyID  // NoBody for the primary star
+	Parent BodyID // NoBody for the primary star
+	System SystemID
 	Mass   float64 // kg; 0 for belts
 	Radius float64 // m; 0 for belts
 	Orbit  Orbit   // around Parent

@@ -296,8 +296,7 @@ properties of the `start.home` setting (see
 [settings.md](../settings.md#player-start)). The home world always has
 complex native life (biosphere level 3) plus humanity.
 
-Until the galaxy exists (roadmap M1 to M6), the home system is system
-index 0, generated with the same forcing rules.
+With too few qualifying systems (small galaxies), the fallback above applies.
 
 ## Observation
 
@@ -340,6 +339,36 @@ Tune the starting numbers in play-testing; keep the formula.
 eight planets, Pluto, Ceres, and the major moons, with real orbital
 elements (J2000), as a hand-written Go table. All other systems are
 generated.
+
+## As implemented (M7)
+
+Code: `internal/gen/galaxy.go` (layout, companion step, home pass),
+`internal/sim/galaxy.go` (systems, lazy generation, observation).
+
+- Layout radius: a uniform disk with mean nearest-neighbor distance d has
+  area 4·n·d². Spiral and cluster galaxies get 1.4 and 1.6 times that
+  radius because they pack systems densely in places; a ring covers 0.7 to
+  1 of its radius. The median nearest-neighbor distance stays within a
+  factor of two of the setting for every shape.
+- Spiral: 2 to 4 logarithmic arms, a pitch of 11 to 20 degrees, 20% of
+  systems in a central bulge. Cluster: 3 to 6 clumps.
+- The galaxy level has its own RNG stream (stream 1<<63), apart from every
+  system's streams.
+- Companions orbit the primary star as a star body; planets orbit the
+  primary only. Planets that break the companion rules are dropped after
+  the planets step; close binaries do not yet use the combined luminosity
+  for formation zones.
+- Bodies of all generated systems live in one `World.Bodies` slice; each
+  body has a `System`. A system's bodies are generated when a ship is first
+  sent there (`sim.GenerateSystem`, set by `gen`), so they are saved from
+  then on.
+- Observation runs monthly from systems with player colonies and from ships
+  with survey instruments. Each technology in the sensors sub-area divides
+  the sensitivity and the resolution by 10. At the starting sensitivity
+  about half the systems of a 300-system galaxy are detected; the rest are
+  far red, brown and white dwarfs.
+- Bodies in a newly generated system start Observed (the arriving ship's
+  instruments).
 
 ## Open questions
 

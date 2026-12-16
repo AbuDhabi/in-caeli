@@ -19,7 +19,7 @@ func has(ds []sim.Deposit, r sim.Resource) bool {
 func TestDeposits(t *testing.T) {
 	icy, belts := 0, 0
 	for i := range 300 {
-		sys := generate(9, i, false)
+		sys := generate(9, i, false, false)
 		bs := sys.bodies(9, i)
 		addDeposits(9, i, bs, sim.NoBody)
 		for _, b := range bs {
@@ -48,7 +48,7 @@ func TestDeposits(t *testing.T) {
 }
 
 func TestDepositsDeterministic(t *testing.T) {
-	a, b := NewWorld(11), NewWorld(11)
+	a, b := NewWorld(11, DefaultOptions()), NewWorld(11, DefaultOptions())
 	if !reflect.DeepEqual(a, b) {
 		t.Error("same seed gives different worlds")
 	}
