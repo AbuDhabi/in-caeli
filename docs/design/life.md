@@ -170,7 +170,8 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
     12).
   - Sterilize: needs atmospheric processors; destroys the biosphere at
     once; scientists lose 20 satisfaction, the clergy 15. Terraforming the
-    sterilized world is not designed yet.
+    sterilized world waits for the terraforming design
+    ([galaxy.md](galaxy.md#terraforming)).
 - Disease events from compatible life are not built (open question).
 
 ## Decisions (M9)

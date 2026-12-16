@@ -208,8 +208,9 @@ The government (see [politics.md](politics.md)) has a budget:
 - Income: taxes on production (a tax rate policy).
 - Spending categories: public goods (infrastructure, health, education),
   private rewards (to coalition factions), military, research, construction.
-- The budget split is a policy, set by the player through the government
-  and limited by cabal influence.
+- The budget split is a policy the player sets through the government. Its
+  limit is the factions' reaction, not a cost (see
+  [politics.md](politics.md#the-player-and-the-government)).
 
 No money currency in the first pass: the budget splits production capacity
 and goods. Add a currency only if trade with aliens needs it.

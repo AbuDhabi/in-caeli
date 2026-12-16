@@ -184,7 +184,7 @@ func (w *World) colonyAt(b BodyID) *Colony {
 // spaceport are serviced; crewed ships away from colonies use one crew-day
 // per crew member, and lose crew when supplies run out.
 // Ships at a spaceport are also repaired.
-// TODO(M11): supply ships also resupply.
+// TODO(M12): supply ships also resupply.
 func (w *World) supplyShips() {
 	for i := range w.Ships {
 		s := &w.Ships[i]

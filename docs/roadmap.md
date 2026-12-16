@@ -37,8 +37,9 @@ task, in order, unless a task says it can run in parallel.
 | M8 Alien life | Biospheres, recognition, xenobiology | discover life |
 | M9 Alien civilizations | Alien polities, contact, diplomacy, AI | meet aliens |
 | M10 Conflict | Warships, abstract alien fleets, combat, invasion, blockades | fight |
-| M11 Catastrophes and depth | Accidents, decadence, demography, disasters | fall apart in interesting ways |
-| M12 Polish | Art, audio, balance, tutorial hints | enjoy it |
+| M11 Sketch revisions | Politics without influence over the government, ship class designer, terraforming | steer the government directly, design ships, reshape worlds |
+| M12 Catastrophes and depth | Accidents, decadence, demography, disasters | fall apart in interesting ways |
+| M13 Polish | Art, audio, balance, tutorial hints | enjoy it |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -595,13 +596,31 @@ Goal: war with alien polities and seceded colonies, per the decisions in
   map and in body details.
   Done when: a human confirms the screens.
 
-## M11 Catastrophes and depth (outline)
+## M11 Sketch revisions (outline)
+
+Changes from the human's later edits to [sketch.md](sketch.md). Settle the
+open questions in the design docs first.
+
+- **Politics rework**: remove influence points, the cabal's influence over
+  factions and the government, compliance, and sway and coup as player
+  actions. The player controls the government directly; actions cost no
+  points but have consequences; loyalty runs between the government and
+  factions and colonies. Rename the F6 screen's "cabal" texts. See
+  [design/politics.md](design/politics.md#the-player-and-the-government).
+- **Ship class designer**: the player builds classes from unlocked
+  components on F7, with the derived numbers shown as they edit. See
+  [design/ships.md](design/ships.md#ship-design).
+- **Terraforming**: quick and long options that change temperature,
+  pressure, oxygen or water within physical limits. See
+  [design/galaxy.md](design/galaxy.md#terraforming).
+
+## M12 Catastrophes and depth (outline)
 
 Dangerous facility accidents, decadence, demographic collapse, natural
 disasters, knowledge decay. See
 [design/politics.md](design/politics.md#catastrophes-and-decay).
 
-## M12 Polish (outline)
+## M13 Polish (outline)
 
 Sprites, sound, music, balance passes, contextual hints for new players,
 performance work for large galaxies.

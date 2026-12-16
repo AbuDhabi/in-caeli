@@ -15,6 +15,9 @@ Code: `internal/sim`. Movement runs every hourly tick.
 - Components come from technologies. Each component has mass, cost, power
   use, crew need, and its own numbers (thrust, capacity).
 - A **ship class** is a saved design. Ships are built from classes.
+- **The player designs classes** from the components their technologies
+  unlock (sketch). Until the class designer is built (milestone M11), the
+  player has only the starting classes.
 - Automation offers class designs generated from current technology so the
   player never has to design by hand.
 
@@ -163,7 +166,7 @@ Constraints:
   relation recovers or they are losing.
 - Ground combat is **invasion against garrisons**: troop ships and fleets
   carry soldiers; colonies defend with defense installations and militia.
-  Insurgencies wait for M11.
+  Insurgencies wait for M12.
 
 ### As implemented (M10)
 

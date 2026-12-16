@@ -227,6 +227,25 @@ Mass ranges do not overlap except where step 4 above decides by a draw.
   30 to 69: outdoors with breathing gear or in sealed towns. Below 30:
   habitats only.
 
+### Terraforming
+
+The sketch asks for **limited** terraforming: only what advanced technology
+and enormous amounts of resources could plausibly do. Planet properties
+above can change, but only within physical limits (gravity and the star do
+not change). There are two kinds of option:
+
+- **Quick**: years to decades, local or partial changes, for example
+  greenhouse gases to warm a cold world, or mirrors and shades.
+- **Long**: centuries, large changes, for example building up or removing
+  an atmosphere, or importing water from comets.
+
+Each option raises or lowers temperature, pressure, oxygen or water, and
+habitability is recomputed from the new values. Design not decided yet;
+see the open questions. It is planned for milestone M11
+([roadmap](../roadmap.md)). Terraforming belongs to the Biology field's
+terraforming sub-area ([technology.md](technology.md#fields)) and touches
+the biosphere policies ([life.md](life.md#handling-alien-life)).
+
 ### Planet details as implemented
 
 The rules above, made concrete in `internal/gen/details.go`. Tune them in
@@ -373,3 +392,6 @@ Code: `internal/gen/galaxy.go` (layout, companion step, home pass),
 ## Open questions
 
 - Rogue planets and nebulae: skip until gameplay needs them.
+- Terraforming: which options exist, what each costs (resources,
+  facilities, time) and changes, and whether it can fail or be reversed?
+  What happens to native life on a world being terraformed?

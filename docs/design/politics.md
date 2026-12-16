@@ -7,29 +7,33 @@ How politics works. Goals from the [sketch](../sketch.md):
 - The player's job is to keep control and focus: prevent unrest, rebellion,
   coups, alien conquest, demographic collapse, world-destroying accidents,
   decadence.
-- The player is an abstract shadowy cabal steering things from behind the
-  scenes. The player stays in the game through coups, revolutions and
-  changes of government.
+- The player steers the government from behind the scenes and stays in the
+  game through coups, revolutions and changes of government. The "shadowy
+  cabal" of the sketch is only an explanation of how the player steers; it
+  is not a group inside the game. Nobody in the game is loyal to the
+  player: loyalty and control point at the government.
 - No victory condition. The player loses when they have no people left.
 
 Code: `internal/sim` (probably `internal/sim/politics` once it grows).
 
 ## The player and the government
 
-There are two layers:
+- **The government** is a regime with a form (republic, oligarchy, junta,
+  and so on), a leader, and a coalition of supporters. It runs the state:
+  budgets, laws, wars. Governments rise and fall.
+- **The player** is the puppeteer of whichever government holds power. The
+  player controls it directly, within what the interface offers. The
+  player needs no influence over the government, and the government never
+  ignores the player's orders.
 
-- **The government** is visible: a regime with a form (republic,
-  oligarchy, junta, and so on), a leader, and a coalition of supporters. It
-  runs the state: budgets, laws, wars. Governments rise and fall.
-- **The cabal** is the player. It has no official position. It acts through
-  **influence** over factions and the government. It survives any regime
-  change.
+Political actions cost no points. Each has **consequences** instead: a
+faction angered, unrest raised, a coup made more likely. What limits the
+player is what those consequences do to the state, not a resource to
+spend.
 
-Most orders the player gives (build this, research that, send ships there)
-are carried out by the government as long as the cabal's influence over it
-is high enough. With low influence, orders are delayed, watered down or
-ignored, and automation follows the government's own preferences instead of
-the player's policies.
+Any influence mechanic is between **the government and third parties**:
+factions, colonies, alien polities. For example, a faction's loyalty to the
+government, or a colony's.
 
 ## Selectorate model
 
@@ -68,28 +72,23 @@ xenophiles, xenophobes. Each faction has:
 - **Demands**: a few things it wants (budget share, policies, wars, rights
   for colonies).
 - **Satisfaction**: how well its demands are met.
-- **Loyalty to the government**.
-- **Cabal influence**: how much the player controls it.
+- **Loyalty to the government**: how far it backs the government, the
+  measure that replaces the old "cabal influence".
 
 Factions are generated from the starting society and change over time
 (colonies grow colonist factions, alien contact creates xeno factions).
 
-## Influence
+## Government actions
 
-Influence is the player's main political resource.
+The government acts on factions and on its own form. Actions are free;
+their consequences are the price. Proposed set (open question below):
 
-- Gained monthly from factions the cabal already influences, from
-  successful policies, and from specific actions.
-- Spent on actions:
-
-  | Action | Effect |
-  |--------|--------|
-  | Sway faction | raise cabal influence over one faction |
-  | Propaganda | raise or lower a faction's satisfaction |
-  | Back a leader | raise support for a chosen leader inside the coalition |
-  | Suppress | lower a faction's power (raises its unrest) |
-  | Engineer a coup | replace the government (risky; see below) |
-  | Push a reform | change the government form gradually |
+| Action | Effect | Consequence |
+|--------|--------|-------------|
+| Propaganda | raise or lower a faction's satisfaction | proposed: other factions resent favoritism |
+| Back a leader | raise support for a chosen leader inside the coalition | proposed: rivals in the coalition lose loyalty |
+| Suppress | lower a faction's power | raises its unrest and lowers its loyalty |
+| Push a reform | change the government form gradually | factions that lose power under the new form lose loyalty; risk of a coup |
 
 ## Stability and unrest
 
@@ -113,9 +112,8 @@ Governments fall in three ways:
 | Coup | coalition loyalty low, military faction strong | new leader, often new form (junta) |
 | Revolution | residents' unrest high across many colonies | new form, new coalition; violent |
 
-After a regime change, the cabal keeps its influence over factions, but its
-influence over the new government starts lower. Policies the old regime ran
-may be reversed.
+After a regime change the player steers the new government at once. Its
+form changes who holds power and whom it must keep content.
 
 ## Catastrophes and decay
 
@@ -149,17 +147,19 @@ diplomacy, trade, war, or winning it back.
 The game ends when **the player's polity has no population left**: every
 colony has died out, been destroyed, seceded or been conquered.
 
-Low influence does not end the game. A government that ignores the cabal's
-orders is a consequence of poor control and part of play; the player stays
-in the game and works to win influence back.
+Losing a government does not end the game: the player steers the next one.
 
 On loss, show a summary: years survived, peak population, systems reached,
 technologies found, the cause of the end.
 
 ## Open questions
 
-- Can the player choose to "relocate" the cabal into an alien polity?
-  Proposed: no, at least not at first.
+- Can the player move their steering into another polity (an alien one,
+  or a seceded colony)? Proposed: no, at least not at first.
+- Which government actions exist, and what exactly does each cost in
+  consequences? The table above is a proposal.
+- Does the player's choice of leader exist at all, or does the coalition
+  pick leaders and the player only steer policy?
 
 ## Decisions
 
@@ -167,6 +167,12 @@ technologies found, the cause of the end.
   (decided for M6).
 
 ## As implemented (M6)
+
+**Superseded.** The influence points, the cabal's influence over factions
+and the government, compliance (a government that ignores orders), and sway
+and coup as player actions came from a misreading of the sketch. Milestone
+M11 replaces them with the design above. Until then the game works as
+described here.
 
 Code: `internal/sim/politics.go`, `stability.go`, `influence.go`,
 `compliance.go`, `regime.go`, `secession.go`, `politicsauto.go`. The
