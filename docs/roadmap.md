@@ -601,12 +601,16 @@ Goal: war with alien polities and seceded colonies, per the decisions in
 Changes from the human's later edits to [sketch.md](sketch.md). Settle the
 open questions in the design docs first.
 
-- **Politics rework**: remove influence points, the cabal's influence over
-  factions and the government, compliance, and sway and coup as player
-  actions. The player controls the government directly; actions cost no
-  points but have consequences; loyalty runs between the government and
-  factions and colonies. Rename the F6 screen's "cabal" texts. See
+- [x] **M11.1 Politics rework.** Remove influence points, cabal influence,
+  compliance, sway and the player's coup. Free actions with diminishing
+  returns; faction loyalty drives support, coups, stability and output;
+  leader candidates. See
   [design/politics.md](design/politics.md#the-player-and-the-government).
+  Done when: tests cover actions, fatigue, coups, loyalty output and
+  automation, and old saves load.
+- [ ] **M11.2 Politics screen.** F6 without the cabal: loyalty, coup risk,
+  candidates, reforms, faction actions.
+  Done when: a human confirms the screen.
 - **Ship class designer**: the player builds classes from unlocked
   components on F7, with the derived numbers shown as they edit. See
   [design/ships.md](design/ships.md#ship-design).

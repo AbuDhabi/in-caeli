@@ -70,14 +70,22 @@ func Load(src io.Reader) (*World, error) {
 	return w, nil
 }
 
-// migrate updates a world from a save made before conflict (M10): it adds
-// the starting classes the save lacks, and gives ships built before then
-// their hit points.
+// migrate updates a world from an older save: it adds the starting classes
+// the save lacks, gives ships built before conflict (M10) their hit
+// points, and turns old cabal influence into faction loyalty (M11).
 func (w *World) migrate() {
 	for _, cl := range StartingClasses() {
 		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {
 			w.Classes = append(w.Classes, cl)
 		}
+	}
+	// Politics before M11 had cabal influence instead of loyalty.
+	if p := &w.Politics; p.Active() && len(p.Candidates) == 0 {
+		for k := range p.Factions {
+			p.Factions[k].Loyalty = p.Factions[k].Satisfaction
+		}
+		w.fillCandidates()
+		w.updateSupport()
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]

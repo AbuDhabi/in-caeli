@@ -49,9 +49,11 @@ const (
 	livingWeight      = 0.5 // of living conditions (0 to 100)
 	policingPer       = 2.0 // stability per defense installation
 	policingMax       = 10
-	colonyDistrust    = 5  // colonies far from the capital start less loyal
-	warStability      = 5  // stability lost per war, at most two wars' worth
-	blockadeStability = 20 // stability lost by a blockaded colony
+	colonyDistrust    = 5   // colonies far from the capital start less loyal
+	disloyalLevel     = 50  // factions less loyal than this weigh on stability
+	disloyalWeight    = 0.2 // stability lost per point of size-weighted disloyalty
+	warStability      = 5   // stability lost per war, at most two wars' worth
+	blockadeStability = 20  // stability lost by a blockaded colony
 )
 
 // StabilityBreakdown returns the parts of colony c's stability target.
@@ -75,6 +77,15 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		{"faction satisfaction", factionWeight * sat},
 		{"living conditions", livingWeight * 100 * living},
 		{"policing", min(policingPer*float64(c.Count(Defense, 0)), policingMax)},
+	}
+	if p.Active() {
+		disloyal := 0.0
+		for _, f := range p.Factions {
+			disloyal += f.Size * max(0, disloyalLevel-f.Loyalty)
+		}
+		if disloyal > 0 {
+			parts = append(parts, StabilityPart{"disloyal factions", -disloyalWeight * disloyal})
+		}
 	}
 	if n := w.Wars(); n > 0 {
 		parts = append(parts, StabilityPart{"at war", -min(warStability*float64(n), 2*warStability)})

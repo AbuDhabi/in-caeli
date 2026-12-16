@@ -11,7 +11,7 @@ import (
 )
 
 // politicsScreen (F6) shows the government, factions and colony stability,
-// and offers the cabal's actions.
+// and offers the government's actions.
 type politicsScreen struct{ g *Game }
 
 func (s *politicsScreen) items() []item {
@@ -39,7 +39,7 @@ func (s *politicsScreen) items() []item {
 	text := func(t string) { its = append(its, item{r: row(), text: t, dim: true}) }
 	button := func(t string, cmd sim.Command) { its = append(its, item{r: row(), text: t, cmd: cmd}) }
 
-	// Column 1: government and cabal.
+	// Column 1: government.
 	setCol(0)
 	gov := &pol.Government
 	head("Government")
@@ -49,21 +49,28 @@ func (s *politicsScreen) items() []item {
 		traits = append(traits, t.String())
 	}
 	text("Traits: " + strings.Join(traits, ", "))
-	text(fmt.Sprintf("Coalition support %.0f", gov.Support))
-	obey := "obeys the cabal"
-	if w.GovernmentControlled() {
-		obey = fmt.Sprintf("ignores %.0f%% of orders", 100-2*gov.Influence)
+	text(fmt.Sprintf("Coalition loyalty %.0f", gov.Support))
+	if c := w.CoupChance(); c > 0 {
+		text(fmt.Sprintf("Coup risk %.1f%% a month", 100*c))
 	}
-	text(fmt.Sprintf("Cabal influence %.0f (%s)", gov.Influence, obey))
 	if gov.Progress > 0 {
 		text(fmt.Sprintf("Reform toward %v: %.0f%%", gov.Reform, gov.Progress))
 	}
-	head(fmt.Sprintf("Cabal: %.0f influence (+%.1f per month)", pol.Points, w.InfluenceIncome()))
-	button(fmt.Sprintf("Back the leader (%.0f)", 15.0), sim.BackLeader{})
-	button(fmt.Sprintf("Engineer a coup (60, %.0f%% chance)", 100*pol.CoupChance()), sim.Coup{})
+	if gov.Fatigue > 0 {
+		text(fmt.Sprintf("Recent changes: next one %.0f%% as effective", 100/(1+gov.Fatigue)))
+	}
+	head("Appoint a leader (coalition loses loyalty)")
+	for i, l := range pol.Candidates {
+		var ts []string
+		for _, t := range l.Traits {
+			ts = append(ts, t.String())
+		}
+		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i})
+	}
+	head("Push a reform (losers lose loyalty)")
 	for f := range sim.NumGovForms {
 		if f != gov.Form {
-			button(fmt.Sprintf("Reform toward %v (40)", f), sim.Reform{Form: f})
+			button(fmt.Sprintf("Toward %v", f), sim.Reform{Form: f})
 		}
 	}
 	next := (pol.Auto.Mode + 1) % 3
@@ -74,7 +81,7 @@ func (s *politicsScreen) items() []item {
 
 	// Column 2: factions.
 	setCol(1)
-	head("Factions (size, power, satisfaction, cabal influence)")
+	head("Factions (size, power, satisfaction, loyalty)")
 	for _, f := range pol.Factions {
 		mark := ""
 		if pol.InCoalition(f.Kind) {
@@ -83,19 +90,21 @@ func (s *politicsScreen) items() []item {
 		if f.Suppressed > w.Time {
 			mark += "  [suppressed]"
 		}
-		text(fmt.Sprintf("%s  %.0f%%  %.0f%%  sat %.0f  inf %.0f%s", title(f.Kind.String()),
-			100*f.Size, 100*f.Power, f.Satisfaction, f.Influence, mark))
+		if f.Fatigue > 0 {
+			mark += fmt.Sprintf("  [tired: %.0f%%]", 100/(1+f.Fatigue))
+		}
+		text(fmt.Sprintf("%s  %.0f%%  %.0f%%  sat %.0f  loyal %.0f%s", title(f.Kind.String()),
+			100*f.Size, 100*f.Power, f.Satisfaction, f.Loyalty, mark))
 		r := row()
-		bw := r.W / 4
+		bw := r.W / 3
 		k := f.Kind
 		for i, b := range []struct {
 			t   string
 			cmd sim.Command
 		}{
-			{fmt.Sprintf("Sway %.0f", pol.SwayCost(k)), sim.Sway{Faction: k}},
-			{"Please 5", sim.Propaganda{Faction: k, Up: true}},
-			{"Smear 5", sim.Propaganda{Faction: k}},
-			{"Suppress 20", sim.Suppress{Faction: k}},
+			{"Please", sim.Propaganda{Faction: k, Up: true}},
+			{"Smear", sim.Propaganda{Faction: k}},
+			{"Suppress", sim.Suppress{Faction: k}},
 		} {
 			its = append(its, item{r: ui.Rect{X: r.X + float64(i)*bw, Y: r.Y, W: bw - p.Pad()/2, H: r.H}, text: b.t, cmd: b.cmd})
 		}

@@ -139,129 +139,109 @@ func TestUnrestStages(t *testing.T) {
 	}
 }
 
-func TestInfluenceIncome(t *testing.T) {
+func TestLoyaltyFollowsSatisfaction(t *testing.T) {
 	w := politicsWorld()
-	p := &w.Politics
-	want := incomeFromGov * p.Government.Influence / 100
-	for _, f := range p.Factions {
-		want += incomeFromFactions * f.Power * f.Influence / 100
+	f := &w.Politics.Factions[Labor]
+	f.Satisfaction, f.Loyalty = 90, 20
+	w.politicsStep()
+	if f.Loyalty <= 20 || f.Loyalty >= f.Satisfaction {
+		t.Errorf("loyalty %g after a month toward satisfaction %g", f.Loyalty, f.Satisfaction)
 	}
-	if got := w.InfluenceIncome(); !near(got, want) {
-		t.Errorf("income %g, want %g", got, want)
-	}
-	before := p.Points
-	months(w, 1)
-	if p.Points <= before {
-		t.Error("no income")
+	if g := w.Politics.Government.Support; !near(g, w.coalitionMean(func(f *Faction) float64 { return f.Loyalty })) {
+		t.Errorf("support %g is not the coalition's loyalty", g)
 	}
 }
 
-func TestCabalActions(t *testing.T) {
+func TestGovernmentActions(t *testing.T) {
 	w := politicsWorld()
 	p := &w.Politics
-	p.Points = 1000
-	f := &p.Factions[Labor]
+	labor, clergy := &p.Factions[Labor], &p.Factions[Clergy]
+	labor.Satisfaction = 50
 
-	inf, cost := f.Influence, p.SwayCost(Labor)
-	if err := w.Apply(Sway{Faction: Labor}); err != nil || f.Influence != inf+swayGain || p.Points != 1000-cost {
-		t.Errorf("sway: %v, influence %g, points %g", err, f.Influence, p.Points)
+	// Pleasing labor angers the others; the second time works half as well
+	// and angers twice as much.
+	loyal := clergy.Loyalty
+	if err := w.Apply(Propaganda{Faction: Labor, Up: true}); err != nil || labor.Satisfaction != 50+propagandaShift || clergy.Loyalty != loyal-favoritismAnger {
+		t.Fatalf("please: %v, labor %g, clergy loyalty %g", err, labor.Satisfaction, clergy.Loyalty)
 	}
-	sat := f.Satisfaction
-	w.Apply(Propaganda{Faction: Labor, Up: false})
-	if f.Satisfaction != sat-propagandaShift {
-		t.Error("propaganda down")
+	w.Apply(Propaganda{Faction: Labor, Up: true})
+	if !near(labor.Satisfaction, 50+1.5*propagandaShift) || !near(clergy.Loyalty, loyal-3*favoritismAnger) {
+		t.Errorf("second please: labor %g, clergy loyalty %g", labor.Satisfaction, clergy.Loyalty)
 	}
-	sup := p.Government.Support
-	w.Apply(BackLeader{})
-	if p.Government.Support != min(sup+backLeaderGain, 100) {
-		t.Error("back leader")
+	// Fatigue wears off in about a year.
+	months(w, 24)
+	if labor.Fatigue > 1e-9 {
+		t.Errorf("fatigue %g after two years", labor.Fatigue)
 	}
-	power := f.Power
+
+	loyal = clergy.Loyalty
+	sat := clergy.Satisfaction
+	w.Apply(Propaganda{Faction: Clergy})
+	if clergy.Satisfaction != sat-propagandaShift || clergy.Loyalty != loyal-smearAnger {
+		t.Error("smear")
+	}
+	power := labor.Power
 	w.Apply(Suppress{Faction: Labor})
-	if f.Power >= power || f.Suppressed != w.Time+suppressTime {
-		t.Errorf("suppress: power %g, was %g", f.Power, power)
+	if labor.Power >= power || labor.Suppressed != w.Time+suppressTime {
+		t.Errorf("suppress: power %g, was %g", labor.Power, power)
 	}
+
+	// Reform: four pushes; factions with less power in a technocracy lose
+	// loyalty.
+	loyal = clergy.Loyalty
 	for range 4 {
-		if err := w.Apply(Reform{Form: Technocracy}); err != nil {
-			t.Fatal(err)
-		}
+		w.Apply(Reform{Form: Technocracy})
+		p.Government.Fatigue = 0
 	}
-	if p.Government.Form != Technocracy {
-		t.Errorf("four reforms left a %v", p.Government.Form)
+	if p.Government.Form != Technocracy || clergy.Loyalty >= loyal {
+		t.Errorf("four reforms: %v, clergy loyalty %g (was %g)", p.Government.Form, clergy.Loyalty, loyal)
 	}
-	p.Points = 1
-	if w.Apply(Sway{Faction: Labor}) == nil {
-		t.Error("action without influence accepted")
+
+	// Replace the leader with a candidate; the coalition is unhappy.
+	cand := p.Candidates[1]
+	coal := p.Coalition()[0]
+	loyal = p.Factions[coal].Loyalty
+	if err := w.Apply(ReplaceLeader{Candidate: 1}); err != nil || p.Government.Leader.Name != cand.Name || len(p.Candidates) != numCandidates {
+		t.Errorf("replace leader: %v, leader %s, %d candidates", err, p.Government.Leader.Name, len(p.Candidates))
+	}
+	if p.Factions[coal].Loyalty != max(0, loyal-replaceAnger) {
+		t.Error("coalition did not lose loyalty over the new leader")
+	}
+	if w.Apply(ReplaceLeader{Candidate: 5}) == nil {
+		t.Error("appointed a candidate that does not exist")
 	}
 }
 
-func TestCoup(t *testing.T) {
-	won := 0
-	for seed := range uint64(40) {
-		w := politicsWorld()
-		w.Seed, w.rng, w.rngSrc = seed, nil, nil
-		p := &w.Politics
-		p.Points = 100
-		p.Factions[MilitaryFaction].Influence = 100
-		p.Government.Support = 30
-		w.Apply(Coup{})
-		if p.Government.Form == Junta {
-			won++
-			if p.Government.Influence != 80 {
-				t.Error("cabal coup does not give control")
-			}
-		}
-		if p.Points != 100-coupCost {
-			t.Error("coup cost")
-		}
-	}
-	// Chance is 1 - 30/150 = 0.8.
-	if won < 24 || won > 39 {
-		t.Errorf("%d of 40 coups won, want about 32", won)
-	}
-}
-
-func TestCompliance(t *testing.T) {
+func TestCoupChance(t *testing.T) {
 	w := politicsWorld()
-	order := AddBuildItem{Colony: 0, Type: Farm, Product: Food}
-	for range 50 {
-		if w.Apply(order) != nil {
-			t.Fatal("order ignored at high influence")
-		}
+	p := &w.Politics
+	mil := &p.Factions[MilitaryFaction]
+	mil.Loyalty = 60
+	if w.CoupChance() != 0 {
+		t.Error("coup risk with a loyal military")
 	}
-	w.Politics.Government.Influence = 20 // obeys 40% of orders
-	ignored := 0
-	for range 200 {
-		if w.Apply(order) == errIgnored {
-			ignored++
-		}
-	}
-	if ignored < 90 || ignored > 150 {
-		t.Errorf("%d of 200 orders ignored at influence 20, want about 120", ignored)
-	}
-	for range 50 {
-		if w.Apply(Sway{Faction: Labor}) == errIgnored {
-			t.Fatal("the government ignored a cabal action")
-		}
+	mil.Loyalty = 15
+	base := w.CoupChance()
+	p.Government.Progress = 50
+	if base <= 0 || !near(w.CoupChance(), 1.5*base) {
+		t.Errorf("coup chance %g, with half a reform %g", base, w.CoupChance())
 	}
 }
 
-func TestGovernmentPreferences(t *testing.T) {
+func TestLoyaltyOutput(t *testing.T) {
 	w := politicsWorld()
 	c := &w.Colonies[0]
-	c.Construction.Priority = [NumCategories]float64{CatResearch: 9}
-	if w.constructionPriority(c) != c.Construction.Priority {
-		t.Error("player policy not used at high influence")
+	c.addFacilities(ResearchLab, 0, 10)
+	c.addFacilities(School, 0, -c.Count(School, 0)) // schools do not depend on loyalty
+	w.produce(c)
+	full := c.ResearchPoints
+	w.Politics.Factions[Scientists].Loyalty = 0
+	w.produce(c)
+	if !near(c.ResearchPoints, full/2) {
+		t.Errorf("research at loyalty 0: %g of %g", c.ResearchPoints, full)
 	}
-	w.Research.Auto.Policy = [NumFields]float64{Physics: 9}
-	w.Politics.Government.Influence = 10
-	if w.constructionPriority(c) == c.Construction.Priority || w.researchPolicy() == w.Research.Auto.Policy {
-		t.Error("player policy used at low influence")
-	}
-	w.Politics.Government.Form = Junta
-	w.updateFactionSizes()
-	if p := w.constructionPriority(c); p[CatMilitary] <= p[CatResearch] {
-		t.Errorf("junta does not prefer defense: %v", p)
+	if w.LoyaltyOutput(Scientists) != 0.5 || w.LoyaltyOutput(Labor) != 1 {
+		t.Error("loyalty output")
 	}
 }
 
@@ -291,29 +271,29 @@ func TestElections(t *testing.T) {
 
 func TestSpontaneousCoup(t *testing.T) {
 	w := politicsWorld()
-	w.Politics.Government.Support = 0
-	w.Politics.Factions[MilitaryFaction].Power = 0.5
+	mil := &w.Politics.Factions[MilitaryFaction]
 	for range 100 {
+		mil.Loyalty, mil.Power = 0, 0.5
 		w.regimeStep()
-		w.Politics.Factions[MilitaryFaction].Power = 0.5
 		if w.Politics.Government.Form == Junta {
+			if mil.Loyalty != winnerLoyalty {
+				t.Error("the military is not loyal to its junta")
+			}
 			return
 		}
-		w.Politics.Government.Support = 0
 	}
-	t.Error("no coup in 100 months of zero support")
+	t.Error("no coup in 100 months of a disloyal military")
 }
 
 func TestRevolution(t *testing.T) {
 	w := politicsWorld()
-	w.Politics.Government.Support = 90 // no coup
+	w.Politics.Factions[MilitaryFaction].Loyalty = 90 // no coup
 	w.Colonies[0].Stability = 10
 	for i := 1; i <= revolutionMonths; i++ {
 		w.regimeStep()
 		if (w.Politics.Government.Form != Republic) != (i == revolutionMonths) {
 			t.Fatalf("form %v after %d months", w.Politics.Government.Form, i)
 		}
-		w.Politics.Government.Support = 90
 	}
 }
 
@@ -359,47 +339,47 @@ func TestSecessionAndLoss(t *testing.T) {
 func TestPoliticsAutomation(t *testing.T) {
 	w := politicsWorld()
 	p := &w.Politics
-	p.Points = 100
-	act, _, _ := w.chooseAct()
-	if act.Kind != ActSway {
-		t.Errorf("calm, supported: %v, want sway", act)
+	if _, ok := w.chooseAct(); ok {
+		t.Error("acted with calm colonies and a loyal coalition")
 	}
-	p.Government.Support = 20
-	if act, _, _ = w.chooseAct(); act.Kind != ActBackLeader {
-		t.Errorf("low support: %v", act)
+	coal := p.Coalition()[0]
+	p.Factions[coal].Loyalty = 10
+	if act, ok := w.chooseAct(); !ok || act.Faction != coal {
+		t.Errorf("disloyal coalition: %v, want propaganda for the %v", act, coal)
 	}
 	w.Colonies[0].Stability = 10
 	p.Factions[Clergy].Satisfaction = 5
-	if act, _, _ = w.chooseAct(); act.Kind != ActPropaganda || act.Faction != Clergy {
+	if act, _ := w.chooseAct(); act.Faction != Clergy {
 		t.Errorf("unrest: %v, want propaganda for the clergy", act)
+	}
+	p.Factions[Clergy].Fatigue = 1
+	if act, _ := w.chooseAct(); act.Faction == Clergy {
+		t.Error("automation ignores fatigue")
 	}
 
 	for _, mode := range []AutoMode{Manual, Advised, Automatic} {
 		w := politicsWorld()
 		w.Politics.Auto.Mode = mode
-		w.Politics.Points = 100
+		w.Colonies[0].Stability = 10
 		w.automatePolitics()
-		spent := w.Politics.Points < 100
+		acted := false
+		for _, f := range w.Politics.Factions {
+			acted = acted || f.Fatigue > 0
+		}
 		switch {
-		case mode == Manual && (spent || w.Politics.Auto.Proposal != nil):
+		case mode == Manual && (acted || w.Politics.Auto.Proposal != nil):
 			t.Error("manual acted")
-		case mode == Advised && (spent || w.Politics.Auto.Proposal == nil):
-			t.Error("advised: no proposal or spent")
-		case mode == Automatic && !spent:
+		case mode == Advised && (acted || w.Politics.Auto.Proposal == nil):
+			t.Error("advised: no proposal or acted")
+		case mode == Automatic && !acted:
 			t.Error("automatic did nothing")
 		}
 		if mode == Advised {
+			k := w.Politics.Auto.Proposal.Faction
 			w.Apply(AcceptPoliticsProposal{})
-			if w.Politics.Points >= 100 {
+			if w.Politics.Factions[k].Fatigue == 0 {
 				t.Error("accepted proposal not carried out")
 			}
 		}
-	}
-	w = politicsWorld()
-	w.Politics.Auto.Mode = Automatic
-	w.Politics.Points = autoReserve + 1
-	w.automatePolitics()
-	if w.Politics.Points != autoReserve+1 {
-		t.Error("automation spent its reserve")
 	}
 }

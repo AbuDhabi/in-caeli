@@ -76,6 +76,15 @@ func (w *World) produce(c *Colony) {
 	body := &w.Bodies[c.Body]
 	for _, f := range c.Facilities {
 		scale := float64(f.Count) * f.Staffed * pf * c.outputFactor()
+		if c.Owner == 0 {
+			// Disloyal factions work less in the facilities they run.
+			switch f.Type {
+			case Factory, Refinery:
+				scale *= w.LoyaltyOutput(Industrialists)
+			case ResearchLab:
+				scale *= w.LoyaltyOutput(Scientists)
+			}
+		}
 		switch f.Type {
 		case Mine:
 			if !w.Minable(c, f.Product) {

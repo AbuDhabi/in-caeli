@@ -72,7 +72,7 @@ the details panel overlays the main view instead.
 | F3 | Colonies | Table of all colonies with population, output, stability |
 | F4 | Economy | Stockpiles, production, consumption, construction queues of one colony; < and > pick the colony, which is also the one F7 builds ships at and the top bar shows |
 | F5 | Research | Research focus sliders, recent breakthroughs, known technologies |
-| F6 | Politics | Government, factions, stability, loyalty, policies. Until M11 it still shows the superseded cabal influence and actions. |
+| F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, factions with loyalty and please, smear and suppress buttons, colony stability |
 | F7 | Fleets | Ships and fleets, orders, ship classes. Long ship and destination lists scroll with the mouse wheel. < and > next to "Build at" pick the colony that builds ships (the same selection as F4). M10: a "Defense" automation row; ship details show hull, firepower and troops. |
 | F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. M10: "Declare war" and "Offer peace" buttons for each contacted polity, and the losses of a war. |
 | F9 | Automation | All automation settings in one place |

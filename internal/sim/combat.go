@@ -92,7 +92,7 @@ func (w *World) battle(b BodyID) {
 			alien += f.Attack * alienFactor(w.polity(f.Polity)) * combatRate
 		}
 	}
-	ours := float64(defs) * defenseAttack
+	ours := float64(defs) * defenseAttack * w.LoyaltyOutput(MilitaryFaction)
 	for _, s := range ships {
 		ours += s.Stats.Attack
 	}

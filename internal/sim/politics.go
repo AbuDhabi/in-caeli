@@ -28,7 +28,8 @@ type Faction struct {
 	Size         float64 // share of residents, 0 to 1
 	Power        float64 // share of political power, 0 to 1
 	Satisfaction float64 // 0 to 100
-	Influence    float64 // cabal influence over the faction, 0 to 100
+	Loyalty      float64 // loyalty to the government, 0 to 100
+	Fatigue      float64 // recent government actions aimed at it; see actions.go
 	Suppressed   Time    // power is halved until this time
 }
 
@@ -104,19 +105,19 @@ type Leader struct {
 
 // Government is the visible regime. See docs/design/politics.md.
 type Government struct {
-	Form      GovForm
-	Leader    Leader
-	Support   float64 // the winning coalition's support for the leader, 0 to 100
-	Influence float64 // cabal influence over the government, 0 to 100
-	Reform    GovForm // form a reform is pushing toward
-	Progress  float64 // reform progress, 0 to 100
+	Form     GovForm
+	Leader   Leader
+	Support  float64 // the winning coalition's loyalty, power-weighted, 0 to 100
+	Reform   GovForm // form a reform is pushing toward
+	Progress float64 // reform progress, 0 to 100
+	Fatigue  float64 // recent reforms and leader changes; see actions.go
 }
 
 // Politics is the player polity's political state.
 type Politics struct {
 	Government Government
 	Factions   []Faction // indexed by FactionKind
-	Points     float64   // the cabal's influence points
+	Candidates []Leader  // people the government could appoint as leader
 	Auto       PoliticsAutomation
 	LowMonths  int // months in a row with mean stability below the revolution level
 	NextVote   Time
@@ -128,32 +129,27 @@ func (p *Politics) Active() bool { return len(p.Factions) == int(NumFactionKinds
 
 // Starting politics.
 const (
-	startPoints        = 20
-	startGovInfluence  = 60
 	startSatisfaction  = 60
+	startLoyalty       = 60
 	termLength         = 4 * Year
 	satisfactionPull   = 0.2 // share of the gap to its target satisfaction closes each month
-	supportPull        = 0.1
-	govInfluencePull   = 0.1
+	loyaltyPull        = 0.1 // share of the gap to satisfaction loyalty closes each month
 	coalitionThreshold = 0.5 // power share the winning coalition must hold
-	influenceDecay     = 1   // cabal influence over each faction lost per month without upkeep
-	MaxPoints          = 200 // influence points the cabal can hold
 	maxTerms           = 2   // terms a republic's or technocracy's leader may serve
 )
-
-var startInfluence = [NumFactionKinds]float64{Labor: 55, Industrialists: 50, MilitaryFaction: 40, Scientists: 60, Clergy: 50, Colonists: 30}
 
 // startPolitics sets up the starting society: a republic with a new leader.
 func (w *World) startPolitics() {
 	p := &w.Politics
 	p.Factions = make([]Faction, NumFactionKinds)
 	for k := range NumFactionKinds {
-		p.Factions[k] = Faction{Kind: k, Satisfaction: startSatisfaction, Influence: startInfluence[k]}
+		p.Factions[k] = Faction{Kind: k, Satisfaction: startSatisfaction, Loyalty: startLoyalty}
 	}
-	p.Points = startPoints
-	p.Government = Government{Form: Republic, Support: 60, Influence: startGovInfluence, Leader: w.newLeader()}
+	p.Government = Government{Form: Republic, Leader: w.newLeader()}
 	p.NextVote = w.Time + termLength
+	w.fillCandidates()
 	w.updateFactionSizes()
+	w.updateSupport()
 }
 
 // newLeader makes a leader with a random name and 2 or 3 different traits.
@@ -322,13 +318,13 @@ func (w *World) politicsStep() {
 	for k := range p.Factions {
 		f := &p.Factions[k]
 		f.Satisfaction += satisfactionPull * (w.SatisfactionTarget(FactionKind(k)) - f.Satisfaction)
-		f.Influence = max(f.Influence-influenceDecay, 0)
+		f.Loyalty += loyaltyPull * (f.Satisfaction - f.Loyalty)
+		f.Fatigue = max(f.Fatigue-fatigueDecay, 0)
 	}
 	g := &p.Government
-	g.Support += supportPull * (w.coalitionMean(func(f *Faction) float64 { return f.Satisfaction }) - g.Support)
-	g.Influence += govInfluencePull * (w.coalitionMean(func(f *Faction) float64 { return f.Influence }) - g.Influence)
+	g.Fatigue = max(g.Fatigue-fatigueDecay, 0)
+	w.updateSupport()
 	w.stabilityStep()
-	p.Points = min(p.Points+w.InfluenceIncome(), MaxPoints)
 	w.regimeStep()
 	w.secessionStep()
 	w.automatePolitics()
@@ -359,4 +355,27 @@ func describeLeader(l Leader) string {
 		s += t.String()
 	}
 	return s + ")"
+}
+
+// updateSupport sets the government's support: the coalition's loyalty.
+func (w *World) updateSupport() {
+	w.Politics.Government.Support = w.coalitionMean(func(f *Faction) float64 { return f.Loyalty })
+}
+
+// fillCandidates tops the list of possible leaders up to numCandidates.
+func (w *World) fillCandidates() {
+	p := &w.Politics
+	for len(p.Candidates) < numCandidates {
+		p.Candidates = append(p.Candidates, w.newLeader())
+	}
+}
+
+// LoyaltyOutput is the output share of the facilities faction k runs: full
+// at loyalty 50 and up, half at 0.
+func (w *World) LoyaltyOutput(k FactionKind) float64 {
+	p := &w.Politics
+	if !p.Active() {
+		return 1
+	}
+	return min(1, 0.5+p.Factions[k].Loyalty/100)
 }

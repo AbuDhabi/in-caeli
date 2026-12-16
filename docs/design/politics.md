@@ -81,14 +81,22 @@ Factions are generated from the starting society and change over time
 ## Government actions
 
 The government acts on factions and on its own form. Actions are free;
-their consequences are the price. Proposed set (open question below):
+their consequences are the price. Repeating an action on the same target
+gives **diminishing returns**: it works less and its side effects grow,
+until the target's fatigue wears off over about a year.
 
 | Action | Effect | Consequence |
 |--------|--------|-------------|
-| Propaganda | raise or lower a faction's satisfaction | proposed: other factions resent favoritism |
-| Back a leader | raise support for a chosen leader inside the coalition | proposed: rivals in the coalition lose loyalty |
-| Suppress | lower a faction's power | raises its unrest and lowers its loyalty |
-| Push a reform | change the government form gradually | factions that lose power under the new form lose loyalty; risk of a coup |
+| Propaganda (please) | raise a faction's satisfaction | the other factions resent the favoritism and lose loyalty |
+| Propaganda (smear) | lower a faction's satisfaction | that faction loses loyalty |
+| Suppress | halve a faction's power for a year | it loses satisfaction and loyalty, so unrest rises |
+| Push a reform | change the government form gradually | factions with less power under the new form lose loyalty; a coup gets more likely while it runs |
+| Replace the leader | appoint one of a few candidates | the coalition loses loyalty over the change |
+
+**Loyalty** drives what the government must fear: the coalition's loyalty
+is the government's support (elections, reshuffles); a disloyal military
+stages coups; disloyal factions lower stability and so feed unrest and
+revolution; and disloyal factions work less in the facilities they run.
 
 ## Stability and unrest
 
@@ -156,27 +164,23 @@ technologies found, the cause of the end.
 
 - Can the player move their steering into another polity (an alien one,
   or a seceded colony)? Proposed: no, at least not at first.
-- Which government actions exist, and what exactly does each cost in
-  consequences? The table above is a proposal.
-- Does the player's choice of leader exist at all, or does the coalition
-  pick leaders and the player only steer policy?
+
 
 ## Decisions
 
 - Leaders: named, with 2 or 3 traits, no full character simulation
   (decided for M6).
+- M11: actions cost no points; repeats have diminishing returns; the
+  actions are propaganda, suppress, reform and replacing the leader from
+  candidates; loyalty drives support, coups, stability and facility
+  output; automation always follows the player's policies.
 
-## As implemented (M6)
+## As implemented (M6, reworked in M11)
 
-**Superseded.** The influence points, the cabal's influence over factions
-and the government, compliance (a government that ignores orders), and sway
-and coup as player actions came from a misreading of the sketch. Milestone
-M11 replaces them with the design above. Until then the game works as
-described here.
-
-Code: `internal/sim/politics.go`, `stability.go`, `influence.go`,
-`compliance.go`, `regime.go`, `secession.go`, `politicsauto.go`. The
-politics step runs monthly.
+Code: `internal/sim/politics.go`, `stability.go`, `actions.go`,
+`regime.go`, `secession.go`, `politicsauto.go`. The politics step runs
+monthly. M6 had influence points, cabal influence and a government that
+could ignore orders; M11 removed them (a misreading of the sketch).
 
 - **Factions:** labor, industrialists, military, scientists, clergy and
   colonists. Size is a fixed share of the capital's residents; colonists
@@ -189,30 +193,39 @@ politics step runs monthly.
   the clergy little biology. Satisfaction closes 20% of the gap to its
   target each month. Leader traits (hawk, dove, technophile,
   traditionalist, populist, elitist, reformer, corrupt) shift targets.
+- **Loyalty:** each faction's loyalty closes 10% of the gap to its
+  satisfaction each month. The government's support is the coalition's
+  power-weighted loyalty. Below loyalty 50 a faction's facilities lose
+  output, down to half at 0: factories and refineries (industrialists),
+  research labs (scientists), defense installations' firepower (military).
 - **Stability:** half of the size-weighted faction satisfaction, half of
-  living conditions, up to +10 from defense installations, -5 away from
-  the capital, -5 under a corrupt leader. It closes 30% of the gap each
+  living conditions, up to +10 from defense installations, -0.2 per point
+  of size-weighted loyalty below 50, -5 away from the capital, -5 under a
+  corrupt leader. It closes 30% of the gap each
   month. Stages: strikes below 50, riots below 35 (one facility destroyed
   per month), insurgency below 20, secession below 10. Output drops to
   90%, 75%, 50% and 30%; the safety need falls with it.
-- **Influence:** income is 10 points times the power-weighted cabal
-  influence over the factions plus 5 times the influence over the
-  government, capped at 200 points. Influence over each faction decays by
-  1 a month. Actions: sway (+10 influence), propaganda (±15
-  satisfaction), back the leader (+10 support), suppress (half power for a
-  year, -20 satisfaction), coup (60 points, chance from military influence
-  against support) and reform (four in a row change the form).
-- **Compliance:** the government's influence follows the coalition's.
-  Below 50, orders are carried out with chance influence/50, and
-  construction and research automation follow the coalition's
-  preferences. The cabal's own actions and automation settings always
-  apply.
+- **Actions** (free): please (+15 satisfaction; every other faction -2
+  loyalty), smear (-15 satisfaction, -5 loyalty), suppress (half power for
+  a year, -20 satisfaction and loyalty), reform (+25 progress, four in a
+  row change the form; factions with a smaller power multiplier under the
+  target form -5 loyalty), replace the leader (one of 3 candidates; each
+  coalition faction -10 loyalty). Each action adds 1 fatigue to its
+  target faction (reform and leader changes to the government); at
+  fatigue F the effect is divided by 1 + F and the loyalty losses are
+  multiplied by 1 + F. Fatigue falls by 1/12 a month.
+- **Automation** (one action a month): with a colony below 40 stability,
+  it pleases the least satisfied faction of at least 5% power; otherwise
+  it courts the least loyal coalition faction below 40 loyalty. It skips
+  factions with fatigue 0.5 or more. Construction and research automation
+  always follow the player's policies.
 - **Regime change:** republics and technocracies vote every 4 years, with
   a two-term limit; monarchs die at random; other forms replace leaders
-  below 25 support. Military coups can happen below 35 support. Mean
-  stability below 25 for 3 months brings a revolution toward the most
-  aggrieved faction's form. New governments start with less cabal
-  influence (half after a revolution, the military's after a coup).
+  below 25 support. Military coups happen when the military's loyalty is
+  below 35: monthly chance (35 - loyalty) / 100 x power x 2, raised by up
+  to double while a reform runs. Mean stability below 25 for 3 months
+  brings a revolution toward the most aggrieved faction's form. After a
+  coup or revolution the faction that won has loyalty at least 70.
 - **Secession:** a colony other than the capital in the secession stage
   for 3 months becomes a passive computer polity. The game is lost when
   the player has no population; the end screen shows years, peak

@@ -278,7 +278,7 @@ func (w *World) automateResearch() {
 	if a.Mode == Manual {
 		return
 	}
-	target := w.researchPolicy()
+	target := a.Policy
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Short[Food] {

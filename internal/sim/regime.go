@@ -2,24 +2,23 @@ package sim
 
 // Regime change rules. See docs/design/politics.md#regime-change.
 const (
-	successionChance   = 0.004 // monarch's death per month
-	reshuffleSupport   = 25    // oligarchy, junta, theocracy: leader replaced below this support
-	coupSupport        = 35    // spontaneous coups need support below this
-	revolutionLevel    = 25    // mean stability below which revolution builds
-	revolutionMonths   = 3
-	newRegimeSupport   = 60
-	successorInfluence = 0.8 // share of cabal influence a successor in the same regime keeps
+	successionChance = 0.004 // monarch's death per month
+	reshuffleSupport = 25    // oligarchy, junta, theocracy: leader replaced below this support
+	revolutionLevel  = 25    // mean stability below which revolution builds
+	revolutionMonths = 3
+	winnerLoyalty    = 70 // loyalty of the faction that brought a coup or revolution
 )
 
 // changeRegime installs a new government of form with a new leader. The
-// cabal's influence over the new government is gov (0 to 100).
-func (w *World) changeRegime(form GovForm, cause string, gov float64) {
+// player steers the new government at once.
+func (w *World) changeRegime(form GovForm, cause string) {
 	p := &w.Politics
 	old := p.Government.Form
-	p.Government = Government{Form: form, Support: newRegimeSupport, Influence: gov, Leader: w.newLeader()}
+	p.Government = Government{Form: form, Leader: w.newLeader()}
 	p.NextVote = w.Time + termLength
 	p.LowMonths = 0
 	w.updateFactionSizes()
+	w.updateSupport()
 	w.event(EventRegimeChange, -1, false, "Regime change by %s: the %v is now a %v led by %s",
 		cause, old, form, describeLeader(p.Government.Leader))
 }
@@ -28,8 +27,6 @@ func (w *World) changeRegime(form GovForm, cause string, gov float64) {
 func (w *World) newLeaderSameForm(cause string) {
 	g := &w.Politics.Government
 	g.Leader = w.newLeader()
-	g.Support = newRegimeSupport
-	g.Influence *= successorInfluence
 	w.event(EventLeaderChange, -1, false, "New leader by %s: %s", cause, describeLeader(g.Leader))
 }
 
@@ -64,8 +61,9 @@ func (w *World) regimeStep() {
 	}
 
 	mil := &p.Factions[MilitaryFaction]
-	if g.Form != Junta && g.Support < coupSupport && r.Float64() < (coupSupport-g.Support)/100*mil.Power*2 {
-		w.changeRegime(Junta, "a military coup", mil.Influence)
+	if g.Form != Junta && r.Float64() < w.CoupChance() {
+		w.changeRegime(Junta, "a military coup")
+		mil.Loyalty = winnerLoyalty
 		return
 	}
 
@@ -75,8 +73,26 @@ func (w *World) regimeStep() {
 		p.LowMonths = 0
 	}
 	if p.LowMonths >= revolutionMonths {
-		w.changeRegime(w.revolutionForm(), "revolution", g.Influence/2)
+		form := w.revolutionForm()
+		w.changeRegime(form, "revolution")
+		for k := range p.Factions {
+			if formOf[k] == form {
+				p.Factions[k].Loyalty = max(p.Factions[k].Loyalty, winnerLoyalty)
+			}
+		}
+		w.updateSupport()
 	}
+}
+
+// CoupChance returns the monthly chance of a military coup: from a
+// military less loyal than coupLoyalty, its power, and a running reform.
+func (w *World) CoupChance() float64 {
+	p := &w.Politics
+	mil, g := &p.Factions[MilitaryFaction], &p.Government
+	if g.Form == Junta || mil.Loyalty >= coupLoyalty {
+		return 0
+	}
+	return (coupLoyalty - mil.Loyalty) / 100 * mil.Power * 2 * (1 + reformCoupFactor*g.Progress/100)
 }
 
 // meanStability returns the population-weighted mean stability of the

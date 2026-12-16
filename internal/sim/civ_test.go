@@ -132,8 +132,7 @@ func TestSecededColonyOwnPolicy(t *testing.T) {
 	mars := &w.Colonies[1]
 	mars.Construction.Priority = [NumCategories]float64{CatResearch: 9}
 	w.secede(mars)
-	w.Politics.Government.Influence = 10 // the player's government ignores the cabal
-	if w.constructionPriority(mars) != mars.Construction.Priority || mars.Construction.Mode != Automatic {
+	if mars.Construction.Mode != Automatic {
 		t.Error("seceded colony does not follow its own policy")
 	}
 	if p := w.Polities[0]; p.Level != -1 || p.Contact != Contacted {

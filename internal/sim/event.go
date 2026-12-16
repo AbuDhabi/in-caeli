@@ -40,7 +40,7 @@ const (
 	EventLeaderChange
 	EventSecession
 	EventGameLost
-	EventOrderIgnored
+	EventOrderIgnored // unused since M11; kept so saved kinds keep their numbers
 	EventSystemVisited
 	EventLifeFound
 	EventContact

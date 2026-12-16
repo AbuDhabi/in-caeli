@@ -2,62 +2,34 @@ package sim
 
 import "fmt"
 
-// PoliticsAutomation spends influence by policy.
+// PoliticsAutomation takes government actions by policy.
 type PoliticsAutomation struct {
 	Mode     AutoMode
 	Proposal *PoliticalAct // Advised mode: the proposed action
 }
 
-// PoliticalAct is an action the automation chose.
+// PoliticalAct is an action the automation chose: propaganda for a faction.
 type PoliticalAct struct {
-	Kind    ActKind
 	Faction FactionKind
 }
 
-// ActKind is an automatable political action.
-type ActKind uint8
-
-const (
-	ActPropaganda ActKind = iota
-	ActBackLeader
-	ActSway
-)
-
-func (a PoliticalAct) command() Command {
-	switch a.Kind {
-	case ActPropaganda:
-		return Propaganda{Faction: a.Faction, Up: true}
-	case ActBackLeader:
-		return BackLeader{}
-	default:
-		return Sway{Faction: a.Faction}
-	}
-}
+func (a PoliticalAct) command() Command { return Propaganda{Faction: a.Faction, Up: true} }
 
 // String describes the act for the UI.
-func (a PoliticalAct) String() string {
-	switch a.Kind {
-	case ActPropaganda:
-		return fmt.Sprintf("propaganda for the %v", a.Faction)
-	case ActBackLeader:
-		return "back the leader"
-	default:
-		return fmt.Sprintf("sway the %v", a.Faction)
-	}
-}
+func (a PoliticalAct) String() string { return fmt.Sprintf("propaganda for the %v", a.Faction) }
 
 // Automation thresholds.
 const (
-	autoReserve   = 20 // influence points the automation never spends
-	autoStability = 40 // below this in any colony it calms things down
-	autoSupport   = 40 // below this it backs the leader
-	autoMaxSway   = 80 // it sways factions only up to this influence
-	autoMinPower  = 0.05
+	autoStability  = 40  // below this in any colony it calms things down
+	autoLoyalty    = 40  // below this for a coalition faction it courts it
+	autoMaxFatigue = 0.5 // it leaves factions alone until their fatigue falls below this
+	autoMinPower   = 0.05
 )
 
-// chooseAct picks the next political action: calm unrest first, then keep
-// the leader in place, then extend control over the coalition.
-func (w *World) chooseAct() (PoliticalAct, float64, bool) {
+// chooseAct picks the next political action: with unrest anywhere, please
+// the least satisfied faction that matters; else court the least loyal
+// coalition faction. It skips factions tired of propaganda.
+func (w *World) chooseAct() (PoliticalAct, bool) {
 	p := &w.Politics
 	unrest := false
 	for i := range w.Colonies {
@@ -65,50 +37,37 @@ func (w *World) chooseAct() (PoliticalAct, float64, bool) {
 			unrest = true
 		}
 	}
+	pick := func(ok func(*Faction) bool, val func(*Faction) float64) (PoliticalAct, bool) {
+		var best *Faction
+		for i := range p.Factions {
+			f := &p.Factions[i]
+			if f.Power >= autoMinPower && f.Fatigue < autoMaxFatigue && ok(f) && (best == nil || val(f) < val(best)) {
+				best = f
+			}
+		}
+		if best == nil {
+			return PoliticalAct{}, false
+		}
+		return PoliticalAct{Faction: best.Kind}, true
+	}
 	if unrest {
-		best, ok := FactionKind(0), false
-		for _, f := range p.Factions {
-			if f.Power >= autoMinPower && (!ok || f.Satisfaction < p.Factions[best].Satisfaction) {
-				best, ok = f.Kind, true
-			}
-		}
-		if ok {
-			return PoliticalAct{Kind: ActPropaganda, Faction: best}, propagandaCost, true
+		if act, ok := pick(func(*Faction) bool { return true }, func(f *Faction) float64 { return f.Satisfaction }); ok {
+			return act, true
 		}
 	}
-	if p.Government.Support < autoSupport {
-		return PoliticalAct{Kind: ActBackLeader}, backLeaderCost, true
-	}
-	for _, k := range p.Coalition() {
-		if p.Factions[k].Influence < autoMaxSway {
-			return PoliticalAct{Kind: ActSway, Faction: k}, p.SwayCost(k), true
-		}
-	}
-	// With influence to spare, reach beyond the coalition: the most powerful
-	// faction first, for when the coalition changes.
-	if p.Points > MaxPoints/2 {
-		best, ok := FactionKind(0), false
-		for _, f := range p.Factions {
-			if f.Power >= autoMinPower && f.Influence < autoMaxSway && (!ok || f.Power > p.Factions[best].Power) {
-				best, ok = f.Kind, true
-			}
-		}
-		if ok {
-			return PoliticalAct{Kind: ActSway, Faction: best}, p.SwayCost(best), true
-		}
-	}
-	return PoliticalAct{}, 0, false
+	return pick(func(f *Faction) bool { return p.InCoalition(f.Kind) && f.Loyalty < autoLoyalty },
+		func(f *Faction) float64 { return f.Loyalty })
 }
 
-// automatePolitics runs monthly: one action per month, keeping a reserve.
+// automatePolitics runs monthly: at most one action a month.
 func (w *World) automatePolitics() {
 	a := &w.Politics.Auto
 	a.Proposal = nil
 	if a.Mode == Manual {
 		return
 	}
-	act, cost, ok := w.chooseAct()
-	if !ok || w.Politics.Points-cost < autoReserve {
+	act, ok := w.chooseAct()
+	if !ok {
 		return
 	}
 	if a.Mode == Advised {
@@ -116,7 +75,7 @@ func (w *World) automatePolitics() {
 		return
 	}
 	if err := act.command().apply(w); err == nil {
-		w.event(EventLogistics, -1, true, "The cabal used its influence: %v", act)
+		w.event(EventLogistics, -1, true, "The government ran %v", act)
 	}
 }
 

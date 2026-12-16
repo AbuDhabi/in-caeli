@@ -112,7 +112,7 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	}
 
 	a := &c.Construction
-	prio := w.constructionPriority(c)
+	prio := a.Priority
 	best, bestScore := Category(0), 0.0
 	for k := range NumCategories {
 		if !w.FacilityAvailable(categoryFacility[k].Type) {
