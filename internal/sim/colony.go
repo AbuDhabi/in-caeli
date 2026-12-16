@@ -64,6 +64,11 @@ type Colony struct {
 	Queue      []BuildItem
 	ShipQueue  []ShipOrder
 
+	Owner        PolityID // 0 is the player
+	Stability    float64  // 0 to 100
+	Unrest       UnrestStage
+	SecedeMonths int // months in a row in the secession stage
+
 	Construction Automation
 	Proposals    []BuildItem // Advised mode: items proposed for the queue
 
@@ -175,5 +180,8 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.startSurveys()
 	w.Logistics = DefaultLogistics()
 	w.SurveyAuto.Mode = Automatic
+	w.Colonies[c.ID].Stability = 70
+	w.startPolitics()
+	w.Politics.Auto.Mode = Automatic
 	return c.ID
 }

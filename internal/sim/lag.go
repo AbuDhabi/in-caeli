@@ -54,6 +54,10 @@ func typeName(c Command) string {
 // waits until light carries it there; it is checked when it arrives, and a
 // failure is reported in the event log.
 func (w *World) Apply(cmd Command) error {
+	if w.ignores(cmd) {
+		w.event(EventOrderIgnored, -1, false, "The government ignored the order: %s", typeName(cmd))
+		return errIgnored
+	}
 	r, ok := cmd.(remote)
 	if !ok {
 		return cmd.apply(w)

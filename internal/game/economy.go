@@ -61,6 +61,7 @@ type item struct {
 	cmd  sim.Command
 	do   func() // a client action instead of a command
 	on   bool   // drawn as selected
+	dim  bool   // a plain text line, not a heading
 }
 
 // updateItems runs the first clicked item's command or action.
@@ -87,7 +88,11 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 			continue
 		}
 		if it.cmd == nil && it.do == nil {
-			g.p.Label(dst, it.text, it.r.X, it.r.Y+2*g.scale, ui.ColorAccent)
+			clr := ui.ColorAccent
+			if it.dim {
+				clr = colorText
+			}
+			g.p.Label(dst, it.text, it.r.X, it.r.Y+2*g.scale, clr)
 		} else {
 			g.p.Button(dst, it.r, it.text, it.r.Contains(g.in.X, g.in.Y), it.on)
 		}

@@ -160,5 +160,54 @@ technologies found, the cause of the end.
 
 - Can the player choose to "relocate" the cabal into an alien polity?
   Proposed: no, at least not at first.
-- How detailed are individual leaders (names, traits)? Proposed: named
-  leaders with 2 or 3 traits, no full character simulation.
+
+## Decisions
+
+- Leaders: named, with 2 or 3 traits, no full character simulation
+  (decided for M6).
+
+## As implemented (M6)
+
+Code: `internal/sim/politics.go`, `stability.go`, `influence.go`,
+`compliance.go`, `regime.go`, `secession.go`, `politicsauto.go`. The
+politics step runs monthly.
+
+- **Factions:** labor, industrialists, military, scientists, clergy and
+  colonists. Size is a fixed share of the capital's residents; colonists
+  are the residents of other colonies. Power is size times a per-form
+  multiplier, normalized. The winning coalition is the most powerful
+  factions until they hold more than half the power.
+- **Demands:** labor wants needs met at home, colonists in the colonies,
+  industrialists no shortages, the military military research and defense
+  installations, scientists research in physics, computing and biology,
+  the clergy little biology. Satisfaction closes 20% of the gap to its
+  target each month. Leader traits (hawk, dove, technophile,
+  traditionalist, populist, elitist, reformer, corrupt) shift targets.
+- **Stability:** half of the size-weighted faction satisfaction, half of
+  living conditions, up to +10 from defense installations, -5 away from
+  the capital, -5 under a corrupt leader. It closes 30% of the gap each
+  month. Stages: strikes below 50, riots below 35 (one facility destroyed
+  per month), insurgency below 20, secession below 10. Output drops to
+  90%, 75%, 50% and 30%; the safety need falls with it.
+- **Influence:** income is 10 points times the power-weighted cabal
+  influence over the factions plus 5 times the influence over the
+  government, capped at 200 points. Influence over each faction decays by
+  1 a month. Actions: sway (+10 influence), propaganda (±15
+  satisfaction), back the leader (+10 support), suppress (half power for a
+  year, -20 satisfaction), coup (60 points, chance from military influence
+  against support) and reform (four in a row change the form).
+- **Compliance:** the government's influence follows the coalition's.
+  Below 50, orders are carried out with chance influence/50, and
+  construction and research automation follow the coalition's
+  preferences. The cabal's own actions and automation settings always
+  apply.
+- **Regime change:** republics and technocracies vote every 4 years, with
+  a two-term limit; monarchs die at random; other forms replace leaders
+  below 25 support. Military coups can happen below 35 support. Mean
+  stability below 25 for 3 months brings a revolution toward the most
+  aggrieved faction's form. New governments start with less cabal
+  influence (half after a revolution, the military's after a coup).
+- **Secession:** a colony other than the capital in the secession stage
+  for 3 months becomes a passive computer polity. The game is lost when
+  the player has no population; the end screen shows years, peak
+  population, technologies and systems.

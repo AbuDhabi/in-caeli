@@ -132,6 +132,7 @@ func (g *Game) startGame(w *sim.World) {
 	g.screens[navEconomy] = &economyScreen{g: g}
 	g.screens[navResearch] = &researchScreen{g: g, drag: -1}
 	g.screens[navFleets] = &fleetsScreen{g: g}
+	g.screens[navPolitics] = &politicsScreen{g: g}
 }
 
 // save saves the current world under name.
@@ -223,6 +224,10 @@ func (g *Game) Update() error {
 			if err := autosave(g.saveDir(), g.world, s.AutosaveKeep); err != nil {
 				g.notify(err.Error())
 			}
+		}
+		if g.world.Lost != nil {
+			g.speed, g.overlay = 0, &lossScreen{g: g}
+			break
 		}
 		if g.world.PauseRequested {
 			g.world.PauseRequested = false

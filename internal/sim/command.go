@@ -17,6 +17,9 @@ func (w *World) colony(id ColonyID) (*Colony, error) {
 	if id < 0 || int(id) >= len(w.Colonies) {
 		return nil, fmt.Errorf("unknown colony %d", id)
 	}
+	if w.Colonies[id].Owner != 0 {
+		return nil, fmt.Errorf("%s is no longer ours", w.Colonies[id].Name)
+	}
 	return &w.Colonies[id], nil
 }
 

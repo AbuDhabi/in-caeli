@@ -23,6 +23,7 @@ const (
 	navColonies = 2
 	navEconomy  = 3
 	navResearch = 4
+	navPolitics = 5
 	navFleets   = 6
 )
 

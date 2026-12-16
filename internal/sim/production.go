@@ -68,7 +68,7 @@ func (w *World) produce(c *Colony) {
 
 	body := &w.Bodies[c.Body]
 	for _, f := range c.Facilities {
-		scale := float64(f.Count) * f.Staffed * pf
+		scale := float64(f.Count) * f.Staffed * pf * c.outputFactor()
 		switch f.Type {
 		case Mine:
 			c.mine(body, f.Product, scale*w.Modifier(ModMining))
@@ -224,7 +224,7 @@ func (w *World) grow(c *Colony) {
 		births := size * birthRate / 12 * max(0, 1-crowding)
 		deaths := size * (deathRate + famineDeath*(1-food)) / 12
 		p.Size = max(0, p.Size+int64(math.Round(births-deaths)))
-		p.Needs = [NumNeeds]float64{food, shelter, 1, goods} // TODO(M6): safety from policing
+		p.Needs = [NumNeeds]float64{food, shelter, c.safety(), goods}
 	}
 
 	if n := c.Population(); n >= nextMilestone(c.Milestone) {

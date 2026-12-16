@@ -405,14 +405,49 @@ combat wait for later milestones (see the open questions in ships.md).
   Done when: tests cover the automation choices; a human confirms the
   screen and the map.
 
-## M6 Politics (outline)
+## M6 Politics
 
-Factions, government forms, selectorate groups, influence and cabal
-actions, orders delayed or ignored at low influence, stability and unrest
-stages, elections, coups, revolutions, secession into computer-controlled
-polities (passive until M9 adds polity AI), the loss condition and end
-summary. See
-[design/politics.md](design/politics.md).
+Goal: politics per [design/politics.md](design/politics.md). Seceded
+colonies become passive computer polities (polity AI comes in M9).
+
+- [x] **M6.1 Factions and government.** Factions with size, power,
+  satisfaction and cabal influence; demands computed from the world;
+  government forms with coalition rules; named leaders with 2 or 3 traits;
+  the starting society.
+  Done when: tests show each faction's satisfaction follows its demand, and
+  each form gives power to the factions it favors.
+
+- [x] **M6.2 Stability and unrest.** Colony stability from satisfaction,
+  living conditions and policing, with a breakdown; unrest stages
+  (strikes, riots, insurgency, secession) and their effects on output.
+  Done when: tests cover the breakdown sums and each stage's effect.
+
+- [x] **M6.3 Influence and cabal actions.** Monthly influence income; sway,
+  propaganda, back the leader, suppress, coup, reform.
+  Done when: tests cover the income and each action's cost and effect.
+
+- [x] **M6.4 Compliance.** The cabal's influence over the government
+  decides whether orders are carried out; with low influence, orders are
+  ignored and automation follows the government's preferences.
+  Done when: tests show orders always apply at high influence, are
+  sometimes ignored at low influence, and automation switches to the
+  government's preferences.
+
+- [x] **M6.5 Regime change.** Elections and succession by form, coups,
+  revolutions; new governments start with less cabal influence.
+  Done when: tests trigger each kind of change from its cause.
+
+- [x] **M6.6 Secession and loss.** A colony in the secession stage long
+  enough leaves for a new computer polity; the player loses with no
+  population left; an end summary.
+  Done when: tests show secession moves the colony out of the player's
+  control, and the loss fires with the right summary.
+
+- [ ] **M6.7 Politics screen and automation.** F6 screen with government,
+  factions, stability breakdowns and actions; political automation spends
+  influence by policy.
+  Done when: tests cover the automation choices; a human confirms the
+  screen.
 
 ## M7 Galaxy and FTL travel (outline)
 

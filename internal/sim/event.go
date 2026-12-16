@@ -35,6 +35,12 @@ const (
 	EventColonyFounded
 	EventLogistics
 	EventOrderFailed
+	EventUnrest
+	EventRegimeChange
+	EventLeaderChange
+	EventSecession
+	EventGameLost
+	EventOrderIgnored
 
 	NumEventKinds
 )
@@ -54,6 +60,12 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventColonyFounded:       Notable,
 	EventLogistics:           Info,
 	EventOrderFailed:         Notable,
+	EventUnrest:              Urgent,
+	EventRegimeChange:        Urgent,
+	EventLeaderChange:        Notable,
+	EventSecession:           Urgent,
+	EventGameLost:            Urgent,
+	EventOrderIgnored:        Notable,
 }
 
 // Severity returns the severity of events of kind k.

@@ -23,6 +23,12 @@ type World struct {
 	SurveyAuto ShipAutomation
 	Orders     []Order // orders travelling at light speed, oldest first
 
+	Politics       Politics
+	Polities       []Polity // computer polities; ID is index+1
+	Seceded        int      // colonies lost to secession
+	PeakPopulation int64
+	Lost           *Summary // set when the game is lost
+
 	rngSrc *rand.PCG // the running simulation's random source; see rand()
 	rng    *rand.Rand
 
@@ -56,6 +62,8 @@ func (w *World) Tick() {
 			w.grow(&w.Colonies[i])
 		}
 		w.automateResearch()
+		w.politicsStep()
+		w.checkLoss()
 	}
 }
 
