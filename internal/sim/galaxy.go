@@ -109,6 +109,7 @@ func (w *World) EnsureSystem(id SystemID) error {
 		w.Bodies = append(w.Bodies, b)
 		if len(w.Surveys) > 0 {
 			w.Surveys = append(w.Surveys, Survey{Level: Observed})
+			w.updateLife(b.ID)
 		}
 	}
 	sys.Generated, sys.FirstBody, sys.NumBodies = true, first, len(bs)

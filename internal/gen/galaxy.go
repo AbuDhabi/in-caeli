@@ -10,9 +10,10 @@ import (
 
 // Options are the galaxy settings of a new game.
 type Options struct {
-	Systems int // number of star systems
-	Shape   sim.GalaxyShape
-	Density sim.Density
+	Systems   int // number of star systems
+	Shape     sim.GalaxyShape
+	Density   sim.Density
+	Abundance sim.Abundance // life.abundance
 }
 
 // DefaultOptions are the galaxy settings' defaults (docs/settings.md).

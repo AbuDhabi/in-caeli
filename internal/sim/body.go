@@ -84,6 +84,8 @@ type Body struct {
 	TidallyLocked bool
 	Habitability  int     // 0 to 100, for humans
 	Biosphere     int     // life level, see docs/design/life.md
+	Life          *Life   // nil for level 0
+	Anomaly       string  // odd chemistry seen from afar, "" for none; may have an abiotic cause
 	BeltWidth     float64 // m; belts only
 	Deposits      []Deposit
 }

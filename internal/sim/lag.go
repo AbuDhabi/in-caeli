@@ -33,6 +33,7 @@ type Order struct {
 var remoteTypes = map[string]func() remote{
 	"MoveShip":                func() remote { return &MoveShip{} },
 	"SendToSystem":            func() remote { return &SendToSystem{} },
+	"SetBioPolicy":            func() remote { return &SetBioPolicy{} },
 	"FoundColony":             func() remote { return &FoundColony{} },
 	"BuildFromShip":           func() remote { return &BuildFromShip{} },
 	"LoadCargo":               func() remote { return &LoadCargo{} },
@@ -151,6 +152,12 @@ func (w *World) colonyDestination(id ColonyID) (Place, bool, bool) {
 	return w.bodyPlace(c.Body, w.Time), c.Count(RelayStation, 0) > 0, true
 }
 
+func (c SetBioPolicy) destination(w *World) (Place, bool, bool) {
+	if int(c.Body) >= len(w.Bodies) || c.Body < 0 {
+		return Place{}, false, false
+	}
+	return w.bodyPlace(c.Body, w.Time), false, true
+}
 func (c SendToSystem) destination(w *World) (Place, bool, bool) {
 	return w.shipDestination(c.Ship)
 }

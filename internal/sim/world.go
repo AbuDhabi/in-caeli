@@ -5,13 +5,14 @@ import "math/rand/v2"
 
 // World is the whole game state.
 type World struct {
-	Seed     uint64 // seed for all generation
-	Empire   string // display name of the player's empire
-	Time     Time
-	Systems  []System // index is SystemID; empty in single-system test worlds
-	Bodies   []Body   // index is BodyID
-	Home     BodyID   // the player's home world
-	Colonies []Colony // index is ColonyID
+	Seed      uint64    // seed for all generation
+	Abundance Abundance // life.abundance, for systems generated later
+	Empire    string    // display name of the player's empire
+	Time      Time
+	Systems   []System // index is SystemID; empty in single-system test worlds
+	Bodies    []Body   // index is BodyID
+	Home      BodyID   // the player's home world
+	Colonies  []Colony // index is ColonyID
 
 	Research Research
 
@@ -64,6 +65,7 @@ func (w *World) Tick() {
 		}
 		w.automateResearch()
 		w.observe()
+		w.studyStep()
 		w.politicsStep()
 		w.checkLoss()
 	}

@@ -24,6 +24,9 @@ const OrbitalSurveyWork = 30
 type Survey struct {
 	Level    SurveyLevel
 	Progress float64 // survey points toward the next level
+	Life     LifeKnowledge
+	Policy   BioPolicy // how the player treats life here
+	Study    int       // months studied
 }
 
 // SurveyOf returns the player's knowledge of body b. Bodies without an
@@ -46,6 +49,10 @@ func (w *World) startSurveys() {
 		w.Surveys[i].Level = Observed
 	}
 	w.Surveys[w.Home].Level = LandedSurvey
+	for i := range w.Surveys {
+		w.updateLife(BodyID(i))
+	}
+	w.Surveys[w.Home].Life = LifeStudied
 }
 
 // surveyStep runs the daily survey step: ships with survey instruments in
@@ -58,11 +65,20 @@ func (w *World) surveyStep() {
 		}
 		sv := &w.Surveys[s.Body]
 		if sv.Level >= OrbitalSurvey {
+			if w.needsLanding(s.Body) && s.Crew > 0 {
+				sv.Progress += s.Stats.Survey
+				if sv.Progress >= LandedSurveyWork {
+					sv.Level, sv.Progress = LandedSurvey, 0
+					w.updateLife(s.Body)
+					w.event(EventLifeFound, -1, false, "%s landed on %s: %s", s.Name, w.Bodies[s.Body].Name, w.LifeText(s.Body))
+				}
+			}
 			continue
 		}
 		sv.Progress += s.Stats.Survey
 		if sv.Progress >= OrbitalSurveyWork {
 			sv.Level, sv.Progress = OrbitalSurvey, 0
+			w.updateLife(s.Body)
 			w.event(EventSurveyDone, -1, false, "%s finished the orbital survey of %s: %s",
 				s.Name, w.Bodies[s.Body].Name, depositList(w.Bodies[s.Body].Deposits))
 		}

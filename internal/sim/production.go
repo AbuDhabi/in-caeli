@@ -104,6 +104,8 @@ func (w *World) produce(c *Colony) {
 		c.Produced[f.Product] += out
 	}
 
+	w.lifeProduction(c)
+
 	pop := float64(c.Population())
 	for _, n := range []struct {
 		r         Resource

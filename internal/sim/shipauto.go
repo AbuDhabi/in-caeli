@@ -38,13 +38,13 @@ func (w *World) surveyAutomation() {
 		}
 		if s.Trip != nil {
 			claimed[s.Trip.Target] = true
-		} else if !w.DepositsKnown(s.Body) {
+		} else if !w.surveyDone(s.Body) {
 			claimed[s.Body] = true
 		}
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if !s.isSurveyor() || s.Trip != nil || !w.DepositsKnown(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+		if !s.isSurveyor() || s.Trip != nil || !w.surveyDone(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
 			continue
 		}
 		target, ok := w.nearestUnsurveyed(s, claimed)
@@ -68,7 +68,7 @@ func (w *World) nearestUnsurveyed(s *Ship, claimed map[BodyID]bool) (BodyID, boo
 	sx, sy := w.ShipPosition(s, w.Time)
 	best, bestD := NoBody, math.Inf(1)
 	for _, b := range w.Bodies {
-		if b.Kind == KindStar || b.System != w.SystemOf(s.Body) || w.DepositsKnown(b.ID) || claimed[b.ID] {
+		if b.Kind == KindStar || b.System != w.SystemOf(s.Body) || w.surveyDone(b.ID) || claimed[b.ID] {
 			continue
 		}
 		x, y := w.BodyPosition(b.ID, w.Time)

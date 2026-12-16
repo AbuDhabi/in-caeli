@@ -131,6 +131,48 @@ What the player can do depends on the level:
 Diplomacy and alien AI are a later roadmap milestone; this table is the
 target.
 
+## As implemented (M8)
+
+Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
+(knowledge, policies).
+
+- Candidates: rocky planets and super-Earths with surface oceans; frozen
+  rocky worlds of at least 0.3 Earth masses within 1.3 times the outer
+  habitable-zone edge (life from a wetter past, capped at level 2); ocean
+  moons of at least 0.02 Earth masses (smaller ones freeze through). With
+  these rules a 300-system galaxy has about 80 candidates, most of them
+  ocean moons; `rare` gives about 7 living worlds.
+- Level 3 needs a main-sequence G, K or M star of at least 0.3 solar
+  masses; its chance rises from 0 at 2 Gyr to 50% at 4 Gyr. Candidates
+  without life are prebiotic (level 1) one time in five.
+- Anomalies: 70% of living worlds with surface oceans and air show one;
+  0.5% of lifeless worlds with air show a false one. Ocean moons never show
+  one: only an orbital survey (with xenobiology) or a landing finds their
+  life.
+- Knowledge: observed bodies show their anomaly; an orbital survey with
+  xenobiology known gives "possible biosphere" for real life; a landed
+  survey (60 survey points by a crewed survey ship, or founding a colony)
+  confirms the true level; a year of study makes it studied. Survey
+  automation stays to land on bodies with an anomaly or a possible
+  biosphere.
+- Biochemistry: water solvent unless the world is very cold (ammonia or
+  hydrocarbons sometimes); 3% compatible with humans; 40% with useful
+  compounds; 20% with a hazard (compatible life is always a disease risk).
+  Complex life gets a body plan weighted by gravity, air, water and light.
+- Policies for confirmed life (level 2 and 3), set on F8:
+  - Study: needs xenobiology and a colony there; 20 research points per
+    day per level; studied after 12 months.
+  - Protect: +4 satisfaction for scientists and the clergy per protected
+    biosphere (at most +12).
+  - Exploit: needs a colony there; 20 t of biomass per day per level,
+    doubled for studied life with useful compounds; +4 for industrialists
+    and -4 for scientists and the clergy per exploited biosphere (at most
+    12).
+  - Sterilize: needs atmospheric processors; destroys the biosphere at
+    once; scientists lose 20 satisfaction, the clergy 15. Terraforming the
+    sterilized world is not designed yet.
+- Disease events from compatible life are not built (open question).
+
 ## Open questions
 
 - Do alien species become playable populations inside the player's empire

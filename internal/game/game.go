@@ -137,6 +137,7 @@ func (g *Game) startGame(w *sim.World) {
 	g.screens[navResearch] = &researchScreen{g: g, drag: -1}
 	g.screens[navFleets] = &fleetsScreen{g: g}
 	g.screens[navPolitics] = &politicsScreen{g: g}
+	g.screens[navSpecies] = &speciesScreen{g: g}
 }
 
 // save saves the current world under name.

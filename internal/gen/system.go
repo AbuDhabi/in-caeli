@@ -22,7 +22,7 @@ type system struct {
 
 // generate runs the per-system pipeline. home applies the home system
 // rules; forced replaces the star with a home star and drops any companion.
-func generate(seed uint64, index int, home, forced bool) system {
+func generate(seed uint64, index int, home, forced bool, ab sim.Abundance) system {
 	var sys system
 	if forced {
 		sys.star = homeStar(newRand(seed, index, stepStar))
@@ -41,6 +41,7 @@ func generate(seed uint64, index int, home, forced bool) system {
 		details(rd, &sys.planets[i], s, sys.planets[i].a)
 	}
 	sys.moons = generateMoons(newRand(seed, index, stepMoons), s, sys.planets)
+	lifeStep(newRand(seed, index, stepLife), &sys, ab)
 	switch s.Stage {
 	case sim.MainSequence, sim.Giant, sim.WhiteDwarf:
 		sys.belts = generateBelts(s, sys.planets)
@@ -50,7 +51,7 @@ func generate(seed uint64, index int, home, forced bool) system {
 
 func init() {
 	sim.GenerateSystem = func(w *sim.World, id sim.SystemID) []sim.Body {
-		sys := generate(w.Seed, int(id), false, false)
+		sys := generate(w.Seed, int(id), false, false, w.Abundance)
 		bs := sys.bodies(w.Seed, int(id))
 		addDeposits(w.Seed, int(id), bs, sim.NoBody)
 		return bs
@@ -60,8 +61,8 @@ func init() {
 // NewWorld creates a world: the galaxy, the home system and the home colony.
 func NewWorld(seed uint64, opt Options) *sim.World {
 	systems, home, forced := galaxy(seed, opt)
-	w := &sim.World{Seed: seed, Home: sim.NoBody, Systems: systems}
-	sys := generate(seed, home, true, forced)
+	w := &sim.World{Seed: seed, Home: sim.NoBody, Systems: systems, Abundance: opt.Abundance}
+	sys := generate(seed, home, true, forced, opt.Abundance)
 	if forced {
 		hs := &w.Systems[home]
 		hs.Star, hs.Companion, hs.Separation = summary(&sys.star), nil, 0
@@ -160,7 +161,7 @@ func (p *planet) body(r *rand.Rand, id, parent sim.BodyID, name string, gm float
 		},
 		Temperature: p.temperature, Atmosphere: p.atm, Pressure: p.pressure * sim.StandardAtmosphere,
 		Composition: p.comp, Hydrosphere: p.hydro, OceanCover: p.ocean, TidallyLocked: p.locked,
-		Habitability: p.hab, Biosphere: p.biosphere, BeltWidth: p.beltWidth * sim.AU,
+		Habitability: p.hab, Biosphere: p.biosphere, Life: p.life, Anomaly: p.anomaly, BeltWidth: p.beltWidth * sim.AU,
 	}
 }
 

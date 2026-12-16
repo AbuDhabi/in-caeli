@@ -271,6 +271,7 @@ func (w *World) SatisfactionTarget(k FactionKind) float64 {
 	for _, tr := range w.Politics.Government.Leader.Traits {
 		t += traitSatisfaction[tr][k]
 	}
+	t += w.bioSatisfaction(k)
 	return min(max(t, 0), 100)
 }
 

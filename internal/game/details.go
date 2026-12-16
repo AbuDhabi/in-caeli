@@ -59,6 +59,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Tidally locked")
 	}
 	line("Habitability %d", b.Habitability)
+	lifeLines(w, id, line)
 	deposits(w, id, line)
 	return sb.String()
 }
@@ -138,4 +139,43 @@ func formatDuration(t sim.Time) string {
 	default:
 		return fmt.Sprintf("%d s", t)
 	}
+}
+
+// lifeLines adds what the player knows about life on body id.
+func lifeLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
+	line("Life        %s", w.LifeText(id))
+	sv := w.SurveyOf(id)
+	if l := w.Bodies[id].Life; l != nil && sv.Life >= sim.LifeConfirmed {
+		for _, s := range wrap(l.Description, 34) {
+			line("  %s", s)
+		}
+		if sv.Life == sim.LifeStudied {
+			for _, s := range wrap("Study found "+w.StudyText(id)+".", 34) {
+				line("  %s", s)
+			}
+		}
+	}
+	if sv.Policy != sim.BioNone {
+		line("Policy      %v", sv.Policy)
+	}
+}
+
+// wrap splits s into lines of at most n characters at spaces.
+func wrap(s string, n int) []string {
+	var out []string
+	cur := ""
+	for _, word := range strings.Fields(s) {
+		if cur != "" && len(cur)+1+len(word) > n {
+			out = append(out, cur)
+			cur = ""
+		}
+		if cur != "" {
+			cur += " "
+		}
+		cur += word
+	}
+	if cur != "" {
+		out = append(out, cur)
+	}
+	return out
 }

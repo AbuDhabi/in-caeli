@@ -74,7 +74,7 @@ the details panel overlays the main view instead.
 | F5 | Research | Research focus sliders, recent breakthroughs, known technologies |
 | F6 | Politics | Government, factions, stability, influence, policies |
 | F7 | Fleets | Ships and fleets, orders, ship classes |
-| F8 | Species | Known life: biospheres, alien species, contacts, diplomacy |
+| F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. |
 | F9 | Automation | All automation settings in one place |
 | F10 | Event log | Full searchable history of events |
 

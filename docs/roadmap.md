@@ -499,11 +499,30 @@ civilization hosts wait for M8.
   in other systems with FTL freighters.
   Done when: a test colony in another system receives a delivery.
 
-## M8 Alien life (outline)
+## M8 Alien life
 
-Candidate bodies; biosphere levels 2 and 3; knowledge states and false
-positives; biochemistry and descriptions; study, protect, exploit, terraform
-actions. See [design/life.md](design/life.md).
+Goal: biospheres up to level 3 per [design/life.md](design/life.md).
+Sapient species and the galaxy-level placement of civilizations come in M9.
+
+- [x] **M8.1 Life generation.** The life step: candidate bodies, the
+  `life.abundance` setting (on the new game screen), levels 1 to 3 climbing
+  with star age, ocean moons capped at 3; remote anomalies with abiotic
+  false positives; biochemistry, body plans and a short description.
+  Done when: statistical tests show the life chance per candidate follows
+  the setting, complex life only around old G, K and early M stars, and a
+  share of anomalies without life.
+
+- [x] **M8.2 Recognizing life.** Biosphere knowledge per body: unknown,
+  anomaly, possible biosphere, confirmed, studied; landed surveys; survey
+  automation follows up anomalies; the details panel shows only knowledge.
+  Done when: tests cover every transition, including a false positive
+  turning out lifeless.
+
+- [ ] **M8.3 Handling life.** Study (research), protect (faction
+  satisfaction), exploit (biomass, faction reactions) and sterilize
+  (faction anger) for confirmed biospheres; the F8 Species screen lists
+  known life and offers the actions.
+  Done when: tests cover each action's effect; a human confirms the screen.
 
 ## M9 Alien civilizations (outline)
 

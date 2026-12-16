@@ -25,6 +25,7 @@ const (
 	navEconomy  = 3
 	navResearch = 4
 	navPolitics = 5
+	navSpecies  = 7
 	navFleets   = 6
 )
 

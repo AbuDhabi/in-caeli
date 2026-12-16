@@ -69,6 +69,10 @@ func (c FoundColony) apply(w *World) error {
 		col.addFacilities(f.Type, f.Product, f.Count)
 	}
 	w.Colonies = append(w.Colonies, col)
+	if int(col.Body) < len(w.Surveys) && w.Surveys[col.Body].Level < LandedSurvey {
+		w.Surveys[col.Body].Level = LandedSurvey // the colonists see for themselves
+		w.updateLife(col.Body)
+	}
 	w.removeShip(s.ID)
 	w.event(EventColonyFounded, col.ID, false, "Founded %s, a %v on %s, with %s",
 		name, typ, body.Name, formatPeople(people))

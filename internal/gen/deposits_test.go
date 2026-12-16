@@ -19,7 +19,7 @@ func has(ds []sim.Deposit, r sim.Resource) bool {
 func TestDeposits(t *testing.T) {
 	icy, belts := 0, 0
 	for i := range 300 {
-		sys := generate(9, i, false, false)
+		sys := generate(9, i, false, false, sim.RareLife)
 		bs := sys.bodies(9, i)
 		addDeposits(9, i, bs, sim.NoBody)
 		for _, b := range bs {

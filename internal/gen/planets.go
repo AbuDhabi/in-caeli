@@ -33,6 +33,8 @@ type planet struct {
 	locked      bool
 	hab         int
 	biosphere   int
+	life        *sim.Life
+	anomaly     string
 
 	beltWidth float64 // AU, belts only
 }
@@ -245,7 +247,8 @@ func smallRockyPlanets(r *rand.Rand, n int, lo, hi float64) []planet {
 // TODO(M4): marginal and harsh home worlds.
 func forceHome(r *rand.Rand, s *Star, ps []planet) []planet {
 	const albedo, greenhouse = 0.3, 33 // greenhouse warming of an Earth-like atmosphere, K
-	h := planet{kind: sim.KindRocky, parent: -1, forced: true, biosphere: 3}
+	h := planet{kind: sim.KindRocky, parent: -1, forced: true, biosphere: 3,
+		life: &sim.Life{Solvent: "water", Compatible: true, Description: "Earth's own biosphere."}}
 	h.mass = uniform(r, 0.7, 1.5)
 	h.radius = rockyRadius(h.mass)
 	h.e = math.Min(rayleigh(r, 0.02), 0.05)
