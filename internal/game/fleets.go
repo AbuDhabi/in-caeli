@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -80,6 +81,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			label("  orders arrive in " + formatDuration(age))
 		}
 		if sh.Trip == nil {
+			from := len(its)
 			col := w.ColonyAt(sh.Body)
 			ours := col != nil && col.Owner == 0
 			if col == nil {
@@ -91,10 +93,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			if ours && sh.Colonists < sh.Stats.PeopleCapacity() {
 				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID}})
 			}
-			for _, r := range []sim.Resource{sim.Food, sim.ConsumerGoods, sim.Alloys, sim.Components} {
-				if sh.Stats.Cargo > 0 {
-					its = append(its, item{r: row(), text: fmt.Sprintf("Load %d t %v", cargoStep, r),
-						cmd: sim.LoadCargo{Ship: sh.ID, Resource: r, Tonnes: cargoStep}})
+			if room := sh.Stats.Cargo/1000 - sh.Cargo.Total(); ours && room >= 1 {
+				for r := range sim.NumResources {
+					if t := math.Floor(min(cargoStep, room, col.Stock[r])); t >= 1 {
+						its = append(its, item{r: row(), text: fmt.Sprintf("Load %.0f t %v", t, r),
+							cmd: sim.LoadCargo{Ship: sh.ID, Resource: r, Tonnes: t}})
+					}
 				}
 			}
 			for _, it := range w.Assemblable(sh) {
@@ -107,6 +111,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 						cmd: sim.LoadCargo{Ship: sh.ID, Resource: sim.Resource(r), Tonnes: -t}})
 				}
 			}
+			scroll(1, from)
 		}
 	}
 
