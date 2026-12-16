@@ -69,10 +69,10 @@ func (g *Game) updateItems(its []item) {
 	for _, it := range its {
 		if (it.cmd != nil || it.do != nil) && g.in.Clicked(it.r) {
 			if it.cmd != nil {
-				// Buttons only offer valid commands; an error means the
-				// state changed under the button, so there is nothing to
-				// report.
-				_ = g.world.Apply(it.cmd)
+				// Some refusals depend on the trip or the state, so show them.
+				if err := g.world.Apply(it.cmd); err != nil {
+					g.notify(err.Error())
+				}
 			} else {
 				it.do()
 			}

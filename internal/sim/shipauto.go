@@ -47,8 +47,17 @@ func (w *World) surveyAutomation() {
 		if !s.isSurveyor() || s.Trip != nil || !w.surveyDone(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
 			continue
 		}
-		target, ok := w.nearestUnsurveyed(s, claimed)
+		home := w.restockColony(s)
+		target, ok := w.nearestUnsurveyed(s, claimed, home)
 		if !ok {
+			// A crewed ship that can afford no survey goes to restock.
+			if s.Crew > 0 && home != nil && s.Body != home.Body && s.Supplies < s.Stats.Supplies {
+				if a.Mode == Advised {
+					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: home.Body})
+				} else if err := (MoveShip{Ship: s.ID, Target: home.Body}).apply(w); err == nil {
+					w.event(EventLogistics, -1, true, "%s returns to %s for supplies", s.Name, home.Name)
+				}
+			}
 			continue
 		}
 		claimed[target] = true
@@ -62,9 +71,66 @@ func (w *World) surveyAutomation() {
 	}
 }
 
+// supplyMargin is how much more supply a crewed survey ship must carry than
+// its planned trips and survey need.
+const supplyMargin = 1.2
+
+// restockColony returns the player colony with a spaceport in s's system
+// that is nearest to s, or nil.
+func (w *World) restockColony(s *Ship) *Colony {
+	sx, sy := w.ShipPosition(s, w.Time)
+	var best *Colony
+	bestD := math.Inf(1)
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c.Owner != 0 || c.Count(Spaceport, 0) == 0 || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
+			continue
+		}
+		x, y := w.BodyPosition(c.Body, w.Time)
+		if d := math.Hypot(x-sx, y-sy); d < bestD {
+			best, bestD = c, d
+		}
+	}
+	return best
+}
+
+// canSurvey reports whether s can fly to target, survey it and fly on to
+// home before its crew runs out of supplies. Ships without crew only need
+// to reach target.
+func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
+	t := *s
+	t.Crew = 0 // supplies are checked here, for the whole round trip
+	out, _, err := w.PlanTrip(&t, target)
+	if err != nil || s.Crew == 0 {
+		return err == nil
+	}
+	if home == nil {
+		return false
+	}
+	work := 0.0
+	if !w.DepositsKnown(target) {
+		work += OrbitalSurveyWork
+	}
+	if sv := w.SurveyOf(target); sv.Level < LandedSurvey && (sv.Life == LifeAnomaly || sv.Life == LifeProbable) && landable(&w.Bodies[target]) {
+		work += LandedSurveyWork
+	}
+	end := out.Arrive + Time(math.Ceil(work/s.Stats.Survey))*Day
+	if target != home.Body {
+		x, y := w.BodyPosition(target, end)
+		cargo := s.Cargo.Total() * tonne
+		back, _, err := w.sublight(&t, x, y, end, home.Body,
+			s.Stats.Acceleration(s.Propellant, cargo), tripDeltaVShare*s.Stats.DeltaV(s.Propellant, cargo))
+		if err != nil {
+			return false
+		}
+		end = back.Arrive
+	}
+	return float64(end-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
+}
+
 // nearestUnsurveyed returns the closest body to s that is not surveyed, not
-// claimed, and that s can reach.
-func (w *World) nearestUnsurveyed(s *Ship, claimed map[BodyID]bool) (BodyID, bool) {
+// claimed, and that s can survey (see canSurvey).
+func (w *World) nearestUnsurveyed(s *Ship, claimed map[BodyID]bool, home *Colony) (BodyID, bool) {
 	sx, sy := w.ShipPosition(s, w.Time)
 	best, bestD := NoBody, math.Inf(1)
 	for _, b := range w.Bodies {
@@ -73,7 +139,7 @@ func (w *World) nearestUnsurveyed(s *Ship, claimed map[BodyID]bool) (BodyID, boo
 		}
 		x, y := w.BodyPosition(b.ID, w.Time)
 		if d := math.Hypot(x-sx, y-sy); d < bestD {
-			if _, _, err := w.PlanTrip(s, b.ID); err == nil {
+			if w.canSurvey(s, b.ID, home) {
 				best, bestD = b.ID, d
 			}
 		}

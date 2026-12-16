@@ -168,7 +168,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   survey ship (about 19 km/s), Earth to Mars takes 7 to 22 months
   depending on the planets' positions.
 - Starting classes: Pathfinder survey ship, Mule freighter, Ark colony
-  ship.
+  ship. The Pathfinder carries four supply stores (3 000 days for its crew
+  of 4), enough for a round trip to Mars with a survey.
 - Build work: 20 shipyard points per tonne of dry mass; a shipyard does
   200 points per day. Ships take crew and colonists from the colony's
   population, propellant and supplies (as food: one crew-day is one
@@ -176,7 +177,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
 - A trip uses at most half the ship's delta-v, so it can come back. The
   acceleration is fixed at departure (the planner ignores the mass burned)
   and all propellant for the trip is burned at departure. A trip longer
-  than the crew's supplies is refused.
+  than the crew's supplies is refused, except a trip to one of the
+  player's colonies with a spaceport, where the ship can restock.
 - Ships at a colony do not use supplies; at a colony with a spaceport they
   refuel and resupply every day. A ship out of supplies loses 5% of its
   crew per day (at least one person).
@@ -208,7 +210,11 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   has no light lag if the capital has a relay station.
 - Survey automation (Automatic by default): an idle survey ship at a
   surveyed body flies to the nearest reachable unsurveyed body that no
-  other survey ship is heading for. Advised mode proposes the trips.
+  other survey ship is heading for. Advised mode proposes the trips. A
+  crewed ship takes a survey only if its supplies, with a 20% margin,
+  cover the trip there, the survey and the trip on to the nearest colony
+  with a spaceport in its system; when it can take none, it returns there
+  to restock.
 
 ## Open questions
 

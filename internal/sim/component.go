@@ -226,7 +226,7 @@ func (w *World) ComponentAvailable(t ComponentType) bool {
 func StartingClasses() []ShipClass {
 	return []ShipClass{
 		{Name: "Pathfinder survey ship", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 12},
-			{CompSurveySensors, 1}, {CompQuarters, 1}, {CompSupplies, 1}}},
+			{CompSurveySensors, 1}, {CompQuarters, 1}, {CompSupplies, 4}}},
 		{Name: "Mule freighter", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 40},
 			{CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 2}}},
 		{Name: "Ark colony ship", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
