@@ -16,7 +16,6 @@ const (
 	zoomStep     = 1.2 // zoom factor per wheel notch or key press
 	panKeySpeed  = 10  // px per Update while a pan key is held, before device scale
 	minMoonOrbit = 8   // px; moons show when their orbit is at least this wide, before device scale
-	orbitSteps   = 128 // line segments per orbit ellipse
 	labelSize    = 12  // px, before device scale
 )
 
@@ -242,16 +241,19 @@ func (m *systemMap) drawOrbit(dst *ebiten.Image, b *sim.Body) {
 	px, py := w.BodyPosition(b.Parent, w.Time)
 	sinW, cosW := math.Sincos(o.ArgPeriapsis)
 	semiMinor := o.A * math.Sqrt(1-o.E*o.E)
-	var path vector.Path
-	for i := range orbitSteps + 1 {
-		sinE, cosE := math.Sincos(2 * math.Pi * float64(i) / orbitSteps)
+	at := func(e float64) (float64, float64) {
+		sinE, cosE := math.Sincos(e)
 		ox, oy := o.A*(cosE-o.E), semiMinor*sinE
-		x, y := c.WorldToScreen(px+ox*cosW-oy*sinW, py+ox*sinW+oy*cosW)
-		if i == 0 {
-			path.MoveTo(float32(x), float32(y))
-		} else {
-			path.LineTo(float32(x), float32(y))
+		return c.WorldToScreen(px+ox*cosW-oy*sinW, py+ox*sinW+oy*cosW)
+	}
+	var path vector.Path
+	lastX, lastY := math.NaN(), math.NaN()
+	for _, s := range curveSegments(at, m.g.frame.main, 0.5*m.g.scale) {
+		if s[0] != lastX || s[1] != lastY {
+			path.MoveTo(float32(s[0]), float32(s[1]))
 		}
+		path.LineTo(float32(s[2]), float32(s[3]))
+		lastX, lastY = s[2], s[3]
 	}
 	op := &vector.DrawPathOptions{AntiAlias: true}
 	op.ColorScale.ScaleWithColor(colorOrbit)
