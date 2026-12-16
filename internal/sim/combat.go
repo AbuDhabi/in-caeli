@@ -93,6 +93,9 @@ func (w *World) battle(b BodyID) {
 		}
 	}
 	ours := float64(defs) * defenseAttack * w.LoyaltyOutput(MilitaryFaction)
+	if c != nil {
+		ours *= 1 - decadenceDefense*c.Decadence
+	}
 	for _, s := range ships {
 		ours += s.Stats.Attack
 	}

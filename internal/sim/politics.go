@@ -268,6 +268,7 @@ func (w *World) SatisfactionTarget(k FactionKind) float64 {
 		t += traitSatisfaction[tr][k]
 	}
 	t += w.bioSatisfaction(k)
+	t += w.policySatisfaction(k)
 	return min(max(t, 0), 100)
 }
 

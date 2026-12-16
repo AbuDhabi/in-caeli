@@ -180,6 +180,11 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	its = append(its, s.g.colonySwitcher(row(), c.Name)...)
 	its = append(its, s.g.nameRows(row, c.ID, c.Name, renameColony(c.ID))...)
+	society := "Society: " + sim.SocietyHint(c)
+	if s.g.world.BirthsBelowDeaths(c) {
+		society += ", births below deaths"
+	}
+	its = append(its, item{r: row(), text: society, dim: true})
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})

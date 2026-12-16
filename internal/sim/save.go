@@ -74,6 +74,14 @@ func Load(src io.Reader) (*World, error) {
 // the save lacks, gives ships built before conflict (M10) their hit
 // points, and turns old cabal influence into faction loyalty (M11).
 func (w *World) migrate() {
+	// Saves before M12 did not record the order technologies were learned.
+	if r := &w.Research; len(r.Learned) == 0 {
+		for id, k := range r.Known {
+			if k {
+				r.Learned = append(r.Learned, TechID(id))
+			}
+		}
+	}
 	for _, cl := range StartingClasses() {
 		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {
 			w.Classes = append(w.Classes, cl)

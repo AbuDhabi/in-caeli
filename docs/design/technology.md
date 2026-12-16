@@ -201,10 +201,15 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
   policy otherwise.
 - Leads are not built yet; they need anomalies and contact (M5, M9).
 
+## Knowledge decay
+
+Decided (M12): technologies can be lost. When the polity makes less than
+200 research points a day for 5 years in a row, it forgets its most
+recently learned technology, with its effects, and one more every 2 years
+after that while research stays low. Forgotten technologies can be found
+again by research. Code: `forget` in `internal/sim/research.go`.
+
 ## Open questions
 
-- Can the player lose technologies (societal collapse, loss of the only
-  research colony)? Proposed: yes, knowledge decays if no colony with
-  enough research capacity survives; fits "the fun is in the losing".
 - Decided: technologies can be gained from aliens by exchange, espionage or
   military means, as a way around the random draw (see life.md, decisions).

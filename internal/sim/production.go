@@ -19,8 +19,8 @@ const (
 // Farms and consumer goods factories of a colony with enough stock staff
 // only for what its people use, and facilities missing an input take
 // nobody, so the workers go where they are needed.
-func (c *Colony) staff() {
-	workers := float64(c.Population()) * WorkforceShare
+func (c *Colony) staff(share float64) {
+	workers := float64(c.Population()) * share
 	plantWorkers := float64(Facilities[PowerPlant].Workers)
 	plantFree := float64(c.Count(PowerPlant, 0)) * plantWorkers
 	powerStaff := 0.0 // power plant workers taken by the facilities they power
@@ -89,7 +89,7 @@ func (w *World) produce(c *Colony) {
 	c.Short = [NumResources]bool{}
 	c.Produced, c.Consumed = Stockpile{}, Stockpile{}
 	c.ResearchPoints = 0
-	c.staff()
+	c.staff(w.workShare(c))
 
 	c.PowerSupply, c.PowerDemand = 0, 0
 	for _, f := range c.Facilities {
@@ -164,6 +164,9 @@ func (w *World) produce(c *Colony) {
 		out := rec.Output * scale * s
 		if f.Type == Farm {
 			out *= w.Modifier(ModFarming)
+			if w.Time < c.FoodCutUntil {
+				out *= volcanicFood
+			}
 		} else {
 			out *= w.Modifier(ModIndustry)
 		}
@@ -335,10 +338,13 @@ func (w *World) grow(c *Colony) {
 	for i := range c.Pops {
 		p := &c.Pops[i]
 		size := float64(p.Size)
-		births := size * birthRate / 12 * max(0, 1-crowding)
+		births := size * birthRate * w.Fertility(c) / 12 * max(0, 1-crowding)
 		deaths := size * (deathRate + famineDeath*(1-food)) / 12
 		p.Size = max(0, p.Size+int64(math.Round(births-deaths)))
 		p.Needs = [NumNeeds]float64{food, shelter, c.safety(), goods}
+	}
+	if c.Owner == 0 {
+		w.updateSociety(c, [NumNeeds]float64{food, shelter, c.safety(), goods})
 	}
 
 	if n := c.Population(); n >= nextMilestone(c.Milestone) {

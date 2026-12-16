@@ -88,7 +88,7 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	if c.PowerSupply < c.PowerDemand*1.05 {
 		return fix(PowerPlant, 0)
 	}
-	free := float64(c.Population()) * WorkforceShare
+	free := float64(c.Population()) * w.workShare(c)
 	for _, f := range c.Facilities {
 		free -= float64(Facilities[f.Type].Workers*int64(f.Count)) * f.Staffed
 	}

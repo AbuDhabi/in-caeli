@@ -31,7 +31,9 @@ type World struct {
 	DefenseAuto    ShipAutomation
 	Resettlement   ShipAutomation
 	DesignAuto     AutoMode // ship class design automation
-	Seceded        int      // colonies lost to secession
+	Policies       [NumPolicies]bool
+	Disasters      Disasters // difficulty: how often accidents and disasters strike
+	Seceded        int       // colonies lost to secession
 	PeakPopulation int64
 	Lost           *Summary // set when the game is lost
 
@@ -79,6 +81,8 @@ func (w *World) Tick() {
 		w.civStep()
 		w.warStep()
 		w.designAutomation()
+		w.catastropheStep()
+		w.knowledgeDecay()
 		w.politicsStep()
 		w.checkLoss()
 	}

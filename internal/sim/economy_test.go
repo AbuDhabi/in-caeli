@@ -137,14 +137,16 @@ func TestPopulationCentury(t *testing.T) {
 	}
 }
 
-func TestHomeWorldFiftyYears(t *testing.T) {
+// TestHomeWorldTwentyYears checks the home economy sustains growth. Later,
+// prosperity lowers births below deaths (demography.go).
+func TestHomeWorldTwentyYears(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow")
 	}
 	w := testWorld()
 	start := w.Colonies[0].Population()
 	pop := start
-	for y := range 50 {
+	for y := range 21 {
 		for range 360 * 24 {
 			w.Tick()
 		}
@@ -156,7 +158,7 @@ func TestHomeWorldFiftyYears(t *testing.T) {
 		}
 	}
 	if pop <= start {
-		t.Errorf("population %d after 50 years, start %d", pop, start)
+		t.Errorf("population %d after 20 years, start %d", pop, start)
 	}
 }
 
@@ -276,14 +278,14 @@ func TestStaffWhereUseful(t *testing.T) {
 	yard := func() *Facility { i, _ := c.findFacility(ConstructionYard, 0); return &c.Facilities[i] }
 
 	// Little food in stock: the farm takes everyone.
-	c.staff()
+	c.staff(WorkforceShare)
 	if yard().Staffed != 0 {
 		t.Errorf("hungry colony staffed the yard: %g", yard().Staffed)
 	}
 	// A year of food: the farm staffs for what people eat, the factory has
 	// no components and takes nobody, and the yard gets the rest.
 	c.Stock[Food] = 365 * FoodPerPerson * 10000
-	c.staff()
+	c.staff(WorkforceShare)
 	want := useMargin * FoodPerPerson * 10000 / Facilities[Farm].Recipes[Food].Output
 	if !near(farm().Staffed, want) || factory().Staffed != 0 || yard().Staffed == 0 {
 		t.Errorf("farm %g (want %g), factory %g, yard %g", farm().Staffed, want, factory().Staffed, yard().Staffed)

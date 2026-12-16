@@ -47,7 +47,7 @@ document in the same change that adds it to the code.
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
 | `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | planned | How fast unrest grows from bad conditions. |
-| `difficulty.disasters` | enum | `normal` | `rare`, `normal`, `frequent` | planned | Frequency of accidents and natural disasters. |
+| `difficulty.disasters` | enum | `normal` | `rare`, `normal`, `frequent` | done | Frequency of accidents and natural disasters: chances x0.5, x1 or x2. Set on the new game screen and stored in the save. See [design/politics.md](design/politics.md#catastrophes-and-decay). |
 | `difficulty.aliens` | enum | `normal` | `passive`, `normal`, `aggressive` | planned | Behavior of alien civilizations. |
 | `difficulty.tech_luck` | enum | `normal` | `kind`, `normal`, `harsh` | done | How evenly random breakthroughs spread across a research field. `kind` favors techs the player lacks. See [design/technology.md](design/technology.md). |
 

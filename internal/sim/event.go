@@ -44,8 +44,10 @@ const (
 	EventSystemVisited
 	EventLifeFound
 	EventContact
-	EventWar    // war and peace
-	EventCombat // battles, blockades, invasions
+	EventWar       // war and peace
+	EventCombat    // battles, blockades, invasions
+	EventDisaster  // accidents and natural disasters
+	EventForgotten // a technology was forgotten
 
 	NumEventKinds
 )
@@ -76,6 +78,8 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventContact:             Urgent,
 	EventWar:                 Urgent,
 	EventCombat:              Urgent,
+	EventDisaster:            Urgent,
+	EventForgotten:           Urgent,
 }
 
 // Severity returns the severity of events of kind k.

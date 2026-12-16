@@ -78,6 +78,18 @@ func (s *politicsScreen) items() []item {
 	if pol.Auto.Proposal != nil {
 		button("Accept: "+pol.Auto.Proposal.String(), sim.AcceptPoliticsProposal{})
 	}
+	head("Policies")
+	for id := range sim.NumPolicies {
+		if !w.PolicyAvailable(id) {
+			continue
+		}
+		on := w.Policies[id]
+		state := "off"
+		if on {
+			state = "on"
+		}
+		button(fmt.Sprintf("%s: %s", title(id.String()), state), sim.SetPolicy{Policy: id, On: !on})
+	}
 
 	// Column 2: factions.
 	setCol(1)

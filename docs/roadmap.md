@@ -629,11 +629,30 @@ open questions in the design docs first.
   show the changes.
   Done when: a human confirms the screen.
 
-## M12 Catastrophes and depth (outline)
+## M12 Catastrophes and depth
 
 Dangerous facility accidents, decadence, demographic collapse, natural
 disasters, knowledge decay. See
 [design/politics.md](design/politics.md#catastrophes-and-decay).
+
+- [x] **M12.1 Policies.** Safety regulation, pronatalism and artificial
+  wombs as toggles with consequences.
+  Done when: tests cover availability and each consequence.
+- [x] **M12.2 Demographics.** Prosperity, falling fertility and decadence
+  with their effects.
+  Done when: tests show a prosperous colony's births fall below deaths,
+  decadence rising and falling, and its effects.
+- [x] **M12.3 Accidents and disasters.** Accident risk from dangerous
+  technologies with three outcomes; impacts, flares and supervolcanoes;
+  the disasters difficulty.
+  Done when: tests cover each outcome, interception, flare shielding,
+  the volcanic food cut and the difficulty factor.
+- [x] **M12.4 Knowledge decay.** Forget the latest technology after years
+  of low research.
+  Done when: tests cover forgetting, its effects and relearning.
+- [ ] **M12.5 Screens.** Policies on F6, society hints on F4, disasters on
+  the new game screen.
+  Done when: a human confirms the screens.
 
 ## M13 Polish (outline)
 

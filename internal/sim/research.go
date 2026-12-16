@@ -3,6 +3,7 @@ package sim
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 )
 
 // Research rates and thresholds. See docs/design/technology.md.
@@ -37,6 +38,8 @@ type Research struct {
 	Auto          ResearchAutomation
 	Mods          [NumModifiers]float64 // sum of Modify effects of known technologies
 	Daily         float64               // research points of the last day
+	Learned       []TechID              // known technologies in the order learned
+	LowMonths     int                   // months in a row with research below decayFloor
 }
 
 // ResearchAutomation sets research focus by policy.
@@ -52,7 +55,23 @@ func (r *Research) Threshold(f Field) float64 {
 }
 
 // Modifier returns the multiplier for m from known technologies, 1 + bonuses.
-func (w *World) Modifier(m Modifier) float64 { return 1 + w.Research.Mods[m] }
+func (w *World) Modifier(m Modifier) float64 {
+	mod := w.Research.Mods[m]
+	if w.policyOn(PolicySafety) {
+		// Safety regulation keeps only part of the dangerous technologies' bonuses.
+		for _, d := range dangerous {
+			if !w.Research.Known[d.Tech] {
+				continue
+			}
+			for _, e := range Techs[d.Tech].Effects {
+				if e.Kind == Modify && e.Modifier == m {
+					mod -= (1 - safetyBonus) * e.Value
+				}
+			}
+		}
+	}
+	return 1 + mod
+}
 
 // FacilityAvailable reports whether facility type t can be built: no
 // technology unlocks it, or one that does is known.
@@ -245,6 +264,7 @@ func (w *World) learn(id TechID) {
 	}
 	r.Known[id] = true
 	r.Eligible[id] = false
+	r.Learned = append(r.Learned, id)
 	t := &Techs[id]
 	for _, e := range t.Effects {
 		if e.Kind == Modify {
@@ -253,6 +273,51 @@ func (w *World) learn(id TechID) {
 	}
 	w.event(EventBreakthrough, -1, false, "Breakthrough in %v: %s. %s", t.Field, t.Name, t.Text)
 	w.updateEligible()
+}
+
+// Knowledge decay. See docs/design/technology.md#knowledge-decay.
+const (
+	decayFloor      = 200 // research points a day below which knowledge decays
+	decayAfter      = 60  // months of low research before the first loss
+	decayEveryMonth = 24  // months between losses after that
+)
+
+// knowledgeDecay runs monthly: after years of too little research, the
+// polity forgets its most recently learned technology.
+func (w *World) knowledgeDecay() {
+	r := &w.Research
+	if r.Daily >= decayFloor {
+		r.LowMonths = 0
+		return
+	}
+	r.LowMonths++
+	if n := r.LowMonths - decayAfter; n >= 0 && n%decayEveryMonth == 0 && len(r.Learned) > 0 {
+		w.forget(r.Learned[len(r.Learned)-1])
+	}
+}
+
+// forget makes technology id unknown again, with its effects. Technologies
+// that needed it are no longer eligible.
+func (w *World) forget(id TechID) {
+	r := &w.Research
+	if !r.Known[id] {
+		return
+	}
+	r.Known[id] = false
+	r.Learned = slices.DeleteFunc(r.Learned, func(t TechID) bool { return t == id })
+	t := &Techs[id]
+	for _, e := range t.Effects {
+		if e.Kind == Modify {
+			r.Mods[e.Modifier] -= e.Value
+		}
+	}
+	for _, o := range Techs {
+		if r.Eligible[o.ID] && slices.Contains(o.Requires, id) {
+			r.Eligible[o.ID] = false
+		}
+	}
+	w.updateEligible()
+	w.event(EventForgotten, -1, false, "Knowledge lost: %s. Too little research kept it alive.", t.Name)
 }
 
 // pick returns an index drawn with the given weights.

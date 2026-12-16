@@ -76,6 +76,9 @@ type Colony struct {
 	Construction Automation
 	Migration    MigrationRole   // for automated resettlement
 	Terraform    TerraformOption // what its terraformers do
+	Prosperity   float64         // years of needs met; see demography.go
+	Decadence    float64         // 0 to 1; see demography.go
+	FoodCutUntil Time            // a supervolcano halves farm output until then
 	Proposals    []BuildItem     // Advised mode: items proposed for the queue
 
 	// Results of the last daily step, for display and automation.

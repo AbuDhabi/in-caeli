@@ -144,6 +144,54 @@ random strike from nowhere:
 
 The difficulty settings scale these (see [settings.md](../settings.md#difficulty)).
 
+Decisions (human, M12): accidents have a tiered risk with a safety
+regulation policy; prosperity drives both falling birth rates and
+decadence, which is hinted, not shown; impacts, stellar flares and
+supervolcanoes exist, and defense installations can intercept impacts;
+technologies can be forgotten (see
+[technology.md](technology.md#knowledge-decay)).
+
+Rules, made concrete in `internal/sim/catastrophe.go`, `demography.go` and
+`policy.go` (tune in play-testing). Rolls are monthly per player colony,
+with yearly chances divided by 12 and multiplied by the disasters
+difficulty (rare 0.5, normal 1, frequent 2).
+
+- **Policies** are empire-wide toggles on the politics screen. Each has a
+  consequence instead of a cost:
+  - Safety regulation (once a dangerous technology is known): halves the
+    accident risk and the bonuses of the dangerous technologies;
+    industrialists' satisfaction target -10.
+  - Pronatalism: births x1.5; the working share x0.95.
+  - Artificial wombs (after the technology): births never fall below half
+    the base rate; the clergy's satisfaction target -15.
+- **Accidents**: antimatter catalysis risks power plants, self-replicating
+  machines factories, strong AI research labs: 0.02% a year per such
+  facility, doubled in a colony below 50 stability. An accident is minor
+  95% of the time (one facility lost, 100 000 dead), devastating 4.5%
+  (half the people and half of each facility lost) and world-ending 0.5%
+  (everyone dies, the facilities and stock are gone, habitability drops to
+  0 and native life dies).
+- **Prosperity**: years in a row with every need at least 95% met (a
+  month with less takes two months off). Fertility is
+  `1 / (1 + prosperity / 15)`, so births (3% a year at fertility 1) fall
+  below deaths (0.8%) after about 45 prosperous years, sooner in a crowded
+  colony (a crowded home world starts shrinking after about 25).
+- **Decadence** (0 to 1, per colony): rises over 20 years while
+  prosperity is 10 or more and there is no war or blockade; falls over 5
+  years in hardship (a need below 80%), war or blockade. It lowers the
+  working share by up to 25% and defense firepower by up to 50%. F4 hints
+  at it ("driven", "comfortable", "complacent", "decadent") and says when
+  births are below deaths.
+- **Natural disasters**:
+  - Impact (any colony, 0.2% a year): each defense installation
+    intercepts with 20% (at most 95% in all); otherwise 5% of the people
+    and 10% of each facility are lost.
+  - Stellar flare (colonies in red dwarf systems, 2% a year): 10% of the
+    power plants (at least one) and half the electronics stock are lost,
+    unless the world has a thick or crushing atmosphere.
+  - Supervolcano (rocky planets and super-Earths, 0.2% a year): farms
+    make half as much for 3 years.
+
 ## Loss condition
 
 The player steers exactly **one polity**. Anything that leaves it (a
