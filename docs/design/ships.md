@@ -114,7 +114,9 @@ After FTL communication, objects with a relay have no delay.
   component flies 0.1 ly per day; the warp fuel tank holds 20 t.
 - Ships leave the warp limit in a straight line toward the destination and
   drop out at the warp limit on the side facing where they came from. The
-  two sublight legs share half the ship's usable delta-v each.
+  two sublight legs share half the ship's usable delta-v each. The system
+  counts as visited (its system map opens) when the ship drops out of
+  warp, not when it reaches the body.
 - Trips go to a body; "send to system" targets the system's primary star.
   Destinations between systems and drifting without fuel are not built
   yet: a trip without enough warp fuel is refused.

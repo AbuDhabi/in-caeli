@@ -208,10 +208,14 @@ func (w *World) sublight(s *Ship, x0, y0 float64, t0 Time, target, frame BodyID,
 		Depart: t0, Arrive: t0 + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}, used, nil
 }
 
-// moveShips ends trips that have arrived. It runs every tick.
+// moveShips ends trips that have arrived. A ship visits a system when it
+// drops out of warp there, before it reaches a body. It runs every tick.
 func (w *World) moveShips() {
 	for i := range w.Ships {
 		s := &w.Ships[i]
+		if s.Trip != nil && s.Trip.FTL != nil && w.Time >= s.Trip.FTL.Exit() {
+			w.visit(s.Trip.FTL.To)
+		}
 		if s.Trip != nil && w.Time >= s.Trip.Arrive {
 			s.Body = s.Trip.Target
 			s.Trip = nil

@@ -70,6 +70,12 @@ func TestFTLTrip(t *testing.T) {
 	if !mid.Warp || math.Abs(mid.GX-2.5) > 0.01 {
 		t.Errorf("halfway place %+v", mid)
 	}
+	for w.Time < f.Exit()+Hour {
+		w.Tick()
+	}
+	if s.Trip == nil || !w.Systems[1].Visited {
+		t.Error("not visited on dropping out of warp, before reaching a body")
+	}
 	for s.Trip != nil {
 		w.Tick()
 	}
