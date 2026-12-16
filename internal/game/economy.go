@@ -192,6 +192,9 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 			products = []sim.Resource{0}
 		}
 		for _, pr := range products {
+			if t == sim.Mine && !s.g.world.Minable(c, pr) {
+				continue
+			}
 			its = append(its, item{r: row(), text: "+ " + sim.ItemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr}})
 		}
 	}

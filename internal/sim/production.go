@@ -71,6 +71,9 @@ func (w *World) produce(c *Colony) {
 		scale := float64(f.Count) * f.Staffed * pf * c.outputFactor()
 		switch f.Type {
 		case Mine:
+			if !w.Minable(c, f.Product) {
+				scale = 0
+			}
 			c.mine(body, f.Product, scale*w.Modifier(ModMining))
 			continue
 		case ResearchLab:
@@ -131,6 +134,22 @@ func (w *World) produce(c *Colony) {
 			w.event(kind, c.ID, false, "%s: shortage of %v", c.Name, r)
 		}
 	}
+}
+
+// Minable reports whether colony c's mines can extract resource r: the
+// body has a deposit of it left, and skimming a giant planet for helium-3
+// needs its technology.
+func (w *World) Minable(c *Colony, r Resource) bool {
+	b := &w.Bodies[c.Body]
+	if r == Helium3 && (b.Kind == KindGasGiant || b.Kind == KindIceGiant) && !w.Research.Known[TechHelium3Skimming] {
+		return false
+	}
+	for _, d := range b.Deposits {
+		if d.Resource == r && d.Amount > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // mine takes up to MineOutput × scale / access of resource r from the body's deposit.

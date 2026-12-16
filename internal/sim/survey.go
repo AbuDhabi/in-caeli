@@ -17,7 +17,6 @@ func (l SurveyLevel) String() string { return surveyNames[l] }
 
 // OrbitalSurveyWork is the survey points an orbital survey needs. Survey
 // sensors make 1 point per day, so one Pathfinder takes a month.
-// TODO(M8): landed surveys, which confirm life.
 const OrbitalSurveyWork = 30
 
 // Survey is the player's knowledge of one body.

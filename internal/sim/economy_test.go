@@ -202,3 +202,33 @@ func BenchmarkTickLargeWorld(b *testing.B) {
 		w.Tick()
 	}
 }
+
+func TestMinable(t *testing.T) {
+	he3 := []Deposit{{Resource: Helium3, Amount: 1e9, Access: 4}}
+	tests := []struct {
+		name string
+		kind BodyKind
+		deps []Deposit
+		r    Resource
+		tech bool
+		want bool
+	}{
+		{"regolith", KindRocky, he3, Helium3, false, true},
+		{"giant without tech", KindGasGiant, he3, Helium3, false, false},
+		{"giant with tech", KindGasGiant, he3, Helium3, true, true},
+		{"ice giant without tech", KindIceGiant, he3, Helium3, false, false},
+		{"no deposit", KindRocky, nil, Helium3, true, false},
+		{"exhausted", KindRocky, []Deposit{{Resource: Helium3, Access: 4}}, Helium3, true, false},
+	}
+	for _, tt := range tests {
+		w, c := bareColony(1e7)
+		w.Bodies[0].Kind, w.Bodies[0].Deposits = tt.kind, tt.deps
+		w.Research.Known[TechHelium3Skimming] = tt.tech
+		if got := w.Minable(c, tt.r); got != tt.want {
+			t.Errorf("%s: %v", tt.name, got)
+		}
+		if err := applyNow(w, AddBuildItem{Type: Mine, Product: tt.r}); (err == nil) != tt.want {
+			t.Errorf("%s: queue mine: %v", tt.name, err)
+		}
+	}
+}

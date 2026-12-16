@@ -49,7 +49,8 @@ Generated per body (step 6 in [galaxy.md](galaxy.md#pipeline)):
   (mining cost multiplier).
 - Deposit sizes and kinds follow the body type: metallic asteroids are rich
   in metals and rare elements; icy moons in volatiles; gas giants in
-  volatiles and helium-3 (needs orbital skimming).
+  volatiles and helium-3 (needs the helium-3 skimming technology). Mines
+  offer only resources the colony's body has a deposit of.
 - A body's deposits are unknown until surveyed (see
   [ships.md](ships.md#survey)).
 - Deposits deplete. Large bodies have deposits that last centuries; small

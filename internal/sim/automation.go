@@ -95,17 +95,14 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	if free < 1e6 {
 		return BuildItem{}, 0, false // no workers for anything else
 	}
-	body := &w.Bodies[c.Body]
 	for r := range NumResources {
 		if !c.Short[r] {
 			continue
 		}
 		switch {
 		case r.IsRaw():
-			for _, d := range body.Deposits {
-				if d.Resource == r && d.Amount > 0 {
-					return fix(Mine, r)
-				}
+			if w.Minable(c, r) {
+				return fix(Mine, r)
 			}
 		case r == Alloys || r == Propellant:
 			return fix(Refinery, r)

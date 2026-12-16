@@ -44,6 +44,9 @@ func (c AddBuildItem) apply(w *World) error {
 	if !w.FacilityAvailable(c.Type) {
 		return fmt.Errorf("%v needs a technology first", c.Type)
 	}
+	if c.Type == Mine && !w.Minable(col, c.Product) {
+		return fmt.Errorf("%s has no %v to mine", col.Name, c.Product)
+	}
 	col.Queue = append(col.Queue, BuildItem{Type: c.Type, Product: c.Product})
 	return nil
 }
