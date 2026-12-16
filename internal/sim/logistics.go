@@ -14,11 +14,14 @@ type Logistics struct {
 	Proposals []Delivery // Advised mode: deliveries the game proposes
 }
 
-// Delivery is goods for a freighter to take from the capital to a colony.
+// Delivery is goods for a freighter to take from the capital to a colony,
+// or with Pickup set, a freighter flying empty to the colony to bring back
+// its surplus, because the capital is short of Resource.
 type Delivery struct {
 	Colony   ColonyID
 	Resource Resource
 	Tonnes   float64
+	Pickup   bool
 }
 
 // TaskKind is what an automated ship is doing.
@@ -70,11 +73,15 @@ func (w *World) logisticsStep() {
 			}
 			s.Cargo = Stockpile{}
 			s.Task = Task{Kind: TaskReturn}
-			if err := w.returnWithSurplus(s, c, capital); err != nil {
+			if err := w.returnWithSurplus(s, c, capital, w.wanted(c)); err != nil {
 				s.Task = Task{}
 				w.event(EventLogistics, c.ID, true, "%s delivered to %s but cannot return: %v", s.Name, c.Name, err)
 			}
 		case s.Task.Kind == TaskReturn && s.Body == capital.Body:
+			for r, t := range s.Cargo {
+				capital.Stock.Add(Resource(r), t)
+			}
+			s.Cargo = Stockpile{}
 			s.Task = Task{}
 		}
 	}
@@ -94,14 +101,19 @@ func (w *World) logisticsStep() {
 
 // returnWithSurplus loads colony c's surplus (everything but food, consumer
 // goods, propellant and goods its construction queue needs) into freighter
-// s and sends it to the capital. Heavy
-// loads cost delta-v, so it carries less until the trip works.
-func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony) error {
+// s and sends it to the capital. It loads resource first before the rest,
+// unless first is NumResources. Heavy loads cost delta-v, so it carries
+// less until the trip works.
+func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony, first Resource) error {
 	room := s.Stats.Cargo / tonne
 	reserve := c.queueReserve()
 	var load Stockpile
+	order := []Resource{first}
 	for r := range NumResources {
-		if r == Food || r == ConsumerGoods || r == Propellant {
+		order = append(order, r)
+	}
+	for _, r := range order {
+		if r == NumResources || load[r] > 0 || !backhauled(r) {
 			continue
 		}
 		load[r] = min(max(0, c.Stock[r]-reserve[r]), room)
@@ -147,13 +159,49 @@ func (w *World) deliveriesNeeded() []Delivery {
 				ds = append(ds, Delivery{Colony: c.ID, Resource: r, Tonnes: need})
 			}
 		}
-		for r, t := range c.queueReserve() {
+		reserve := c.queueReserve()
+		for r, t := range reserve {
 			if need := t - c.Stock[r] - w.inTransit(c.ID, Resource(r)); need > 1 {
 				ds = append(ds, Delivery{Colony: c.ID, Resource: Resource(r), Tonnes: need})
 			}
 		}
+		// Fetch what the capital is short of, if no freighter is bound
+		// for this colony already: it brings the surplus back.
+		if w.freighterBound(c.ID) {
+			continue
+		}
+		if r := w.wanted(c); r != NumResources {
+			ds = append(ds, Delivery{Colony: c.ID, Resource: r, Tonnes: c.Stock[r] - reserve[r], Pickup: true})
+		}
 	}
 	return ds
+}
+
+// wanted returns the first resource the capital is short of that colony c
+// can spare, or NumResources.
+func (w *World) wanted(c *Colony) Resource {
+	capital := w.capital()
+	reserve := c.queueReserve()
+	for r := range NumResources {
+		if capital.Short[r] && backhauled(r) && c.Stock[r]-reserve[r] > 1 {
+			return r
+		}
+	}
+	return NumResources
+}
+
+// backhauled reports whether freighters bring r back to the capital as
+// surplus. Colonies keep their food, consumer goods and propellant.
+func backhauled(r Resource) bool { return r != Food && r != ConsumerGoods && r != Propellant }
+
+// freighterBound reports whether a freighter is delivering to colony c.
+func (w *World) freighterBound(c ColonyID) bool {
+	for _, s := range w.Ships {
+		if s.Task.Kind == TaskDeliver && s.Task.Colony == c {
+			return true
+		}
+	}
+	return false
 }
 
 // inTransit returns how much of r freighters are carrying to colony c.
@@ -171,6 +219,10 @@ func (w *World) inTransit(c ColonyID, r Resource) float64 {
 func (w *World) dispatch(d Delivery) {
 	capital := w.capital()
 	target := &w.Colonies[d.Colony]
+	if d.Pickup {
+		w.pickup(d)
+		return
+	}
 	for i := range w.Ships {
 		if d.Tonnes <= 1 || capital.Stock[d.Resource] <= 0 {
 			return
@@ -196,6 +248,43 @@ func (w *World) dispatch(d Delivery) {
 		s.Task = Task{Kind: TaskDeliver, Colony: d.Colony}
 		d.Tonnes -= load
 		w.event(EventLogistics, d.Colony, true, "%s: %s carries %.0f t of %v from %s", target.Name, s.Name, load, d.Resource, capital.Name)
+	}
+}
+
+// pickup fetches d's surplus for the capital. An idle freighter at the
+// colony loads it and flies to the capital; otherwise one idle, empty
+// freighter flies from the capital, delivers nothing and comes back with
+// the colony's surplus.
+func (w *World) pickup(d Delivery) {
+	capital := w.capital()
+	target := &w.Colonies[d.Colony]
+	idle := func(s *Ship, at BodyID) bool {
+		return s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Cargo.Total() == 0
+	}
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if !idle(s, target.Body) {
+			continue
+		}
+		s.Task = Task{Kind: TaskReturn}
+		if w.returnWithSurplus(s, target, capital, d.Resource) != nil {
+			s.Task = Task{}
+			continue
+		}
+		w.event(EventLogistics, d.Colony, true, "%s: %s brings %v and other surplus to %s", target.Name, s.Name, d.Resource, capital.Name)
+		return
+	}
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if !idle(s, capital.Body) {
+			continue
+		}
+		if (MoveShip{Ship: s.ID, Target: target.Body}).apply(w) != nil {
+			continue
+		}
+		s.Task = Task{Kind: TaskDeliver, Colony: d.Colony}
+		w.event(EventLogistics, d.Colony, true, "%s: %s goes to fetch %v for %s", target.Name, s.Name, d.Resource, capital.Name)
+		return
 	}
 }
 

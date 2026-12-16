@@ -155,7 +155,12 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   Advised mode lists the deliveries for the player to accept; Manual moves
   nothing. On the way back a freighter carries the colony's surplus (all
   goods except food, consumer goods, propellant and goods its construction
-  queue needs) to the capital.
+  queue needs) to the capital, loading first what the capital is short of,
+  and unloads it there. When the capital is short of a good (ships waiting
+  for fuel count) that another colony can spare, and no freighter is
+  bound for that colony, logistics fetches it: an idle freighter at that
+  colony brings its surplus, or an idle, empty one flies there from the
+  capital.
 - Relay station (after the entanglement relay technology): 1 000 workers,
   5 MW, 50 components and 50 electronics. A colony with one gets orders and
   reports without light lag if the capital has one too.
