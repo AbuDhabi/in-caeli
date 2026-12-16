@@ -138,12 +138,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if c == nil {
 		return its, top
 	}
+	its = append(its, g.colonySwitcher(row(), "Build at "+c.Name)...)
 	if c.Count(sim.Shipyard, 0) == 0 {
-		label("No shipyard at " + c.Name)
+		label("  No shipyard here")
 		label("  (needs orbital assembly)")
 		return its, top
 	}
-	label("Build at " + c.Name)
 	for i, cl := range w.Classes {
 		st := cl.Stats()
 		its = append(its, item{r: row(), text: fmt.Sprintf("+ %s (%.0f days)", cl.Name, st.Work/sim.ShipyardCapacity/float64(c.Count(sim.Shipyard, 0))),

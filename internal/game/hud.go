@@ -177,6 +177,17 @@ func (g *Game) selectedColony() *sim.Colony {
 	return nil
 }
 
+// colonySwitcher lays out a colony name with < and > buttons in r. F4 and F7
+// share the selection.
+func (g *Game) colonySwitcher(r ui.Rect, name string) []item {
+	bw := r.H * 1.4
+	return []item{
+		{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: name},
+		{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "<", do: func() { g.cycleColony(-1) }},
+		{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: ">", do: func() { g.cycleColony(1) }},
+	}
+}
+
 // cycleColony selects the next (step 1) or previous (step -1) player colony.
 func (g *Game) cycleColony(step int) {
 	n := len(g.world.Colonies)

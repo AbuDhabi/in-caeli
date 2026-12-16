@@ -178,13 +178,7 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	col := cols[2]
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
-	if r := row(); true {
-		bw := r.H * 1.4
-		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: c.Name},
-			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "<", do: func() { s.g.cycleColony(-1) }},
-			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: ">", do: func() { s.g.cycleColony(1) }})
-	}
+	its = append(its, s.g.colonySwitcher(row(), c.Name)...)
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
