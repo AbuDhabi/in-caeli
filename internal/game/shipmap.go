@@ -50,7 +50,7 @@ func (m *systemMap) shipViews() []shipView {
 					leg = &f.Out
 				}
 			}
-			v.tx, v.ty = c.WorldToScreen(leg.ToX, leg.ToY)
+			v.tx, v.ty = c.WorldToScreen(m.g.world.TripDestination(leg, t))
 		}
 		vs = append(vs, v)
 	}

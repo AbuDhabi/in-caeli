@@ -51,20 +51,20 @@ func (w *World) ShipPlace(s *Ship, t Time) Place {
 	f := tr.FTL
 	if f == nil {
 		sys := w.SystemOf(tr.Target)
-		x, y := tr.position(t)
+		x, y := w.TripPosition(tr, t)
 		gx, gy := w.GalaxyPosition(sys)
 		return Place{System: sys, X: x, Y: y, GX: gx, GY: gy}
 	}
 	switch {
 	case t < f.Engage():
-		x, y := f.Out.position(t)
+		x, y := w.TripPosition(&f.Out, t)
 		gx, gy := w.GalaxyPosition(f.From)
 		return Place{System: f.From, X: x, Y: y, GX: gx, GY: gy}
 	case t < f.Exit():
 		k := float64(t-f.Engage()) / float64(f.Exit()-f.Engage())
 		return Place{System: -1, Warp: true, GX: f.FromX + k*(f.ToX-f.FromX), GY: f.FromY + k*(f.ToY-f.FromY)}
 	}
-	x, y := f.In.position(t)
+	x, y := w.TripPosition(&f.In, t)
 	gx, gy := w.GalaxyPosition(f.To)
 	return Place{System: f.To, X: x, Y: y, GX: gx, GY: gy}
 }
@@ -109,16 +109,16 @@ func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64) (Trip, f
 		pu := p.X*ux + p.Y*uy
 		k := max(0, -pu+math.Sqrt(max(0, pu*pu-(p.X*p.X+p.Y*p.Y)+lim*lim)))
 		dur, u, cruise := profile(k, a, dv/2)
-		f.Out = Trip{Target: NoBody, FromX: p.X, FromY: p.Y, ToX: p.X + k*ux, ToY: p.Y + k*uy,
+		f.Out = Trip{Target: NoBody, Frame: NoBody, FromX: p.X, FromY: p.Y, ToX: p.X + k*ux, ToY: p.Y + k*uy,
 			Depart: t, Arrive: t + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}
 		t, used = f.Out.Arrive, u
 	} else {
-		f.Out = Trip{Target: NoBody, Depart: t, Arrive: t}
+		f.Out = Trip{Target: NoBody, Frame: NoBody, Depart: t, Arrive: t}
 	}
 	exit := t + Time(math.Ceil(d/s.Stats.WarpSpeed*float64(Day)))
 	// Drop out of warp at the warp limit on the side facing the start.
 	lim := w.WarpLimit(to)
-	in, u, err := w.sublight(s, -ux*lim, -uy*lim, exit, target, a, dv/2)
+	in, u, err := w.sublight(s, -ux*lim, -uy*lim, exit, target, NoBody, a, dv/2)
 	if err != nil {
 		return Trip{}, 0, err
 	}

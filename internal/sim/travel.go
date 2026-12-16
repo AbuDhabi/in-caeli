@@ -13,11 +13,15 @@ const tripDeltaVShare = 0.5
 const maxTrip = 100 * Year
 
 // Trip is a sublight flight in a straight line from one point to the point
-// where the target body will be at arrival. See docs/design/ships.md.
+// where the target body will be at arrival, in the frame of Frame: a trip
+// within a planet's moon system moves along with the planet, as a ship that
+// leaves a planet keeps the planet's orbital velocity. See
+// docs/design/ships.md.
 type Trip struct {
 	Target         BodyID
-	FromX, FromY   float64 // m, system frame
-	ToX, ToY       float64 // m
+	Frame          BodyID  // body the coordinates are relative to; NoBody or a star for the system frame
+	FromX, FromY   float64 // m, relative to Frame
+	ToX, ToY       float64 // m, relative to Frame
 	Depart, Arrive Time
 	Accel          float64 // m/s², constant (the planner ignores mass lost to burning)
 	Cruise         float64 // m/s, top speed
@@ -61,6 +65,45 @@ func (tr *Trip) distanceAt(tau float64) float64 {
 	}
 }
 
+// framePos returns where frame body f is at time t, m in the system frame.
+// Stars count as the system frame.
+func (w *World) framePos(f BodyID, t Time) (x, y float64) {
+	if f == NoBody || w.Bodies[f].Kind == KindStar {
+		return 0, 0
+	}
+	return w.BodyPosition(f, t)
+}
+
+// commonFrame returns the nearest body other than a star that both a and b
+// orbit or are, or NoBody. A trip between them is planned in its frame.
+func (w *World) commonFrame(a, b BodyID) BodyID {
+	if a == NoBody {
+		return NoBody
+	}
+	for f := b; f != NoBody && w.Bodies[f].Kind != KindStar; f = w.Bodies[f].Parent {
+		for g := a; g != NoBody; g = w.Bodies[g].Parent {
+			if g == f {
+				return f
+			}
+		}
+	}
+	return NoBody
+}
+
+// TripPosition returns where trip tr is at time t, m in the system frame.
+func (w *World) TripPosition(tr *Trip, t Time) (x, y float64) {
+	fx, fy := w.framePos(tr.Frame, t)
+	x, y = tr.position(t)
+	return x + fx, y + fy
+}
+
+// TripDestination returns the end point of trip tr as it is seen at time t:
+// in its frame's position at t, m in the system frame.
+func (w *World) TripDestination(tr *Trip, t Time) (x, y float64) {
+	fx, fy := w.framePos(tr.Frame, t)
+	return tr.ToX + fx, tr.ToY + fy
+}
+
 // ShipPosition returns where ship s is at time t, in m in the frame of the
 // system it is in (see ShipPlace).
 func (w *World) ShipPosition(s *Ship, t Time) (x, y float64) {
@@ -68,7 +111,8 @@ func (w *World) ShipPosition(s *Ship, t Time) (x, y float64) {
 	return p.X, p.Y
 }
 
-// position returns where a sublight trip is at time t, m.
+// position returns where a sublight trip is at time t, m relative to its
+// frame.
 func (tr *Trip) position(t Time) (x, y float64) {
 	d := math.Hypot(tr.ToX-tr.FromX, tr.ToY-tr.FromY)
 	if d == 0 {
@@ -101,7 +145,13 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	var used float64
 	var err error
 	if !p.Warp && p.System == w.SystemOf(target) {
-		tr, used, err = w.sublight(s, p.X, p.Y, w.Time, target, a, dv)
+		from := s.Body
+		if s.Trip != nil {
+			from = s.Trip.Frame
+		}
+		frame := w.commonFrame(from, target)
+		fx, fy := w.framePos(frame, w.Time)
+		tr, used, err = w.sublight(s, p.X-fx, p.Y-fy, w.Time, target, frame, a, dv)
 	} else {
 		tr, used, err = w.planFTL(s, p, target, a, dv)
 	}
@@ -122,11 +172,17 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 }
 
 // sublight plans a sublight flight from (x0, y0) at time t0 to target,
-// with acceleration a and delta-v cap dv.
-func (w *World) sublight(s *Ship, x0, y0 float64, t0 Time, target BodyID, a, dv float64) (Trip, float64, error) {
+// with acceleration a and delta-v cap dv, in the frame of body frame (x0, y0
+// are relative to it).
+func (w *World) sublight(s *Ship, x0, y0 float64, t0 Time, target, frame BodyID, a, dv float64) (Trip, float64, error) {
+	rel := func(t Time) (x, y float64) {
+		tx, ty := w.BodyPosition(target, t)
+		fx, fy := w.framePos(frame, t)
+		return tx - fx, ty - fy
+	}
 	// g(T) is the trip time to the target's position at t0+T, minus T.
 	g := func(T float64) float64 {
-		tx, ty := w.BodyPosition(target, t0+Time(T))
+		tx, ty := rel(t0 + Time(T))
 		dur, _, _ := profile(math.Hypot(tx-x0, ty-y0), a, dv)
 		return dur - T
 	}
@@ -146,9 +202,9 @@ func (w *World) sublight(s *Ship, x0, y0 float64, t0 Time, target BodyID, a, dv 
 		}
 	}
 	arrive := t0 + Time(math.Ceil(hi))
-	tx, ty := w.BodyPosition(target, arrive)
+	tx, ty := rel(arrive)
 	dur, used, cruise := profile(math.Hypot(tx-x0, ty-y0), a, dv)
-	return Trip{Target: target, FromX: x0, FromY: y0, ToX: tx, ToY: ty,
+	return Trip{Target: target, Frame: frame, FromX: x0, FromY: y0, ToX: tx, ToY: ty,
 		Depart: t0, Arrive: t0 + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}, used, nil
 }
 

@@ -167,6 +167,10 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   a chemical drive would take years to reach Mars. With the starting
   survey ship (about 19 km/s), Earth to Mars takes 7 to 22 months
   depending on the planets' positions.
+- A trip between bodies that orbit the same planet (a planet and its
+  moons) is planned in that planet's frame: the ship keeps the planet's
+  orbital velocity and moves with it, so Earth to the Moon takes days, not
+  an orbit of the Sun. Other trips use the system frame.
 - Starting classes: Pathfinder survey ship, Mule freighter, Ark colony
   ship. The Pathfinder carries four supply stores (3 000 days for its crew
   of 4), enough for a round trip to Mars with a survey.

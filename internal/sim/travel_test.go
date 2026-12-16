@@ -116,3 +116,42 @@ func TestTripRefused(t *testing.T) {
 		t.Error("bad trip accepted")
 	}
 }
+
+func TestMoonTripInPlanetFrame(t *testing.T) {
+	w := solarWorld()
+	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Moon", Kind: KindRocky, Parent: 1,
+		Orbit: Orbit{A: 3.844e8, GM: 3.986e14}})
+	w.Surveys = append(w.Surveys, Survey{Level: Observed})
+	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats()) // a slow freighter
+	s := &w.Ships[0]
+	if err := applyNow(w, MoveShip{Ship: s.ID, Target: 3}); err != nil {
+		t.Fatal(err)
+	}
+	tr := s.Trip
+	if tr.Frame != 1 {
+		t.Errorf("frame %d, want Earth", tr.Frame)
+	}
+	if days := float64(tr.Arrive-tr.Depart) / float64(Day); days > 10 {
+		t.Errorf("Earth to Moon takes %.1f days", days)
+	}
+	// Halfway, the ship is near Earth, not left behind on Earth's orbit.
+	mid := tr.Depart + (tr.Arrive-tr.Depart)/2
+	x, y := w.ShipPosition(s, mid)
+	ex, ey := w.BodyPosition(1, mid)
+	if d := math.Hypot(x-ex, y-ey); d > 4e8 {
+		t.Errorf("halfway the ship is %.3g m from Earth", d)
+	}
+	// It arrives where the Moon is.
+	x, y = w.ShipPosition(s, tr.Arrive)
+	mx, my := w.BodyPosition(3, tr.Arrive)
+	if d := math.Hypot(x-mx, y-my); d > 1e6 {
+		t.Errorf("arrives %.3g m from the Moon", d)
+	}
+	// Planet to planet stays in the system frame.
+	if f := w.commonFrame(1, 2); f != NoBody {
+		t.Errorf("Earth to Mars frame %d", f)
+	}
+	if f := w.commonFrame(3, 1); f != 1 {
+		t.Errorf("Moon to Earth frame %d", f)
+	}
+}
