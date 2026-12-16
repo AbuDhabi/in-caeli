@@ -246,3 +246,22 @@ func TestNewColonyFeedsItself(t *testing.T) {
 		t.Errorf("power factor %g", c.powerFactor())
 	}
 }
+
+func TestShipFuelShortage(t *testing.T) {
+	w := solarWorld()
+	c := &w.Colonies[0]
+	c.Stock[Propellant] = 0
+	w.launch(c, &w.Classes[1], w.Classes[1].Stats())
+	w.produce(c)
+	if !c.Short[Propellant] {
+		t.Fatal("an empty ship waiting for propellant is not a shortage")
+	}
+	if it, _, ok := w.chooseBuild(c); !ok || it != (BuildItem{Type: Refinery, Product: Propellant}) {
+		t.Errorf("automation chose %+v, %v; want a propellant refinery", it, ok)
+	}
+	c.Stock[Propellant] = 1e9
+	w.produce(c)
+	if c.Short[Propellant] {
+		t.Error("shortage with plenty in stock")
+	}
+}

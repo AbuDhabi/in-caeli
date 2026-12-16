@@ -132,6 +132,21 @@ func (w *World) produce(c *Colony) {
 		}
 	}
 
+	// Ships waiting here for fuel count as demand, so the shortage shows and
+	// automation builds the refinery or mine that fixes it.
+	var fuel Stockpile
+	for i := range w.Ships {
+		if sh := &w.Ships[i]; sh.Trip == nil && sh.Body == c.Body {
+			fuel[Propellant] += (sh.Stats.Propellant - sh.Propellant) / tonne
+			fuel[Helium3] += sh.Stats.WarpFuel - sh.WarpFuel
+		}
+	}
+	for _, r := range []Resource{Propellant, Helium3} {
+		if fuel[r] > 1 && c.Stock[r] < fuel[r] {
+			c.Short[r] = true
+		}
+	}
+
 	for r := range NumResources {
 		if c.Short[r] && !old[r] {
 			kind := EventShortage

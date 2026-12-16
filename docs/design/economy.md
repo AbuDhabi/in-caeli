@@ -117,6 +117,9 @@ Production details:
   to factories, so a factory cannot starve the queue that would build more
   factories.
 - People eat 0.5 kg of food and use 10 g of consumer goods per day.
+- Ships parked at a colony that need more propellant or helium-3 than its
+  stock holds make that a shortage, so construction automation builds a
+  propellant refinery (or a helium-3 mine where the body allows one).
 
 ### Starting colony
 
