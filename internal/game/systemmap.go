@@ -133,8 +133,10 @@ func (m *systemMap) Update() error {
 		for i, v := range vs {
 			ts[i] = target{v.x, v.y, v.r}
 		}
-		g.selected, m.follow = sim.NoBody, false
-		if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
+		g.selected, g.ship, m.follow = sim.NoBody, 0, false
+		if id := m.shipAt(sx, sy, 8*g.scale); id != 0 {
+			g.ship = id
+		} else if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
 			g.selected = vs[i].id
 		}
 	}
@@ -211,6 +213,8 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 			vector.StrokeCircle(dst, float32(v.x), float32(v.y), float32(v.r+4*scale), float32(1.5*scale), colorSelection, true)
 		}
 	}
+
+	m.drawShips(dst)
 
 	// Labels: selected body first, then in ID order (star, planets, moons).
 	order := make([]view, 0, len(vs))

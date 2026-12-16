@@ -20,6 +20,7 @@ const (
 	Spaceport
 	Defense
 	AdminCenter
+	RelayStation
 
 	NumFacilityTypes
 )
@@ -119,6 +120,8 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
 	AdminCenter: {Name: "administrative center", Workers: 1e6, Power: 20, Work: 6000, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 1000}, {Components, 1000}}},
+	RelayStation: {Name: "relay station", Workers: 1e3, Power: 5, Work: 500, Category: CatResearch,
+		Cost: []Amount{{Components, 50}, {Electronics, 50}}},
 }
 
 func (f FacilityType) String() string { return Facilities[f].Name }

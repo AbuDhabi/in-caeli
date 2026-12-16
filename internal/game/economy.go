@@ -59,6 +59,39 @@ type item struct {
 	r    ui.Rect
 	text string
 	cmd  sim.Command
+	do   func() // a client action instead of a command
+	on   bool   // drawn as selected
+}
+
+// updateItems runs the first clicked item's command or action.
+func (g *Game) updateItems(its []item) {
+	for _, it := range its {
+		if (it.cmd != nil || it.do != nil) && g.in.Clicked(it.r) {
+			if it.cmd != nil {
+				// Buttons only offer valid commands; an error means the
+				// state changed under the button, so there is nothing to
+				// report.
+				_ = g.world.Apply(it.cmd)
+			} else {
+				it.do()
+			}
+			return
+		}
+	}
+}
+
+// drawItems draws labels and buttons that fit in the main view.
+func (g *Game) drawItems(dst *ebiten.Image, its []item) {
+	for _, it := range its {
+		if it.r.Y+it.r.H > g.frame.main.Y+g.frame.main.H {
+			continue
+		}
+		if it.cmd == nil && it.do == nil {
+			g.p.Label(dst, it.text, it.r.X, it.r.Y+2*g.scale, ui.ColorAccent)
+		} else {
+			g.p.Button(dst, it.r, it.text, it.r.Contains(g.in.X, g.in.Y), it.on)
+		}
+	}
 }
 
 // columns returns the four columns of the screen: stockpile, facilities,
@@ -114,18 +147,16 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
-	its = append(its, item{row(), "Construction: " + a.Mode.String(), sim.SetConstructionMode{Colony: c.ID, Mode: next}})
+	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
 	for k := range sim.NumCategories {
 		r := row()
 		bw := r.H * 1.4
 		its = append(its,
-			item{ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, fmt.Sprintf("  %v: %g", k, a.Priority[k]), nil},
-			item{ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, "-",
-				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)}},
-			item{ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, "+",
-				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1}})
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: fmt.Sprintf("  %v: %g", k, a.Priority[k])},
+			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)}},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1}})
 	}
-	its = append(its, item{row(), "Queue", nil})
+	its = append(its, item{r: row(), text: "Queue"})
 	for i, q := range c.Queue {
 		r := row()
 		bw := r.H * 1.4
@@ -134,29 +165,29 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 		if !q.Paid {
 			text += " (waiting)"
 		}
-		its = append(its, item{ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text, nil})
+		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text})
 		if i > 0 {
-			its = append(its, item{ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, "^", sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
+			its = append(its, item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "^", cmd: sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
 		}
-		its = append(its, item{ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, "x", sim.RemoveBuildItem{Colony: c.ID, Index: i}})
+		its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
 	}
 	if len(c.Proposals) > 0 {
-		its = append(its, item{row(), "Proposed", nil})
+		its = append(its, item{r: row(), text: "Proposed"})
 		for i, q := range c.Proposals {
-			its = append(its, item{row(), "Accept " + sim.ItemName(q.Type, q.Product), sim.AcceptProposal{Colony: c.ID, Index: i}})
+			its = append(its, item{r: row(), text: "Accept " + sim.ItemName(q.Type, q.Product), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
 		}
 	}
 
 	// Column 4: build buttons.
 	col, y = cols[3], cols[3].Y
-	its = append(its, item{row(), "Build", nil})
+	its = append(its, item{r: row(), text: "Build"})
 	for t := range sim.NumFacilityTypes {
 		products := sim.Facilities[t].Products
 		if len(products) == 0 {
 			products = []sim.Resource{0}
 		}
 		for _, pr := range products {
-			its = append(its, item{row(), "+ " + sim.ItemName(t, pr), sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr}})
+			its = append(its, item{r: row(), text: "+ " + sim.ItemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr}})
 		}
 	}
 	return its
@@ -173,14 +204,7 @@ func (s *economyScreen) Update() error {
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.typed, g.backspaces)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.typed, g.backspaces)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
-	for _, it := range s.items(c) {
-		if it.cmd != nil && g.in.Clicked(it.r) {
-			// Buttons only offer valid commands; an error means the state
-			// changed under the button, so there is nothing to report.
-			_ = g.world.Apply(it.cmd)
-			break
-		}
-	}
+	g.updateItems(s.items(c))
 	return nil
 }
 
@@ -193,16 +217,7 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	cols := s.columns()
 	g.p.Table(dst, cols[0], s.stockTable(c), &s.stock)
 	g.p.Table(dst, cols[1], s.facilityTable(c), &s.facilities)
-	for _, it := range s.items(c) {
-		if it.r.Y+it.r.H > g.frame.main.Y+g.frame.main.H {
-			continue
-		}
-		if it.cmd == nil {
-			g.p.Label(dst, it.text, it.r.X, it.r.Y+2*g.scale, ui.ColorAccent)
-		} else {
-			g.p.Button(dst, it.r, it.text, it.r.Contains(g.in.X, g.in.Y), false)
-		}
-	}
+	g.drawItems(dst, s.items(c))
 }
 
 // formatNumber formats v rounded to an integer with thousands separators.

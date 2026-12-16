@@ -14,6 +14,15 @@ type World struct {
 
 	Research Research
 
+	Classes  []ShipClass // the player's ship designs
+	Ships    []Ship      // sorted by ID
+	NextShip ShipID      // last ship ID given out
+	Surveys  []Survey    // the player's knowledge, indexed by BodyID
+
+	Logistics  Logistics
+	SurveyAuto ShipAutomation
+	Orders     []Order // orders travelling at light speed, oldest first
+
 	rngSrc *rand.PCG // the running simulation's random source; see rand()
 	rng    *rand.Rand
 
@@ -26,14 +35,21 @@ type World struct {
 // steps run when the new time starts a day or month.
 func (w *World) Tick() {
 	w.Time += Hour
+	w.deliverOrders()
+	w.moveShips()
 	if w.Time.IsDayStart() {
 		for i := range w.Colonies {
 			c := &w.Colonies[i]
 			w.produce(c)
 			w.construct(c)
+			w.buildShips(c)
 			w.automate(c)
 		}
 		w.researchStep()
+		w.supplyShips()
+		w.surveyStep()
+		w.logisticsStep()
+		w.surveyAutomation()
 	}
 	if w.Time.IsMonthStart() {
 		for i := range w.Colonies {

@@ -1,0 +1,243 @@
+package sim
+
+import "fmt"
+
+// DefaultKeepDays is how many days of food and consumer goods automated
+// logistics keeps at each colony.
+const DefaultKeepDays = 90
+
+// Logistics is the automated logistics setting. See
+// docs/design/economy.md#stockpiles-and-logistics.
+type Logistics struct {
+	Mode      AutoMode
+	KeepDays  float64    // days of food and goods to keep at each colony
+	Proposals []Delivery // Advised mode: deliveries the game proposes
+}
+
+// Delivery is goods for a freighter to take from the capital to a colony.
+type Delivery struct {
+	Colony   ColonyID
+	Resource Resource
+	Tonnes   float64
+}
+
+// TaskKind is what an automated ship is doing.
+type TaskKind uint8
+
+const (
+	TaskNone    TaskKind = iota
+	TaskDeliver          // carrying goods to Colony
+	TaskReturn           // flying back to the capital
+)
+
+// Task is an automated ship's current job.
+type Task struct {
+	Kind   TaskKind
+	Colony ColonyID
+}
+
+// DefaultLogistics returns the starting logistics setting (on by default,
+// as economy.md says).
+func DefaultLogistics() Logistics { return Logistics{Mode: Automatic, KeepDays: DefaultKeepDays} }
+
+// capital returns the colony on the home world.
+func (w *World) capital() *Colony { return w.colonyAt(w.Home) }
+
+// logisticsStep runs the daily logistics step: freighters finish their
+// tasks, then the policy finds deliveries and, in Automatic mode, sends them.
+// TODO(M5.10): send colony surplus to the capital.
+func (w *World) logisticsStep() {
+	capital := w.capital()
+	if capital == nil {
+		return
+	}
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if s.Trip != nil {
+			continue
+		}
+		switch {
+		case s.Task.Kind == TaskDeliver && s.Body == w.Colonies[s.Task.Colony].Body:
+			c := &w.Colonies[s.Task.Colony]
+			for r, t := range s.Cargo {
+				c.Stock.Add(Resource(r), t)
+			}
+			s.Cargo = Stockpile{}
+			s.Task = Task{Kind: TaskReturn}
+			if err := w.returnWithSurplus(s, c, capital); err != nil {
+				s.Task = Task{}
+				w.event(EventLogistics, c.ID, true, "%s delivered to %s but cannot return: %v", s.Name, c.Name, err)
+			}
+		case s.Task.Kind == TaskReturn && s.Body == capital.Body:
+			s.Task = Task{}
+		}
+	}
+	l := &w.Logistics
+	l.Proposals = l.Proposals[:0]
+	if l.Mode == Manual {
+		return
+	}
+	for _, d := range w.deliveriesNeeded() {
+		if l.Mode == Advised {
+			l.Proposals = append(l.Proposals, d)
+			continue
+		}
+		w.dispatch(d)
+	}
+}
+
+// returnWithSurplus loads colony c's surplus (everything but food, consumer
+// goods and propellant) into freighter s and sends it to the capital. Heavy
+// loads cost delta-v, so it carries less until the trip works.
+func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony) error {
+	room := s.Stats.Cargo / tonne
+	var load Stockpile
+	for r := range NumResources {
+		if r == Food || r == ConsumerGoods || r == Propellant {
+			continue
+		}
+		load[r] = min(c.Stock[r], room)
+		room -= load[r]
+	}
+	for share := 1.0; ; share /= 2 {
+		for r := range load {
+			s.Cargo[r] = load[r] * share
+		}
+		err := (MoveShip{Ship: s.ID, Target: capital.Body}).apply(w)
+		if err == nil {
+			for r, t := range s.Cargo {
+				c.Stock.Take(Resource(r), t)
+			}
+			return nil
+		}
+		if s.Cargo.Total() < 1 {
+			s.Cargo = Stockpile{}
+			return err
+		}
+	}
+}
+
+// deliveriesNeeded returns what each colony lacks to have KeepDays of food
+// and consumer goods, counting goods already on the way.
+func (w *World) deliveriesNeeded() []Delivery {
+	var ds []Delivery
+	capital := w.capital()
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c == capital {
+			continue
+		}
+		pop := float64(c.Population())
+		for _, r := range []Resource{Food, ConsumerGoods} {
+			perDay := pop * FoodPerPerson
+			if r == ConsumerGoods {
+				perDay = pop * GoodsPerPerson
+			}
+			need := w.Logistics.KeepDays*perDay - c.Stock[r] - w.inTransit(c.ID, r)
+			if need > 1 {
+				ds = append(ds, Delivery{Colony: c.ID, Resource: r, Tonnes: need})
+			}
+		}
+	}
+	return ds
+}
+
+// inTransit returns how much of r freighters are carrying to colony c.
+func (w *World) inTransit(c ColonyID, r Resource) float64 {
+	t := 0.0
+	for _, s := range w.Ships {
+		if s.Task.Kind == TaskDeliver && s.Task.Colony == c {
+			t += s.Cargo[r]
+		}
+	}
+	return t
+}
+
+// dispatch loads idle freighters at the capital with d and sends them.
+func (w *World) dispatch(d Delivery) {
+	capital := w.capital()
+	target := &w.Colonies[d.Colony]
+	for i := range w.Ships {
+		if d.Tonnes <= 1 || capital.Stock[d.Resource] <= 0 {
+			return
+		}
+		s := &w.Ships[i]
+		if s.Task.Kind != TaskNone || s.Trip != nil || s.Body != capital.Body || s.Stats.Cargo == 0 || s.Stats.Colonists > 0 || s.Cargo.Total() > 0 {
+			continue
+		}
+		// Heavy loads cost delta-v; halve the load until the trip works.
+		load := min(d.Tonnes, s.Stats.Cargo/tonne, capital.Stock[d.Resource])
+		err := fmt.Errorf("nothing to carry")
+		for ; load >= 1; load /= 2 {
+			s.Cargo[d.Resource] = load
+			if err = (MoveShip{Ship: s.ID, Target: target.Body}).apply(w); err == nil {
+				break
+			}
+		}
+		if err != nil {
+			s.Cargo = Stockpile{}
+			continue
+		}
+		capital.Stock.Take(d.Resource, load)
+		s.Task = Task{Kind: TaskDeliver, Colony: d.Colony}
+		d.Tonnes -= load
+		w.event(EventLogistics, d.Colony, true, "%s: %s carries %.0f t of %v from %s", target.Name, s.Name, load, d.Resource, capital.Name)
+	}
+}
+
+// LoadCargo moves goods from the colony a ship orbits into its hold
+// (negative Tonnes unloads).
+type LoadCargo struct {
+	Ship     ShipID
+	Resource Resource
+	Tonnes   float64
+}
+
+func (c LoadCargo) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	col := w.colonyAt(s.Body)
+	if s.Trip != nil || col == nil {
+		return fmt.Errorf("%s is not at a colony", s.Name)
+	}
+	if c.Resource >= NumResources {
+		return fmt.Errorf("unknown resource %d", c.Resource)
+	}
+	if c.Tonnes >= 0 {
+		room := s.Stats.Cargo/tonne - s.Cargo.Total()
+		if c.Tonnes > room || c.Tonnes > col.Stock[c.Resource] {
+			return fmt.Errorf("%s can take %.0f t; %s has %.0f t of %v", s.Name, room, col.Name, col.Stock[c.Resource], c.Resource)
+		}
+		s.Cargo[c.Resource] += col.Stock.Take(c.Resource, c.Tonnes)
+		return nil
+	}
+	if -c.Tonnes > s.Cargo[c.Resource] {
+		return fmt.Errorf("%s carries only %.0f t of %v", s.Name, s.Cargo[c.Resource], c.Resource)
+	}
+	col.Stock.Add(c.Resource, s.Cargo.Take(c.Resource, -c.Tonnes))
+	return nil
+}
+
+// SetLogisticsMode sets the automated logistics mode.
+type SetLogisticsMode struct{ Mode AutoMode }
+
+func (c SetLogisticsMode) apply(w *World) error {
+	if c.Mode >= numAutoModes {
+		return fmt.Errorf("unknown automation mode %d", c.Mode)
+	}
+	w.Logistics.Mode = c.Mode
+	return nil
+}
+
+// AcceptDeliveries sends the deliveries proposed in Advised mode.
+type AcceptDeliveries struct{}
+
+func (AcceptDeliveries) apply(w *World) error {
+	for _, d := range w.Logistics.Proposals {
+		w.dispatch(d)
+	}
+	w.Logistics.Proposals = nil
+	return nil
+}

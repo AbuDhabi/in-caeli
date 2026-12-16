@@ -1,0 +1,223 @@
+package sim
+
+import (
+	"fmt"
+	"math"
+)
+
+// NoTech marks a component available from the start.
+const NoTech TechID = -1
+
+// ComponentType identifies a ship component. It is the index in ShipComponents.
+type ComponentType uint8
+
+const (
+	CompHull ComponentType = iota
+	CompThermalRocket
+	CompFusionDrive
+	CompTank
+	CompSupplies
+	CompQuarters
+	CompAutomationCore
+	CompSurveySensors
+	CompSurveyTelescope
+	CompCargo
+	CompColonyModule
+	CompRelay
+
+	NumComponents
+)
+
+// Component is a part of a ship. See docs/design/ships.md.
+type Component struct {
+	Name            string
+	Tech            TechID   // unlocking technology, or NoTech
+	Mass            float64  // kg, dry
+	Cost            []Amount // goods to build one
+	Crew            int      // people needed to run it
+	Berths          int      // people it houses
+	Thrust          float64  // N
+	ExhaustVelocity float64  // m/s
+	Propellant      float64  // kg of propellant it holds
+	Supplies        float64  // crew-days of supplies it holds
+	Automation      bool     // the ship needs no crew
+	Survey          float64  // survey points per day
+	Cargo           float64  // kg of goods it holds
+	Colonists       int64    // people it carries to a new colony
+	Relay           bool     // FTL communication
+}
+
+// IsDrive reports whether c is a drive.
+func (c *Component) IsDrive() bool { return c.Thrust > 0 }
+
+const tonne = 1000 // kg
+
+// ShipComponents is the component table, indexed by ComponentType. Ships fly
+// straight lines, which is slower than real transfer orbits, so the starting
+// drive is a nuclear thermal rocket (about 19 km/s with full tanks): about
+// six months to Mars at a good alignment, as ships.md asks.
+var ShipComponents = [NumComponents]Component{
+	CompHull: {Name: "hull frame", Tech: NoTech, Mass: 20 * tonne,
+		Cost: []Amount{{Alloys, 20}}},
+	CompThermalRocket: {Name: "nuclear thermal rocket", Tech: NoTech, Mass: 10 * tonne, Crew: 2,
+		Thrust: 3e5, ExhaustVelocity: 9000,
+		Cost: []Amount{{Alloys, 10}, {Components, 5}, {Fissiles, 1}}},
+	CompFusionDrive: {Name: "fusion drive", Tech: TechFusionDrive, Mass: 40 * tonne, Crew: 4,
+		Thrust: 4e5, ExhaustVelocity: 2e5,
+		Cost: []Amount{{Alloys, 40}, {Components, 20}, {Electronics, 5}}},
+	CompTank: {Name: "propellant tank", Tech: NoTech, Mass: 2 * tonne, Propellant: 40 * tonne,
+		Cost: []Amount{{Alloys, 4}}},
+	CompSupplies: {Name: "supply store", Tech: NoTech, Mass: 2 * tonne, Supplies: 3000,
+		Cost: []Amount{{Alloys, 2}, {Components, 1}}},
+	CompQuarters: {Name: "crew quarters", Tech: NoTech, Mass: 10 * tonne, Berths: 10,
+		Cost: []Amount{{Alloys, 10}, {Components, 2}, {ConsumerGoods, 1}}},
+	CompAutomationCore: {Name: "autonomous probe core", Tech: TechAutonomousProbes, Mass: 1 * tonne, Automation: true,
+		Cost: []Amount{{Electronics, 2}}},
+	CompSurveySensors: {Name: "survey sensors", Tech: NoTech, Mass: 3 * tonne, Crew: 2, Survey: 1,
+		Cost: []Amount{{Components, 1}, {Electronics, 2}}},
+	CompSurveyTelescope: {Name: "survey telescope", Tech: TechSurveyTelescopes, Mass: 5 * tonne, Crew: 2, Survey: 3,
+		Cost: []Amount{{Components, 2}, {Electronics, 4}}},
+	CompCargo: {Name: "cargo bay", Tech: NoTech, Mass: 5 * tonne, Cargo: 200 * tonne,
+		Cost: []Amount{{Alloys, 5}}},
+	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Crew: 2, Colonists: 10000,
+		Cost: []Amount{{Alloys, 100}, {Components, 50}, {ConsumerGoods, 50}}},
+	CompRelay: {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Relay: true,
+		Cost: []Amount{{Electronics, 5}}},
+}
+
+// shipWorkPerTonne is the shipyard work to build one tonne of dry ship mass.
+const shipWorkPerTonne = 20
+
+// Part is a component and how many of it a class has.
+type Part struct {
+	Component ComponentType
+	Count     int
+}
+
+// ShipClass is a saved ship design.
+type ShipClass struct {
+	Name  string
+	Parts []Part
+}
+
+// ClassStats are the numbers derived from a class.
+type ClassStats struct {
+	DryMass         float64 // kg
+	Thrust          float64 // N
+	ExhaustVelocity float64 // m/s
+	Propellant      float64 // kg capacity
+	Supplies        float64 // crew-days capacity
+	Crew, Berths    int
+	Automated       bool
+	Survey          float64 // survey points per day
+	Cargo           float64 // kg capacity
+	Colonists       int64
+	Relay           bool
+	Cost            [NumResources]float64 // t
+	Work            float64               // shipyard work points
+}
+
+// Stats derives the class numbers.
+func (c *ShipClass) Stats() ClassStats {
+	var s ClassStats
+	for _, p := range c.Parts {
+		comp := &ShipComponents[p.Component]
+		n := float64(p.Count)
+		s.DryMass += comp.Mass * n
+		s.Thrust += comp.Thrust * n
+		if comp.IsDrive() {
+			s.ExhaustVelocity = comp.ExhaustVelocity
+		}
+		s.Propellant += comp.Propellant * n
+		s.Supplies += comp.Supplies * n
+		s.Crew += comp.Crew * p.Count
+		s.Berths += comp.Berths * p.Count
+		s.Automated = s.Automated || comp.Automation
+		s.Survey += comp.Survey * n
+		s.Cargo += comp.Cargo * n
+		s.Colonists += comp.Colonists * int64(p.Count)
+		s.Relay = s.Relay || comp.Relay
+		for _, a := range comp.Cost {
+			s.Cost[a.Resource] += a.Tonnes * n
+		}
+	}
+	if s.Automated {
+		s.Crew = 0
+	}
+	s.Work = s.DryMass / tonne * shipWorkPerTonne
+	return s
+}
+
+// DeltaV returns the delta-v (m/s) of a ship of these stats carrying
+// propellant and cargo (both kg): the rocket equation.
+func (s *ClassStats) DeltaV(propellant, cargo float64) float64 {
+	dry := s.DryMass + cargo
+	return s.ExhaustVelocity * math.Log((dry+propellant)/dry)
+}
+
+// Acceleration returns the acceleration (m/s²) at full thrust with
+// propellant and cargo (both kg) on board.
+func (s *ClassStats) Acceleration(propellant, cargo float64) float64 {
+	return s.Thrust / (s.DryMass + cargo + propellant)
+}
+
+// PropellantFor returns the propellant (kg) burned for a delta-v of dv
+// (m/s), starting with propellant and cargo on board.
+func (s *ClassStats) PropellantFor(dv, propellant, cargo float64) float64 {
+	m0 := s.DryMass + cargo + propellant
+	return m0 * (1 - math.Exp(-dv/s.ExhaustVelocity))
+}
+
+// validate checks that a class can fly.
+func (c *ShipClass) validate(w *World) error {
+	if c.Name == "" {
+		return fmt.Errorf("ship class needs a name")
+	}
+	hulls, drives := 0, map[ComponentType]bool{}
+	for _, p := range c.Parts {
+		if p.Component >= NumComponents || p.Count <= 0 {
+			return fmt.Errorf("%s: bad part %+v", c.Name, p)
+		}
+		if !w.ComponentAvailable(p.Component) {
+			return fmt.Errorf("%s: %s needs a technology first", c.Name, ShipComponents[p.Component].Name)
+		}
+		if p.Component == CompHull {
+			hulls += p.Count
+		}
+		if ShipComponents[p.Component].IsDrive() {
+			drives[p.Component] = true
+		}
+	}
+	s := c.Stats()
+	switch {
+	case hulls == 0:
+		return fmt.Errorf("%s needs a hull frame", c.Name)
+	case len(drives) != 1:
+		return fmt.Errorf("%s needs exactly one kind of drive", c.Name)
+	case s.Propellant == 0:
+		return fmt.Errorf("%s needs a propellant tank", c.Name)
+	case !s.Automated && s.Berths < s.Crew:
+		return fmt.Errorf("%s needs berths for %d crew, has %d", c.Name, s.Crew, s.Berths)
+	case !s.Automated && s.Supplies == 0:
+		return fmt.Errorf("%s needs supplies for its crew", c.Name)
+	}
+	return nil
+}
+
+// ComponentAvailable reports whether component t can be built.
+func (w *World) ComponentAvailable(t ComponentType) bool {
+	tech := ShipComponents[t].Tech
+	return tech == NoTech || w.Research.Known[tech]
+}
+
+// StartingClasses are the ship classes every game starts with.
+func StartingClasses() []ShipClass {
+	return []ShipClass{
+		{Name: "Pathfinder survey ship", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 12},
+			{CompSurveySensors, 1}, {CompQuarters, 1}, {CompSupplies, 1}}},
+		{Name: "Mule freighter", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 40},
+			{CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 2}}},
+		{Name: "Ark colony ship", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
+			{CompColonyModule, 1}, {CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 3}}},
+	}
+}

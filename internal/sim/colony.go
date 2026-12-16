@@ -62,6 +62,7 @@ type Colony struct {
 	Stock      Stockpile
 	Pops       []Pop
 	Queue      []BuildItem
+	ShipQueue  []ShipOrder
 
 	Construction Automation
 	Proposals    []BuildItem // Advised mode: items proposed for the queue
@@ -168,6 +169,11 @@ func (w *World) FoundHomeColony() ColonyID {
 	c.Stock.Add(Alloys, 50000)
 	c.Stock.Add(Components, 50000)
 	c.Stock.Add(Electronics, 5000)
+	c.Stock.Add(Propellant, 20000)
 	w.Colonies = append(w.Colonies, c)
+	w.Classes = StartingClasses()
+	w.startSurveys()
+	w.Logistics = DefaultLogistics()
+	w.SurveyAuto.Mode = Automatic
 	return c.ID
 }

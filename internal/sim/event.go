@@ -28,6 +28,13 @@ const (
 	EventPopulationMilestone
 	EventAutoBuild
 	EventBreakthrough
+	EventShipBuilt
+	EventShipArrived
+	EventOutOfSupplies
+	EventSurveyDone
+	EventColonyFounded
+	EventLogistics
+	EventOrderFailed
 
 	NumEventKinds
 )
@@ -40,6 +47,13 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventPopulationMilestone: Notable,
 	EventAutoBuild:           Info,
 	EventBreakthrough:        Notable,
+	EventShipBuilt:           Info,
+	EventShipArrived:         Info,
+	EventOutOfSupplies:       Urgent,
+	EventSurveyDone:          Notable,
+	EventColonyFounded:       Notable,
+	EventLogistics:           Info,
+	EventOrderFailed:         Notable,
 }
 
 // Severity returns the severity of events of kind k.

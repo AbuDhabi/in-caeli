@@ -183,7 +183,8 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
   technologies give +20%). Components, policies and actions are names only
   until the milestones that use them (M5, M6).
 - Locked facilities: habitat modules (closed-loop life support), shipyards
-  (orbital assembly), defenses (kinetic interceptors).
+  (orbital assembly), defenses (kinetic interceptors), relay stations
+  (entanglement relay).
 - Tech luck: `normal` multiplies a technology's weight by 1 + years it has
   been eligible; `kind` also doubles the weight of technologies in the
   sub-areas where the player knows the fewest technologies (among those in

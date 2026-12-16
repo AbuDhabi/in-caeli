@@ -1,0 +1,203 @@
+package sim
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// ShipID identifies a ship. IDs are never reused.
+type ShipID int32
+
+// ShipyardCapacity is the work points one shipyard does per day at full
+// staff and power.
+const ShipyardCapacity = 200
+
+// Ship is a spacecraft.
+type Ship struct {
+	ID         ShipID
+	Name       string
+	Class      string     // class name when built
+	Stats      ClassStats // fixed when built
+	Body       BodyID     // body it orbits, or NoBody while travelling
+	Trip       *Trip      // current trip, or nil
+	Task       Task       // automated job
+	Crew       int
+	Supplies   float64   // crew-days
+	Propellant float64   // kg
+	Cargo      Stockpile // t
+	Colonists  int64
+}
+
+// ShipOrder is a ship in a colony's shipyard queue.
+type ShipOrder struct {
+	Class    int // index in World.Classes
+	Paid     bool
+	Progress float64 // work points done
+}
+
+// Ship returns the ship with id, or nil.
+func (w *World) Ship(id ShipID) *Ship {
+	i, ok := slices.BinarySearchFunc(w.Ships, id, func(s Ship, id ShipID) int { return int(s.ID - id) })
+	if !ok {
+		return nil
+	}
+	return &w.Ships[i]
+}
+
+// buildShips runs the daily shipyard step for colony c.
+func (w *World) buildShips(c *Colony) {
+	i, ok := c.findFacility(Shipyard, 0)
+	if !ok || len(c.ShipQueue) == 0 {
+		return
+	}
+	f := c.Facilities[i]
+	capacity := ShipyardCapacity * float64(f.Count) * f.Staffed * c.powerFactor() * w.Modifier(ModConstruction)
+	for len(c.ShipQueue) > 0 && capacity > 0 {
+		o := &c.ShipQueue[0]
+		cl := &w.Classes[o.Class]
+		s := cl.Stats()
+		if !o.Paid {
+			for r, t := range s.Cost {
+				if c.Stock[r] < t {
+					return
+				}
+			}
+			for r, t := range s.Cost {
+				c.Consumed[r] += c.Stock.Take(Resource(r), t)
+			}
+			o.Paid = true
+		}
+		use := min(capacity, s.Work-o.Progress)
+		o.Progress += use
+		capacity -= use
+		if o.Progress < s.Work {
+			return
+		}
+		w.launch(c, cl, s)
+		c.ShipQueue = c.ShipQueue[1:]
+	}
+}
+
+// launch adds a new ship of class cl at colony c, crewed and supplied from
+// its population and stock.
+func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
+	w.NextShip++
+	name, _, _ := strings.Cut(cl.Name, " ")
+	sh := Ship{ID: w.NextShip, Name: fmt.Sprintf("%s %d", name, w.NextShip), Class: cl.Name, Stats: s, Body: c.Body}
+	sh.Crew = int(c.takePeople(int64(s.Crew)))
+	sh.Colonists = c.takePeople(s.Colonists)
+	w.Ships = append(w.Ships, sh)
+	w.service(&w.Ships[len(w.Ships)-1], c)
+	w.event(EventShipBuilt, c.ID, false, "%s: launched %s (%s)", c.Name, sh.Name, cl.Name)
+}
+
+// service refuels and resupplies ship s from colony c's stock. Supplies are
+// food: one crew-day is one person's daily food.
+func (w *World) service(s *Ship, c *Colony) {
+	need := (s.Stats.Propellant - s.Propellant) / tonne
+	s.Propellant += c.Stock.Take(Propellant, need) * tonne
+	if s.Crew > 0 {
+		need = (s.Stats.Supplies - s.Supplies) * FoodPerPerson
+		s.Supplies += c.Stock.Take(Food, need) / FoodPerPerson
+	}
+}
+
+// takePeople removes up to n people from c's population and returns how
+// many it took.
+func (c *Colony) takePeople(n int64) int64 {
+	taken := int64(0)
+	for i := range c.Pops {
+		t := min(n-taken, c.Pops[i].Size)
+		c.Pops[i].Size -= t
+		taken += t
+	}
+	return taken
+}
+
+// AddShipOrder queues a ship of class Class at colony Colony.
+type AddShipOrder struct {
+	Colony ColonyID
+	Class  int // index in World.Classes
+}
+
+func (c AddShipOrder) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if col.Count(Shipyard, 0) == 0 {
+		return fmt.Errorf("%s has no shipyard", col.Name)
+	}
+	if c.Class < 0 || c.Class >= len(w.Classes) {
+		return fmt.Errorf("no ship class %d", c.Class)
+	}
+	if err := w.Classes[c.Class].validate(w); err != nil {
+		return err
+	}
+	col.ShipQueue = append(col.ShipQueue, ShipOrder{Class: c.Class})
+	return nil
+}
+
+// RemoveShipOrder removes an order from a colony's shipyard queue. Goods
+// already paid are lost.
+type RemoveShipOrder struct {
+	Colony ColonyID
+	Index  int
+}
+
+func (c RemoveShipOrder) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Index < 0 || c.Index >= len(col.ShipQueue) {
+		return fmt.Errorf("ship queue index out of range")
+	}
+	col.ShipQueue = slices.Delete(col.ShipQueue, c.Index, c.Index+1)
+	return nil
+}
+
+// crewLossPerDay is the share of the crew lost each day without supplies.
+const crewLossPerDay = 0.05
+
+// colonyAt returns the first colony on body b, or nil.
+func (w *World) colonyAt(b BodyID) *Colony {
+	for i := range w.Colonies {
+		if w.Colonies[i].Body == b {
+			return &w.Colonies[i]
+		}
+	}
+	return nil
+}
+
+// supplyShips runs the daily supply step: ships at a colony with a
+// spaceport are serviced; crewed ships away from colonies use one crew-day
+// per crew member, and lose crew when supplies run out.
+// TODO(M10): supply ships also resupply.
+func (w *World) supplyShips() {
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if s.Trip == nil {
+			if c := w.colonyAt(s.Body); c != nil {
+				if c.Count(Spaceport, 0) > 0 {
+					w.service(s, c)
+				}
+				continue
+			}
+		}
+		if s.Crew == 0 {
+			continue
+		}
+		if s.Supplies >= float64(s.Crew) {
+			s.Supplies -= float64(s.Crew)
+			continue
+		}
+		if s.Supplies > 0 {
+			s.Supplies = 0
+			w.event(EventOutOfSupplies, -1, false, "%s is out of supplies; the crew is starving", s.Name)
+		}
+		s.Crew -= max(1, int(float64(s.Crew)*crewLossPerDay))
+		s.Crew = max(s.Crew, 0)
+	}
+}

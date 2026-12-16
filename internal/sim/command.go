@@ -8,14 +8,10 @@ import (
 
 // Command is a player action. The client never changes World directly; it
 // passes commands to World.Apply, which validates and applies them at once,
-// also while paused.
-// TODO(M5): delivery times for orders that travel at light speed.
+// also while paused, except orders delayed by light lag (see lag.go).
 type Command interface {
 	apply(w *World) error
 }
-
-// Apply validates cmd and applies it.
-func (w *World) Apply(cmd Command) error { return cmd.apply(w) }
 
 func (w *World) colony(id ColonyID) (*Colony, error) {
 	if id < 0 || int(id) >= len(w.Colonies) {

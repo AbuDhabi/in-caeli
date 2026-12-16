@@ -51,9 +51,11 @@ mechanics, because planning gravity assists is not the fun part:
     compute the profile once at departure.
 - The destination is where the target body will be at the arrival time
   (bodies are on rails, see
-  [architecture.md](../architecture.md#space-and-units)). Solve with a few
-  fixed-point iterations: guess `t`, compute the target position at `t`,
-  recompute `t`.
+  [architecture.md](../architecture.md#space-and-units)). Solve for the
+  arrival time `T` at which the trip to the target's position at `T` takes
+  exactly `T`. Plain fixed-point iteration diverges when the target moves
+  faster than the ship (early ships are slower than planets), so bracket
+  the root and bisect.
 - The ship's position during the trip is a function of time along the
   straight line, so drawing it needs no simulation.
 - Early chemical drives have low delta-v, so trips use long coasts (months
@@ -129,6 +131,65 @@ detailed design waits for a later milestone. Constraints for now:
   and the same abstract calculation.
 - The player may also lose wars without fighting: blockades cut logistics,
   which hits stability.
+
+## As implemented
+
+The first pass (milestone M5), in `internal/sim` (`component.go`,
+`ship.go`, `travel.go`):
+
+- Components: hull frame, nuclear thermal rocket (start; 9 km/s exhaust
+  velocity, 300 kN), fusion drive (fusion drive technology; 200 km/s,
+  400 kN), propellant tank (40 t), supply store (3 000 crew-days), crew
+  quarters (10 berths), autonomous probe core (no crew), survey sensors,
+  survey telescope, cargo bay (200 t), colony module (10 000 colonists),
+  entanglement relay. A class has exactly one kind of drive.
+- The starting drive is a nuclear thermal rocket, not a chemical one:
+  ships fly straight lines, which is slower than real transfer orbits, and
+  a chemical drive would take years to reach Mars. With the starting
+  survey ship (about 19 km/s), Earth to Mars takes 7 to 22 months
+  depending on the planets' positions.
+- Starting classes: Pathfinder survey ship, Mule freighter, Ark colony
+  ship.
+- Build work: 20 shipyard points per tonne of dry mass; a shipyard does
+  200 points per day. Ships take crew and colonists from the colony's
+  population, propellant and supplies (as food: one crew-day is one
+  person's daily food) from its stock.
+- A trip uses at most half the ship's delta-v, so it can come back. The
+  acceleration is fixed at departure (the planner ignores the mass burned)
+  and all propellant for the trip is burned at departure. A trip longer
+  than the crew's supplies is refused.
+- Ships at a colony do not use supplies; at a colony with a spaceport they
+  refuel and resupply every day. A ship out of supplies loses 5% of its
+  crew per day (at least one person).
+- Survey: at the start the home world is at landed survey and the rest of
+  the home system is observed. A ship with survey instruments in orbit adds
+  its survey points per day; 30 points complete an orbital survey, which
+  shows the body's deposits. Landed surveys come with life (M8).
+- Colonization: a ship with colonists in orbit founds a settlement if the
+  body's habitability is 50 or more, else a habitat. A ship without
+  colonists leaves its crew as an outpost. The ship's cargo becomes the
+  colony's stock; the colony module unpacks a farm and a power plant (and a
+  habitat module for a habitat; an outpost gets only a power plant). The
+  ship is used up.
+- Construction ships: any ship at a colony can assemble a facility from
+  prefabricated parts paid from its cargo, with no construction time.
+- Freighters: see [economy.md](economy.md#stockpiles-and-logistics) for
+  automated logistics. Cargo mass lowers delta-v a lot with nuclear thermal
+  rockets, so automated freighters halve their load until the trip fits
+  their delta-v and supplies.
+- Light lag: orders to ships (move, found colony, assemble, load cargo) and
+  to colonies other than the capital (construction and shipyard queues)
+  wait in `World.Orders` until light from the capital reaches the target,
+  rounded up to the next tick, and are checked when they arrive; a failed
+  order is reported in the event log. Orders to the capital, and research
+  and automation settings, apply at once. Automation acts without delay.
+  The map draws ships where they were when the light now arriving left
+  them; the details panel shows the age.
+- Relays: a ship with a relay component, or a colony with a relay station,
+  has no light lag if the capital has a relay station.
+- Survey automation (Automatic by default): an idle survey ship at a
+  surveyed body flies to the nearest reachable unsurveyed body that no
+  other survey ship is heading for. Advised mode proposes the trips.
 
 ## Open questions
 

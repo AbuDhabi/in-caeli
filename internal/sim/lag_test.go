@@ -1,0 +1,125 @@
+package sim
+
+import (
+	"bytes"
+	"testing"
+)
+
+// farShip puts a survey ship in orbit of a new body at dist (m) beyond
+// Earth, on the same side of the Sun at time 0.
+func farShip(w *World, dist float64) *Ship {
+	id := BodyID(len(w.Bodies))
+	w.Bodies = append(w.Bodies, Body{ID: id, Name: "Far", Kind: KindIceGiant, Parent: 0, Orbit: Orbit{A: AU + dist, GM: SolarGM}})
+	w.startSurveys()
+	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
+	s := &w.Ships[len(w.Ships)-1]
+	s.Body = id
+	return s
+}
+
+func TestLightLag(t *testing.T) {
+	tests := []struct {
+		au    float64
+		ticks int // ticks until the order applies
+	}{
+		{5, 1},  // 2 495 s rounds up to the next tick
+		{30, 5}, // 14 962 s: the fifth tick (18 000 s)
+	}
+	for _, tt := range tests {
+		w := solarWorld()
+		s := farShip(w, tt.au*AU)
+		if want := Time(tt.au * 499); lightTime(tt.au*AU)-want > 1 || want-lightTime(tt.au*AU) > 1 {
+			t.Errorf("light time %d s, want about %d", lightTime(tt.au*AU), want)
+		}
+		if err := w.Apply(MoveShip{Ship: s.ID, Target: 2}); err != nil {
+			t.Fatal(err)
+		}
+		for i := 1; i <= tt.ticks; i++ {
+			if len(w.Orders) == 0 {
+				t.Fatalf("%g AU: order applied after %d ticks, want %d", tt.au, i-1, tt.ticks)
+			}
+			w.Tick()
+		}
+		if len(w.Orders) != 0 {
+			t.Errorf("%g AU: order not applied after %d ticks", tt.au, tt.ticks)
+		}
+	}
+}
+
+func TestNoLagAtCapital(t *testing.T) {
+	w := solarWorld()
+	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
+	if err := w.Apply(MoveShip{Ship: w.Ships[0].ID, Target: 2}); err != nil || w.Ships[0].Trip == nil {
+		t.Errorf("order at the capital delayed: %v", err)
+	}
+	if err := w.Apply(AddBuildItem{Colony: 0, Type: Farm, Product: Food}); err != nil || len(w.Colonies[0].Queue) == 0 {
+		t.Error("colony order at the capital delayed")
+	}
+}
+
+func TestRelays(t *testing.T) {
+	for _, tt := range []struct {
+		shipRelay, capitalRelay, delayed bool
+	}{
+		{false, false, true}, {true, false, true}, {false, true, true}, {true, true, false},
+	} {
+		w := solarWorld()
+		s := farShip(w, 5*AU)
+		s.Stats.Relay = tt.shipRelay
+		if tt.capitalRelay {
+			w.Colonies[0].addFacilities(RelayStation, 0, 1)
+		}
+		w.Apply(MoveShip{Ship: s.ID, Target: 2})
+		if got := len(w.Orders) > 0; got != tt.delayed {
+			t.Errorf("ship relay %v, capital relay %v: delayed %v, want %v", tt.shipRelay, tt.capitalRelay, got, tt.delayed)
+		}
+		if age := w.ShipReportAge(s); (age > 0) != tt.delayed {
+			t.Errorf("report age %d s with relays %v/%v", age, tt.shipRelay, tt.capitalRelay)
+		}
+	}
+}
+
+func TestRelayUnlock(t *testing.T) {
+	w := &World{}
+	if w.FacilityAvailable(RelayStation) {
+		t.Error("relay station before the technology")
+	}
+	w.learn(TechEntanglementRelay)
+	if !w.FacilityAvailable(RelayStation) || !w.ComponentAvailable(CompRelay) {
+		t.Error("relay not unlocked")
+	}
+}
+
+func TestOrderFailsOnArrival(t *testing.T) {
+	w := solarWorld()
+	s := farShip(w, 5*AU)
+	w.Apply(LoadCargo{Ship: s.ID, Resource: Food, Tonnes: 1}) // no colony out there
+	w.Tick()
+	if len(w.Events) == 0 || w.Events[len(w.Events)-1].Kind != EventOrderFailed {
+		t.Error("no failure event")
+	}
+}
+
+func TestOrdersSaved(t *testing.T) {
+	w := solarWorld()
+	s := farShip(w, 30*AU)
+	w.Apply(MoveShip{Ship: s.ID, Target: 2})
+	var b bytes.Buffer
+	if err := w.Save(&b); err != nil {
+		t.Fatal(err)
+	}
+	l, err := Load(&b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		l.Tick()
+	}
+	if len(l.Orders) != 1 {
+		t.Fatal("queued order lost in the save")
+	}
+	l.Tick()
+	if len(l.Orders) != 0 || l.Events[len(l.Events)-1].Kind != EventOrderFailed {
+		t.Error("loaded order not delivered") // the trip is too long, so it fails on arrival
+	}
+}

@@ -163,7 +163,7 @@ const (
 // Techs is the technology table, indexed by TechID.
 var Techs = [NumTechs]Tech{
 	{ID: TechEntanglementRelay, Name: "entanglement relay", Field: Physics, SubArea: "FTL", Core: true,
-		Effects: []Effect{action("FTL communication"), component("entanglement relay")},
+		Effects: []Effect{action("FTL communication"), component("entanglement relay"), facility(RelayStation)},
 		Text:    "Stable entangled particle pairs carry information instantly between paired relay stations."},
 	{ID: TechFusionReactor, Name: "fusion reactor", Field: Physics, SubArea: "energy", Core: true,
 		Effects: []Effect{modify(ModPower, 0.25)},

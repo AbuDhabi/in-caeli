@@ -26,6 +26,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	case b.Kind.IsBelt():
 		line("%v", b.Kind)
 		line("Orbit       %.3g to %.3g AU", (b.Orbit.A-b.BeltWidth/2)/sim.AU, (b.Orbit.A+b.BeltWidth/2)/sim.AU)
+		deposits(w, id, line)
 		return sb.String()
 	case b.Parent != 0:
 		line("%v moon of %s", b.Kind, w.Bodies[b.Parent].Name)
@@ -58,5 +59,83 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Tidally locked")
 	}
 	line("Habitability %d", b.Habitability)
+	deposits(w, id, line)
 	return sb.String()
+}
+
+// deposits adds the survey level and, once surveyed, the deposits.
+func deposits(w *sim.World, id sim.BodyID, line func(string, ...any)) {
+	line("Survey      %v", w.SurveyOf(id).Level)
+	if !w.DepositsKnown(id) {
+		line("Deposits    unknown until an orbital survey")
+		return
+	}
+	if len(w.Bodies[id].Deposits) == 0 {
+		line("Deposits    none")
+	}
+	for _, d := range w.Bodies[id].Deposits {
+		line("Deposit     %v, %s, access %.2g", d.Resource, formatTonnes(d.Amount), d.Access)
+	}
+}
+
+// shipDetails returns the details panel text for ship s.
+func shipDetails(w *sim.World, s *sim.Ship) string {
+	var sb strings.Builder
+	line := func(format string, args ...any) { fmt.Fprintf(&sb, format+"\n", args...) }
+	line("%s", s.Name)
+	line("%s", s.Class)
+	if age := w.ShipReportAge(s); age > 0 {
+		line("Last known  %s ago (light lag)", formatDuration(age))
+	}
+	switch {
+	case s.Trip != nil:
+		line("Flying to   %s", w.Bodies[s.Trip.Target].Name)
+		line("Arrives     %v", s.Trip.Arrive)
+		line("Speed       %.1f km/s top", s.Trip.Cruise/1e3)
+	default:
+		line("In orbit of %s", w.Bodies[s.Body].Name)
+	}
+	st := &s.Stats
+	cargo := s.Cargo.Total() * 1000
+	line("Delta-v     %.1f km/s", st.DeltaV(s.Propellant, cargo)/1e3)
+	line("Propellant  %.0f of %.0f t", s.Propellant/1000, st.Propellant/1000)
+	switch {
+	case st.Automated:
+		line("Automated, no crew")
+	case s.Crew > 0:
+		line("Crew        %d", s.Crew)
+		line("Supplies    %.0f days", s.Supplies/float64(s.Crew))
+	default:
+		line("Crew        none (lost)")
+	}
+	if s.Colonists > 0 {
+		line("Colonists   %d", s.Colonists)
+	}
+	if st.Cargo > 0 {
+		line("Cargo       %.0f of %.0f t", s.Cargo.Total(), st.Cargo/1000)
+		for r, t := range s.Cargo {
+			if t > 0 {
+				line("  %v %.0f t", sim.Resource(r), t)
+			}
+		}
+	}
+	if st.Survey > 0 {
+		line("Survey      %g points per day", st.Survey)
+	}
+	if st.Relay {
+		line("FTL relay on board")
+	}
+	return sb.String()
+}
+
+// formatDuration formats a game duration such as "3 h 20 min" or "45 s".
+func formatDuration(t sim.Time) string {
+	switch {
+	case t >= sim.Hour:
+		return fmt.Sprintf("%d h %d min", t/sim.Hour, t%sim.Hour/sim.Minute)
+	case t >= sim.Minute:
+		return fmt.Sprintf("%d min", (t+sim.Minute-1)/sim.Minute)
+	default:
+		return fmt.Sprintf("%d s", t)
+	}
 }

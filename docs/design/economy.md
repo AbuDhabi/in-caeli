@@ -116,7 +116,8 @@ Production details:
 ### Starting colony
 
 The home world starts with 8 billion people, 60 days of food and consumer
-goods, some alloys and components, and: 1 100 farms, 50 power plants, mines
+goods, some alloys, components and propellant, the starting ship classes,
+and: 1 100 farms, 50 power plants, mines
 (40 metals, 30 silicates, 5 volatiles, 1 rare elements, 1 fissiles), 10
 refineries (alloys), factories (60 components, 10 electronics, 200 consumer
 goods), 50 construction yards, 100 research labs, 100 schools, a spaceport
@@ -132,6 +133,17 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   capital, and so on.
 - Interstellar logistics requires FTL ships and is slower and costlier.
 - Before freighters exist, colonies on the same body share one stockpile.
+- As implemented (M5): automated logistics is on (Automatic) by default.
+  Every day it finds each colony's shortfall of food and consumer goods
+  against 90 days of use, minus goods already on the way, and sends idle
+  freighters (ships with cargo bays and no colonists, at the capital) with
+  goods from the capital. A freighter unloads at the colony and flies back.
+  Advised mode lists the deliveries for the player to accept; Manual moves
+  nothing. On the way back a freighter carries the colony's surplus (all
+  goods except food, consumer goods and propellant) to the capital.
+- Relay station (after the entanglement relay technology): 1 000 workers,
+  5 MW, 50 components and 50 electronics. A colony with one gets orders and
+  reports without light lag if the capital has one too.
 
 ## Construction
 

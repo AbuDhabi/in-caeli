@@ -53,3 +53,12 @@ type Deposit struct {
 	Amount   float64 // t remaining
 	Access   float64 // mining cost multiplier, 1 is easiest; mine output divides by it
 }
+
+// Total returns the sum of all resources, in t.
+func (s *Stockpile) Total() float64 {
+	t := 0.0
+	for _, v := range s {
+		t += v
+	}
+	return t
+}

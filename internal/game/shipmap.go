@@ -1,0 +1,79 @@
+package game
+
+import (
+	"image/color"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+
+	"github.com/AbuDhabi/in-caeli/internal/sim"
+)
+
+var (
+	colorShip = color.RGBA{0xe8, 0xd0, 0x70, 0xff}
+	colorTrip = color.RGBA{0x6a, 0x5c, 0x30, 0xff}
+)
+
+// shipView is a ship as drawn on the system map, at its last known position.
+type shipView struct {
+	id     sim.ShipID
+	x, y   float64 // screen position, px
+	tx, ty float64 // trip end on screen, px; equal to x, y in orbit
+}
+
+// shipViews returns the ships at their last known positions (light lag).
+// Ships in orbit sit in a row beside their body so they do not overlap it.
+func (m *systemMap) shipViews() []shipView {
+	w, c, scale := m.g.world, &m.cam, m.g.scale
+	perBody := map[sim.BodyID]int{}
+	vs := make([]shipView, 0, len(w.Ships))
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		x, y := c.WorldToScreen(w.ShipPosition(s, w.Time-w.ShipReportAge(s)))
+		v := shipView{id: s.ID, x: x, y: y, tx: x, ty: y}
+		if s.Trip == nil {
+			k := perBody[s.Body]
+			perBody[s.Body]++
+			v.x += (10 + 9*float64(k)) * scale
+			v.y -= 10 * scale
+			v.tx, v.ty = v.x, v.y
+		} else {
+			v.tx, v.ty = c.WorldToScreen(s.Trip.ToX, s.Trip.ToY)
+		}
+		vs = append(vs, v)
+	}
+	return vs
+}
+
+// shipAt returns the ship drawn within r px of (x, y), or 0.
+func (m *systemMap) shipAt(x, y, r float64) sim.ShipID {
+	for _, v := range m.shipViews() {
+		if dx, dy := v.x-x, v.y-y; dx*dx+dy*dy <= r*r {
+			return v.id
+		}
+	}
+	return 0
+}
+
+// drawShips draws trips as lines and ships as small triangles.
+func (m *systemMap) drawShips(dst *ebiten.Image) {
+	scale := float32(m.g.scale)
+	for _, v := range m.shipViews() {
+		x, y := float32(v.x), float32(v.y)
+		if v.tx != v.x || v.ty != v.y {
+			vector.StrokeLine(dst, x, y, float32(v.tx), float32(v.ty), scale, colorTrip, true)
+		}
+		var p vector.Path
+		s := 4 * scale
+		p.MoveTo(x, y-s)
+		p.LineTo(x+s, y+s)
+		p.LineTo(x-s, y+s)
+		p.Close()
+		op := &vector.DrawPathOptions{AntiAlias: true}
+		op.ColorScale.ScaleWithColor(colorShip)
+		vector.FillPath(dst, &p, &vector.FillOptions{}, op)
+		if v.id == m.g.ship {
+			vector.StrokeCircle(dst, x, y+s/3, 3*s, 1.5*scale, colorSelection, true)
+		}
+	}
+}

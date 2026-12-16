@@ -128,11 +128,12 @@ testing possible.
   and so on).
 - A command is validated and applied **at once**, also while the game is
   paused, so the UI shows its effect immediately.
-- A command may carry a delivery time (`DeliverAt sim.Time`), for orders
-  that travel at light speed (see [design/ships.md](design/ships.md#light-lag)).
-  Such a command waits in a queue in `World` and applies at the first tick
-  at or after its delivery time. Delays shorter than one tick round up to
-  the next tick.
+- Orders to remote ships and colonies travel at light speed (see
+  [design/ships.md](design/ships.md#light-lag)). `World.Apply` puts such a
+  command in `World.Orders` with a delivery time (`DeliverAt`); it applies
+  at the first tick at or after that time. Delays shorter than one tick
+  round up to the next tick. Queued commands are stored as JSON with their
+  type name so saves can hold them (`sim/lag.go`).
 - Replays record each command with the game time at which it was given.
 
 Read access from the client is direct (the client may read `World` fields)

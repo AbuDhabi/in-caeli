@@ -331,13 +331,79 @@ them.
   and delete; settings screen for the application settings built in M4.3.
   Done when: a human confirms both screens.
 
-## M5 In-system expansion (outline)
+## M5 In-system expansion
 
-Ship components and classes; supplies; shipyards; sublight brachistochrone
-travel with moving targets; survey levels; colony ships and outposts;
-freighters and automated logistics; light lag through commands with
-delivery times and "last known" display; FTL communication relays as the
-first big research payoff. See [design/ships.md](design/ships.md).
+Goal: ships and colonies inside the home system, per
+[design/ships.md](design/ships.md) and
+[design/economy.md](design/economy.md). Maintenance, crew experience and
+combat wait for later milestones (see the open questions in ships.md).
+
+- [x] **M5.1 Components and classes.** Component table (drives, tanks,
+  supplies, crew, sensors, cargo, colony module, relay), each unlocked from
+  the start or by a technology; ship classes as component counts; derived
+  numbers (mass, acceleration, delta-v, cargo, crew, cost, build work);
+  starting classes.
+  Done when: tests check the table (every technology-unlocked component
+  matches an `UnlockComponent` effect) and the derived numbers of a class,
+  including the rocket equation.
+
+- [x] **M5.2 Shipyards and ships.** A colony with a shipyard builds ships
+  from classes through its own queue; ships exist in `World` with a
+  location (in orbit of a body), crew, supplies and propellant.
+  Done when: tests show a ship is built after its work is done and its
+  goods are paid, and not before.
+
+- [x] **M5.3 Sublight travel.** Brachistochrone trips with a delta-v cap,
+  aimed at where the target body will be at arrival (fixed-point
+  iterations); position along the trip as a function of time; propellant
+  use.
+  Done when: tests check trip time and delta-v against the formulas in
+  ships.md, the arrival point is within 0.1% of the trip length of the
+  target's position at arrival, and a trip longer than the ship's supplies
+  is refused.
+
+- [x] **M5.4 Supplies and refueling.** Supplies run down away from
+  colonies; ships at a colony with a spaceport refuel and resupply from
+  its stock.
+  Done when: tests cover use, refueling and running out.
+
+- [x] **M5.5 Survey.** Survey level per body; the home world starts
+  surveyed, the rest of the home system observed; deposits are hidden
+  until an orbital survey; a ship with survey sensors in orbit raises the
+  level over time.
+  Done when: tests show deposits are hidden before and shown after a
+  survey, and survey time follows the sensor numbers.
+
+- [x] **M5.6 Colonization.** A colony ship founds a colony (settlement,
+  habitat or outpost by body) with its colonists and cargo; a construction
+  ship adds facilities in place.
+  Done when: tests show founding creates a colony of the right type with
+  the ship's people and goods, and the ship is used up.
+
+- [x] **M5.7 Freighters and logistics.** Cargo loading and unloading;
+  automated logistics by policy (keep N days of food and goods per colony,
+  send surplus to the capital).
+  Done when: tests show a colony short of food gets food from the capital
+  by freighter in Automatic mode, and nothing moves in Manual mode.
+
+- [x] **M5.8 Light lag.** Commands with a delivery time from the light
+  travel time; queued commands apply at their tick; the client shows remote
+  ships and colonies as "last known" with the age of the information.
+  Done when: tests show a command to a body at 5 AU applies after
+  5 × 499 s rounded up to the next tick, and at once for the capital.
+
+- [x] **M5.9 FTL relays.** Relay facility and relay component after the
+  entanglement relay technology; colonies and ships with a relay get
+  orders and report at once.
+  Done when: tests show the delay is gone with a relay at both ends and
+  stays with a relay at one end only.
+
+- [ ] **M5.10 Fleets screen and ship automation.** Ships on the system map;
+  fleets screen (F7) with ships, orders and classes; ship automation
+  (survey ships survey the nearest unsurveyed body; freighters follow the
+  logistics policy and bring colony surplus back to the capital).
+  Done when: tests cover the automation choices; a human confirms the
+  screen and the map.
 
 ## M6 Politics (outline)
 

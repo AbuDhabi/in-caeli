@@ -23,6 +23,7 @@ const (
 	navColonies = 2
 	navEconomy  = 3
 	navResearch = 4
+	navFleets   = 6
 )
 
 var navItems = [...]navItem{
@@ -107,13 +108,17 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	}
 
 	// Details panel: shown when something is selected, or always when there is room.
-	if g.selected != sim.NoBody || !f.overlay {
+	ship := g.world.Ship(g.ship)
+	if g.selected != sim.NoBody || ship != nil || !f.overlay {
 		p.Panel(dst, f.details)
 		d := f.details.Inset(pad)
-		if g.selected == sim.NoBody {
-			p.Label(dst, "Nothing selected", d.X, d.Y, ui.ColorDim)
-		} else {
+		switch {
+		case g.selected != sim.NoBody:
 			p.Mono(dst, bodyDetails(g.world, g.selected), d.X, d.Y, colorText)
+		case ship != nil:
+			p.Mono(dst, shipDetails(g.world, ship), d.X, d.Y, colorText)
+		default:
+			p.Label(dst, "Nothing selected", d.X, d.Y, ui.ColorDim)
 		}
 	}
 

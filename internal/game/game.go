@@ -45,6 +45,7 @@ type Game struct {
 	current int // index into screens and navItems
 
 	selected sim.BodyID   // selected body, or sim.NoBody
+	ship     sim.ShipID   // selected ship, or 0
 	colony   sim.ColonyID // colony shown on colony screens
 
 	speed       int    // 0 is paused
@@ -121,7 +122,7 @@ func (g *Game) notify(msg string) {
 // startGame starts playing w, paused on the system map.
 func (g *Game) startGame(w *sim.World) {
 	g.world, g.overlay = w, nil
-	g.selected, g.colony, g.current = sim.NoBody, 0, navSystem
+	g.selected, g.ship, g.colony, g.current = sim.NoBody, 0, 0, navSystem
 	g.speed, g.resumeSpeed = 0, 1
 	for i, n := range navItems {
 		g.screens[i] = &placeholder{g: g, name: n.name}
@@ -130,6 +131,7 @@ func (g *Game) startGame(w *sim.World) {
 	g.screens[navColonies] = &coloniesScreen{g: g}
 	g.screens[navEconomy] = &economyScreen{g: g}
 	g.screens[navResearch] = &researchScreen{g: g, drag: -1}
+	g.screens[navFleets] = &fleetsScreen{g: g}
 }
 
 // save saves the current world under name.
@@ -204,8 +206,8 @@ func (g *Game) Update() error {
 	if !g.typing {
 		g.handleSpeedKeys()
 		if g.escape {
-			if g.selected != sim.NoBody {
-				g.selected = sim.NoBody
+			if g.selected != sim.NoBody || g.ship != 0 {
+				g.selected, g.ship = sim.NoBody, 0
 			} else {
 				g.overlay = g.gameMenu()
 			}
