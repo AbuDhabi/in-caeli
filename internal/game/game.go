@@ -49,6 +49,8 @@ type Game struct {
 	colony   sim.ColonyID // colony shown on colony screens
 	system   sim.SystemID // system shown on the system map
 	star     sim.SystemID // system selected on the galaxy map, or -1
+	renaming sim.BodyID   // body whose new name is being typed, or sim.NoBody
+	newName  string       // the name being typed
 
 	speed       int    // 0 is paused
 	resumeSpeed int    // speed that Space resumes to
@@ -75,7 +77,7 @@ func New() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1}, selected: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
+	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1}, selected: sim.NoBody, renaming: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
 	g.settings = settings.Defaults()
 	if dir, err := settings.Dir(); err != nil {
 		log.Print(err)
@@ -125,6 +127,7 @@ func (g *Game) notify(msg string) {
 func (g *Game) startGame(w *sim.World) {
 	g.world, g.overlay = w, nil
 	g.selected, g.ship, g.colony, g.current = sim.NoBody, 0, 0, navSystem
+	g.renaming = sim.NoBody
 	g.system, g.star = w.HomeSystem(), -1
 	g.speed, g.resumeSpeed = 0, 1
 	for i, n := range navItems {
@@ -242,6 +245,7 @@ func (g *Game) Update() error {
 	}
 	g.updates++
 	g.typing = false
+	g.updateRename()
 	return g.screens[g.current].Update()
 }
 

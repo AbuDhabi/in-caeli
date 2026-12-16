@@ -3,8 +3,10 @@ package game
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
@@ -119,8 +121,10 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 		switch {
 		case onGalaxy:
 			p.Mono(dst, systemDetails(g.world, g.star), d.X, d.Y, colorText)
+			g.drawItems(dst, g.renameItems())
 		case g.selected != sim.NoBody:
 			p.Mono(dst, bodyDetails(g.world, g.selected), d.X, d.Y, colorText)
+			g.drawItems(dst, g.renameItems())
 		case ship != nil:
 			p.Mono(dst, shipDetails(g.world, ship), d.X, d.Y, colorText)
 		default:
@@ -222,4 +226,82 @@ func formatTonnes(t float64) string {
 		return fmt.Sprintf("%.1f kt", t/1e3)
 	}
 	return fmt.Sprintf("%.0f t", t)
+}
+
+// renameTarget returns the body the details panel shows and can rename:
+// the selected body, or the first star of the system selected on the
+// galaxy map once it is generated. It returns sim.NoBody otherwise.
+func (g *Game) renameTarget() (sim.BodyID, string) {
+	w := g.world
+	if g.current == navGalaxy && g.star >= 0 {
+		s := &w.Systems[g.star]
+		if !s.Generated {
+			return sim.NoBody, ""
+		}
+		return s.FirstBody, systemDetails(w, g.star)
+	}
+	if g.selected != sim.NoBody {
+		return g.selected, bodyDetails(w, g.selected)
+	}
+	return sim.NoBody, ""
+}
+
+// renameItems lays out the rename rows below the details text.
+func (g *Game) renameItems() []item {
+	id, text := g.renameTarget()
+	if id == sim.NoBody {
+		return nil
+	}
+	p := &g.p
+	d := g.frame.details.Inset(p.Pad())
+	_, h := p.MeasureMono(text)
+	r := ui.Rect{X: d.X, Y: d.Y + h + p.Pad(), W: d.W, H: p.RowHeight()}
+	half := (r.W - p.Pad()) / 2
+	left := ui.Rect{X: r.X, Y: r.Y, W: half, H: r.H}
+	right := ui.Rect{X: r.X + half + p.Pad(), Y: r.Y, W: half, H: r.H}
+	random := item{r: right, text: "Random name", do: func() {
+		g.renaming = sim.NoBody
+		if err := g.world.Apply(sim.RenameBody{Body: id, Random: true}); err != nil {
+			g.notify(err.Error())
+		}
+	}}
+	if g.renaming == id {
+		step := r.H + p.Pad()
+		random.r = ui.Rect{X: left.X, Y: r.Y + step, W: half, H: r.H}
+		return []item{
+			{r: r, text: "Name: " + g.newName + "_", on: true},
+			random,
+			{r: ui.Rect{X: r.X, Y: r.Y + 2*step, W: r.W, H: r.H}, text: "Enter saves, Esc cancels", dim: true},
+		}
+	}
+	return []item{
+		{r: left, text: "Rename", do: func() { g.renaming, g.newName = id, g.world.Bodies[id].Name }},
+		random,
+	}
+}
+
+// updateRename handles the rename rows and typing a new name.
+func (g *Game) updateRename() {
+	id, _ := g.renameTarget()
+	if g.renaming != sim.NoBody && g.renaming != id {
+		g.renaming = sim.NoBody // the selection changed
+	}
+	its := g.renameItems()
+	if g.renaming != sim.NoBody {
+		g.typing = true
+		if v := ui.EditText(g.newName, g.typed, g.backspaces); utf8.RuneCountInString(v) <= 40 {
+			g.newName = v
+		}
+		switch {
+		case inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter):
+			if err := g.world.Apply(sim.RenameBody{Body: id, Name: g.newName}); err != nil {
+				g.notify(err.Error())
+				return
+			}
+			g.renaming = sim.NoBody
+		case g.escape:
+			g.renaming = sim.NoBody
+		}
+	}
+	g.updateItems(its)
 }

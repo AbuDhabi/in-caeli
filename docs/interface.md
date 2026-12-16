@@ -46,6 +46,11 @@ All in-game screens share one frame:
 - **Nav bar**: buttons for the main screens, each with its key.
 - **Main view**: the current map or management screen.
 - **Details panel**: information about the selected object. Collapsible.
+  Below a body's details (or a visited system's, on the galaxy map):
+  "Rename" opens a text field (Enter saves, Esc cancels) and "Random name"
+  rolls a new name. Names are unique among bodies and systems, ignoring
+  case, and at most 40 characters. Renaming a system's star renames the
+  system; its planets and moons keep their names.
 - **Event log**: recent events, newest first. Click an event to jump to its
   object. Collapsible.
 
