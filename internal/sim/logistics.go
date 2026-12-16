@@ -87,16 +87,18 @@ func (w *World) logisticsStep() {
 }
 
 // returnWithSurplus loads colony c's surplus (everything but food, consumer
-// goods and propellant) into freighter s and sends it to the capital. Heavy
+// goods, propellant and goods its construction queue needs) into freighter
+// s and sends it to the capital. Heavy
 // loads cost delta-v, so it carries less until the trip works.
 func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony) error {
 	room := s.Stats.Cargo / tonne
+	reserve := c.queueReserve()
 	var load Stockpile
 	for r := range NumResources {
 		if r == Food || r == ConsumerGoods || r == Propellant {
 			continue
 		}
-		load[r] = min(c.Stock[r], room)
+		load[r] = min(max(0, c.Stock[r]-reserve[r]), room)
 		room -= load[r]
 	}
 	for share := 1.0; ; share /= 2 {
@@ -117,14 +119,15 @@ func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony) error {
 	}
 }
 
-// deliveriesNeeded returns what each colony lacks to have KeepDays of food
-// and consumer goods, counting goods already on the way.
+// deliveriesNeeded returns what each player colony lacks to have KeepDays
+// of food and consumer goods and to pay for its construction queue,
+// counting goods already on the way.
 func (w *World) deliveriesNeeded() []Delivery {
 	var ds []Delivery
 	capital := w.capital()
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c == capital {
+		if c == capital || c.Owner != 0 {
 			continue
 		}
 		pop := float64(c.Population())
@@ -136,6 +139,11 @@ func (w *World) deliveriesNeeded() []Delivery {
 			need := w.Logistics.KeepDays*perDay - c.Stock[r] - w.inTransit(c.ID, r)
 			if need > 1 {
 				ds = append(ds, Delivery{Colony: c.ID, Resource: r, Tonnes: need})
+			}
+		}
+		for r, t := range c.queueReserve() {
+			if need := t - c.Stock[r] - w.inTransit(c.ID, Resource(r)); need > 1 {
+				ds = append(ds, Delivery{Colony: c.ID, Resource: Resource(r), Tonnes: need})
 			}
 		}
 	}

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -79,6 +80,33 @@ func (g *Game) updateItems(its []item) {
 			return
 		}
 	}
+}
+
+// scrollRows fits rows (one item each, laid out top down from the first
+// one) above bottom, scrolled down by top rows. When they do not all fit,
+// the last row says how many are hidden. It returns the rows to show and
+// top clamped to the list.
+func scrollRows(rows []item, top, bottom, rowH float64) ([]item, float64) {
+	if len(rows) == 0 {
+		return rows, 0
+	}
+	y0 := rows[0].r.Y
+	fit := int((bottom - y0 + rowH - rows[0].r.H) / rowH)
+	if len(rows) <= fit {
+		return rows, 0
+	}
+	fit = max(fit-1, 1) // keep a row for the hidden count
+	top = min(max(top, 0), float64(len(rows)-fit))
+	first := int(top)
+	out := slices.Clone(rows[first : first+fit])
+	for i := range out {
+		out[i].r.Y = y0 + float64(i)*rowH
+	}
+	r := rows[0].r
+	r.Y = y0 + float64(fit)*rowH
+	out = append(out, item{r: r, dim: true,
+		text: fmt.Sprintf("%d above, %d below (scroll)", first, len(rows)-first-fit)})
+	return out, top
 }
 
 // drawItems draws labels and buttons that fit in the main view.

@@ -73,7 +73,7 @@ the details panel overlays the main view instead.
 | F4 | Economy | Stockpiles, production, consumption, construction queues of one colony; < and > pick the colony, which is also the one F7 builds ships at and the top bar shows |
 | F5 | Research | Research focus sliders, recent breakthroughs, known technologies |
 | F6 | Politics | Government, factions, stability, influence, policies |
-| F7 | Fleets | Ships and fleets, orders, ship classes |
+| F7 | Fleets | Ships and fleets, orders, ship classes. Long ship and destination lists scroll with the mouse wheel. |
 | F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. |
 | F9 | Automation | All automation settings in one place |
 | F10 | Event log | Full searchable history of events |

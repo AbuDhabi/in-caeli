@@ -72,6 +72,7 @@ const (
 	MineOutput       = 1000.0 // t per day per mine at access 1
 	PowerOutput      = 1000.0 // MW per power plant
 	YardCapacity     = 100.0  // construction points per day per yard
+	BaseConstruction = 10.0   // construction points per day any colony makes without a yard
 	HabitatCapacity  = 1e6    // people housed per habitat module
 	WorkforceShare   = 0.4    // share of population that works
 	FoodPerPerson    = 5e-4   // t per person per day

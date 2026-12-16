@@ -71,14 +71,7 @@ func (w *World) produce(c *Colony) {
 	// Goods for queued construction that is not paid yet are reserved:
 	// facilities may not use them, or a factory could starve the queue of
 	// the components it needs to build more factories.
-	var reserve Stockpile
-	for _, it := range c.Queue {
-		if !it.Paid {
-			for _, a := range Facilities[it.Type].Cost {
-				reserve[a.Resource] += a.Tonnes
-			}
-		}
-	}
+	reserve := c.queueReserve()
 
 	body := &w.Bodies[c.Body]
 	for _, f := range c.Facilities {
@@ -184,13 +177,27 @@ func (c *Colony) mine(b *Body, r Resource, scale float64) {
 	}
 }
 
+// queueReserve returns the goods the colony's unpaid construction items
+// still need.
+func (c *Colony) queueReserve() Stockpile {
+	var reserve Stockpile
+	for _, it := range c.Queue {
+		if !it.Paid {
+			for _, a := range Facilities[it.Type].Cost {
+				reserve[a.Resource] += a.Tonnes
+			}
+		}
+	}
+	return reserve
+}
+
 // construct spends the colony's construction capacity on its queue, in order.
 // Items whose goods are not available yet wait and let later items go first.
 func (w *World) construct(c *Colony) {
-	capacity := 0.0
+	capacity := BaseConstruction * w.Modifier(ModConstruction)
 	if i, ok := c.findFacility(ConstructionYard, 0); ok {
 		f := c.Facilities[i]
-		capacity = YardCapacity * float64(f.Count) * f.Staffed * c.powerFactor() * w.Modifier(ModConstruction)
+		capacity += YardCapacity * float64(f.Count) * f.Staffed * c.powerFactor() * w.Modifier(ModConstruction)
 	}
 	for i := 0; i < len(c.Queue) && capacity > 0; {
 		it := &c.Queue[i]

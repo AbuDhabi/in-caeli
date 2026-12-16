@@ -140,12 +140,14 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 - Before freighters exist, colonies on the same body share one stockpile.
 - As implemented (M5): automated logistics is on (Automatic) by default.
   Every day it finds each colony's shortfall of food and consumer goods
-  against 90 days of use, minus goods already on the way, and sends idle
+  against 90 days of use, and of the goods its construction queue still
+  needs, minus goods already on the way, and sends idle
   freighters (ships with cargo bays and no colonists, at the capital) with
   goods from the capital. A freighter unloads at the colony and flies back.
   Advised mode lists the deliveries for the player to accept; Manual moves
   nothing. On the way back a freighter carries the colony's surplus (all
-  goods except food, consumer goods and propellant) to the capital.
+  goods except food, consumer goods, propellant and goods its construction
+  queue needs) to the capital.
 - Relay station (after the entanglement relay technology): 1 000 workers,
   5 MW, 50 components and 50 electronics. A colony with one gets orders and
   reports without light lag if the capital has one too.
@@ -154,6 +156,8 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 
 - Each colony has a construction queue. Each item costs goods and
   **construction capacity** (from construction yards and their workers).
+  Every colony also makes 10 construction points a day without a yard, so
+  a new colony can build its first yard (4 000 points, about 400 days).
 - Large structures (stations, ships) are built at shipyards or orbital
   yards and take weeks to years.
 - Automation can fill the queue under a policy (see

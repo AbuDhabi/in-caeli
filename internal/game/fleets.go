@@ -11,16 +11,23 @@ import (
 
 // fleetsScreen (F7) lists ships, gives orders to the selected ship, builds
 // ships from classes and sets ship automation.
-type fleetsScreen struct{ g *Game }
+type fleetsScreen struct {
+	g      *Game
+	scroll [4]float64 // rows scrolled in each column's list
+}
 
 // cargoStep is how much one load or unload button moves, in t.
 const cargoStep = 100
 
-func (s *fleetsScreen) items() []item {
+// fleetShares are the column widths of the fleets screen, as shares.
+var fleetShares = []float64{0.28, 0.26, 0.2, 0.26}
+
+// items lays out the screen. top returns each column's scroll, clamped to
+// its list.
+func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	g, p, w := s.g, &s.g.p, s.g.world
 	area := g.frame.main.Inset(p.Pad())
 	rowH := p.RowHeight() + 2*g.scale
-	var its []item
 	var col ui.Rect
 	y := 0.0
 	setCol := func(i int, shares []float64) {
@@ -33,11 +40,18 @@ func (s *fleetsScreen) items() []item {
 	}
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	label := func(t string) { its = append(its, item{r: row(), text: t}) }
-	shares := []float64{0.28, 0.26, 0.2, 0.26}
+	shares := fleetShares
+	// scroll fits the rows its[from:] of column i in the column.
+	scroll := func(i, from int) {
+		var rows []item
+		rows, top[i] = scrollRows(its[from:], s.scroll[i], col.Y+col.H, rowH)
+		its = append(its[:from], rows...)
+	}
 
 	// Column 1: ships.
 	setCol(0, shares)
 	label(fmt.Sprintf("Ships (%d)", len(w.Ships)))
+	from := len(its)
 	for i := range w.Ships {
 		sh := &w.Ships[i]
 		where := "-> " + w.Bodies[sh.TripTarget()].Name
@@ -48,6 +62,7 @@ func (s *fleetsScreen) items() []item {
 		its = append(its, item{r: row(), text: sh.Name + "  " + where, on: id == g.ship,
 			do: func() { g.ship, g.selected = id, sim.NoBody }})
 	}
+	scroll(0, from)
 
 	// Column 2: orders for the selected ship.
 	setCol(1, shares)
@@ -94,6 +109,7 @@ func (s *fleetsScreen) items() []item {
 				its = append(its, item{r: row(), text: "Home: " + w.Bodies[w.Home].Name, cmd: sim.MoveShip{Ship: sh.ID, Target: w.Home}})
 			}
 		}
+		from := len(its)
 		for _, b := range w.Bodies {
 			if b.Kind == sim.KindStar || b.ID == sh.Body || b.System != here {
 				continue
@@ -104,6 +120,7 @@ func (s *fleetsScreen) items() []item {
 			}
 			its = append(its, item{r: row(), text: b.Name + mark, cmd: sim.MoveShip{Ship: sh.ID, Target: b.ID}})
 		}
+		scroll(2, from)
 	}
 
 	// Column 4: automation, shipyard.
@@ -119,12 +136,12 @@ func (s *fleetsScreen) items() []item {
 	}
 	c := g.selectedColony()
 	if c == nil {
-		return its
+		return its, top
 	}
 	if c.Count(sim.Shipyard, 0) == 0 {
 		label("No shipyard at " + c.Name)
 		label("  (needs orbital assembly)")
-		return its
+		return its, top
 	}
 	label("Build at " + c.Name)
 	for i, cl := range w.Classes {
@@ -140,12 +157,29 @@ func (s *fleetsScreen) items() []item {
 		}
 		its = append(its, item{r: row(), text: text, cmd: sim.RemoveShipOrder{Colony: c.ID, Index: i}})
 	}
-	return its
+	return its, top
 }
 
 func (s *fleetsScreen) Update() error {
-	s.g.updateItems(s.items())
+	g := s.g
+	its, top := s.items()
+	s.scroll = top
+	if _, wy := ebiten.Wheel(); wy != 0 && g.frame.main.Contains(g.in.X, g.in.Y) {
+		area := g.frame.main.Inset(g.p.Pad())
+		x := area.X
+		for i, sh := range fleetShares {
+			if g.in.X < x+sh*area.W {
+				s.scroll[i] = max(0, s.scroll[i]-wy)
+				break
+			}
+			x += sh * area.W
+		}
+	}
+	g.updateItems(its)
 	return nil
 }
 
-func (s *fleetsScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) }
+func (s *fleetsScreen) Draw(dst *ebiten.Image) {
+	its, _ := s.items()
+	s.g.drawItems(dst, its)
+}

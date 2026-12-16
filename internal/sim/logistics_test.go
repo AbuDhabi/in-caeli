@@ -82,3 +82,41 @@ func TestLoadCargo(t *testing.T) {
 		t.Error("unloaded more than carried")
 	}
 }
+
+func TestQueueSupplies(t *testing.T) {
+	w := marsColony(t, Manual)
+	mars := &w.Colonies[1]
+	mars.Construction.Mode = Manual
+	mars.Queue = []BuildItem{{Type: ConstructionYard}}
+	mars.Stock[Alloys] = 300
+
+	// Deliveries cover what the queue still needs.
+	got := map[Resource]float64{}
+	for _, d := range w.deliveriesNeeded() {
+		if d.Colony == mars.ID {
+			got[d.Resource] += d.Tonnes
+		}
+	}
+	if got[Alloys] != 700 || got[Components] != 500 {
+		t.Errorf("deliveries %v, want 700 t alloys and 500 t components", got)
+	}
+
+	// A returning freighter leaves the queue's goods behind.
+	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats())
+	f := &w.Ships[len(w.Ships)-1]
+	f.Body = mars.Body
+	mars.Stock[Alloys] = 1300 // 300 t surplus, less than the hold
+	if err := w.returnWithSurplus(f, mars, w.capital()); err != nil {
+		t.Fatal(err)
+	}
+	if mars.Stock[Alloys] != 1000 {
+		t.Errorf("left %g t alloys, want the queue's 1000", mars.Stock[Alloys])
+	}
+
+	// With the goods there, the colony builds without a yard.
+	mars.Stock[Components] = 500
+	w.construct(mars)
+	if it := mars.Queue[0]; !it.Paid || it.Progress != BaseConstruction {
+		t.Errorf("queue %+v, want paid with %g points", it, BaseConstruction)
+	}
+}
