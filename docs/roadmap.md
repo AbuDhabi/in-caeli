@@ -611,9 +611,14 @@ open questions in the design docs first.
 - [ ] **M11.2 Politics screen.** F6 without the cabal: loyalty, coup risk,
   candidates, reforms, faction actions.
   Done when: a human confirms the screen.
-- **Ship class designer**: the player builds classes from unlocked
-  components on F7, with the derived numbers shown as they edit. See
+- [x] **M11.3 Class design rules.** Add and retire classes; validation
+  with unique names; suggested upgrades from known components; design
+  automation (Advised proposes, Automatic adds). See
   [design/ships.md](design/ships.md#ship-design).
+  Done when: tests cover adding, refusals, retiring and suggestions.
+- [ ] **M11.4 Class designer screen.** F7 designer: start from a class or
+  suggestion, component counts, name, derived numbers, save.
+  Done when: a human confirms the screen.
 - **Terraforming**: quick and long options that change temperature,
   pressure, oxygen or water within physical limits. See
   [design/galaxy.md](design/galaxy.md#terraforming).

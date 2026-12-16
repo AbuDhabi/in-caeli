@@ -187,6 +187,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.SurveyAuto.Mode = Automatic
 	w.DefenseAuto.Mode = Automatic
 	w.Resettlement.Mode = Automatic
+	w.DesignAuto = Advised
 	w.Colonies[c.ID].Stability = 70
 	w.startPolitics()
 	w.Politics.Auto.Mode = Automatic

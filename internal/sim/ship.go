@@ -138,6 +138,9 @@ func (c AddShipOrder) apply(w *World) error {
 	if c.Class < 0 || c.Class >= len(w.Classes) {
 		return fmt.Errorf("no ship class %d", c.Class)
 	}
+	if w.Classes[c.Class].Retired {
+		return fmt.Errorf("%s is retired", w.Classes[c.Class].Name)
+	}
 	if err := w.Classes[c.Class].validate(w); err != nil {
 		return err
 	}

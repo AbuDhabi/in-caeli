@@ -30,7 +30,8 @@ type World struct {
 	Fleets         []Fleet  // alien fleets
 	DefenseAuto    ShipAutomation
 	Resettlement   ShipAutomation
-	Seceded        int // colonies lost to secession
+	DesignAuto     AutoMode // ship class design automation
+	Seceded        int      // colonies lost to secession
 	PeakPopulation int64
 	Lost           *Summary // set when the game is lost
 
@@ -76,6 +77,7 @@ func (w *World) Tick() {
 		w.contactStep()
 		w.civStep()
 		w.warStep()
+		w.designAutomation()
 		w.politicsStep()
 		w.checkLoss()
 	}

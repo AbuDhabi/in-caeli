@@ -132,8 +132,9 @@ type Part struct {
 
 // ShipClass is a saved ship design.
 type ShipClass struct {
-	Name  string
-	Parts []Part
+	Name    string
+	Parts   []Part
+	Retired bool // hidden from the shipyard list
 }
 
 // ClassStats are the numbers derived from a class.

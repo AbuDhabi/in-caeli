@@ -2,6 +2,8 @@ package game
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -14,6 +16,9 @@ import (
 type fleetsScreen struct {
 	g      *Game
 	scroll [4]float64 // rows scrolled in each column's list
+
+	draft  *sim.ShipClass // the class being designed; nil when the designer is closed
+	naming bool           // typing the draft's name
 }
 
 // cargoStep is how much one load or unload button moves, in t.
@@ -156,6 +161,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if c == nil {
 		return its, top
 	}
+	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.draft = &sim.ShipClass{Name: "New class"} }})
 	its = append(its, g.colonySwitcher(row(), "Build at "+c.Name)...)
 	if c.Count(sim.Shipyard, 0) == 0 {
 		label("  No shipyard here")
@@ -163,6 +169,9 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		return its, top
 	}
 	for i, cl := range w.Classes {
+		if cl.Retired {
+			continue
+		}
 		st := cl.Stats()
 		its = append(its, item{r: row(), text: fmt.Sprintf("+ %s (%.0f days)", cl.Name, st.Work/sim.ShipyardCapacity/float64(c.Count(sim.Shipyard, 0))),
 			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}})
@@ -180,6 +189,21 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 
 func (s *fleetsScreen) Update() error {
 	g := s.g
+	if s.draft != nil {
+		its := s.designItems()
+		if s.naming {
+			g.typing = true
+			if v := ui.EditText(s.draft.Name, g.typed, g.backspaces); len([]rune(v)) <= 40 {
+				s.draft.Name = v
+			}
+			i := slices.IndexFunc(its, func(it item) bool { return strings.HasPrefix(it.text, "Name: ") })
+			if g.in.Pressed && !g.in.Clicked(its[i].r) {
+				s.naming = false
+			}
+		}
+		g.updateItems(its)
+		return nil
+	}
 	its, top := s.items()
 	s.scroll = top
 	if _, wy := ebiten.Wheel(); wy != 0 && g.frame.main.Contains(g.in.X, g.in.Y) {
@@ -198,6 +222,10 @@ func (s *fleetsScreen) Update() error {
 }
 
 func (s *fleetsScreen) Draw(dst *ebiten.Image) {
+	if s.draft != nil {
+		s.g.drawItems(dst, s.designItems())
+		return
+	}
 	its, _ := s.items()
 	s.g.drawItems(dst, its)
 }

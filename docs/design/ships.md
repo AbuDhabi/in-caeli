@@ -16,8 +16,7 @@ Code: `internal/sim`. Movement runs every hourly tick.
   use, crew need, and its own numbers (thrust, capacity).
 - A **ship class** is a saved design. Ships are built from classes.
 - **The player designs classes** from the components their technologies
-  unlock (sketch). Until the class designer is built (milestone M11), the
-  player has only the starting classes.
+  unlock (sketch), on the class designer in Fleets (F7).
 - Automation offers class designs generated from current technology so the
   player never has to design by hand.
 
@@ -278,6 +277,23 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   shortage. A source keeps at least twice the load. With no destination
   that fits, the liner waits. On arrival it settles its passengers.
   Advised mode proposes the trips.
+- Class designer (M11): "Design a ship class" on F7 opens it. The player
+  starts from an empty design, a copy of any class, or a suggestion; sets
+  component counts with - and +; names it; and sees the derived numbers
+  (mass, delta-v full and loaded, acceleration, crew and berths, supply
+  days, capacities, firepower, hull, warp, cost, build work) and why it
+  cannot be saved, if it cannot. Names are unique (any case), at most 40
+  characters. Classes are never deleted, because shipyard queues refer to
+  them; a retired class is hidden from the shipyard list and can be
+  restored.
+- Class design automation (Advised in new games, Manual in older saves):
+  for each active class it suggests a "Mk N" version with every component
+  swapped for the best known one in its line (thermal rocket to fusion
+  drive; survey sensors to telescope; interceptor, coilgun, laser, shaped
+  charge; Whipple shield to composite armor), with crew quarters added if
+  the crew outgrows the berths. Suggestions that match an existing class
+  or cannot fly are left out. Advised shows them on the designer;
+  Automatic adds them as classes monthly.
 - Construction ships: any ship at one of the player's colonies can
   assemble a facility from prefabricated parts paid from its cargo, with
   no construction time. Fleets (F7) offers an "Assemble" button for each
