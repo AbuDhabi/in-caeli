@@ -1,0 +1,204 @@
+package sim
+
+import (
+	"testing"
+)
+
+// testWorld returns a world with one Earth-like body and the home colony.
+func testWorld() *World {
+	w := &World{Home: 0, Bodies: []Body{{
+		ID: 0, Name: "Terra", Kind: KindRocky, Parent: NoBody, Habitability: 95,
+		Deposits: []Deposit{
+			{Resource: Metals, Amount: 1e15, Access: 1},
+			{Resource: Silicates, Amount: 1e15, Access: 1},
+			{Resource: Volatiles, Amount: 1e15, Access: 1},
+			{Resource: RareElements, Amount: 1e12, Access: 1},
+			{Resource: Fissiles, Amount: 1e11, Access: 1},
+		},
+	}}}
+	w.FoundHomeColony()
+	return w
+}
+
+// bareColony returns a world with one colony of the given population and
+// facilities and an empty stockpile.
+func bareColony(pop int64, fs ...Facility) (*World, *Colony) {
+	w := &World{Bodies: []Body{{Kind: KindRocky, Parent: NoBody, Habitability: 95,
+		Deposits: []Deposit{{Resource: Metals, Amount: 1e9, Access: 2}}}}}
+	c := Colony{Name: "c", Pops: []Pop{{Species: "human", Size: pop}}, Milestone: milestoneBelow(pop)}
+	for _, f := range fs {
+		c.addFacilities(f.Type, f.Product, f.Count)
+	}
+	w.Colonies = []Colony{c}
+	return w, &w.Colonies[0]
+}
+
+func near(got, want float64) bool { return got-want <= 1e-9*want && want-got <= 1e-9*want }
+
+func TestProduction(t *testing.T) {
+	refinery := Facility{Type: Refinery, Product: Alloys, Count: 2}
+	plant := Facility{Type: PowerPlant, Count: 1}
+	const workers = 10e6 / WorkforceShare // enough for 10 facilities
+	tests := []struct {
+		name       string
+		pop        int64
+		fs         []Facility
+		metals     float64
+		wantAlloys float64
+	}{
+		{"full supply", workers, []Facility{refinery, plant}, 5000, 2 * 500},
+		{"short input", workers, []Facility{refinery, plant}, 1000, 500}, // half the metals: half the output
+		{"power shortfall", workers, []Facility{refinery}, 5000, 0},      // no plant: no power
+		{"no workers", 0, []Facility{refinery, plant}, 5000, 0},
+		// One facility's worth of workers: the plant is staffed first, so
+		// the refineries get nothing.
+		{"workers go to power first", int64(1e6 / WorkforceShare), []Facility{refinery, plant}, 5000, 0},
+	}
+	for _, tt := range tests {
+		w, c := bareColony(tt.pop, tt.fs...)
+		c.Stock.Add(Metals, tt.metals)
+		w.produce(c)
+		if got := c.Stock[Alloys]; !near(got, tt.wantAlloys) {
+			t.Errorf("%s: alloys %g, want %g", tt.name, got, tt.wantAlloys)
+		}
+		if c.Stock[Metals] < 0 {
+			t.Errorf("%s: metals negative", tt.name)
+		}
+	}
+}
+
+func TestPartialPower(t *testing.T) {
+	// 13 refineries need 1300 MW; one plant gives 1000 MW.
+	w, c := bareColony(1e9, Facility{Type: Refinery, Product: Alloys, Count: 13}, Facility{Type: PowerPlant, Count: 1})
+	c.Stock.Add(Metals, 1e6)
+	w.produce(c)
+	if want := 13 * 500 * 1000.0 / 1300; !near(c.Stock[Alloys], want) {
+		t.Errorf("alloys %g, want %g", c.Stock[Alloys], want)
+	}
+}
+
+func TestMineDepletes(t *testing.T) {
+	w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: PowerPlant, Count: 1})
+	w.Bodies[0].Deposits[0].Amount = 300
+	w.produce(c) // access 2: 500 t wanted, 300 t left
+	if c.Stock[Metals] != 300 || w.Bodies[0].Deposits[0].Amount != 0 {
+		t.Errorf("mined %g, deposit left %g", c.Stock[Metals], w.Bodies[0].Deposits[0].Amount)
+	}
+}
+
+func TestPopulation(t *testing.T) {
+	tests := []struct {
+		name  string
+		pop   int64
+		food  float64 // share of food met
+		grows bool
+	}{
+		{"enough food", 1e9, 1, true},
+		{"famine", 1e9, 0, false},
+		{"half food", 1e9, 0.5, false},
+	}
+	for _, tt := range tests {
+		w, c := bareColony(tt.pop)
+		c.FoodNeed, c.FoodGot = 100, 100*tt.food
+		w.grow(c)
+		if got := c.Population() > tt.pop; got != tt.grows {
+			t.Errorf("%s: population %d from %d", tt.name, c.Population(), tt.pop)
+		}
+		if c.Pops[0].Needs[NeedFood] != tt.food {
+			t.Errorf("%s: food need met %g, want %g", tt.name, c.Pops[0].Needs[NeedFood], tt.food)
+		}
+	}
+}
+
+func TestPopulationNeverNegative(t *testing.T) {
+	w, c := bareColony(3)
+	for range 1000 {
+		c.FoodNeed = 1
+		w.grow(c)
+		if c.Population() < 0 {
+			t.Fatal("population below zero")
+		}
+	}
+}
+
+func TestPopulationCentury(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow")
+	}
+	w := testWorld()
+	w.Colonies[0].Construction.Mode = Manual
+	start := w.Colonies[0].Population()
+	for range 100 * 360 * 24 {
+		w.Tick()
+	}
+	if r := float64(w.Colonies[0].Population()) / float64(start); r < 0.5 || r > 3 {
+		t.Errorf("after 100 years population is %.2f times the start, want 0.5..3", r)
+	}
+}
+
+func TestHomeWorldFiftyYears(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow")
+	}
+	w := testWorld()
+	start := w.Colonies[0].Population()
+	pop := start
+	for y := range 50 {
+		for range 360 * 24 {
+			w.Tick()
+		}
+		if y >= 10 && y%10 == 0 {
+			if n := w.Colonies[0].Population(); n <= pop {
+				t.Errorf("year %d: population %d did not grow from %d", y, n, pop)
+			}
+			pop = w.Colonies[0].Population()
+		}
+	}
+	if pop <= start {
+		t.Errorf("population %d after 50 years, start %d", pop, start)
+	}
+}
+
+func TestFacilityTable(t *testing.T) {
+	names := map[string]bool{}
+	for ft := range NumFacilityTypes {
+		f := Facilities[ft]
+		if f.Name == "" || names[f.Name] {
+			t.Errorf("facility %d: name %q missing or duplicate", ft, f.Name)
+		}
+		names[f.Name] = true
+		if f.Workers <= 0 || f.Work <= 0 || f.Power < 0 || len(f.Cost) == 0 {
+			t.Errorf("%s: workers %d, work %g, power %g, cost %v", f.Name, f.Workers, f.Work, f.Power, f.Cost)
+		}
+		for _, p := range f.Products {
+			if _, ok := f.Recipes[p]; !ok && ft != Mine {
+				t.Errorf("%s: product %v has no recipe", f.Name, p)
+			}
+		}
+		for p, r := range f.Recipes {
+			if !ft.validProduct(p) || r.Output <= 0 {
+				t.Errorf("%s: recipe for %v is not a product or has no output", f.Name, p)
+			}
+		}
+	}
+}
+
+func TestHomeColony(t *testing.T) {
+	w := testWorld()
+	if len(w.Colonies) != 1 || w.Colonies[0].Body != w.Home || w.Colonies[0].Count(Farm, Food) == 0 {
+		t.Fatalf("home colony: %+v", w.Colonies)
+	}
+}
+
+func BenchmarkTickLargeWorld(b *testing.B) {
+	w := testWorld()
+	for range 200 {
+		c := w.Colonies[0]
+		c.ID = ColonyID(len(w.Colonies))
+		c.Facilities = append([]Facility(nil), c.Facilities...)
+		w.Colonies = append(w.Colonies, c)
+	}
+	for b.Loop() {
+		w.Tick()
+	}
+}

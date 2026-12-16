@@ -1,0 +1,187 @@
+package ui
+
+import (
+	"image/color"
+	"math"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
+
+// Theme colors.
+var (
+	ColorText     = color.RGBA{0xdd, 0xe3, 0xee, 0xff}
+	ColorDim      = color.RGBA{0x8a, 0x94, 0xa8, 0xff}
+	ColorAccent   = color.RGBA{0x6c, 0xd0, 0xff, 0xff}
+	ColorUrgent   = color.RGBA{0xff, 0x7a, 0x6a, 0xff}
+	colorPanel    = color.RGBA{0x0c, 0x10, 0x1c, 0xf0}
+	colorBorder   = color.RGBA{0x2a, 0x34, 0x4c, 0xff}
+	colorButton   = color.RGBA{0x18, 0x20, 0x34, 0xff}
+	colorHover    = color.RGBA{0x24, 0x30, 0x4c, 0xff}
+	colorSelected = color.RGBA{0x1c, 0x3a, 0x5a, 0xff}
+)
+
+// Rect is a screen rectangle in pixels.
+type Rect struct{ X, Y, W, H float64 }
+
+// Contains reports whether (x, y) lies inside r.
+func (r Rect) Contains(x, y float64) bool {
+	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
+}
+
+// Inset shrinks r by d on every side.
+func (r Rect) Inset(d float64) Rect { return Rect{r.X + d, r.Y + d, max(0, r.W-2*d), max(0, r.H-2*d)} }
+
+// SplitTop returns the top h pixels of r and the rest.
+func (r Rect) SplitTop(h float64) (top, rest Rect) {
+	h = min(h, r.H)
+	return Rect{r.X, r.Y, r.W, h}, Rect{r.X, r.Y + h, r.W, r.H - h}
+}
+
+// SplitLeft returns the left w pixels of r and the rest.
+func (r Rect) SplitLeft(w float64) (left, rest Rect) {
+	w = min(w, r.W)
+	return Rect{r.X, r.Y, w, r.H}, Rect{r.X + w, r.Y, r.W - w, r.H}
+}
+
+// VList lays out n rows of height rowH from the top of r. Rows that do not
+// fit completely are left out, so the result may be shorter than n.
+func VList(r Rect, n int, rowH float64) []Rect {
+	fit := min(n, int(math.Floor(r.H/rowH+1e-9)))
+	rows := make([]Rect, max(fit, 0))
+	for i := range rows {
+		rows[i] = Rect{r.X, r.Y + float64(i)*rowH, r.W, rowH}
+	}
+	return rows
+}
+
+// HSplit divides r into n columns of equal width.
+func HSplit(r Rect, n int) []Rect {
+	cols := make([]Rect, n)
+	for i := range cols {
+		cols[i] = Rect{r.X + r.W*float64(i)/float64(n), r.Y, r.W / float64(n), r.H}
+	}
+	return cols
+}
+
+// TooltipRect places a w×h tooltip below and right of the cursor (mx, my),
+// moved left or up as needed to stay inside screen.
+func TooltipRect(w, h, mx, my, gap float64, screen Rect) Rect {
+	x, y := mx+gap, my+gap
+	if x+w > screen.X+screen.W {
+		x = mx - gap - w
+	}
+	if y+h > screen.Y+screen.H {
+		y = my - gap - h
+	}
+	return Rect{max(x, screen.X), max(y, screen.Y), w, h}
+}
+
+// Input is the mouse state for one Update, in screen pixels.
+type Input struct {
+	X, Y    float64
+	Pressed bool // left button went down this Update
+}
+
+// Clicked reports whether the left button went down inside r.
+func (in Input) Clicked(r Rect) bool { return in.Pressed && r.Contains(in.X, in.Y) }
+
+// Painter draws widgets. Sizes scale with Scale (device scale × UI scale).
+type Painter struct {
+	Fonts *Fonts
+	Scale float64
+}
+
+// TextSize is the default text size in pixels.
+func (p *Painter) TextSize() float64 { return 13 * p.Scale }
+
+// RowHeight is the height of one list or table row in pixels.
+func (p *Painter) RowHeight() float64 { return 20 * p.Scale }
+
+// Pad is the default padding in pixels.
+func (p *Painter) Pad() float64 { return 6 * p.Scale }
+
+func fill(dst *ebiten.Image, r Rect, clr color.Color) {
+	vector.FillRect(dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), clr, false)
+}
+
+// Panel draws a panel background with a border.
+func (p *Painter) Panel(dst *ebiten.Image, r Rect) {
+	fill(dst, r, colorPanel)
+	vector.StrokeRect(dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), float32(p.Scale), colorBorder, false)
+}
+
+// Label draws one or more lines of text with the top-left corner at (x, y).
+func (p *Painter) Label(dst *ebiten.Image, s string, x, y float64, clr color.Color) {
+	DrawText(dst, s, p.Fonts.Regular, x, y, p.TextSize(), clr)
+}
+
+// Mono draws text in the monospaced font.
+func (p *Painter) Mono(dst *ebiten.Image, s string, x, y float64, clr color.Color) {
+	DrawText(dst, s, p.Fonts.Mono, x, y, p.TextSize(), clr)
+}
+
+// Measure returns the size of s in the regular font.
+func (p *Painter) Measure(s string) (w, h float64) {
+	return MeasureText(s, p.Fonts.Regular, p.TextSize())
+}
+
+// MeasureMono returns the size of s in the monospaced font.
+func (p *Painter) MeasureMono(s string) (w, h float64) {
+	return MeasureText(s, p.Fonts.Mono, p.TextSize())
+}
+
+// Button draws a button. hover is whether the cursor is over it, selected
+// whether it shows an active state.
+func (p *Painter) Button(dst *ebiten.Image, r Rect, label string, hover, selected bool) {
+	bg := colorButton
+	switch {
+	case selected:
+		bg = colorSelected
+	case hover:
+		bg = colorHover
+	}
+	fill(dst, r, bg)
+	vector.StrokeRect(dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), float32(p.Scale), colorBorder, false)
+	_, h := p.Measure(label)
+	p.Label(dst, label, r.X+p.Pad(), r.Y+(r.H-h)/2, ColorText)
+}
+
+// Tooltip draws text in a box near the cursor, inside screen.
+func (p *Painter) Tooltip(dst *ebiten.Image, s string, mx, my float64, screen Rect) {
+	w, h := p.Measure(s)
+	r := TooltipRect(w+2*p.Pad(), h+2*p.Pad(), mx, my, 12*p.Scale, screen)
+	p.Panel(dst, r)
+	p.Label(dst, s, r.X+p.Pad(), r.Y+p.Pad(), ColorText)
+}
+
+// TextBox draws a one-line text input. focused shows a cursor.
+func (p *Painter) TextBox(dst *ebiten.Image, r Rect, s, placeholder string, focused bool) {
+	bg := colorButton
+	if focused {
+		bg = colorHover
+	}
+	fill(dst, r, bg)
+	vector.StrokeRect(dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), float32(p.Scale), colorBorder, false)
+	clr := color.Color(ColorText)
+	text := s
+	if focused {
+		text += "_"
+	} else if s == "" {
+		text, clr = placeholder, ColorDim
+	}
+	_, h := p.Measure("Ag")
+	p.Label(dst, text, r.X+p.Pad(), r.Y+(r.H-h)/2, clr)
+}
+
+// EditText applies typed characters and backspaces to s.
+func EditText(s string, typed []rune, backspaces int) string {
+	rs := []rune(s)
+	rs = rs[:max(0, len(rs)-backspaces)]
+	for _, r := range typed {
+		if r >= ' ' {
+			rs = append(rs, r)
+		}
+	}
+	return string(rs)
+}

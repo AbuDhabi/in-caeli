@@ -2,13 +2,12 @@
 package game
 
 import (
-	"fmt"
+	"image"
 	"image/color"
 	"math/rand/v2"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"github.com/AbuDhabi/in-caeli/internal/gen"
 	"github.com/AbuDhabi/in-caeli/internal/sim"
@@ -17,11 +16,11 @@ import (
 
 var (
 	colorBackground = color.RGBA{0x05, 0x07, 0x10, 0xff}
-	colorText       = color.RGBA{0xdd, 0xe3, 0xee, 0xff}
+	colorText       = ui.ColorText
 )
 
-// Screen is one entry of the screen stack. Only the top screen gets Update
-// and Draw calls.
+// Screen is a main view. Only the current screen gets Update and Draw
+// calls. Screens draw inside g.frame.main.
 type Screen interface {
 	Update() error
 	Draw(dst *ebiten.Image)
@@ -30,16 +29,28 @@ type Screen interface {
 // Game is the ebiten.Game implementation.
 type Game struct {
 	world   *sim.World
-	fonts   *ui.Fonts
-	screens []Screen
+	p       ui.Painter
+	screens [len(navItems)]Screen
+	current int // index into screens and navItems
+
+	selected sim.BodyID   // selected body, or sim.NoBody
+	colony   sim.ColonyID // colony shown on colony screens
 
 	speed       int    // 0 is paused
 	resumeSpeed int    // speed that Space resumes to
 	updates     uint64 // Update calls since start
 	debug       bool   // debug overlay shown
 
+	// Input for this Update. typing is set by a screen whose text box has
+	// focus; global keys are ignored then.
+	in         ui.Input
+	typed      []rune
+	backspaces int
+	typing     bool
+
 	scale float64 // device scale factor
 	w, h  int     // screen size, px
+	frame frame
 }
 
 // New creates a game with a new world from a random seed, starting paused
@@ -50,24 +61,57 @@ func New() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{world: gen.NewWorld(rand.Uint64()), fonts: fonts, resumeSpeed: 1, scale: 1}
-	g.screens = []Screen{newSystemMap(g)}
+	w := gen.NewWorld(rand.Uint64())
+	g := &Game{world: w, p: ui.Painter{Fonts: fonts, Scale: 1}, selected: sim.NoBody, resumeSpeed: 1, scale: 1}
+	for i, n := range navItems {
+		g.screens[i] = &placeholder{g: g, name: n.name}
+	}
+	g.screens[navSystem] = newSystemMap(g)
+	g.screens[navColonies] = &coloniesScreen{g: g}
+	g.screens[navEconomy] = &economyScreen{g: g}
 	return g, nil
 }
 
-func (g *Game) top() Screen { return g.screens[len(g.screens)-1] }
-
-// Update reads global input, runs sim ticks, then updates the top screen.
+// Update reads global input, runs sim ticks, then updates the current screen.
 func (g *Game) Update() error {
-	g.handleSpeedKeys()
+	cx, cy := ebiten.CursorPosition()
+	g.in = ui.Input{X: float64(cx) * g.scale, Y: float64(cy) * g.scale,
+		Pressed: inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)}
+	g.typed = ebiten.AppendInputChars(g.typed[:0])
+	g.backspaces = 0
+	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
+		g.backspaces = 1
+	}
+
+	for i, n := range navItems {
+		if inpututil.IsKeyJustPressed(n.key) || g.in.Clicked(g.navButton(i)) {
+			g.current = i
+		}
+	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF12) {
 		g.debug = !g.debug
 	}
+	if !g.typing {
+		g.handleSpeedKeys()
+		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+			g.selected = sim.NoBody
+		}
+	}
+	if !g.typing && len(g.typed) > 0 {
+		g.typed = g.typed[:0] // keys typed as hotkeys are not text
+	}
+
 	for range ticksForUpdate(g.speed, g.updates) {
 		g.world.Tick()
+		if g.world.PauseRequested {
+			g.world.PauseRequested = false
+			g.speed = 0
+			break
+		}
 	}
 	g.updates++
-	return g.top().Update()
+	g.typing = false
+	return g.screens[g.current].Update()
 }
 
 func (g *Game) handleSpeedKeys() {
@@ -100,55 +144,23 @@ func (g *Game) handleSpeedKeys() {
 	}
 }
 
-// Draw draws the top screen, the date and speed, and the debug overlay.
+// Draw draws the current screen inside the frame, then the frame.
 func (g *Game) Draw(dst *ebiten.Image) {
 	dst.Fill(colorBackground)
-	g.top().Draw(dst)
-
-	speed := fmt.Sprintf("speed %d", g.speed)
-	if g.speed == 0 {
-		speed = "PAUSED"
-	}
-	g.text(dst, g.world.Time.String()+"   "+speed, 8, 6, 16, false)
-
-	if g.debug {
-		lines := fmt.Sprintf("TPS %.1f  FPS %.1f\n%s  speed %d\nseed %d",
-			ebiten.ActualTPS(), ebiten.ActualFPS(), g.world.Time, g.speed, g.world.Seed)
-		if m, ok := g.top().(*systemMap); ok {
-			c := m.cam
-			lines += fmt.Sprintf("\ncamera %.4f, %.4f AU\nzoom %.4g m/px", c.X/sim.AU, c.Y/sim.AU, c.Zoom)
-		}
-		g.text(dst, lines, 8, 32, 13, true)
-	}
-}
-
-// text draws s at (x, y) with position and size in device-independent pixels.
-func (g *Game) text(dst *ebiten.Image, s string, x, y, size float64, mono bool) {
-	g.drawText(dst, s, x*g.scale, y*g.scale, size*g.scale, mono, colorText)
-}
-
-// drawText draws s at (x, y) with position and size in screen pixels.
-func (g *Game) drawText(dst *ebiten.Image, s string, x, y, size float64, mono bool, clr color.Color) {
-	ui.DrawText(dst, s, g.font(mono), x, y, size, clr)
-}
-
-// measureText returns the size of s in screen pixels.
-func (g *Game) measureText(s string, size float64, mono bool) (w, h float64) {
-	return ui.MeasureText(s, g.font(mono), size)
-}
-
-func (g *Game) font(mono bool) *text.GoTextFaceSource {
-	if mono {
-		return g.fonts.Mono
-	}
-	return g.fonts.Regular
+	m := g.frame.main
+	sub := dst.SubImage(image.Rect(int(m.X), int(m.Y), int(m.X+m.W), int(m.Y+m.H))).(*ebiten.Image)
+	g.screens[g.current].Draw(sub)
+	g.drawFrame(dst)
 }
 
 // Layout returns the screen size in physical pixels so text stays sharp on
-// HiDPI screens.
+// HiDPI screens, and lays out the frame.
+// TODO(M4): multiply by the display.ui_scale setting.
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
 	g.scale = ebiten.Monitor().DeviceScaleFactor()
+	g.p.Scale = g.scale
 	g.w = int(float64(outsideWidth) * g.scale)
 	g.h = int(float64(outsideHeight) * g.scale)
+	g.frame = layoutFrame(float64(g.w), float64(g.h), g.scale)
 	return g.w, g.h
 }

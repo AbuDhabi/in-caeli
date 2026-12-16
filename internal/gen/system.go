@@ -56,7 +56,23 @@ func NewWorld(seed uint64) *sim.World {
 			w.Home = b.ID
 		}
 	}
+	addDeposits(seed, 0, w.Bodies, w.Home)
+	w.FoundHomeColony()
 	return w
+}
+
+// addDeposits runs the resources step for every body of system index.
+func addDeposits(seed uint64, index int, bs []sim.Body, home sim.BodyID) {
+	r := newRand(seed, index, stepResources)
+	for i := range bs {
+		b := &bs[i]
+		mass := b.Mass / sim.EarthMass
+		if b.ID == home {
+			b.Deposits = homeDeposits(r, mass)
+		} else {
+			b.Deposits = deposits(r, b, mass)
+		}
+	}
 }
 
 var catalogs = []string{"HD", "HIP", "Gliese", "GJ", "Wolf", "Ross", "LHS", "Lacaille", "Struve", "BD"}

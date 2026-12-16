@@ -186,20 +186,20 @@ Keplerian orbits, shown on the system map. See
 Goal: the home world has deposits, facilities, a stockpile, population, and
 construction. See [design/economy.md](design/economy.md).
 
-- [ ] **M2.1 UI toolkit basics.** In `internal/ui`: panel, label, button,
+- [x] **M2.1 UI toolkit basics.** In `internal/ui`: panel, label, button,
   vertical list, tooltip. Immediate mode. Draw with `vector` and the text
   helper from M0.5.
   Done when: the details panel from M1.8 uses the toolkit; layout math has
   tests.
 
-- [ ] **M2.2 Screen frame.** Top bar, nav bar, details panel, event log
+- [x] **M2.2 Screen frame.** Top bar, nav bar, details panel, event log
   area, per [interface.md](interface.md#screen-layout). Nav buttons and
   F-keys switch screens (empty placeholders for screens not built yet).
   Done when: the frame layout (panel rectangles for a given window size,
   including the narrow-window overlay case) is a tested function; every
   F-key from the interface table switches to its screen.
 
-- [ ] **M2.3 Resources and deposits.** Resource enum, the resources step
+- [x] **M2.3 Resources and deposits.** Resource enum, the resources step
   of generation (deposits per body), and a stockpile type with add and take
   that never goes negative.
   Done when: tests show take never drives a stockpile below zero and
@@ -207,25 +207,25 @@ construction. See [design/economy.md](design/economy.md).
   determinism test; icy bodies get volatiles and metallic asteroids get
   metals in a statistical test.
 
-- [ ] **M2.4 Colonies and facilities.** Colony type, facility type table,
+- [x] **M2.4 Colonies and facilities.** Colony type, facility type table,
   and the home world's starting colony with a starting facility set.
   Done when: a new world has one colony on the home world with the
   starting facilities; a test checks the facility table has no duplicate
   IDs and every facility has inputs, outputs, workers and power defined.
 
-- [ ] **M2.5 Production step.** Daily production per the 4-step process in
+- [x] **M2.5 Production step.** Daily production per the 4-step process in
   [design/economy.md](design/economy.md#colonies-and-installations),
   including power balance.
   Done when: table-driven tests cover full supply, a short input (output
   scales down), a power shortfall (all output scales down), and no workers.
 
-- [ ] **M2.6 Population.** Pops, monthly growth, needs, food consumption.
+- [x] **M2.6 Population.** Pops, monthly growth, needs, food consumption.
   Done when: tests show growth with enough food, decline in famine, and
   population never below zero; a 100-year run of the home world with the
   default facilities ends with between 0.5 and 3 times the starting
   population (a slow test, skipped under `-short`).
 
-- [ ] **M2.7 Construction.** Construction queue and capacity; player
+- [x] **M2.7 Construction.** Construction queue and capacity; player
   commands (`sim.Command`) to add, remove and reorder items, applied at
   once also while paused.
   Done when: tests cover each command, including invalid ones (unknown
@@ -237,12 +237,12 @@ construction. See [design/economy.md](design/economy.md).
   Done when: table sorting and filtering are tested plain functions; a
   human confirms the screens show the home colony's data.
 
-- [ ] **M2.9 Automation for construction.** Manual, Advised and Automatic
+- [x] **M2.9 Automation for construction.** Manual, Advised and Automatic
   modes and a priority policy.
   Done when: tests show Manual never adds items, Advised creates proposals
   only, and Automatic adds items that follow the policy's priorities.
 
-- [ ] **M2.10 Event log.** Event type with severity; events for shortages,
+- [x] **M2.10 Event log.** Event type with severity; events for shortages,
   finished construction, population milestones; auto-pause per event type
   with defaults by severity (see
   [interface.md](interface.md#time-and-alerts)).

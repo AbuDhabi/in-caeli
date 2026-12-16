@@ -1,0 +1,134 @@
+package sim
+
+// AutoMode is how much a management area runs by itself.
+type AutoMode uint8
+
+const (
+	Manual    AutoMode = iota // nothing happens without player orders
+	Advised                   // the game proposes, the player confirms
+	Automatic                 // the game acts under the policy
+
+	numAutoModes
+)
+
+var autoModeNames = [...]string{"manual", "advised", "automatic"}
+
+func (m AutoMode) String() string { return autoModeNames[m] }
+
+// Automation is the automation setting of one management area.
+type Automation struct {
+	Mode     AutoMode
+	Priority [NumCategories]float64 // policy weights, 0 or more
+	Built    [NumCategories]int     // items the policy added so far, to share builds by weight
+}
+
+// DefaultConstruction is the construction automation of a new colony.
+// TODO(M9): global defaults per area, overridden per colony (F9 screen).
+func DefaultConstruction() Automation {
+	return Automation{Mode: Automatic, Priority: [NumCategories]float64{Industry: 3, Housing: 0, Research: 1, Military: 1}}
+}
+
+// maxAutoQueue is the queue length up to which automation adds items.
+const maxAutoQueue = 2
+
+// categoryFacility is what the policy builds for each category.
+var categoryFacility = [NumCategories]BuildItem{
+	Industry: {Type: Factory, Product: ConsumerGoods},
+	Housing:  {Type: HabitatModule},
+	Research: {Type: ResearchLab},
+	Military: {Type: Defense},
+}
+
+// automate runs the daily construction automation for colony c.
+func (w *World) automate(c *Colony) {
+	a := &c.Construction
+	if a.Mode == Manual {
+		return
+	}
+	it, cat, ok := w.chooseBuild(c)
+	if a.Mode == Advised {
+		c.Proposals = c.Proposals[:0]
+		if ok {
+			c.Proposals = append(c.Proposals, it)
+		}
+		return
+	}
+	if !ok {
+		return
+	}
+	c.Queue = append(c.Queue, it)
+	if cat < NumCategories {
+		a.Built[cat]++
+	}
+	w.event(EventAutoBuild, c.ID, true, "%s: queued %s", c.Name, ItemName(it.Type, it.Product))
+}
+
+// chooseBuild picks the next item to build: first fixes for food, power and
+// shortages, then the policy category with the highest weight per item
+// already built. cat is NumCategories for fixes.
+func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
+	if len(c.Queue) >= maxAutoQueue {
+		return BuildItem{}, 0, false
+	}
+	queued := func(t FacilityType, p Resource) bool {
+		for _, q := range c.Queue {
+			if q.Type == t && q.Product == p {
+				return true
+			}
+		}
+		return false
+	}
+	fix := func(t FacilityType, p Resource) (BuildItem, Category, bool) {
+		return BuildItem{Type: t, Product: p}, NumCategories, !queued(t, p)
+	}
+
+	if need := float64(c.Population()) * FoodPerPerson; c.Produced[Food] < need*1.05 {
+		return fix(Farm, Food)
+	}
+	if c.PowerSupply < c.PowerDemand*1.05 {
+		return fix(PowerPlant, 0)
+	}
+	free := float64(c.Population()) * WorkforceShare
+	for _, f := range c.Facilities {
+		free -= float64(Facilities[f.Type].Workers*int64(f.Count)) * f.Staffed
+	}
+	if free < 1e6 {
+		return BuildItem{}, 0, false // no workers for anything else
+	}
+	body := &w.Bodies[c.Body]
+	for r := range NumResources {
+		if !c.Short[r] {
+			continue
+		}
+		switch {
+		case r.IsRaw():
+			for _, d := range body.Deposits {
+				if d.Resource == r && d.Amount > 0 {
+					return fix(Mine, r)
+				}
+			}
+		case r == Alloys || r == Propellant:
+			return fix(Refinery, r)
+		case r != Food:
+			return fix(Factory, r)
+		}
+	}
+
+	a := &c.Construction
+	best, bestScore := Category(0), 0.0
+	for k := range NumCategories {
+		if s := a.Priority[k] / float64(1+a.Built[k]); s > bestScore {
+			best, bestScore = k, s
+		}
+	}
+	if bestScore == 0 {
+		return BuildItem{}, 0, false
+	}
+	it = categoryFacility[best]
+	for _, in := range Facilities[it.Type].Recipes[it.Product].Inputs {
+		if c.Short[in.Resource] {
+			return BuildItem{}, 0, false // more consumers of a short input would not help
+		}
+	}
+	return it, best, true
+}

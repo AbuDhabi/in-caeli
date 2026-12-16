@@ -84,4 +84,5 @@ type Body struct {
 	Habitability  int     // 0 to 100, for humans
 	Biosphere     int     // life level, see docs/design/life.md
 	BeltWidth     float64 // m; belts only
+	Deposits      []Deposit
 }

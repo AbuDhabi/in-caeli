@@ -45,7 +45,8 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	if b.Atmosphere == sim.AtmNone {
 		line("Atmosphere  none")
 	} else {
-		line("Atmosphere  %v, %.3g atm, %s", b.Atmosphere, b.Pressure/sim.StandardAtmosphere, b.Composition)
+		line("Atmosphere  %v, %.3g atm", b.Atmosphere, b.Pressure/sim.StandardAtmosphere)
+		line("Air         %s", b.Composition)
 	}
 	switch b.Hydrosphere {
 	case sim.HydroOceans:

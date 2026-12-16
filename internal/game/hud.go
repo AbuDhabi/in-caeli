@@ -1,0 +1,190 @@
+package game
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/AbuDhabi/in-caeli/internal/sim"
+	"github.com/AbuDhabi/in-caeli/internal/ui"
+)
+
+// navItem is a main screen with its key.
+type navItem struct {
+	key     ebiten.Key
+	name    string
+	tooltip string
+}
+
+// Indexes into navItems for the screens that exist.
+const (
+	navSystem   = 0
+	navColonies = 2
+	navEconomy  = 3
+)
+
+var navItems = [...]navItem{
+	{ebiten.KeyF1, "System", "System map: orbits and bodies of a star system"},
+	{ebiten.KeyF2, "Galaxy", "Galaxy map: star systems and fleets in FTL transit"},
+	{ebiten.KeyF3, "Colonies", "All colonies with population and output"},
+	{ebiten.KeyF4, "Economy", "Stockpiles, production, facilities and construction"},
+	{ebiten.KeyF5, "Research", "Research focus and known technologies"},
+	{ebiten.KeyF6, "Politics", "Government, factions, stability and policies"},
+	{ebiten.KeyF7, "Fleets", "Ships, fleets and orders"},
+	{ebiten.KeyF8, "Species", "Known life and alien species"},
+	{ebiten.KeyF9, "Automation", "All automation settings"},
+	{ebiten.KeyF10, "Events", "Full history of events"},
+}
+
+func (g *Game) navButton(i int) ui.Rect {
+	n := g.frame.nav.Inset(g.p.Pad())
+	h := g.p.RowHeight() + 4*g.scale
+	return ui.Rect{X: n.X, Y: n.Y + float64(i)*(h+2*g.scale), W: n.W, H: h}
+}
+
+// placeholder stands in for a screen that is not built yet.
+type placeholder struct {
+	g    *Game
+	name string
+}
+
+func (s *placeholder) Update() error { return nil }
+
+func (s *placeholder) Draw(dst *ebiten.Image) {
+	m := s.g.frame.main.Inset(2 * s.g.p.Pad())
+	s.g.p.Label(dst, s.name+": not built yet (see docs/roadmap.md)", m.X, m.Y, ui.ColorDim)
+}
+
+// drawFrame draws the top bar, nav bar, details panel, event log, the
+// tooltip under the cursor and the debug overlay.
+func (g *Game) drawFrame(dst *ebiten.Image) {
+	p, f, in := &g.p, &g.frame, g.in
+	pad := p.Pad()
+	var tip string
+
+	// Top bar.
+	p.Panel(dst, f.top)
+	speed := fmt.Sprintf("speed %d", g.speed)
+	if g.speed == 0 {
+		speed = "PAUSED"
+	}
+	x := f.top.X + pad
+	item := func(s, tooltip string) {
+		w, h := p.Measure(s)
+		r := ui.Rect{X: x, Y: f.top.Y, W: w, H: f.top.H}
+		p.Label(dst, s, x, f.top.Y+(f.top.H-h)/2, colorText)
+		if tooltip != "" && r.Contains(in.X, in.Y) {
+			tip = tooltip
+		}
+		x += w + 4*pad
+	}
+	item(g.world.Time.String(), "")
+	item(speed, "Space pauses; 1 to 4 set the speed")
+	if c := g.homeColony(); c != nil {
+		pop := c.Population()
+		needs := c.Pops[0].Needs
+		item("Population "+formatPeople(pop), fmt.Sprintf(
+			"Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
+			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods]))
+		need := float64(pop) * sim.FoodPerPerson
+		item(fmt.Sprintf("Food %.0f days", c.Stock[sim.Food]/need), "Food in stock, in days of consumption")
+		item("Alloys "+formatTonnes(c.Stock[sim.Alloys]), "")
+		item("Components "+formatTonnes(c.Stock[sim.Components]), "")
+	}
+
+	// Nav bar.
+	p.Panel(dst, f.nav)
+	for i, n := range navItems {
+		r := g.navButton(i)
+		label := fmt.Sprintf("F%d %s", i+1, n.name)
+		hover := r.Contains(in.X, in.Y)
+		p.Button(dst, r, label, hover, i == g.current)
+		if hover {
+			tip = n.tooltip
+		}
+	}
+
+	// Details panel: shown when something is selected, or always when there is room.
+	if g.selected != sim.NoBody || !f.overlay {
+		p.Panel(dst, f.details)
+		d := f.details.Inset(pad)
+		if g.selected == sim.NoBody {
+			p.Label(dst, "Nothing selected", d.X, d.Y, ui.ColorDim)
+		} else {
+			p.Mono(dst, bodyDetails(g.world, g.selected), d.X, d.Y, colorText)
+		}
+	}
+
+	// Event log, newest first.
+	p.Panel(dst, f.log)
+	ev := g.world.Events
+	rows := ui.VList(f.log.Inset(pad), len(ev), p.RowHeight())
+	for i, r := range rows {
+		e := ev[len(ev)-1-i]
+		mark, clr := "   ", ui.ColorDim
+		switch e.Kind.Severity() {
+		case sim.Urgent:
+			mark, clr = "[!]", ui.ColorUrgent
+		case sim.Notable:
+			mark, clr = "[*]", colorText
+		}
+		text := e.Text
+		if e.Auto {
+			text += " (auto)"
+		}
+		p.Mono(dst, fmt.Sprintf("%s %s %s", e.Time, mark, text), r.X, r.Y, clr)
+	}
+
+	if tip != "" {
+		p.Tooltip(dst, tip, in.X, in.Y, ui.Rect{W: float64(g.w), H: float64(g.h)})
+	}
+
+	if g.debug {
+		lines := []string{
+			fmt.Sprintf("TPS %.1f  FPS %.1f", ebiten.ActualTPS(), ebiten.ActualFPS()),
+			fmt.Sprintf("%s  speed %d  seed %d", g.world.Time, g.speed, g.world.Seed),
+		}
+		if m, ok := g.screens[g.current].(*systemMap); ok {
+			c := m.cam
+			lines = append(lines, fmt.Sprintf("camera %.4f, %.4f AU", c.X/sim.AU, c.Y/sim.AU), fmt.Sprintf("zoom %.4g m/px", c.Zoom))
+		}
+		s := strings.Join(lines, "\n")
+		w, h := p.MeasureMono(s)
+		r := ui.Rect{X: f.main.X + pad, Y: f.main.Y + pad, W: w + 2*pad, H: h + 2*pad}
+		p.Panel(dst, r)
+		p.Mono(dst, s, r.X+pad, r.Y+pad, colorText)
+	}
+}
+
+// homeColony returns the colony shown in the top bar, or nil.
+func (g *Game) homeColony() *sim.Colony {
+	if int(g.colony) < len(g.world.Colonies) {
+		return &g.world.Colonies[g.colony]
+	}
+	return nil
+}
+
+func formatPeople(n int64) string {
+	f := float64(n)
+	switch {
+	case f >= 1e9:
+		return fmt.Sprintf("%.2f billion", f/1e9)
+	case f >= 1e6:
+		return fmt.Sprintf("%.2f million", f/1e6)
+	}
+	return fmt.Sprintf("%d", n)
+}
+
+// formatTonnes formats a mass in t with a short scale suffix.
+func formatTonnes(t float64) string {
+	switch {
+	case t >= 1e9:
+		return fmt.Sprintf("%.2f Gt", t/1e9)
+	case t >= 1e6:
+		return fmt.Sprintf("%.2f Mt", t/1e6)
+	case t >= 1e3:
+		return fmt.Sprintf("%.1f kt", t/1e3)
+	}
+	return fmt.Sprintf("%.0f t", t)
+}

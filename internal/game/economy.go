@@ -1,0 +1,226 @@
+package game
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/AbuDhabi/in-caeli/internal/sim"
+	"github.com/AbuDhabi/in-caeli/internal/ui"
+)
+
+// coloniesScreen (F3) lists all colonies.
+type coloniesScreen struct {
+	g     *Game
+	table ui.TableView
+}
+
+func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad()) }
+
+func (s *coloniesScreen) tableData() ui.Table {
+	w := s.g.world
+	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Food met", "Facilities"}}
+	for _, c := range w.Colonies {
+		n := 0
+		for _, f := range c.Facilities {
+			n += f.Count
+		}
+		food := 1.0
+		if len(c.Pops) > 0 {
+			food = c.Pops[0].Needs[sim.NeedFood]
+		}
+		t.Rows = append(t.Rows, []string{c.Name, w.Bodies[c.Body].Name, c.Type.String(),
+			formatNumber(float64(c.Population())), fmt.Sprintf("%.0f%%", 100*food), strconv.Itoa(n)})
+	}
+	return t
+}
+
+func (s *coloniesScreen) Update() error {
+	g := s.g
+	t := s.tableData()
+	s.table.Update(&g.p, s.area(), &t, g.in, g.typed, g.backspaces)
+	g.typing = g.typing || s.table.Focused
+	return nil
+}
+
+func (s *coloniesScreen) Draw(dst *ebiten.Image) {
+	s.g.p.Table(dst, s.area(), s.tableData(), &s.table)
+}
+
+// economyScreen (F4) shows one colony's stockpile, facilities and construction.
+type economyScreen struct {
+	g                 *Game
+	stock, facilities ui.TableView
+}
+
+// item is a label or, with a command, a button on the construction panel.
+type item struct {
+	r    ui.Rect
+	text string
+	cmd  sim.Command
+}
+
+// columns returns the four columns of the screen: stockpile, facilities,
+// construction controls and queue, and build buttons.
+func (s *economyScreen) columns() []ui.Rect {
+	r := s.g.frame.main.Inset(s.g.p.Pad())
+	var cols []ui.Rect
+	for _, share := range []float64{0.28, 0.30, 0.21, 0.21} {
+		var c ui.Rect
+		c, r = r.SplitLeft(share * s.g.frame.main.W)
+		c.W -= s.g.p.Pad()
+		cols = append(cols, c)
+	}
+	return cols
+}
+
+func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
+	t := ui.Table{Columns: []string{"Resource", "Stock t", "Made/d", "Used/d"}, Widths: []float64{3.6, 2, 2, 2}}
+	for r := range sim.NumResources {
+		if c.Stock[r] == 0 && c.Produced[r] == 0 && c.Consumed[r] == 0 {
+			continue
+		}
+		name := r.String()
+		if c.Short[r] {
+			name += " !"
+		}
+		t.Rows = append(t.Rows, []string{name, ui.Compact(c.Stock[r]), ui.Compact(c.Produced[r]), ui.Compact(c.Consumed[r])})
+	}
+	return t
+}
+
+func (s *economyScreen) facilityTable(c *sim.Colony) ui.Table {
+	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staffed"}, Widths: []float64{3.2, 2.6, 1.4, 1.6}}
+	for _, f := range c.Facilities {
+		product := ""
+		if len(sim.Facilities[f.Type].Products) > 0 {
+			product = f.Product.String()
+		}
+		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.Itoa(f.Count), fmt.Sprintf("%.0f%%", 100*f.Staffed)})
+	}
+	return t
+}
+
+// items lays out the construction controls and build buttons for colony c.
+func (s *economyScreen) items(c *sim.Colony) []item {
+	p, cols := &s.g.p, s.columns()
+	rowH := p.RowHeight() + 2*s.g.scale
+	var its []item
+
+	// Column 3: automation, policy, queue, proposals.
+	col := cols[2]
+	y := col.Y
+	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
+	a := c.Construction
+	next := sim.AutoMode((int(a.Mode) + 1) % 3)
+	its = append(its, item{row(), "Construction: " + a.Mode.String(), sim.SetConstructionMode{Colony: c.ID, Mode: next}})
+	for k := range sim.NumCategories {
+		r := row()
+		bw := r.H * 1.4
+		its = append(its,
+			item{ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, fmt.Sprintf("  %v: %g", k, a.Priority[k]), nil},
+			item{ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, "-",
+				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)}},
+			item{ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, "+",
+				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1}})
+	}
+	its = append(its, item{row(), "Queue", nil})
+	for i, q := range c.Queue {
+		r := row()
+		bw := r.H * 1.4
+		pct := 100 * q.Progress / sim.Facilities[q.Type].Work
+		text := fmt.Sprintf("%s %.0f%%", sim.ItemName(q.Type, q.Product), pct)
+		if !q.Paid {
+			text += " (waiting)"
+		}
+		its = append(its, item{ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text, nil})
+		if i > 0 {
+			its = append(its, item{ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, "^", sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
+		}
+		its = append(its, item{ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, "x", sim.RemoveBuildItem{Colony: c.ID, Index: i}})
+	}
+	if len(c.Proposals) > 0 {
+		its = append(its, item{row(), "Proposed", nil})
+		for i, q := range c.Proposals {
+			its = append(its, item{row(), "Accept " + sim.ItemName(q.Type, q.Product), sim.AcceptProposal{Colony: c.ID, Index: i}})
+		}
+	}
+
+	// Column 4: build buttons.
+	col, y = cols[3], cols[3].Y
+	its = append(its, item{row(), "Build", nil})
+	for t := range sim.NumFacilityTypes {
+		products := sim.Facilities[t].Products
+		if len(products) == 0 {
+			products = []sim.Resource{0}
+		}
+		for _, pr := range products {
+			its = append(its, item{row(), "+ " + sim.ItemName(t, pr), sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr}})
+		}
+	}
+	return its
+}
+
+func (s *economyScreen) Update() error {
+	g := s.g
+	c := g.homeColony()
+	if c == nil {
+		return nil
+	}
+	cols := s.columns()
+	st, ft := s.stockTable(c), s.facilityTable(c)
+	s.stock.Update(&g.p, cols[0], &st, g.in, g.typed, g.backspaces)
+	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.typed, g.backspaces)
+	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
+	for _, it := range s.items(c) {
+		if it.cmd != nil && g.in.Clicked(it.r) {
+			// Buttons only offer valid commands; an error means the state
+			// changed under the button, so there is nothing to report.
+			_ = g.world.Apply(it.cmd)
+			break
+		}
+	}
+	return nil
+}
+
+func (s *economyScreen) Draw(dst *ebiten.Image) {
+	g := s.g
+	c := g.homeColony()
+	if c == nil {
+		return
+	}
+	cols := s.columns()
+	g.p.Table(dst, cols[0], s.stockTable(c), &s.stock)
+	g.p.Table(dst, cols[1], s.facilityTable(c), &s.facilities)
+	for _, it := range s.items(c) {
+		if it.r.Y+it.r.H > g.frame.main.Y+g.frame.main.H {
+			continue
+		}
+		if it.cmd == nil {
+			g.p.Label(dst, it.text, it.r.X, it.r.Y+2*g.scale, ui.ColorAccent)
+		} else {
+			g.p.Button(dst, it.r, it.text, it.r.Contains(g.in.X, g.in.Y), false)
+		}
+	}
+}
+
+// formatNumber formats v rounded to an integer with thousands separators.
+func formatNumber(v float64) string {
+	s := strconv.FormatFloat(v, 'f', 0, 64)
+	neg := s[0] == '-'
+	if neg {
+		s = s[1:]
+	}
+	var out []byte
+	for i := range len(s) {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, s[i])
+	}
+	if neg {
+		return "-" + string(out)
+	}
+	return string(out)
+}

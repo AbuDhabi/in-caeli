@@ -9,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
+	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
 
 const (
@@ -24,7 +25,6 @@ var (
 	colorBelt      = color.RGBA{0x1c, 0x1a, 0x16, 0x30} // premultiplied alpha
 	colorLabel     = color.RGBA{0x9a, 0xa6, 0xbb, 0xff}
 	colorSelection = color.RGBA{0x6c, 0xd0, 0xff, 0xff}
-	colorPanel     = color.RGBA{0x0c, 0x10, 0x1c, 0xe0}
 
 	// Real star colors by class, O to M.
 	classColors = [...]color.RGBA{
@@ -48,15 +48,14 @@ type systemMap struct {
 	g   *Game
 	cam Camera
 
-	selected sim.BodyID
-	follow   bool // camera follows the selected body
+	follow bool // camera follows the selected body
 
 	dragging     bool
 	lastX, lastY int // cursor position at the previous Update while dragging
 }
 
 func newSystemMap(g *Game) *systemMap {
-	return &systemMap{g: g, selected: sim.NoBody}
+	return &systemMap{g: g}
 }
 
 // view is a body as drawn on screen.
@@ -95,68 +94,71 @@ func (m *systemMap) views() []view {
 }
 
 func (m *systemMap) Update() error {
-	c, w := &m.cam, m.g.world
-	c.W, c.H = float64(m.g.w), float64(m.g.h)
-	if c.Zoom == 0 && c.W > 0 {
+	c, w, g := &m.cam, m.g.world, m.g
+	main := g.frame.main
+	c.CX, c.CY = main.X+main.W/2, main.Y+main.H/2
+	if c.Zoom == 0 && main.W > 0 {
 		// Start with the home world's orbit filling a third of the view.
-		c.Zoom = 6 * w.Bodies[w.Home].Orbit.A / math.Min(c.W, c.H)
+		c.Zoom = 6 * w.Bodies[w.Home].Orbit.A / math.Min(main.W, main.H)
 	}
 
-	// Cursor position is in device-independent pixels; the screen is in physical pixels.
 	cx, cy := ebiten.CursorPosition()
-	sx, sy := float64(cx)*m.g.scale, float64(cy)*m.g.scale
+	sx, sy := g.in.X, g.in.Y
+	overDetails := g.frame.overlay && g.selected != sim.NoBody && g.frame.details.Contains(sx, sy)
+	mouseIn := main.Contains(sx, sy) && !overDetails
 
-	if _, wy := ebiten.Wheel(); wy != 0 {
+	if _, wy := ebiten.Wheel(); wy != 0 && mouseIn {
 		c.ZoomAt(sx, sy, math.Pow(zoomStep, -wy))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyPageUp) {
-		c.ZoomAt(c.W/2, c.H/2, 1/zoomStep)
+		c.ZoomAt(c.CX, c.CY, 1/zoomStep)
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyPageDown) {
-		c.ZoomAt(c.W/2, c.H/2, zoomStep)
+		c.ZoomAt(c.CX, c.CY, zoomStep)
 	}
 
 	drag := ebiten.IsMouseButtonPressed(ebiten.MouseButtonRight) || ebiten.IsMouseButtonPressed(ebiten.MouseButtonMiddle)
+	drag = drag && (m.dragging || mouseIn)
 	if drag && m.dragging && (cx != m.lastX || cy != m.lastY) {
-		c.Pan(float64(cx-m.lastX)*m.g.scale, float64(cy-m.lastY)*m.g.scale)
+		c.Pan(float64(cx-m.lastX)*g.scale, float64(cy-m.lastY)*g.scale)
 		m.follow = false
 	}
 	m.dragging, m.lastX, m.lastY = drag, cx, cy
 
-	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+	if g.in.Pressed && mouseIn {
 		vs := m.views()
 		ts := make([]target, len(vs))
 		for i, v := range vs {
 			ts[i] = target{v.x, v.y, v.r}
 		}
-		m.selected, m.follow = sim.NoBody, false
-		if i := hitTest(ts, sx, sy, 6*m.g.scale); i >= 0 {
-			m.selected = vs[i].id
+		g.selected, m.follow = sim.NoBody, false
+		if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
+			g.selected = vs[i].id
 		}
 	}
 
-	if !ebiten.IsKeyPressed(ebiten.KeyControl) {
+	if !ebiten.IsKeyPressed(ebiten.KeyControl) && !g.typing {
 		m.handleKeys()
 	}
-	if m.follow && m.selected != sim.NoBody {
-		c.X, c.Y = w.BodyPosition(m.selected, w.Time)
+	if g.selected == sim.NoBody {
+		m.follow = false
+	}
+	if m.follow {
+		c.X, c.Y = w.BodyPosition(g.selected, w.Time)
 	}
 	return nil
 }
 
 func (m *systemMap) handleKeys() {
 	c, w := &m.cam, m.g.world
-	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		m.selected, m.follow = sim.NoBody, false
-	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyHome) {
-		id := m.selected
+		id := m.g.selected
 		if id == sim.NoBody {
 			id = w.Home
 		}
 		c.X, c.Y = w.BodyPosition(id, w.Time)
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyF) && m.selected != sim.NoBody {
+	if inpututil.IsKeyJustPressed(ebiten.KeyF) && m.g.selected != sim.NoBody {
 		m.follow = !m.follow
 	}
 	step := panKeySpeed * m.g.scale
@@ -203,7 +205,7 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	}
 	for _, v := range vs {
 		vector.FillCircle(dst, float32(v.x), float32(v.y), float32(v.r), bodyColor(w, v.id), true)
-		if v.id == m.selected {
+		if v.id == m.g.selected {
 			vector.StrokeCircle(dst, float32(v.x), float32(v.y), float32(v.r+4*scale), float32(1.5*scale), colorSelection, true)
 		}
 	}
@@ -211,29 +213,25 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	// Labels: selected body first, then in ID order (star, planets, moons).
 	order := make([]view, 0, len(vs))
 	for _, v := range vs {
-		if v.id == m.selected {
+		if v.id == m.g.selected {
 			order = append(order, v)
 		}
 	}
 	for _, v := range vs {
-		if v.id != m.selected {
+		if v.id != m.g.selected {
 			order = append(order, v)
 		}
 	}
 	size := labelSize * scale
 	rs := make([]rect, len(order))
 	for i, v := range order {
-		tw, th := m.g.measureText(w.Bodies[v.id].Name, size, false)
+		tw, th := ui.MeasureText(w.Bodies[v.id].Name, m.g.p.Fonts.Regular, size)
 		rs[i] = rect{v.x + v.r + 3*scale, v.y - th/2, tw, th}
 	}
 	for i, ok := range placeLabels(rs) {
 		if ok {
-			m.g.drawText(dst, w.Bodies[order[i].id].Name, rs[i].x, rs[i].y, size, false, colorLabel)
+			ui.DrawText(dst, w.Bodies[order[i].id].Name, m.g.p.Fonts.Regular, rs[i].x, rs[i].y, size, colorLabel)
 		}
-	}
-
-	if m.selected != sim.NoBody {
-		m.drawDetails(dst)
 	}
 }
 
@@ -258,16 +256,6 @@ func (m *systemMap) drawOrbit(dst *ebiten.Image, b *sim.Body) {
 	op := &vector.DrawPathOptions{AntiAlias: true}
 	op.ColorScale.ScaleWithColor(colorOrbit)
 	vector.StrokePath(dst, &path, &vector.StrokeOptions{Width: float32(m.g.scale)}, op)
-}
-
-func (m *systemMap) drawDetails(dst *ebiten.Image) {
-	s := bodyDetails(m.g.world, m.selected)
-	size := 13 * m.g.scale
-	tw, th := m.g.measureText(s, size, true)
-	pad := 8 * m.g.scale
-	x, y := pad, float64(m.g.h)-th-3*pad
-	vector.FillRect(dst, float32(x), float32(y), float32(tw+2*pad), float32(th+2*pad), colorPanel, false)
-	m.g.drawText(dst, s, x+pad, y+pad, size, true, colorText)
 }
 
 func bodyColor(w *sim.World, id sim.BodyID) color.RGBA {

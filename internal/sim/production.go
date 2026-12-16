@@ -1,0 +1,245 @@
+package sim
+
+import (
+	"math"
+	"slices"
+)
+
+// Population rates per year.
+const (
+	birthRate   = 0.03  // at zero crowding; falls to 0 at capacity
+	deathRate   = 0.008 // with all food needs met
+	famineDeath = 0.5   // extra deaths at zero food
+)
+
+// staff assigns workers to facilities in staffing priority order.
+func (c *Colony) staff() {
+	workers := float64(c.Population()) * WorkforceShare
+	for i := range c.Facilities {
+		f := &c.Facilities[i]
+		need := float64(Facilities[f.Type].Workers * int64(f.Count))
+		got := min(need, workers)
+		workers -= got
+		f.Staffed = 1
+		if need > 0 {
+			f.Staffed = got / need
+		}
+	}
+}
+
+// powerFactor is the share of power demand that supply covers, 0 to 1.
+func (c *Colony) powerFactor() float64 {
+	if c.PowerDemand <= c.PowerSupply {
+		return 1
+	}
+	return c.PowerSupply / c.PowerDemand
+}
+
+// produce runs the daily production step for colony c: power balance,
+// facility output, then consumption by people.
+func (w *World) produce(c *Colony) {
+	old := c.Short
+	c.Short = [NumResources]bool{}
+	c.Produced, c.Consumed = Stockpile{}, Stockpile{}
+	c.staff()
+
+	c.PowerSupply, c.PowerDemand = 0, 0
+	for _, f := range c.Facilities {
+		if f.Type == PowerPlant {
+			c.PowerSupply += PowerOutput * float64(f.Count) * f.Staffed
+		} else {
+			c.PowerDemand += Facilities[f.Type].Power * float64(f.Count) * f.Staffed
+		}
+	}
+	pf := c.powerFactor()
+
+	// Goods for queued construction that is not paid yet are reserved:
+	// facilities may not use them, or a factory could starve the queue of
+	// the components it needs to build more factories.
+	var reserve Stockpile
+	for _, it := range c.Queue {
+		if !it.Paid {
+			for _, a := range Facilities[it.Type].Cost {
+				reserve[a.Resource] += a.Tonnes
+			}
+		}
+	}
+
+	body := &w.Bodies[c.Body]
+	for _, f := range c.Facilities {
+		scale := float64(f.Count) * f.Staffed * pf
+		if f.Type == Mine {
+			c.mine(body, f.Product, scale)
+			continue
+		}
+		rec, ok := Facilities[f.Type].Recipes[f.Product]
+		if !ok || scale == 0 {
+			continue
+		}
+		s := 1.0
+		for _, in := range rec.Inputs {
+			if have := max(0, c.Stock[in.Resource]-reserve[in.Resource]); have < in.Tonnes*scale {
+				s = min(s, have/(in.Tonnes*scale))
+				c.Short[in.Resource] = true
+			}
+		}
+		for _, in := range rec.Inputs {
+			c.Consumed[in.Resource] += c.Stock.Take(in.Resource, in.Tonnes*scale*s)
+		}
+		c.Stock.Add(f.Product, rec.Output*scale*s)
+		c.Produced[f.Product] += rec.Output * scale * s
+	}
+
+	pop := float64(c.Population())
+	for _, n := range []struct {
+		r         Resource
+		need, got *float64
+		perPerson float64
+	}{{Food, &c.FoodNeed, &c.FoodGot, FoodPerPerson}, {ConsumerGoods, &c.GoodsNeed, &c.GoodsGot, GoodsPerPerson}} {
+		need := pop * n.perPerson
+		got := c.Stock.Take(n.r, need)
+		c.Consumed[n.r] += got
+		*n.need += need
+		*n.got += got
+		if got < need {
+			c.Short[n.r] = true
+		}
+	}
+
+	for r := range NumResources {
+		if c.Short[r] && !old[r] {
+			kind := EventShortage
+			if r == Food {
+				kind = EventFamine
+			}
+			w.event(kind, c.ID, false, "%s: shortage of %v", c.Name, r)
+		}
+	}
+}
+
+// mine takes up to MineOutput × scale / access of resource r from the body's deposit.
+func (c *Colony) mine(b *Body, r Resource, scale float64) {
+	for i := range b.Deposits {
+		d := &b.Deposits[i]
+		if d.Resource != r {
+			continue
+		}
+		got := min(MineOutput*scale/d.Access, d.Amount)
+		d.Amount -= got
+		c.Stock.Add(r, got)
+		c.Produced[r] += got
+		return
+	}
+	if scale > 0 {
+		c.Short[r] = true // nothing to mine
+	}
+}
+
+// construct spends the colony's construction capacity on its queue, in order.
+// Items whose goods are not available yet wait and let later items go first.
+func (w *World) construct(c *Colony) {
+	capacity := 0.0
+	if i, ok := c.findFacility(ConstructionYard, 0); ok {
+		f := c.Facilities[i]
+		capacity = YardCapacity * float64(f.Count) * f.Staffed * c.powerFactor()
+	}
+	for i := 0; i < len(c.Queue) && capacity > 0; {
+		it := &c.Queue[i]
+		info := &Facilities[it.Type]
+		if !it.Paid {
+			if !c.canPay(info.Cost) {
+				i++
+				continue
+			}
+			for _, a := range info.Cost {
+				c.Consumed[a.Resource] += c.Stock.Take(a.Resource, a.Tonnes)
+			}
+			it.Paid = true
+		}
+		use := min(capacity, info.Work-it.Progress)
+		it.Progress += use
+		capacity -= use
+		if it.Progress < info.Work {
+			i++
+			continue
+		}
+		c.addFacilities(it.Type, it.Product, 1)
+		w.event(EventConstructionDone, c.ID, false, "%s: built %s", c.Name, ItemName(it.Type, it.Product))
+		c.Queue = slices.Delete(c.Queue, i, i+1)
+	}
+}
+
+func (c *Colony) canPay(cost []Amount) bool {
+	for _, a := range cost {
+		if c.Stock[a.Resource] < a.Tonnes {
+			return false
+		}
+	}
+	return true
+}
+
+// ItemName names a facility with its product, such as "mine (metals)".
+func ItemName(t FacilityType, p Resource) string {
+	if len(Facilities[t].Products) > 1 {
+		return t.String() + " (" + p.String() + ")"
+	}
+	return t.String()
+}
+
+// grow runs the monthly population step for colony c.
+func (w *World) grow(c *Colony) {
+	ratio := func(got, need float64) float64 {
+		if need == 0 {
+			return 1
+		}
+		return got / need
+	}
+	food, goods := ratio(c.FoodGot, c.FoodNeed), ratio(c.GoodsGot, c.GoodsNeed)
+	c.FoodNeed, c.FoodGot, c.GoodsNeed, c.GoodsGot = 0, 0, 0, 0
+
+	total := float64(c.Population())
+	capacity := c.capacity(w)
+	crowding, shelter := 1.0, 1.0
+	if capacity > 0 {
+		crowding = total / capacity
+		shelter = min(1, capacity/max(total, 1))
+	}
+	for i := range c.Pops {
+		p := &c.Pops[i]
+		size := float64(p.Size)
+		births := size * birthRate / 12 * max(0, 1-crowding)
+		deaths := size * (deathRate + famineDeath*(1-food)) / 12
+		p.Size = max(0, p.Size+int64(math.Round(births-deaths)))
+		p.Needs = [NumNeeds]float64{food, shelter, 1, goods} // TODO(M6): safety from policing
+	}
+
+	if n := c.Population(); n >= nextMilestone(c.Milestone) {
+		c.Milestone = milestoneBelow(n)
+		w.event(EventPopulationMilestone, c.ID, false, "%s: population reached %s", c.Name, formatPeople(c.Milestone))
+	}
+}
+
+// milestoneBelow returns the largest number of the form 1, 2 or 5 × 10^k
+// that is at most n (0 for n < 1).
+func milestoneBelow(n int64) int64 {
+	var best int64
+	for p := int64(1); p > 0 && p <= n; p *= 10 {
+		for _, m := range []int64{1, 2, 5} {
+			if m*p <= n {
+				best = m * p
+			}
+		}
+		if p > math.MaxInt64/10 {
+			break
+		}
+	}
+	return best
+}
+
+// nextMilestone returns the next milestone above m.
+func nextMilestone(m int64) int64 {
+	if m <= 0 {
+		return 1
+	}
+	return milestoneBelow(m * 5 / 2) // 1 to 2, 2 to 5, 5 to 10
+}

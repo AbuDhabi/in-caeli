@@ -1,0 +1,84 @@
+package sim
+
+import (
+	"fmt"
+	"strconv"
+)
+
+// Severity is how important an event is.
+type Severity uint8
+
+const (
+	Info Severity = iota
+	Notable
+	Urgent
+)
+
+var severityNames = [...]string{"info", "notable", "urgent"}
+
+func (s Severity) String() string { return severityNames[s] }
+
+// EventKind is the type of an event. Auto-pause is set per kind.
+type EventKind uint8
+
+const (
+	EventConstructionDone EventKind = iota
+	EventShortage
+	EventFamine
+	EventPopulationMilestone
+	EventAutoBuild
+
+	NumEventKinds
+)
+
+// eventSeverity is the severity of each event kind.
+var eventSeverity = [NumEventKinds]Severity{
+	EventConstructionDone:    Info,
+	EventShortage:            Notable,
+	EventFamine:              Urgent,
+	EventPopulationMilestone: Notable,
+	EventAutoBuild:           Info,
+}
+
+// Severity returns the severity of events of kind k.
+func (k EventKind) Severity() Severity { return eventSeverity[k] }
+
+// Event is an entry in the event log.
+type Event struct {
+	Time   Time
+	Kind   EventKind
+	Colony ColonyID // -1 if none
+	Auto   bool     // caused by automation
+	Text   string
+}
+
+// Pauses reports whether events of kind k pause the game. By default
+// urgent events pause and others do not; AutoPause overrides that per kind.
+func (w *World) Pauses(k EventKind) bool {
+	if v, ok := w.AutoPause[k]; ok {
+		return v
+	}
+	return k.Severity() == Urgent
+}
+
+// event records an event and requests a pause if its kind pauses.
+func (w *World) event(k EventKind, c ColonyID, auto bool, format string, args ...any) {
+	w.Events = append(w.Events, Event{Time: w.Time, Kind: k, Colony: c, Auto: auto, Text: fmt.Sprintf(format, args...)})
+	if w.Pauses(k) {
+		w.PauseRequested = true
+	}
+}
+
+// formatPeople formats a number of people, such as "8.2 billion".
+func formatPeople(n int64) string {
+	f := float64(n)
+	switch {
+	case f >= 1e9:
+		return strconv.FormatFloat(f/1e9, 'g', 3, 64) + " billion"
+	case f >= 1e6:
+		return strconv.FormatFloat(f/1e6, 'g', 3, 64) + " million"
+	case f >= 1e3:
+		return strconv.FormatFloat(f/1e3, 'g', 3, 64) + " thousand"
+	}
+	return strconv.FormatInt(n, 10)
+}

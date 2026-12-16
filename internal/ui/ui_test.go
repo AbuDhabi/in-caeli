@@ -1,0 +1,109 @@
+package ui
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestVList(t *testing.T) {
+	rows := VList(Rect{10, 20, 100, 65}, 5, 20)
+	if len(rows) != 3 {
+		t.Fatalf("%d rows fit, want 3", len(rows))
+	}
+	if rows[2] != (Rect{10, 60, 100, 20}) {
+		t.Errorf("third row %+v", rows[2])
+	}
+	if n := len(VList(Rect{0, 0, 10, 100}, 2, 20)); n != 2 {
+		t.Errorf("%d rows, want 2 (fewer than space)", n)
+	}
+}
+
+func TestSplitsAndContains(t *testing.T) {
+	r := Rect{0, 0, 100, 50}
+	top, rest := r.SplitTop(10)
+	if top != (Rect{0, 0, 100, 10}) || rest != (Rect{0, 10, 100, 40}) {
+		t.Errorf("SplitTop: %+v %+v", top, rest)
+	}
+	left, right := r.SplitLeft(30)
+	if left != (Rect{0, 0, 30, 50}) || right != (Rect{30, 0, 70, 50}) {
+		t.Errorf("SplitLeft: %+v %+v", left, right)
+	}
+	if !r.Contains(0, 0) || r.Contains(100, 10) || r.Contains(-1, 10) {
+		t.Error("Contains: edges wrong")
+	}
+	cols := HSplit(r, 4)
+	if cols[3] != (Rect{75, 0, 25, 50}) {
+		t.Errorf("HSplit: %+v", cols[3])
+	}
+}
+
+func TestTooltipRect(t *testing.T) {
+	screen := Rect{0, 0, 800, 600}
+	tests := []struct {
+		name   string
+		mx, my float64
+		want   Rect
+	}{
+		{"below right", 100, 100, Rect{110, 110, 200, 50}},
+		{"flips left", 700, 100, Rect{490, 110, 200, 50}},
+		{"flips up", 100, 580, Rect{110, 520, 200, 50}},
+		{"clamped", 5, 5, Rect{15, 15, 200, 50}},
+	}
+	for _, tt := range tests {
+		if got := TooltipRect(200, 50, tt.mx, tt.my, 10, screen); got != tt.want {
+			t.Errorf("%s: %+v, want %+v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestSortRows(t *testing.T) {
+	rows := [][]string{{"b", "10"}, {"a", "9"}, {"C", "1,000"}, {"d", "50%"}}
+	SortRows(rows, 1, false)
+	if got := []string{rows[0][0], rows[1][0], rows[2][0], rows[3][0]}; !slices.Equal(got, []string{"a", "b", "d", "C"}) {
+		t.Errorf("numeric sort: %v", got)
+	}
+	SortRows(rows, 0, true)
+	if got := []string{rows[0][0], rows[1][0], rows[2][0], rows[3][0]}; !slices.Equal(got, []string{"d", "C", "b", "a"}) {
+		t.Errorf("text sort descending, ignoring case: %v", got)
+	}
+}
+
+func TestCompact(t *testing.T) {
+	for _, tt := range []struct {
+		v    float64
+		want string
+	}{{0, "0"}, {999, "999"}, {1000, "1.00k"}, {33600, "33.6k"}, {1.14e6, "1.14M"}, {4.025e6, "4.03M"}, {250e9, "250G"}} {
+		got := Compact(tt.v)
+		if got != tt.want {
+			t.Errorf("Compact(%g) = %q, want %q", tt.v, got, tt.want)
+		}
+		if back, ok := number(got); !ok || back < tt.v*0.99 || back > tt.v*1.01 {
+			t.Errorf("number(%q) = %g, %v", got, back, ok)
+		}
+	}
+}
+
+func TestFilterRows(t *testing.T) {
+	rows := [][]string{{"farm", "food"}, {"mine", "metals"}, {"factory", "Components"}}
+	if got := FilterRows(rows, " COMP "); len(got) != 1 || got[0][0] != "factory" {
+		t.Errorf("filter comp: %v", got)
+	}
+	if got := FilterRows(rows, ""); len(got) != 3 {
+		t.Errorf("empty filter: %v", got)
+	}
+	if got := FilterRows(rows, "zzz"); len(got) != 0 {
+		t.Errorf("no match: %v", got)
+	}
+}
+
+func TestEditText(t *testing.T) {
+	if got := EditText("abc", []rune("de"), 1); got != "abde" {
+		t.Errorf("got %q", got)
+	}
+	if got := EditText("a", nil, 5); got != "" {
+		t.Errorf("got %q", got)
+	}
+	if got := EditText("", []rune{'x', '\n'}, 0); got != "x" {
+		t.Errorf("control characters kept: %q", got)
+	}
+}

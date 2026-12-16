@@ -123,6 +123,9 @@ values (`sim.Command`, one struct type per action) passed to
 `World.Apply(cmd)`. This gives one place for validation and makes replay
 testing possible.
 
+- `sim.Command` is an interface with an unexported `apply` method; each
+  action is a struct that implements it (`AddBuildItem`, `RemoveBuildItem`,
+  and so on).
 - A command is validated and applied **at once**, also while the game is
   paused, so the UI shows its effect immediately.
 - A command may carry a delivery time (`DeliverAt sim.Time`), for orders

@@ -3,15 +3,34 @@ package sim
 
 // World is the whole game state.
 type World struct {
-	Seed   uint64 // seed for all generation
-	Time   Time
-	Bodies []Body // index is BodyID
-	Home   BodyID // the player's home world
+	Seed     uint64 // seed for all generation
+	Time     Time
+	Bodies   []Body   // index is BodyID
+	Home     BodyID   // the player's home world
+	Colonies []Colony // index is ColonyID
+
+	Events         []Event
+	AutoPause      map[EventKind]bool // per-kind overrides of the default auto-pause
+	PauseRequested bool               // an event asks the client to pause; the client clears it
 }
 
-// Tick advances the world by one tick (one game hour).
+// Tick advances the world by one tick (one game hour). Daily and monthly
+// steps run when the new time starts a day or month.
 func (w *World) Tick() {
 	w.Time += Hour
+	if w.Time.IsDayStart() {
+		for i := range w.Colonies {
+			c := &w.Colonies[i]
+			w.produce(c)
+			w.construct(c)
+			w.automate(c)
+		}
+	}
+	if w.Time.IsMonthStart() {
+		for i := range w.Colonies {
+			w.grow(&w.Colonies[i])
+		}
+	}
 }
 
 // BodyPosition returns the position of body id at time t in the system

@@ -43,7 +43,7 @@ demand; a shortfall lowers output of all facilities in proportion.
 
 ## Deposits
 
-Generated per body (step 8 in [galaxy.md](galaxy.md#pipeline)):
+Generated per body (step 6 in [galaxy.md](galaxy.md#pipeline)):
 
 - Each deposit has a resource, a size (total amount) and an accessibility
   (mining cost multiplier).
@@ -80,6 +80,49 @@ produce outputs. The daily production step is:
 3. Take inputs from the stockpile; if an input is short, output scales down.
 4. Add outputs to the stockpile.
 
+### Facility table
+
+First-pass numbers, in `internal/sim/facility.go`. Amounts are tonnes per
+facility per day at full staff and power. One facility stands for a large
+installation: it employs a million people.
+
+| Facility | Workers | Power (MW) | Makes | From |
+|----------|---------|------------|-------|------|
+| farm | 1e6 | 10 | 4 000 food | (nothing; a farm includes its processing) |
+| power plant | 1e6 | +1 000 | power | |
+| mine | 1e6 | 20 | 1 000 / access of one raw resource | the body's deposit |
+| refinery | 1e6 | 100 | 500 alloys / 500 propellant | 1 000 metals / 1 000 volatiles |
+| factory | 1e6 | 80 | 400 components / 100 electronics / 400 consumer goods | 400 metals + 400 silicates + 10 rare / 200 silicates + 20 rare / 100 components |
+| construction yard | 1e6 | 50 | 100 construction points | |
+| research lab, school | 1e6 | 50, 10 | (research from M3) | |
+| habitat module | 1e5 | 20 | housing for 1e6 people | |
+| shipyard, spaceport, defense, administrative center | 1e6 | 50 to 100 | (later milestones) | |
+
+Mines and factories choose a product when built; `mine (metals)` and
+`mine (silicates)` are different entries. Build costs (goods taken when
+construction starts) and construction points are in the code table.
+
+Production details:
+
+- Workers are 40% of the population. They staff facilities in the order of
+  the table above (farms first), so a labor shortage idles the last types.
+- Power supply covers demand or all facilities slow down in proportion.
+- Facilities run in table order, so mines run before the factories that
+  use their output. Goods reserved for unpaid construction are off limits
+  to factories, so a factory cannot starve the queue that would build more
+  factories.
+- People eat 0.5 kg of food and use 10 g of consumer goods per day.
+
+### Starting colony
+
+The home world starts with 8 billion people, 60 days of food and consumer
+goods, some alloys and components, and: 1 100 farms, 50 power plants, mines
+(40 metals, 30 silicates, 5 volatiles, 1 rare elements, 1 fissiles), 10
+refineries (alloys), factories (60 components, 10 electronics, 200 consumer
+goods), 50 construction yards, 100 research labs, 100 schools, a spaceport
+and an administrative center. The home world always has easy (access 1)
+deposits of metals, silicates, volatiles, rare elements and fissiles.
+
 ## Stockpiles and logistics
 
 - Each colony has its own stockpile.
@@ -98,6 +141,17 @@ produce outputs. The daily production step is:
   yards and take weeks to years.
 - Automation can fill the queue under a policy (see
   [interface.md](../interface.md#automation)).
+- The queue runs in order; an item waits until its goods are available,
+  and later items go first meanwhile. Removing a paid item loses its goods.
+- Construction automation (Automatic by default), once a day, adds one item
+  while the queue is shorter than 2: first a farm if food production is
+  under 105% of consumption, then a power plant if supply is under 105% of
+  demand, then (if at least a million workers are free) a mine, refinery
+  or factory for a short resource, then the policy: the category with the
+  highest weight divided by (1 + items the policy built in it). Industry
+  builds consumer goods factories, housing habitat modules, research labs,
+  defense defenses. Default weights: industry 3, housing 0, research 1,
+  defense 1. Advised mode shows the same choice as a proposal.
 
 ## Population
 
@@ -108,7 +162,9 @@ produce outputs. The daily production step is:
   prosperity (falls as prosperity rises), policies, technology; death rate
   on food, health care, environment and violence.
 - Habitability (from [galaxy.md](galaxy.md#planet-properties)) limits how
-  many people a body supports without habitats.
+  many people a body supports without habitats: 2e8 people per point.
+- First-pass rates per year: births 3% × (1 − population / capacity),
+  deaths 0.8% plus 50% × the share of food missing over the month.
 - Pops have **needs** in order: food, shelter, safety, consumer goods.
   Unmet needs lower stability (see [politics.md](politics.md#stability-and-unrest)).
 - Pops supply workers; some workers become scientists, soldiers, crew,

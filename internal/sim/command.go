@@ -1,0 +1,145 @@
+package sim
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+)
+
+// Command is a player action. The client never changes World directly; it
+// passes commands to World.Apply, which validates and applies them at once,
+// also while paused.
+// TODO(M5): delivery times for orders that travel at light speed.
+type Command interface {
+	apply(w *World) error
+}
+
+// Apply validates cmd and applies it.
+func (w *World) Apply(cmd Command) error { return cmd.apply(w) }
+
+func (w *World) colony(id ColonyID) (*Colony, error) {
+	if id < 0 || int(id) >= len(w.Colonies) {
+		return nil, fmt.Errorf("unknown colony %d", id)
+	}
+	return &w.Colonies[id], nil
+}
+
+// AddBuildItem appends a facility to a colony's construction queue.
+type AddBuildItem struct {
+	Colony  ColonyID
+	Type    FacilityType
+	Product Resource // 0 for facilities without a product
+}
+
+func (c AddBuildItem) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Type >= NumFacilityTypes {
+		return fmt.Errorf("unknown facility type %d", c.Type)
+	}
+	if !c.Type.validProduct(c.Product) {
+		return fmt.Errorf("%v cannot make %v", c.Type, c.Product)
+	}
+	col.Queue = append(col.Queue, BuildItem{Type: c.Type, Product: c.Product})
+	return nil
+}
+
+// RemoveBuildItem removes an item from a colony's construction queue. Goods
+// already paid are lost.
+type RemoveBuildItem struct {
+	Colony ColonyID
+	Index  int
+}
+
+func (c RemoveBuildItem) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Index < 0 || c.Index >= len(col.Queue) {
+		return errors.New("queue index out of range")
+	}
+	col.Queue = slices.Delete(col.Queue, c.Index, c.Index+1)
+	return nil
+}
+
+// MoveBuildItem moves a queue item from index From to index To.
+type MoveBuildItem struct {
+	Colony   ColonyID
+	From, To int
+}
+
+func (c MoveBuildItem) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	q := col.Queue
+	if c.From < 0 || c.From >= len(q) || c.To < 0 || c.To >= len(q) {
+		return errors.New("queue index out of range")
+	}
+	it := q[c.From]
+	col.Queue = slices.Insert(slices.Delete(q, c.From, c.From+1), c.To, it)
+	return nil
+}
+
+// AcceptProposal moves an automation proposal (Advised mode) to the end of
+// the colony's construction queue.
+type AcceptProposal struct {
+	Colony ColonyID
+	Index  int
+}
+
+func (c AcceptProposal) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Index < 0 || c.Index >= len(col.Proposals) {
+		return errors.New("proposal index out of range")
+	}
+	col.Queue = append(col.Queue, col.Proposals[c.Index])
+	col.Proposals = slices.Delete(col.Proposals, c.Index, c.Index+1)
+	return nil
+}
+
+// SetConstructionMode sets a colony's construction automation mode.
+type SetConstructionMode struct {
+	Colony ColonyID
+	Mode   AutoMode
+}
+
+func (c SetConstructionMode) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Mode >= numAutoModes {
+		return fmt.Errorf("unknown automation mode %d", c.Mode)
+	}
+	col.Construction.Mode = c.Mode
+	col.Proposals = nil
+	return nil
+}
+
+// SetConstructionPriority sets the weight of one category in a colony's
+// construction policy.
+type SetConstructionPriority struct {
+	Colony   ColonyID
+	Category Category
+	Weight   float64 // 0 or more
+}
+
+func (c SetConstructionPriority) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Category >= NumCategories || c.Weight < 0 {
+		return fmt.Errorf("bad priority %v = %g", c.Category, c.Weight)
+	}
+	col.Construction.Priority[c.Category] = c.Weight
+	return nil
+}
