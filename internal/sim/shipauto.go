@@ -48,14 +48,18 @@ func (w *World) surveyAutomation() {
 			continue
 		}
 		home := w.restockColony(s)
-		target, ok := w.nearestUnsurveyed(s, claimed, home)
+		target, ok := NoBody, false
+		if home == nil || s.Body == home.Body || !lowFuel(s) {
+			target, ok = w.nearestUnsurveyed(s, claimed, home)
+		}
 		if !ok {
-			// A crewed ship that can afford no survey goes to restock.
-			if s.Crew > 0 && home != nil && s.Body != home.Body && s.Supplies < s.Stats.Supplies {
+			// A ship low on propellant, or one that can afford no survey,
+			// goes to restock.
+			if home != nil && s.Body != home.Body && (s.Supplies < s.Stats.Supplies || s.Propellant < s.Stats.Propellant) {
 				if a.Mode == Advised {
 					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: home.Body})
 				} else if err := (MoveShip{Ship: s.ID, Target: home.Body}).apply(w); err == nil {
-					w.event(EventLogistics, -1, true, "%s returns to %s for supplies", s.Name, home.Name)
+					w.event(EventLogistics, -1, true, "%s returns to %s to restock", s.Name, home.Name)
 				}
 			}
 			continue
@@ -74,6 +78,22 @@ func (w *World) surveyAutomation() {
 // supplyMargin is how much more supply a crewed survey ship must carry than
 // its planned trips and survey need.
 const supplyMargin = 1.2
+
+// A trip may use half of a ship's remaining delta-v, so a ship that flies
+// from survey to survey slows down with every trip. Survey automation sends
+// a ship to restock once its delta-v falls below refuelDeltaV of a full
+// tank's, and does not send a ship without crew (which has no supplies to
+// limit it) on a trip longer than maxUncrewedSurvey.
+const (
+	refuelDeltaV      = 0.4
+	maxUncrewedSurvey = Year
+)
+
+// lowFuel reports whether s should refuel before its next survey.
+func lowFuel(s *Ship) bool {
+	cargo := s.Cargo.Total() * tonne
+	return s.Stats.DeltaV(s.Propellant, cargo) < refuelDeltaV*s.Stats.DeltaV(s.Stats.Propellant, cargo)
+}
 
 // restockColony returns the player colony with a spaceport in s's system
 // that is nearest to s, or nil.
@@ -102,7 +122,7 @@ func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 	t.Crew = 0 // supplies are checked here, for the whole round trip
 	out, _, err := w.PlanTrip(&t, target)
 	if err != nil || s.Crew == 0 {
-		return err == nil
+		return err == nil && out.Arrive-out.Depart <= maxUncrewedSurvey
 	}
 	if home == nil {
 		return false

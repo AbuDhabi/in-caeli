@@ -320,7 +320,10 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   crewed ship takes a survey only if its supplies, with a 20% margin,
   cover the trip there, the survey and the trip on to the nearest colony
   with a spaceport in its system; when it can take none, it returns there
-  to restock.
+  to restock. A trip may use half of the remaining delta-v, so a ship that
+  flies from survey to survey slows down with every trip: a ship whose
+  delta-v is below 40% of a full tank's returns to restock first, and a
+  ship without crew takes no survey trip longer than a year.
 
 ## Open questions
 

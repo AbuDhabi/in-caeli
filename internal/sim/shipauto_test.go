@@ -76,3 +76,41 @@ func TestSurveyAutomationSupplies(t *testing.T) {
 		t.Errorf("did not go to survey: %+v", s.Trip)
 	}
 }
+
+// TestSurveyRefuel checks that survey automation sends a ship low on
+// propellant to restock and keeps uncrewed ships off very long trips.
+func TestSurveyRefuel(t *testing.T) {
+	setup := func(body BodyID, share float64) (*World, *Ship) {
+		w := solarWorld()
+		w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Deimos", Kind: KindRocky, Parent: 2, Orbit: Orbit{A: 2.35e7, GM: 4.28e13}})
+		w.startSurveys()
+		w.Surveys[2].Level = OrbitalSurvey
+		w.SurveyAuto.Mode = Automatic
+		if w.Colonies[0].Count(Spaceport, 0) == 0 {
+			w.Colonies[0].addFacilities(Spaceport, 0, 1)
+		}
+		w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
+		s := &w.Ships[0]
+		s.Crew, s.Supplies, s.Stats.Automated = 0, 0, true
+		s.Body, s.Propellant = body, share*s.Stats.Propellant
+		return w, s
+	}
+	w, s := setup(2, 0.1)
+	if !lowFuel(s) {
+		t.Fatal("10% of a tank is not low")
+	}
+	w.surveyAutomation()
+	if s.Trip == nil || s.Trip.Target != 1 {
+		t.Errorf("low ship at Mars: trip %+v, want home", s.Trip)
+	}
+	w, s = setup(2, 0.9)
+	w.surveyAutomation()
+	if s.Trip == nil || s.Trip.Target != 3 {
+		t.Errorf("fuelled ship at Mars: trip %+v, want Deimos", s.Trip)
+	}
+	w, s = setup(1, 1e-6)
+	w.surveyAutomation()
+	if s.Trip != nil {
+		t.Errorf("uncrewed ship sent on a %v trip", s.Trip.Arrive-s.Trip.Depart)
+	}
+}
