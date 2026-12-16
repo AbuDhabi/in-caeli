@@ -75,7 +75,17 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			label("  orders arrive in " + formatDuration(age))
 		}
 		if sh.Trip == nil {
-			its = append(its, item{r: row(), text: "Found colony here", cmd: sim.FoundColony{Ship: sh.ID}})
+			col := w.ColonyAt(sh.Body)
+			ours := col != nil && col.Owner == 0
+			if col == nil {
+				its = append(its, item{r: row(), text: "Found colony here", cmd: sim.FoundColony{Ship: sh.ID}})
+			}
+			if ours && sh.Colonists > 0 {
+				its = append(its, item{r: row(), text: fmt.Sprintf("Settle %d colonists here", sh.Colonists), cmd: sim.Settle{Ship: sh.ID}})
+			}
+			if ours && sh.Colonists < sh.Stats.Colonists {
+				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID}})
+			}
 			for _, r := range []sim.Resource{sim.Food, sim.ConsumerGoods, sim.Alloys, sim.Components} {
 				if sh.Stats.Cargo > 0 {
 					its = append(its, item{r: row(), text: fmt.Sprintf("Load %d t %v", cargoStep, r),

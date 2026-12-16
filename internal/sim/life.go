@@ -166,7 +166,7 @@ func (c SetBioPolicy) apply(w *World) error {
 	case sv.Policy == BioSterilize:
 		return fmt.Errorf("life on %s is gone", b.Name)
 	}
-	col := w.colonyAt(c.Body)
+	col := w.ColonyAt(c.Body)
 	colony := col != nil && col.Owner == 0
 	switch c.Policy {
 	case BioStudy:
@@ -253,7 +253,7 @@ func (w *World) lifeProduction(c *Colony) {
 func (w *World) studyStep() {
 	for i := range w.Surveys {
 		sv := &w.Surveys[i]
-		col := w.colonyAt(BodyID(i))
+		col := w.ColonyAt(BodyID(i))
 		if sv.Policy != BioStudy || sv.Life >= LifeStudied || col == nil || col.Owner != 0 {
 			continue
 		}

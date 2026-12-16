@@ -41,7 +41,7 @@ func (w *World) armedAt(b BodyID) bool {
 
 // playerDefenses returns the defense installations of a player colony on b.
 func (w *World) playerDefenses(b BodyID) (*Colony, int) {
-	if c := w.colonyAt(b); c != nil && c.Owner == 0 {
+	if c := w.ColonyAt(b); c != nil && c.Owner == 0 {
 		return c, c.Count(Defense, 0)
 	}
 	return nil, 0
@@ -193,7 +193,7 @@ func (w *World) groundStep() {
 		if s.Troops <= 0 || s.Trip != nil {
 			continue
 		}
-		c := w.colonyAt(s.Body)
+		c := w.ColonyAt(s.Body)
 		if c == nil || c.Owner == 0 || !w.polity(c.Owner).War || w.hostileAt(c.Body) {
 			continue
 		}

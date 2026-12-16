@@ -161,7 +161,7 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	// A ship may always head for a spaceport to restock, even if the crew
 	// goes hungry on the way.
 	restock := false
-	if c := w.colonyAt(target); c != nil && c.Owner == 0 && c.Count(Spaceport, 0) > 0 {
+	if c := w.ColonyAt(target); c != nil && c.Owner == 0 && c.Count(Spaceport, 0) > 0 {
 		restock = true
 	}
 	if s.Crew > 0 && !restock && float64(tr.Arrive-tr.Depart)/float64(Day) > s.Supplies/float64(s.Crew) {

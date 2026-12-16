@@ -259,6 +259,13 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   colony's stock; the colony module unpacks a farm and a power plant (and a
   habitat module for a habitat; an outpost gets only a power plant). The
   ship is used up.
+- Settling: a ship with colonists in orbit of a player colony can settle
+  them there instead; the colonists join the colony and the ship is kept.
+  A ship with a colony module at a player colony can load colonists, at
+  most half of that colony's people. So colony ships shuttle people
+  between colonies, or go back for more and found another colony. Fleets
+  (F7) offers "Found colony here" only where there is no colony, and
+  "Settle colonists" and "Load colonists" at player colonies.
 - Construction ships: any ship at one of the player's colonies can
   assemble a facility from prefabricated parts paid from its cargo, with
   no construction time. Fleets (F7) offers an "Assemble" button for each

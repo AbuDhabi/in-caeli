@@ -41,7 +41,7 @@ func (c FoundColony) apply(w *World) error {
 	if err := w.inhabited(s.Body); err != nil {
 		return err
 	}
-	if w.colonyAt(s.Body) != nil {
+	if w.ColonyAt(s.Body) != nil {
 		return fmt.Errorf("%s already has a colony", body.Name)
 	}
 	people := s.Colonists
@@ -85,7 +85,7 @@ func (c FoundColony) apply(w *World) error {
 // canAssemble returns why ship s cannot assemble facility t making p at
 // the player colony it orbits, or nil.
 func (w *World) canAssemble(s *Ship, t FacilityType, p Resource) error {
-	col := w.colonyAt(s.Body)
+	col := w.ColonyAt(s.Body)
 	if s.Trip != nil || col == nil || col.Owner != 0 {
 		return fmt.Errorf("%s is not at one of our colonies", s.Name)
 	}
@@ -144,12 +144,71 @@ func (c BuildFromShip) apply(w *World) error {
 	if err := w.canAssemble(s, c.Type, c.Product); err != nil {
 		return err
 	}
-	col := w.colonyAt(s.Body)
+	col := w.ColonyAt(s.Body)
 	cost := Facilities[c.Type].Cost
 	for _, a := range cost {
 		s.Cargo.Take(a.Resource, a.Tonnes)
 	}
 	col.addFacilities(c.Type, c.Product, 1)
 	w.event(EventConstructionDone, col.ID, false, "%s: %s assembled %s", col.Name, s.Name, ItemName(c.Type, c.Product))
+	return nil
+}
+
+// Settle moves the colonists of a ship in orbit into the player colony
+// there. Unlike FoundColony, the ship is not used up: it can go back for
+// more colonists.
+type Settle struct{ Ship ShipID }
+
+func (c Settle) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	col := w.ColonyAt(s.Body)
+	if s.Trip != nil || col == nil || col.Owner != 0 {
+		return fmt.Errorf("%s is not at one of our colonies", s.Name)
+	}
+	if s.Colonists == 0 {
+		return fmt.Errorf("%s carries no colonists", s.Name)
+	}
+	n := s.Colonists
+	col.addPeople(n)
+	s.Colonists = 0
+	w.event(EventColonyFounded, col.ID, false, "%s: %s brought %s colonists", col.Name, s.Name, formatPeople(n))
+	return nil
+}
+
+// addPeople adds n humans to colony c.
+func (c *Colony) addPeople(n int64) {
+	for i := range c.Pops {
+		if c.Pops[i].Species == "human" {
+			c.Pops[i].Size += n
+			return
+		}
+	}
+	c.Pops = append(c.Pops, Pop{Species: "human", Size: n, Needs: [NumNeeds]float64{1, 1, 1, 1}})
+}
+
+// LoadColonists fills a ship's colony module with people from the player
+// colony it orbits. It takes at most half the colony's people.
+type LoadColonists struct{ Ship ShipID }
+
+func (c LoadColonists) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	col := w.ColonyAt(s.Body)
+	if s.Trip != nil || col == nil || col.Owner != 0 {
+		return fmt.Errorf("%s is not at one of our colonies", s.Name)
+	}
+	room := s.Stats.Colonists - s.Colonists
+	if room <= 0 {
+		return fmt.Errorf("%s has no room for colonists", s.Name)
+	}
+	if col.Population() < 2*room {
+		return fmt.Errorf("%s has too few people to spare %s", col.Name, formatPeople(room))
+	}
+	s.Colonists += col.takePeople(room)
 	return nil
 }

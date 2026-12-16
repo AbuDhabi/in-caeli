@@ -196,7 +196,7 @@ func (w *World) sendFleets() {
 
 // enemyColonyAt returns a player colony on b if f's polity is at war, or nil.
 func (w *World) enemyColonyAt(b BodyID, pol PolityID) *Colony {
-	if c := w.colonyAt(b); c != nil && c.Owner == 0 && w.polity(pol).War {
+	if c := w.ColonyAt(b); c != nil && c.Owner == 0 && w.polity(pol).War {
 		return c
 	}
 	return nil

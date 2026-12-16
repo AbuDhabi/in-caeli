@@ -42,7 +42,7 @@ func DefaultLogistics() Logistics { return Logistics{Mode: Automatic, KeepDays: 
 
 // capital returns the colony on the home world.
 func (w *World) capital() *Colony {
-	if c := w.colonyAt(w.Home); c != nil && c.Owner == 0 {
+	if c := w.ColonyAt(w.Home); c != nil && c.Owner == 0 {
 		return c
 	}
 	return nil
@@ -211,7 +211,7 @@ func (c LoadCargo) apply(w *World) error {
 	if s == nil {
 		return fmt.Errorf("no ship %d", c.Ship)
 	}
-	col := w.colonyAt(s.Body)
+	col := w.ColonyAt(s.Body)
 	if s.Trip != nil || col == nil {
 		return fmt.Errorf("%s is not at a colony", s.Name)
 	}

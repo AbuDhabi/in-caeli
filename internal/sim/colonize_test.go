@@ -37,7 +37,7 @@ func TestFoundColony(t *testing.T) {
 		if err := applyNow(w, FoundColony{Ship: id}); err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
-		c := w.colonyAt(2)
+		c := w.ColonyAt(2)
 		want := tt.people
 		if want < 0 {
 			want = crew
@@ -141,5 +141,39 @@ func TestAssemblable(t *testing.T) {
 	s.Cargo = cargo
 	if len(w.Assemblable(s)) != 0 {
 		t.Error("offered at a foreign colony")
+	}
+}
+
+func TestSettleAndLoadColonists(t *testing.T) {
+	w := solarWorld()
+	id := shipAtMars(w, 2, Stockpile{})
+	if err := applyNow(w, Settle{Ship: id}); err == nil {
+		t.Error("settled where there is no colony")
+	}
+	applyNow(w, FoundColony{Ship: id})
+	mars := &w.Colonies[1]
+	pop := mars.Population()
+
+	id = shipAtMars(w, 2, Stockpile{})
+	s := w.Ship(id)
+	n := s.Colonists
+	if err := applyNow(w, Settle{Ship: id}); err != nil || mars.Population() != pop+n || s.Colonists != 0 {
+		t.Fatalf("settle: %v, population %d (was %d), ship keeps %d", err, mars.Population(), pop, s.Colonists)
+	}
+	if w.Ship(id) == nil {
+		t.Fatal("settling used up the ship")
+	}
+	if applyNow(w, Settle{Ship: id}) == nil {
+		t.Error("settled an empty ship")
+	}
+	// A colony of 15 000 cannot spare 10 000; the home world can.
+	mars.Pops[0].Size = 15000
+	if applyNow(w, LoadColonists{Ship: id}) == nil {
+		t.Error("loaded more than half of Mars")
+	}
+	s.Body = w.Home
+	home := w.Colonies[0].Population()
+	if err := applyNow(w, LoadColonists{Ship: id}); err != nil || s.Colonists != s.Stats.Colonists || w.Colonies[0].Population() != home-s.Colonists {
+		t.Errorf("load at home: %v, %d colonists", err, s.Colonists)
 	}
 }

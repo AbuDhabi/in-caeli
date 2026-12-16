@@ -170,8 +170,8 @@ const repairPerDay = 0.1
 // crewLossPerDay is the share of the crew lost each day without supplies.
 const crewLossPerDay = 0.05
 
-// colonyAt returns the first colony on body b, or nil.
-func (w *World) colonyAt(b BodyID) *Colony {
+// ColonyAt returns the first colony on body b, or nil.
+func (w *World) ColonyAt(b BodyID) *Colony {
 	for i := range w.Colonies {
 		if w.Colonies[i].Body == b {
 			return &w.Colonies[i]
@@ -189,7 +189,7 @@ func (w *World) supplyShips() {
 	for i := range w.Ships {
 		s := &w.Ships[i]
 		if s.Trip == nil {
-			if c := w.colonyAt(s.Body); c != nil {
+			if c := w.ColonyAt(s.Body); c != nil {
 				if c.Count(Spaceport, 0) > 0 && !c.Blockaded {
 					w.service(s, c)
 					s.HP = min(s.Stats.HP, s.HP+repairPerDay*s.Stats.HP)
