@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"slices"
 )
 
 // SaveVersion is the save file format version. Bump it on any incompatible
@@ -65,5 +66,30 @@ func Load(src io.Reader) (*World, error) {
 		return nil, fmt.Errorf("load rng: %w", err)
 	}
 	w.rng = rand.New(w.rngSrc)
+	w.migrate()
 	return w, nil
+}
+
+// migrate updates a world from a save made before conflict (M10): it adds
+// the starting classes the save lacks, and gives ships built before then
+// their hit points.
+func (w *World) migrate() {
+	for _, cl := range StartingClasses() {
+		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {
+			w.Classes = append(w.Classes, cl)
+		}
+	}
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if s.Stats.HP > 0 {
+			continue
+		}
+		for _, cl := range w.Classes {
+			if cl.Name == s.Class {
+				st := cl.Stats()
+				s.Stats.HP, s.Stats.Attack, s.Stats.Troops = st.HP, st.Attack, st.Troops
+			}
+		}
+		s.HP = s.Stats.HP
+	}
 }

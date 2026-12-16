@@ -59,6 +59,11 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Tidally locked")
 	}
 	line("Habitability %d", b.Habitability)
+	for i := range w.Fleets {
+		if f := &w.Fleets[i]; f.Body == id {
+			line("Enemy       %s: %.0f hull, %.0f troops", f.Name, f.HP, f.Troops)
+		}
+	}
 	lifeLines(w, id, line)
 	deposits(w, id, line)
 	return sb.String()
@@ -125,6 +130,15 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	}
 	if st.Relay {
 		line("FTL relay on board")
+	}
+	if st.HP > 0 {
+		line("Hull        %.0f of %.0f points", s.HP, st.HP)
+	}
+	if st.Attack > 0 {
+		line("Firepower   %.0f", st.Attack*w.PlayerFactor())
+	}
+	if st.Troops > 0 {
+		line("Troops      %.0f", s.Troops)
 	}
 	return sb.String()
 }

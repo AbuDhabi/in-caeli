@@ -134,6 +134,10 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if len(w.Logistics.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d deliveries", len(w.Logistics.Proposals)), cmd: sim.AcceptDeliveries{}})
 	}
+	its = append(its, item{r: row(), text: "Defense: " + w.DefenseAuto.Mode.String(), cmd: sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)}})
+	if len(w.DefenseAuto.Proposals) > 0 {
+		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d defense trips", len(w.DefenseAuto.Proposals)), cmd: sim.AcceptDefenseProposals{}})
+	}
 	c := g.selectedColony()
 	if c == nil {
 		return its, top

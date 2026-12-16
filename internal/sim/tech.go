@@ -325,7 +325,7 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{facility(Defense), component("kinetic interceptor")},
 		Text:    "Missiles that destroy targets by impact. Defense installations can be built."},
 	{ID: TechMilitaryDoctrine, Name: "space warfare doctrine", Field: Military, SubArea: "doctrine", Core: true,
-		Effects: []Effect{policy("standing navy")},
+		Effects: []Effect{policy("standing navy"), component("troop bay")},
 		Text:    "How to fight where light lag and orbits rule. A navy policy becomes available."},
 	{ID: TechCompositeArmor, Name: "composite armor", Field: Military, SubArea: "armor", Core: true,
 		Effects: []Effect{component("composite armor")},

@@ -10,8 +10,9 @@ import (
 )
 
 var (
-	colorShip = color.RGBA{0xe8, 0xd0, 0x70, 0xff}
-	colorTrip = color.RGBA{0x6a, 0x5c, 0x30, 0xff}
+	colorShip  = color.RGBA{0xe8, 0xd0, 0x70, 0xff}
+	colorTrip  = color.RGBA{0x6a, 0x5c, 0x30, 0xff}
+	colorEnemy = color.RGBA{0xe0, 0x40, 0x40, 0xff}
 )
 
 // shipView is a ship as drawn on the system map, at its last known position.
@@ -86,6 +87,33 @@ func (m *systemMap) drawShips(dst *ebiten.Image) {
 		vector.FillPath(dst, &p, &vector.FillOptions{}, op)
 		if v.id == m.g.ship {
 			vector.StrokeCircle(dst, x, y+s/3, 3*s, 1.5*scale, colorSelection, true)
+		}
+	}
+}
+
+// drawFleets draws alien fleets in orbit as red diamonds below their body.
+func (m *systemMap) drawFleets(dst *ebiten.Image, vs []view) {
+	w, scale := m.g.world, float32(m.g.scale)
+	perBody := map[sim.BodyID]int{}
+	for i := range w.Fleets {
+		f := &w.Fleets[i]
+		for _, v := range vs {
+			if v.id != f.Body {
+				continue
+			}
+			k := perBody[f.Body]
+			perBody[f.Body]++
+			x, y := float32(v.x)+(10+9*float32(k))*scale, float32(v.y)+10*scale
+			s := 4 * scale
+			var p vector.Path
+			p.MoveTo(x, y-s)
+			p.LineTo(x+s, y)
+			p.LineTo(x, y+s)
+			p.LineTo(x-s, y)
+			p.Close()
+			op := &vector.DrawPathOptions{AntiAlias: true}
+			op.ColorScale.ScaleWithColor(colorEnemy)
+			vector.FillPath(dst, &p, &vector.FillOptions{}, op)
 		}
 	}
 }

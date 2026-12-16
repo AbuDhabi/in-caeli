@@ -226,6 +226,7 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	}
 
 	m.drawShips(dst)
+	m.drawFleets(dst, vs)
 
 	// Labels: selected body first, then in ID order (star, planets, moons).
 	order := make([]view, 0, len(vs))

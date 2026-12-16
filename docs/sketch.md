@@ -34,7 +34,10 @@ Procedurally generated. Various settings configurable by the player when setting
 
 Distribution of various types of systems should broadly follow known science, and systems generated for the game need to be plausible
 from a scientific perspective. Generation process should mimic known principles of celestial lifecycles. Terminology used in game,
-such as stellar classes, should be familiar to people interested in the topic. 
+such as stellar classes, should be familiar to people interested in the topic.
+
+Limited terraforming should be possible, within reasonable plausibility of what advanced technology and enormous amounts of resources
+can do. Both relatively quick and long terraforming options should exist. 
 
 #### Alien life
 
@@ -63,10 +66,13 @@ technologies beyond basic ones in the various categories, but rather get random 
 in particular games, adding to replayability since no game will have an optimal path to take if they don't get the same techs every 
 time.
 
+Space craft are to designable by the user from components unlocked with technology.
+
 #### Politics
 
 Known, abstract principles of politics apply and much of the player's job is to keep control and focus, preventing unrest, rebellion,
 coups, conquest by alien powers (if and when encountering any suchlike), demographic collapse, world-destroying accidents, decadence
 and the like. While the player will remain in control of the game even through coups, revolutions and changes of government (since
-the player represents a sort of abstract shadowy cabal steering things from behind the scenes), they will lose the game if they lose
-all their people.
+the player represents a sort of abstract shadowy cabal steering things from behind the scenes; not literally, loyalty and control are
+towards the government, it's just a bullshit explanation how the player steers things), they will lose the game if they lose all their
+people.

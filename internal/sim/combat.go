@@ -1,0 +1,241 @@
+package sim
+
+import (
+	"math"
+	"slices"
+)
+
+// Combat rules. See docs/design/ships.md#conflict.
+const (
+	combatRate     = 1.0  // damage points per firepower point per hour
+	defenseAttack  = 50   // firepower points per defense installation
+	defenseHP      = 500  // damage that destroys one defense installation
+	garrisonPerDef = 2000 // soldiers per defense installation
+	militiaShare   = 1e-3 // share of a colony's people who fight as militia
+	groundRate     = 0.1  // soldiers lost per enemy soldier per day
+	garrisonRegain = 0.1  // share of the garrison regained per quiet day
+)
+
+// atWar reports whether fleet f's polity is at war with the player.
+func (w *World) atWar(f *Fleet) bool { return w.polity(f.Polity).War }
+
+// hostileAt reports whether a fleet at war with the player is at body b.
+func (w *World) hostileAt(b BodyID) bool {
+	for i := range w.Fleets {
+		if f := &w.Fleets[i]; f.Body == b && w.atWar(f) {
+			return true
+		}
+	}
+	return false
+}
+
+// armedAt reports whether an armed player ship is in orbit of b.
+func (w *World) armedAt(b BodyID) bool {
+	for i := range w.Ships {
+		if s := &w.Ships[i]; s.Trip == nil && s.Body == b && s.Stats.Attack > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// playerDefenses returns the defense installations of a player colony on b.
+func (w *World) playerDefenses(b BodyID) (*Colony, int) {
+	if c := w.colonyAt(b); c != nil && c.Owner == 0 {
+		return c, c.Count(Defense, 0)
+	}
+	return nil, 0
+}
+
+// combatStep runs every tick: fleets arrive, and at every body where
+// fleets at war meet the player's ships or defense installations, both
+// sides fire for one hour (Lanchester: each side's damage is its
+// firepower, so numbers count twice: more guns, and more hit points).
+func (w *World) combatStep() {
+	for i := range w.Fleets {
+		f := &w.Fleets[i]
+		if f.Target != NoBody && w.Time >= f.Arrive {
+			f.Body, f.Target = f.Target, NoBody
+			w.event(EventCombat, -1, false, "A %s arrived at %s", f.Name, w.Bodies[f.Body].Name)
+		}
+	}
+	var bodies []BodyID
+	for i := range w.Fleets {
+		if f := &w.Fleets[i]; f.Body != NoBody && w.atWar(f) && !slices.Contains(bodies, f.Body) {
+			bodies = append(bodies, f.Body)
+		}
+	}
+	for _, b := range bodies {
+		w.battle(b)
+	}
+	w.Fleets = slices.DeleteFunc(w.Fleets, func(f Fleet) bool { return f.HP <= 0 })
+	w.Ships = slices.DeleteFunc(w.Ships, func(s Ship) bool { return s.Trip == nil && s.Stats.HP > 0 && s.HP <= 0 })
+}
+
+// battle fires one hour of combat at body b.
+func (w *World) battle(b BodyID) {
+	var ships []*Ship
+	for i := range w.Ships {
+		if s := &w.Ships[i]; s.Trip == nil && s.Body == b && s.HP > 0 {
+			ships = append(ships, s)
+		}
+	}
+	c, defs := w.playerDefenses(b)
+	if len(ships) == 0 && defs == 0 {
+		return
+	}
+	var fleets []*Fleet
+	alien := 0.0
+	for i := range w.Fleets {
+		if f := &w.Fleets[i]; f.Body == b && w.atWar(f) && f.HP > 0 {
+			fleets = append(fleets, f)
+			alien += f.Attack * alienFactor(w.polity(f.Polity)) * combatRate
+		}
+	}
+	ours := float64(defs) * defenseAttack
+	for _, s := range ships {
+		ours += s.Stats.Attack
+	}
+	ours *= w.PlayerFactor() * combatRate
+
+	// Their fire: defense installations shield the ships.
+	dealt := 0.0
+	d := alien
+	for c != nil && d > 0 && c.Count(Defense, 0) > 0 {
+		take := min(d, defenseHP-c.DefenseDamage)
+		c.DefenseDamage += take
+		d -= take
+		dealt += take
+		if c.DefenseDamage >= defenseHP {
+			c.DefenseDamage = 0
+			c.addFacilities(Defense, 0, -1)
+			w.event(EventCombat, c.ID, false, "%s: a defense installation was destroyed", c.Name)
+		}
+	}
+	for _, s := range ships {
+		if d <= 0 {
+			break
+		}
+		take := min(d, s.HP)
+		s.HP -= take
+		d -= take
+		dealt += take
+		if s.HP <= 0 {
+			w.event(EventCombat, -1, false, "%s was destroyed at %s", s.Name, w.Bodies[b].Name)
+		}
+	}
+	for _, f := range fleets {
+		w.polity(f.Polity).Inflicted += dealt * f.Attack * alienFactor(w.polity(f.Polity)) * combatRate / alien
+	}
+
+	// Our fire.
+	for _, f := range fleets {
+		if ours <= 0 {
+			break
+		}
+		take := min(ours, f.HP)
+		f.HP -= take
+		ours -= take
+		w.polity(f.Polity).Lost += take
+		if f.HP <= 0 {
+			w.event(EventCombat, -1, false, "We destroyed a %s at %s", f.Name, w.Bodies[b].Name)
+		}
+	}
+}
+
+// garrison returns the soldiers defending colony c.
+func garrison(c *Colony) float64 {
+	return max(0, garrisonPerDef*float64(c.Count(Defense, 0))+militiaShare*float64(c.Population())-c.GarrisonLoss)
+}
+
+// defenderFactor is the technology factor of colony c's owner.
+func (w *World) defenderFactor(c *Colony) float64 {
+	if c.Owner == 0 {
+		return w.PlayerFactor()
+	}
+	if p := w.polity(c.Owner); p.Level >= 4 {
+		return alienFactor(p)
+	}
+	return 1
+}
+
+// groundStep runs daily: it marks blockaded colonies, lands troops on
+// enemy colonies without defending ships or installations, and lets quiet
+// garrisons recover.
+func (w *World) groundStep() {
+	fought := map[ColonyID]bool{}
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		was := c.Blockaded
+		c.Blockaded = c.Owner == 0 && w.hostileAt(c.Body)
+		if c.Blockaded && !was {
+			w.event(EventCombat, c.ID, false, "%s is blockaded", c.Name)
+		}
+	}
+	// Alien invasions of player colonies.
+	for i := range w.Fleets {
+		f := &w.Fleets[i]
+		if f.Troops <= 0 || f.Body == NoBody || !w.atWar(f) {
+			continue
+		}
+		c, defs := w.playerDefenses(f.Body)
+		if c == nil || defs > 0 || w.armedAt(f.Body) {
+			continue
+		}
+		fought[c.ID] = true
+		if w.invade(c, &f.Troops, alienFactor(w.polity(f.Polity))) {
+			w.capture(c, f.Polity)
+		}
+	}
+	// Player invasions of enemy colonies.
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if s.Troops <= 0 || s.Trip != nil {
+			continue
+		}
+		c := w.colonyAt(s.Body)
+		if c == nil || c.Owner == 0 || !w.polity(c.Owner).War || w.hostileAt(c.Body) {
+			continue
+		}
+		fought[c.ID] = true
+		if w.invade(c, &s.Troops, w.PlayerFactor()) {
+			w.capture(c, 0)
+		}
+	}
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if !fought[c.ID] {
+			full := garrisonPerDef*float64(c.Count(Defense, 0)) + militiaShare*float64(c.Population())
+			c.GarrisonLoss = max(0, c.GarrisonLoss-garrisonRegain*full)
+		}
+	}
+}
+
+// invade fights one day of ground combat at colony c against troops with
+// technology factor f, and reports whether the garrison fell. Fallen
+// defenders are taken from the colony's people.
+func (w *World) invade(c *Colony, troops *float64, f float64) bool {
+	g := garrison(c)
+	lossG := min(g, groundRate*(*troops)*f)
+	*troops = max(0, *troops-groundRate*g*w.defenderFactor(c))
+	c.GarrisonLoss += lossG
+	c.takePeople(int64(math.Round(lossG)))
+	return g-lossG <= 0
+}
+
+// capture gives colony c to polity owner (0 is the player).
+func (w *World) capture(c *Colony, owner PolityID) {
+	old := c.Owner
+	c.Owner, c.GarrisonLoss, c.Blockaded = owner, 0, false
+	c.Queue, c.ShipQueue, c.Proposals = nil, nil, nil
+	if owner == 0 {
+		w.event(EventCombat, c.ID, false, "Our troops took %s from the %s", c.Name, w.polity(old).Name)
+		return
+	}
+	p := w.polity(owner)
+	c.Construction.Mode = Automatic
+	if sys := w.SystemOf(c.Body); !slices.Contains(p.Systems, sys) {
+		p.Systems = append(p.Systems, sys)
+	}
+	w.event(EventCombat, c.ID, false, "The %s captured %s", p.Name, c.Name)
+}

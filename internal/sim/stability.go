@@ -45,11 +45,13 @@ type StabilityPart struct {
 
 // Stability weights and limits.
 const (
-	factionWeight  = 0.5 // of faction satisfaction (0 to 100)
-	livingWeight   = 0.5 // of living conditions (0 to 100)
-	policingPer    = 2.0 // stability per defense installation
-	policingMax    = 10
-	colonyDistrust = 5 // colonies far from the capital start less loyal
+	factionWeight     = 0.5 // of faction satisfaction (0 to 100)
+	livingWeight      = 0.5 // of living conditions (0 to 100)
+	policingPer       = 2.0 // stability per defense installation
+	policingMax       = 10
+	colonyDistrust    = 5  // colonies far from the capital start less loyal
+	warStability      = 5  // stability lost per war, at most two wars' worth
+	blockadeStability = 20 // stability lost by a blockaded colony
 )
 
 // StabilityBreakdown returns the parts of colony c's stability target.
@@ -73,6 +75,12 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		{"faction satisfaction", factionWeight * sat},
 		{"living conditions", livingWeight * 100 * living},
 		{"policing", min(policingPer*float64(c.Count(Defense, 0)), policingMax)},
+	}
+	if n := w.Wars(); n > 0 {
+		parts = append(parts, StabilityPart{"at war", -min(warStability*float64(n), 2*warStability)})
+	}
+	if c.Blockaded {
+		parts = append(parts, StabilityPart{"blockade", -blockadeStability})
 	}
 	if c != w.capital() {
 		parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})

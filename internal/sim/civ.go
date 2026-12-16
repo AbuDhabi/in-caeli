@@ -90,6 +90,11 @@ type Polity struct {
 	Attitude  Attitude
 	Relation  float64 // -100 to 100; sets the attitude
 	NextClaim Time    // interstellar polities expand at this time
+
+	War       bool    // at war with the player
+	Reserve   float64 // firepower points saved toward the next fleet
+	Lost      float64 // points of their forces destroyed in this war
+	Inflicted float64 // points of the player's forces they destroyed in this war
 }
 
 // PolityAt returns the polity that holds system id, or nil.

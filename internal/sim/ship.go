@@ -28,6 +28,8 @@ type Ship struct {
 	WarpFuel   float64   // t of helium-3
 	Cargo      Stockpile // t
 	Colonists  int64
+	HP         float64 // points; the ship is destroyed at 0
+	Troops     float64 // soldiers on board
 }
 
 // ShipOrder is a ship in a colony's shipyard queue.
@@ -88,6 +90,8 @@ func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
 	sh := Ship{ID: w.NextShip, Name: fmt.Sprintf("%s %d", name, w.NextShip), Class: cl.Name, Stats: s, Body: c.Body}
 	sh.Crew = int(c.takePeople(int64(s.Crew)))
 	sh.Colonists = c.takePeople(s.Colonists)
+	sh.Troops = float64(c.takePeople(int64(s.Troops)))
+	sh.HP = s.HP
 	w.Ships = append(w.Ships, sh)
 	w.service(&w.Ships[len(w.Ships)-1], c)
 	w.event(EventShipBuilt, c.ID, false, "%s: launched %s (%s)", c.Name, sh.Name, cl.Name)
@@ -160,6 +164,9 @@ func (c RemoveShipOrder) apply(w *World) error {
 	return nil
 }
 
+// repairPerDay is the share of a ship's hit points a spaceport restores per day.
+const repairPerDay = 0.1
+
 // crewLossPerDay is the share of the crew lost each day without supplies.
 const crewLossPerDay = 0.05
 
@@ -176,14 +183,16 @@ func (w *World) colonyAt(b BodyID) *Colony {
 // supplyShips runs the daily supply step: ships at a colony with a
 // spaceport are serviced; crewed ships away from colonies use one crew-day
 // per crew member, and lose crew when supplies run out.
-// TODO(M10): supply ships also resupply.
+// Ships at a spaceport are also repaired.
+// TODO(M11): supply ships also resupply.
 func (w *World) supplyShips() {
 	for i := range w.Ships {
 		s := &w.Ships[i]
 		if s.Trip == nil {
 			if c := w.colonyAt(s.Body); c != nil {
-				if c.Count(Spaceport, 0) > 0 {
+				if c.Count(Spaceport, 0) > 0 && !c.Blockaded {
 					w.service(s, c)
+					s.HP = min(s.Stats.HP, s.HP+repairPerDay*s.Stats.HP)
 				}
 				continue
 			}

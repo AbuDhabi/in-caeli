@@ -139,8 +139,8 @@ See also [life.md](life.md#recognizing-life).
 
 ## Conflict
 
-Conflict is in the game (the sketch requires military management), but its
-detailed design waits for a later milestone. Constraints for now:
+Conflict is in the game (the sketch requires military management).
+Constraints:
 
 - Fights resolve in the hourly tick as a simple calculation per engagement
   (weapons, armor, sensors, numbers), not as a real-time tactical battle.
@@ -150,6 +150,66 @@ detailed design waits for a later milestone. Constraints for now:
   and the same abstract calculation.
 - The player may also lose wars without fighting: blockades cut logistics,
   which hits stability.
+
+### Decisions (M10)
+
+- Alien polities fight with **abstract fleets**: firepower, hit points and
+  troops, built from population and a technology factor. Aliens have no
+  ship classes.
+- Space combat is **Lanchester**: every hour each side deals damage equal
+  to its firepower, applied to the enemy's units one after another.
+- Wars are **declared**: the player declares war and offers peace on F8;
+  hostile polities may declare war; polities make peace when their
+  relation recovers or they are losing.
+- Ground combat is **invasion against garrisons**: troop ships and fleets
+  carry soldiers; colonies defend with defense installations and militia.
+  Insurgencies wait for M11.
+
+### As implemented (M10)
+
+Code: `internal/sim/war.go`, `combat.go`, `shipauto.go` (defense
+automation).
+
+- Components: kinetic interceptor (10 firepower), coilgun (25), laser
+  battery (30), nuclear shaped charge (40), composite armor (100 hit
+  points), Whipple shield (40), troop bay (1 000 soldiers, from space
+  warfare doctrine). Every hull frame has 50 hit points. Starting classes
+  add the Sentinel frigate (in-system, 30 firepower, 300 hit points), the
+  Lancer warp gunship and the Legion warp troop ship; they are built once
+  their technologies are known. Soldiers come from the colony's people.
+- Technology factor: the player's firepower and troops grow 10% per known
+  military technology; an alien polity's are 1 + lead/50 (at least 0.2).
+- Fleets: a spacefaring or interstellar polity at war adds 10 firepower
+  points a month per billion people to a reserve, and makes a fleet of 100
+  firepower and 500 hit points from each 100 points, up to 10 fleets.
+  Interstellar fleets carry 20 000 soldiers and fly at 0.2 ly/day to the
+  most populous player colony within 40 ly of their territory;
+  spacefaring fleets stay home and fight player ships there.
+- Combat: where a fleet at war shares an orbit with player ships or a
+  player colony's defense installations, both sides fire every hour. Each
+  defense installation has 50 firepower and 500 hit points and shields the
+  ships; unarmed ships are targets too. Destroyed ships are gone; damaged
+  ships are repaired 10% a day at a spaceport.
+- Blockade: a colony with an enemy fleet in orbit is blockaded: logistics
+  skips it, its spaceport serves no ships, and its stability drops 20.
+  Every war costs every colony 5 stability (at most 10).
+- Invasion: troops land when the defender has no armed ship and no
+  defense installation at the colony. The garrison is 2 000 soldiers per
+  defense installation plus 0.1% of the people as militia. Each day each
+  side loses 10% of the other side's soldiers times its technology factor;
+  fallen defenders are taken from the population, and the garrison
+  recovers 10% a day without fighting. A colony whose garrison falls
+  changes owner. A player ship with troops in orbit of a colony of a
+  polity at war (a seceded colony, or one the aliens took) invades it.
+- War and peace: declaring war costs 30 relation. A hostile spacefaring
+  polity declares war with a 5% chance a month (more if bold). Peace is
+  accepted when relation + 50 x war score is at least -40, where the war
+  score is (their losses - ours) / (sum + 1); a polity makes peace on its
+  own at relation -10 or a score above 0.5. Peace removes its fleets.
+- Defense automation (Automatic by default): idle armed ships fly to the
+  nearest blockaded player colony in their system. Advised proposes the
+  trips.
+- Old saves get the new starting classes and hit points for their ships.
 
 ## As implemented
 

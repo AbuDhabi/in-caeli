@@ -64,6 +64,15 @@ func (s *speciesScreen) items() []item {
 		for _, l := range polityLines(w, pol) {
 			its = append(its, item{r: row(), text: l, dim: true})
 		}
+		if pol.Contact == sim.Contacted {
+			r := row()
+			r.W = area.W / 4
+			if pol.War {
+				its = append(its, item{r: r, text: "Offer peace", cmd: sim.OfferPeace{Polity: pol.ID}})
+			} else {
+				its = append(its, item{r: r, text: "Declare war", cmd: sim.DeclareWar{Polity: pol.ID}})
+			}
+		}
 	}
 	if known == 0 {
 		its = append(its, item{r: row(), text: "No other civilization is known.", dim: true})
@@ -80,8 +89,12 @@ func (s *speciesScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) 
 
 // polityLines describes what the player knows about a polity.
 func polityLines(w *sim.World, p *sim.Polity) []string {
+	war := ""
+	if p.War {
+		war = fmt.Sprintf(" AT WAR: they lost %.0f points of forces, we lost %.0f.", p.Lost, p.Inflicted)
+	}
 	if p.Level < 4 {
-		return []string{fmt.Sprintf("%s: seceded human state, %v, %v toward us", p.Name, p.Form, p.Attitude)}
+		return []string{fmt.Sprintf("%s: seceded human state, %v, %v toward us.%s", p.Name, p.Form, p.Attitude, war)}
 	}
 	head := fmt.Sprintf("%s (%s): %s, home %s", p.Name, p.Species.Name, sim.LevelName(p.Level), w.Systems[p.HomeSystem].Name)
 	if p.Contact == sim.Found {
@@ -92,7 +105,7 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 		traits = append(traits, sim.PsychText(i, v))
 	}
 	return []string{
-		fmt.Sprintf("%s. %v, %s, %v toward us.", head, p.Form, plural(len(p.Systems), "system"), p.Attitude),
+		fmt.Sprintf("%s. %v, %s, %v toward us.%s", head, p.Form, plural(len(p.Systems), "system"), p.Attitude, war),
 		"  " + p.Species.Description,
 		"  " + strings.Join(traits, ", "),
 	}

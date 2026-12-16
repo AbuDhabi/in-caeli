@@ -36,7 +36,7 @@ task, in order, unless a task says it can run in parallel.
 | M7 Galaxy and FTL travel | Galaxy generation, observation, galaxy map, warp travel | leave the home system |
 | M8 Alien life | Biospheres, recognition, xenobiology | discover life |
 | M9 Alien civilizations | Alien polities, contact, diplomacy, AI | meet aliens |
-| M10 Conflict | Warships, combat, ground conflict, blockades | fight |
+| M10 Conflict | Warships, abstract alien fleets, combat, invasion, blockades | fight |
 | M11 Catastrophes and depth | Accidents, decadence, demography, disasters | fall apart in interesting ways |
 | M12 Polish | Art, audio, balance, tutorial hints | enjoy it |
 
@@ -562,11 +562,38 @@ an attitude. Treaties, trade (barter) and technology from aliens come later.
   knows; the galaxy map shows known alien territory.
   Done when: a human confirms the screens.
 
-## M10 Conflict (outline)
+## M10 Conflict
 
-Warship components; engagement resolution; blockades; ground conflict;
-alien conquest of player colonies. Detailed design first, in
-[design/ships.md](design/ships.md#conflict).
+Goal: war with alien polities and seceded colonies, per the decisions in
+[design/ships.md](design/ships.md#decisions-m10).
+
+- [x] **M10.1 Warships.** Weapon, armor and troop bay components unlocked
+  by military technologies; ships have hit points and troops; Sentinel,
+  Lancer and Legion starting classes; old saves migrate.
+  Done when: tests cover class stats and the technology gate.
+
+- [x] **M10.2 War and fleets.** Declare war and offer peace; AI war and
+  peace; abstract alien fleets built from population, capped, and sent
+  to player colonies in range.
+  Done when: tests cover declaration, peace acceptance and fleet dispatch.
+
+- [x] **M10.3 Combat and blockades.** Hourly Lanchester combat between
+  fleets and player ships and defense installations; blockades cut
+  logistics and stability; spaceports repair.
+  Done when: tests cover battle outcomes and defenses shielding ships.
+
+- [x] **M10.4 Invasion.** Garrisons, daily ground combat, capture of
+  colonies by aliens and by the player.
+  Done when: tests cover both directions and warships blocking a landing.
+
+- [x] **M10.5 Defense automation.** Idle warships defend blockaded
+  colonies; Advised proposes.
+  Done when: tests cover both modes.
+
+- [ ] **M10.6 Screens.** F8 war and peace buttons and war losses; F7
+  defense automation and ship combat stats; enemy fleets on the system
+  map and in body details.
+  Done when: a human confirms the screens.
 
 ## M11 Catastrophes and depth (outline)
 

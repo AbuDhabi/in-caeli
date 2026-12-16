@@ -28,6 +28,7 @@ func (SetResearchMode) cabal()         {}
 func (SetResearchPolicy) cabal()       {}
 func (SetSurveyMode) cabal()           {}
 func (SetLogisticsMode) cabal()        {}
+func (SetDefenseMode) cabal()          {}
 
 // GovernmentControlled reports whether the government follows its own
 // preferences instead of the cabal's policies.

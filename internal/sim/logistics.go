@@ -41,14 +41,19 @@ type Task struct {
 func DefaultLogistics() Logistics { return Logistics{Mode: Automatic, KeepDays: DefaultKeepDays} }
 
 // capital returns the colony on the home world.
-func (w *World) capital() *Colony { return w.colonyAt(w.Home) }
+func (w *World) capital() *Colony {
+	if c := w.colonyAt(w.Home); c != nil && c.Owner == 0 {
+		return c
+	}
+	return nil
+}
 
 // logisticsStep runs the daily logistics step: freighters finish their
 // tasks, then the policy finds deliveries and, in Automatic mode, sends them.
 // TODO(M5.10): send colony surplus to the capital.
 func (w *World) logisticsStep() {
 	capital := w.capital()
-	if capital == nil {
+	if capital == nil || capital.Blockaded {
 		return
 	}
 	for i := range w.Ships {
@@ -127,7 +132,7 @@ func (w *World) deliveriesNeeded() []Delivery {
 	capital := w.capital()
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c == capital || c.Owner != 0 {
+		if c == capital || c.Owner != 0 || c.Blockaded {
 			continue
 		}
 		pop := float64(c.Population())

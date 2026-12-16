@@ -26,6 +26,13 @@ const (
 	CompRelay
 	CompWarpDrive
 	CompWarpTank
+	CompInterceptors
+	CompCoilgun
+	CompLaser
+	CompShapedCharge
+	CompArmor
+	CompWhipple
+	CompTroopBay
 
 	NumComponents
 )
@@ -49,6 +56,9 @@ type Component struct {
 	Relay           bool     // FTL communication
 	WarpSpeed       float64  // ly/day
 	WarpFuel        float64  // t of helium-3 it holds
+	Attack          float64  // firepower points; see docs/design/ships.md#conflict
+	HP              float64  // damage it absorbs, points
+	Troops          float64  // soldiers it carries
 }
 
 // IsDrive reports whether c is a drive.
@@ -61,7 +71,7 @@ const tonne = 1000 // kg
 // drive is a nuclear thermal rocket (about 19 km/s with full tanks): about
 // six months to Mars at a good alignment, as ships.md asks.
 var ShipComponents = [NumComponents]Component{
-	CompHull: {Name: "hull frame", Tech: NoTech, Mass: 20 * tonne,
+	CompHull: {Name: "hull frame", Tech: NoTech, Mass: 20 * tonne, HP: 50,
 		Cost: []Amount{{Alloys, 20}}},
 	CompThermalRocket: {Name: "nuclear thermal rocket", Tech: NoTech, Mass: 10 * tonne, Crew: 2,
 		Thrust: 3e5, ExhaustVelocity: 9000,
@@ -91,6 +101,20 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 40}, {Components, 30}, {Electronics, 20}, {RareElements, 10}}},
 	CompWarpTank: {Name: "warp fuel tank", Tech: TechWarpDrive, Mass: 2 * tonne, WarpFuel: 20,
 		Cost: []Amount{{Alloys, 4}}},
+	CompInterceptors: {Name: "kinetic interceptor", Tech: TechKineticInterceptors, Mass: 10 * tonne, Crew: 2, Attack: 10,
+		Cost: []Amount{{Alloys, 8}, {Components, 4}, {Electronics, 2}}},
+	CompCoilgun: {Name: "coilgun", Tech: TechCoilguns, Mass: 20 * tonne, Crew: 3, Attack: 25,
+		Cost: []Amount{{Alloys, 15}, {Components, 8}, {Electronics, 4}}},
+	CompLaser: {Name: "laser battery", Tech: TechLasers, Mass: 15 * tonne, Crew: 2, Attack: 30,
+		Cost: []Amount{{Components, 10}, {Electronics, 10}}},
+	CompShapedCharge: {Name: "nuclear shaped charge", Tech: TechShapedCharges, Mass: 10 * tonne, Crew: 2, Attack: 40,
+		Cost: []Amount{{Alloys, 5}, {Components, 4}, {Fissiles, 2}}},
+	CompArmor: {Name: "composite armor", Tech: TechCompositeArmor, Mass: 20 * tonne, HP: 100,
+		Cost: []Amount{{Alloys, 20}}},
+	CompWhipple: {Name: "Whipple shield", Tech: TechWhippleShielding, Mass: 5 * tonne, HP: 40,
+		Cost: []Amount{{Alloys, 5}}},
+	CompTroopBay: {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 20 * tonne, Crew: 1, Troops: 1000,
+		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 2}}},
 }
 
 // shipWorkPerTonne is the shipyard work to build one tonne of dry ship mass.
@@ -123,6 +147,9 @@ type ClassStats struct {
 	Relay           bool
 	WarpSpeed       float64               // ly/day; 0 without a warp drive
 	WarpFuel        float64               // t of helium-3 capacity
+	Attack          float64               // firepower points
+	HP              float64               // damage it absorbs, points
+	Troops          float64               // soldiers carried
 	Cost            [NumResources]float64 // t
 	Work            float64               // shipyard work points
 }
@@ -149,6 +176,9 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Relay = s.Relay || comp.Relay
 		s.WarpSpeed = max(s.WarpSpeed, comp.WarpSpeed)
 		s.WarpFuel += comp.WarpFuel * n
+		s.Attack += comp.Attack * n
+		s.HP += comp.HP * n
+		s.Troops += comp.Troops * n
 		for _, a := range comp.Cost {
 			s.Cost[a.Resource] += a.Tonnes * n
 		}
@@ -239,5 +269,12 @@ func StartingClasses() []ShipClass {
 		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompTank, 10},
 			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColonyModule, 1}, {CompCargo, 2},
 			{CompQuarters, 2}, {CompSupplies, 4}}},
+		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
+			{CompInterceptors, 3}, {CompArmor, 2}, {CompQuarters, 1}, {CompSupplies, 3}}},
+		{Name: "Lancer warp gunship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
+			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompCoilgun, 4}, {CompArmor, 3},
+			{CompQuarters, 3}, {CompSupplies, 3}}},
+		{Name: "Legion troop ship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
+			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompTroopBay, 2}, {CompQuarters, 2}, {CompSupplies, 3}}},
 	}
 }

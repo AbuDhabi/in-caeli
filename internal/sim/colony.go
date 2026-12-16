@@ -69,6 +69,10 @@ type Colony struct {
 	Unrest       UnrestStage
 	SecedeMonths int // months in a row in the secession stage
 
+	Blockaded     bool    // an enemy fleet is in orbit; set daily
+	DefenseDamage float64 // points of damage taken by defense installations since the last one fell
+	GarrisonLoss  float64 // soldiers lost since the garrison last recovered
+
 	Construction Automation
 	Proposals    []BuildItem // Advised mode: items proposed for the queue
 
@@ -180,6 +184,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.startSurveys()
 	w.Logistics = DefaultLogistics()
 	w.SurveyAuto.Mode = Automatic
+	w.DefenseAuto.Mode = Automatic
 	w.Colonies[c.ID].Stability = 70
 	w.startPolitics()
 	w.Politics.Auto.Mode = Automatic

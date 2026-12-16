@@ -178,7 +178,7 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
 - Alien polities are **abstract**: territory (systems), population, a
   technology lead, psychology traits, a government form and stability, and
   simple growth and expansion rules. They do not run colonies, facilities
-  or ships. Conflict (M10) may add fleets.
+  or ships. Conflict (M10) gives them abstract fleets (see ships.md).
 - Diplomacy is **minimal** in M9: first contact and an attitude label.
   Treaties and trade come later; trade will be **barter** (fixed amounts of
   goods per month, no currency).

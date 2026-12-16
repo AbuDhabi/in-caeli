@@ -172,3 +172,66 @@ func (AcceptSurveyProposals) apply(w *World) error {
 	w.SurveyAuto.Proposals = nil
 	return nil
 }
+
+// defenseAutomation runs daily: each idle armed ship not already in a
+// fight goes to the nearest player colony in its system that has enemy
+// fleets in orbit.
+func (w *World) defenseAutomation() {
+	a := &w.DefenseAuto
+	a.Proposals = a.Proposals[:0]
+	if a.Mode == Manual {
+		return
+	}
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if s.Stats.Attack == 0 || s.Trip != nil || w.hostileAt(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+			continue
+		}
+		sx, sy := w.BodyPosition(s.Body, w.Time)
+		target, best := NoBody, math.Inf(1)
+		for j := range w.Colonies {
+			c := &w.Colonies[j]
+			if c.Owner != 0 || !c.Blockaded || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
+				continue
+			}
+			x, y := w.BodyPosition(c.Body, w.Time)
+			if d := math.Hypot(x-sx, y-sy); d < best {
+				target, best = c.Body, d
+			}
+		}
+		if target == NoBody {
+			continue
+		}
+		if a.Mode == Advised {
+			a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: target})
+			continue
+		}
+		if err := (MoveShip{Ship: s.ID, Target: target}).apply(w); err == nil {
+			w.event(EventCombat, -1, true, "%s leaves to defend %s", s.Name, w.Bodies[target].Name)
+		}
+	}
+}
+
+// SetDefenseMode sets the defense automation mode.
+type SetDefenseMode struct{ Mode AutoMode }
+
+func (c SetDefenseMode) apply(w *World) error {
+	if c.Mode >= numAutoModes {
+		return fmt.Errorf("unknown automation mode %d", c.Mode)
+	}
+	w.DefenseAuto.Mode = c.Mode
+	return nil
+}
+
+// AcceptDefenseProposals sends the trips proposed in Advised mode.
+type AcceptDefenseProposals struct{}
+
+func (AcceptDefenseProposals) apply(w *World) error {
+	for _, p := range w.DefenseAuto.Proposals {
+		if s := w.Ship(p.Ship); s != nil && s.Trip == nil {
+			_ = MoveShip{Ship: p.Ship, Target: p.Target}.apply(w)
+		}
+	}
+	w.DefenseAuto.Proposals = nil
+	return nil
+}
