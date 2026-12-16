@@ -163,6 +163,8 @@ because the simulation and the client run on the same goroutine.
   | `SolarLuminosity` | 3.828e26 | W |
   | `EarthMass` | 5.9722e24 | kg |
   | `EarthRadius` | 6.371e6 | m |
+  | `StandardAtmosphere` | 101325 | Pa |
+  | `JulianYear` | 3.15576e7 | s (for star ages; the calendar year is 360 days) |
 
   For a star's gravitational parameter use `SolarGM * massInSolarMasses`
   rather than `G * massInKg`: GM is known far more precisely than G.

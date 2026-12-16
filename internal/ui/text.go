@@ -40,3 +40,8 @@ func DrawText(dst *ebiten.Image, s string, src *text.GoTextFaceSource, x, y, siz
 	op.LineSpacing = size * 1.3
 	text.Draw(dst, s, &text.GoTextFace{Source: src, Size: size}, op)
 }
+
+// MeasureText returns the width and height in pixels of s as DrawText draws it.
+func MeasureText(s string, src *text.GoTextFaceSource, size float64) (w, h float64) {
+	return text.Measure(s, &text.GoTextFace{Source: src, Size: size}, size*1.3)
+}

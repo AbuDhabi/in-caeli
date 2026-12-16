@@ -1,0 +1,144 @@
+package gen
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/AbuDhabi/in-caeli/internal/sim"
+)
+
+// checkSystem tests the invariants of docs/design/galaxy.md on one system.
+func checkSystem(t *testing.T, label string, sys *system) {
+	t.Helper()
+	s := &sys.star
+	z := s.zones()
+	ps := sys.planets
+	for i := range ps {
+		p := &ps[i]
+		if i+1 < len(ps) && !clearOf(p, &ps[i+1]) {
+			t.Errorf("%s: planets %d and %d cross: a=%g e=%g, a=%g e=%g", label, i, i+1, p.a, p.e, ps[i+1].a, ps[i+1].e)
+		}
+		if s.Stage != sim.MainSequence {
+			continue // stage effects move planets out of the formation zones
+		}
+		if p.a < z.inner || p.a > z.outer {
+			t.Errorf("%s: planet %d at %g AU, outside %g..%g", label, i, p.a, z.inner, z.outer)
+		}
+		if p.kind == sim.KindGasGiant && p.a < z.frost && p.a > 0.1 {
+			t.Errorf("%s: gas giant at %g AU inside frost line %g", label, p.a, z.frost)
+		}
+	}
+	for i := range sys.moons {
+		m := &sys.moons[i]
+		p := &ps[m.parent]
+		if lim := hillLimit(p, s.Mass); m.a*(1+m.e) > lim {
+			t.Errorf("%s: moon %d at %g AU (e %g) beyond Hill limit %g", label, i, m.a, m.e, lim)
+		}
+	}
+	for _, b := range sys.belts {
+		lo, hi := b.a-b.beltWidth/2, b.a+b.beltWidth/2
+		for i := range ps {
+			if p := &ps[i]; p.a*(1+p.e) >= lo && p.a*(1-p.e) <= hi {
+				t.Errorf("%s: %v %g..%g AU crosses planet %d at %g AU", label, b.kind, lo, hi, i, p.a)
+			}
+		}
+	}
+}
+
+func TestSystemInvariants(t *testing.T) {
+	for i := range 1000 {
+		sys := generate(1, i, false)
+		checkSystem(t, "system "+sys.star.Class.String(), &sys)
+	}
+}
+
+func TestHabitableZoneShare(t *testing.T) {
+	n, hits := 0, 0
+	for i := 0; n < 1000; i++ {
+		if s := GenerateStar(3, i); s.Stage != sim.MainSequence || s.Class != sim.ClassG {
+			continue
+		}
+		sys := generate(3, i, false)
+		n++
+		z := sys.star.zones()
+		for _, p := range sys.planets {
+			if p.a >= z.hzIn && p.a <= z.hzOut {
+				hits++
+				break
+			}
+		}
+	}
+	if share := float64(hits) / float64(n); share < 0.12 || share > 0.28 {
+		t.Errorf("G systems with a habitable-zone planet: %.3f, want 0.12..0.28", share)
+	}
+}
+
+func TestSystemDeterministic(t *testing.T) {
+	for i := range 50 {
+		a, b := generate(5, i, false), generate(5, i, false)
+		if !reflect.DeepEqual(a.bodies(5, i), b.bodies(5, i)) {
+			t.Fatalf("system %d differs between runs", i)
+		}
+	}
+	if reflect.DeepEqual(NewWorld(5).Bodies, NewWorld(6).Bodies) {
+		t.Error("different seeds give the same home system")
+	}
+}
+
+func TestHomeSystem(t *testing.T) {
+	for seed := range uint64(100) {
+		sys := generate(seed, 0, true)
+		s := &sys.star
+		if s.Stage != sim.MainSequence || (s.Class != sim.ClassG && s.Class != sim.ClassK) || s.Age < 3 || s.Age > 8 {
+			t.Errorf("seed %d: home star %v%d stage %d age %g", seed, s.Class, s.Subclass, s.Stage, s.Age)
+		}
+		checkSystem(t, "home", &sys)
+
+		w := NewWorld(seed)
+		if w.Home == sim.NoBody {
+			t.Fatalf("seed %d: no home world", seed)
+		}
+		h := w.Bodies[w.Home]
+		z := s.zones()
+		a := h.Orbit.A / sim.AU
+		mass := h.Mass / sim.EarthMass
+		atm := h.Pressure / sim.StandardAtmosphere
+		switch {
+		case a < z.hzIn || a > z.hzOut:
+			t.Errorf("seed %d: home at %g AU, outside habitable zone %g..%g", seed, a, z.hzIn, z.hzOut)
+		case mass < 0.7 || mass > 1.5:
+			t.Errorf("seed %d: home mass %g M⊕", seed, mass)
+		case atm < 0.7 || atm > 1.5 || h.Composition != "N₂-O₂":
+			t.Errorf("seed %d: home air %g atm %s", seed, atm, h.Composition)
+		case h.Hydrosphere != sim.HydroOceans || h.OceanCover < 0.5 || h.OceanCover > 0.8:
+			t.Errorf("seed %d: home oceans %v %g", seed, h.Hydrosphere, h.OceanCover)
+		case h.Habitability < 85:
+			t.Errorf("seed %d: home habitability %d", seed, h.Habitability)
+		case h.Biosphere != 3:
+			t.Errorf("seed %d: home biosphere %d", seed, h.Biosphere)
+		}
+	}
+}
+
+func TestHabitability(t *testing.T) {
+	earth := planet{kind: sim.KindRocky, mass: 1, radius: 1, temperature: 288, pressure: 1,
+		comp: "N₂-O₂", hydro: sim.HydroOceans, ocean: 0.7}
+	tests := []struct {
+		name   string
+		change func(p *planet)
+		lo, hi int
+	}{
+		{"Earth", func(p *planet) {}, 100, 100},
+		{"no oxygen", func(p *planet) { p.comp = "N₂-CO₂" }, 30, 69},
+		{"vacuum", func(p *planet) { p.pressure, p.comp = 0, "" }, 0, 29},
+		{"hot", func(p *planet) { p.temperature = 400 }, 0, 29},
+		{"gas giant", func(p *planet) { p.kind = sim.KindGasGiant }, 0, 0},
+	}
+	for _, tt := range tests {
+		p := earth
+		tt.change(&p)
+		if h := habitability(&p); h < tt.lo || h > tt.hi {
+			t.Errorf("%s: habitability %d, want %d..%d", tt.name, h, tt.lo, tt.hi)
+		}
+	}
+}

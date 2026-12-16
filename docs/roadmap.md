@@ -113,7 +113,7 @@ Goal: a generated, plausible star system with planets and moons moving on
 Keplerian orbits, shown on the system map. See
 [design/galaxy.md](design/galaxy.md).
 
-- [ ] **M1.1 Orbits.** In `sim`, add `Orbit` (semi-major axis m,
+- [x] **M1.1 Orbits.** In `sim`, add `Orbit` (semi-major axis m,
   eccentricity, argument of periapsis rad, mean anomaly at epoch rad,
   parent gravitational parameter GM in m³/s²) with `Period()` and
   `Position(t)`. Solve Kepler's equation with Newton's method starting
@@ -123,13 +123,13 @@ Keplerian orbits, shown on the system map. See
   circular orbit returning to its start after one period, and convergence
   at eccentricity 0.95.
 
-- [ ] **M1.2 Bodies.** Add `Body` (ID, name, kind, mass kg, radius m,
+- [x] **M1.2 Bodies.** Add `Body` (ID, name, kind, mass kg, radius m,
   parent ID, orbit) and a slice of bodies in `World`. `World.BodyPosition(id,
   t)` adds the parent's position for moons (recursively).
   Done when: a test with a hand-made Sun–Earth–Moon system places the Moon
   384 400 km from Earth, within 1%.
 
-- [ ] **M1.3 Star generation.** In `internal/gen`, implement the star step
+- [x] **M1.3 Star generation.** In `internal/gen`, implement the star step
   ([design/galaxy.md](design/galaxy.md#stars)): stage, main-sequence class
   and mass, temperature, luminosity, radius, subclass, lifetime, age,
   metallicity, and the evolved-star and brown-dwarf values.
@@ -140,7 +140,7 @@ Keplerian orbits, shown on the system map. See
   tolerance 1e-6); for every generated main-sequence star, the class from
   its mass agrees with the class from its temperature.
 
-- [ ] **M1.4 Planet generation.** Implement the planets step: formation
+- [x] **M1.4 Planet generation.** Implement the planets step: formation
   zones, count, giant anchor, placement with spacing, types, eccentricity
   and the no-crossing rule, per [design/galaxy.md](design/galaxy.md#planets).
   Then the planet details step (temperature, atmosphere, hydrosphere,
@@ -153,14 +153,14 @@ Keplerian orbits, shown on the system map. See
   systems have a planet in the habitable zone (the design gives about 19%).
   A determinism test passes.
 
-- [ ] **M1.5 Moons and belts.** Generate moons inside the Hill sphere and
+- [x] **M1.5 Moons and belts.** Generate moons inside the Hill sphere and
   asteroid and comet belts, per
   [design/galaxy.md](design/galaxy.md#moons-and-belts).
   Done when: invariant tests over 1 000 systems: every moon lies inside 1/3
   of its planet's Hill radius; no belt crosses a planet's orbit (periapsis
   to apoapsis).
 
-- [ ] **M1.6 Home system.** Generate system index 0 as the home system:
+- [x] **M1.6 Home system.** Generate system index 0 as the home system:
   force a G or K main-sequence star (age 3 to 8 Gyr), then force a home
   world into the habitable zone with the `earthlike` properties of
   `start.home` ([settings.md](settings.md#player-start)), biosphere level 3,
@@ -176,7 +176,7 @@ Keplerian orbits, shown on the system map. See
   confirms the home system is visible, moves at speed 2 and higher, and
   moons appear when zoomed in.
 
-- [ ] **M1.8 Selection and details.** Click selects a body; the details
+- [x] **M1.8 Selection and details.** Click selects a body; the details
   panel (plain text for now) shows its name, type, mass, radius, orbit,
   temperature. Home key centers on the selection. F follows the selection.
   Done when: hit testing (screen point to body) is a tested function.

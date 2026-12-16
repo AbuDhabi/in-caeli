@@ -13,3 +13,10 @@ const (
 	EarthMass       = 5.9722e24          // kg
 	EarthRadius     = 6.371e6            // m
 )
+
+// StandardAtmosphere is Earth's mean sea-level pressure.
+const StandardAtmosphere = 101325 // Pa
+
+// JulianYear is the astronomical year used for ages and lifetimes. The game
+// calendar uses 360-day years instead (see Time).
+const JulianYear = 365.25 * 86400 // s

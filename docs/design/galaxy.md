@@ -40,6 +40,7 @@ and has its own RNG stream, numbered by its step constant (see
 | 4 | Moons and belts |
 | 5 | Life (see [life.md](life.md)) |
 | 6 | Resources: deposits per body (see [economy.md](economy.md#deposits)) |
+| 7 | Finish: names and orbit angles (argument of periapsis, mean anomaly at epoch) |
 
 ## Galaxy layout
 
@@ -127,11 +128,11 @@ formation zones), then the stage changes them.
 
 | Stage | Values | Effect on planets |
 |-------|--------|-------------------|
-| Giant | progenitor 1 to 8 M☉; L 100 to 1000; R 10 to 100; T from L and R | planets inside 2 × R are destroyed; inner survivors are scorched (no atmosphere, no water) |
+| Giant | progenitor 1 to 8 M☉ (log-uniform); L 100 to 1000; T 3 500 to 5 200 K; R from L and T (stays within 10 to 100) | planets inside 2 × R are destroyed; survivors inside the giant's habitable zone outer edge are scorched (no atmosphere, no water) |
 | White dwarf | progenitor 1 to 8 M☉; M 0.5 to 0.8; L 1e-4 to 1e-2; R 0.012 | planets inside 1 AU × progenitor mass are destroyed; survivors' orbits widen by progenitor mass / white dwarf mass |
-| Neutron star | M 1.4; L ≈ 0 for planets' purposes | no planets, except 1% of cases: 1 to 3 small pulsar planets |
+| Neutron star | M 1.4; L ≈ 0 for planets' purposes | no planets, except 1% of cases: 1 to 3 small pulsar planets (0.01 to 0.5 M⊕, 0.1 to 1 AU) |
 | Black hole | M 5 to 20 | no planets |
-| Brown dwarf | M 0.013 to 0.08; T 500 to 2400 K; L 1e-6 to 1e-4 | 0 to 3 small rocky planets inside 0.1 AU, no giants |
+| Brown dwarf | M 0.013 to 0.08; T 500 to 2400 K; L 1e-6 to 1e-4 | 0 to 3 small rocky planets (0.01 to 0.5 M⊕) from 0.005 to 0.1 AU, no giants |
 
 Age for evolved stars: at least the progenitor's lifetime, at most 12 Gyr.
 
@@ -225,6 +226,43 @@ Mass ranges do not overlap except where step 4 above decides by a draw.
   temperature, pressure, oxygen and water. 70 or more: humans live outdoors.
   30 to 69: outdoors with breathing gear or in sealed towns. Below 30:
   habitats only.
+
+### Planet details as implemented
+
+The rules above, made concrete in `internal/gen/details.go`. Tune them in
+play-testing.
+
+- Albedo: 0.3 for rocky bodies, sub-Neptunes and ice giants, 0.35 for gas
+  giants, 0.6 for icy worlds. Equilibrium temperature
+  `278 K × (L × (1 − albedo))^0.25 / sqrt(a)`.
+- Pressure: sub-Neptunes and giants are `H₂-He`, crushing, with no surface
+  greenhouse. Rocky bodies of 0.1 M⊕ or more draw `10^U(-2, 2) × M` atm
+  (divided by 100 when hotter than 600 K and under 1 M⊕); `CO₂` above
+  320 K, otherwise `N₂-CO₂`. Icy worlds of 0.01 M⊕ or more draw
+  `10^U(-4, 0.3)` atm of `N₂-CH₄`.
+- Pressure classes (atm): none below 0.001, trace below 0.01, thin below
+  0.5, Earth-like below 2, thick below 10, crushing above. Greenhouse
+  warming: thin +5 K, Earth-like +33 K, thick +100 K, crushing +400 K.
+- Water: icy worlds are ice. Other solid bodies with at least a thin
+  atmosphere and a surface between 273 and 373 K have oceans on 5 to 100%
+  of the surface; colder ones have ice half of the time.
+- Habitability starts at 100 and loses `20 × |log2 g|` (g in Earth
+  gravities), `1.5` per kelvin beyond 288 ± 15 K, `10 × |log2 P|` (P in
+  atm; 60 with no air), 25 without oceans, and up to 20 for ocean cover
+  outside 50 to 80%. Without `N₂-O₂` the score is at most 69; below 0.1 or
+  above 5 atm, at most 29.
+- Moons: giants' moons 1e-6 to 0.03 M⊕, other moons 1e-6 to 0.02 M⊕,
+  log-uniform, from 3 planet radii out to 1/3 of the Hill radius, spaced
+  like planets; icy beyond the frost line, rocky inside it; always tidally
+  locked. Icy moons of giants of 0.005 M⊕ or more inside 30 planet radii
+  have subsurface oceans.
+- Asteroid belt: from `max(inner limit, outer / 1.6, previous planet's
+  apoapsis × 1.3)` to `outer = giant's periapsis / 1.3`, if that leaves
+  room. Comet belt: from `max(3 × frost line, outermost apoapsis × 1.5)` to
+  twice that. Stars without formation zones (brown dwarfs, neutron stars,
+  black holes) have no belts.
+- The home world takes a surface temperature of 280 to 292 K and sits at the
+  distance that gives it, which is inside the habitable zone.
 
 ## Moons and belts
 

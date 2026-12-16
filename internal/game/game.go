@@ -4,10 +4,13 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math/rand/v2"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"github.com/AbuDhabi/in-caeli/internal/gen"
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
@@ -39,13 +42,15 @@ type Game struct {
 	w, h  int     // screen size, px
 }
 
-// New creates a game with a new world, starting paused on the system map.
+// New creates a game with a new world from a random seed, starting paused
+// on the system map.
+// TODO(M4): the new game screen sets the seed.
 func New() (*Game, error) {
 	fonts, err := ui.LoadFonts()
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{world: &sim.World{}, fonts: fonts, resumeSpeed: 1, scale: 1}
+	g := &Game{world: gen.NewWorld(rand.Uint64()), fonts: fonts, resumeSpeed: 1, scale: 1}
 	g.screens = []Screen{newSystemMap(g)}
 	return g, nil
 }
@@ -107,8 +112,8 @@ func (g *Game) Draw(dst *ebiten.Image) {
 	g.text(dst, g.world.Time.String()+"   "+speed, 8, 6, 16, false)
 
 	if g.debug {
-		lines := fmt.Sprintf("TPS %.1f  FPS %.1f\n%s  speed %d",
-			ebiten.ActualTPS(), ebiten.ActualFPS(), g.world.Time, g.speed)
+		lines := fmt.Sprintf("TPS %.1f  FPS %.1f\n%s  speed %d\nseed %d",
+			ebiten.ActualTPS(), ebiten.ActualFPS(), g.world.Time, g.speed, g.world.Seed)
 		if m, ok := g.top().(*systemMap); ok {
 			c := m.cam
 			lines += fmt.Sprintf("\ncamera %.4f, %.4f AU\nzoom %.4g m/px", c.X/sim.AU, c.Y/sim.AU, c.Zoom)
@@ -117,13 +122,26 @@ func (g *Game) Draw(dst *ebiten.Image) {
 	}
 }
 
-// text draws s at (x, y) with size given in device-independent pixels.
+// text draws s at (x, y) with position and size in device-independent pixels.
 func (g *Game) text(dst *ebiten.Image, s string, x, y, size float64, mono bool) {
-	src := g.fonts.Regular
+	g.drawText(dst, s, x*g.scale, y*g.scale, size*g.scale, mono, colorText)
+}
+
+// drawText draws s at (x, y) with position and size in screen pixels.
+func (g *Game) drawText(dst *ebiten.Image, s string, x, y, size float64, mono bool, clr color.Color) {
+	ui.DrawText(dst, s, g.font(mono), x, y, size, clr)
+}
+
+// measureText returns the size of s in screen pixels.
+func (g *Game) measureText(s string, size float64, mono bool) (w, h float64) {
+	return ui.MeasureText(s, g.font(mono), size)
+}
+
+func (g *Game) font(mono bool) *text.GoTextFaceSource {
 	if mono {
-		src = g.fonts.Mono
+		return g.fonts.Mono
 	}
-	ui.DrawText(dst, s, src, x*g.scale, y*g.scale, size*g.scale, colorText)
+	return g.fonts.Regular
 }
 
 // Layout returns the screen size in physical pixels so text stays sharp on
