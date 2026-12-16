@@ -1,0 +1,171 @@
+# Technology and research
+
+How research works. Goals from the [sketch](../sketch.md):
+
+- Technology is based on real-world and plausible theoretical concepts.
+- Two necessary exceptions: FTL communication and FTL travel. One kind of
+  each, with upgrades. FTL comms come early; FTL travel comes after it.
+- The player researches **mostly blind**: they choose fields to focus on,
+  not specific technologies. Beyond basic technologies, nothing is
+  guaranteed; breakthroughs are random picks. No two games share an optimal
+  path.
+
+Code: `internal/sim` (research progress, effects), technology table as a Go
+slice in the same package (see
+[architecture.md](../architecture.md#content-data)).
+
+## Fields
+
+Research capacity splits across fields. Each field covers one broad area:
+
+| Field | Covers |
+|-------|--------|
+| Physics | energy, propulsion, sensors, FTL comms, FTL travel |
+| Engineering | materials, construction, spacecraft, habitats, mining |
+| Computing | automation, AI, communication networks, cryptography |
+| Biology | medicine, agriculture, genetics, xenobiology, terraforming |
+| Society | administration, propaganda, policing, economics, culture |
+| Military | weapons, armor, defenses, doctrine |
+
+Six fields is the planned count. Do not add fields without a design change
+here.
+
+## Research points
+
+- Each colony produces research points from research facilities, scientists
+  in the population, and modifiers (stability, policies, technologies).
+- The player sets a **focus** per field: a weight from 0 to 10. Points split
+  in proportion to the weights. Automation can set focus by policy.
+- Points accumulate per field every day (daily tick).
+
+## Breakthroughs
+
+When a field's accumulated points reach its **threshold**, a breakthrough
+happens:
+
+1. Subtract the threshold from the field's points.
+2. Build the **eligible pool**: technologies in this field whose
+   prerequisites are all known and that the player does not know yet.
+3. If a **core technology** of this field is eligible, take it (core
+   technologies are guaranteed, see below). If several are eligible, take
+   the one with the lowest `TechID`.
+4. Otherwise draw one technology from the pool at random, weighted by its
+   `weight` value and the `difficulty.tech_luck` setting.
+5. The threshold for the next breakthrough in this field rises:
+   `threshold = base * 1.15^k`, where `k` is the number of breakthroughs
+   already made in this field.
+
+The player sees the field's progress bar, but not the pool. After a
+breakthrough, the event log names the new technology and explains its
+effect.
+
+### Tech luck
+
+`difficulty.tech_luck` changes the draw:
+
+- `harsh`: pure weighted random.
+- `normal`: technologies that have been eligible for a long time get a
+  growing weight bonus, so nothing stays out of reach forever.
+- `kind`: as `normal`, plus a bonus for technologies in sub-areas where the
+  player has the fewest technologies.
+
+### Hints
+
+To make "mostly blind" not fully blind:
+
+- Each field shows its sub-areas (for Physics: energy, propulsion, sensors,
+  FTL) and how many technologies the player knows in each, not how many
+  exist.
+- Some events and discoveries (surveying an anomaly, alien contact, a
+  scientist faction's demands) give a **lead**: a temporary weight bonus for
+  one sub-area, shown in the UI.
+
+## Technology data
+
+Each technology is a struct like this:
+
+```go
+type Tech struct {
+	ID       TechID
+	Name     string
+	Field    Field
+	SubArea  string   // for hints, e.g. "propulsion"
+	Core     bool     // guaranteed when eligible
+	Weight   float64  // relative chance in the draw; 0 means 1
+	Requires []TechID // all must be known
+	Effects  []Effect // what it unlocks or modifies
+	Text     string   // one or two sentences for the event log
+}
+```
+
+`Weight` is 0 when a table entry leaves it out, so the draw treats 0 as 1.
+Use values above 1 for common technologies and between 0 and 1 for rare
+ones.
+
+Effects are a small set of kinds: unlock a building, unlock a ship
+component, unlock a policy, modify a named number (for example `+10%
+mining output`), unlock an action. Keep effect kinds few and general.
+
+## Core technologies
+
+Core technologies form the guaranteed backbone. Each field has 3 to 5 at the
+start of its chain. Two core chains matter most:
+
+### FTL communication ("entanglement relay")
+
+- **Core**, Physics field, eligible from the start, so it is usually one of
+  the first few breakthroughs.
+- Technobabble: stable macroscopic entangled particle pairs carry
+  information instantly between paired relay stations.
+- Before it: orders and reports between bodies travel at light speed.
+  Inside one system this means delays of minutes to hours (see
+  [ships.md](ships.md#light-lag)). That is annoying but playable.
+- After it: relay stations give instant communication. Each relay pair must
+  be built at both ends, so new colonies and ships need relays (cheap,
+  but not free).
+- Upgrades (non-core, random): more bandwidth (more ships/colonies per
+  relay), smaller relays (fit on small ships), longer coherence (lower
+  upkeep).
+
+### FTL travel ("warp drive")
+
+- **Core**, Physics field. Requires FTL communication, the fusion drive and
+  spacetime metric engineering, all three also core Physics technologies.
+  Because every prerequisite is core, FTL travel cannot be blocked by bad
+  luck in the draw; it always comes after FTL comms and fusion drives, as
+  the sketch demands.
+- Technobabble: the drive compresses spacetime ahead of the ship and expands
+  it behind; the ship does not move locally and feels no acceleration.
+- Ships travel freely: to any system or to any point between systems, and
+  they can change course in flight. Range is limited by warp fuel and
+  supplies, not by fixed routes.
+- The drive does not work deep in a star's gravity well (inside the warp
+  limit, about 2 AU for a Sun-like star), so ships still use sublight drives
+  inside systems.
+- Speed in light-years per day, upgraded by random technologies. Starting
+  speed: about 0.1 ly per day.
+- Details in [ships.md](ships.md#ftl-travel).
+
+No other FTL method exists. Do not add wormholes, jump gates or hyperspace
+lanes.
+
+## Content guidelines
+
+- Name technologies after real concepts where possible (fusion reactors,
+  carbon nanotube tethers, closed-loop life support) and plausible
+  extrapolations (metallic hydrogen, room-temperature superconductors).
+- Avoid generic "+5% weapons" technologies; each technology should change
+  something a player can name.
+- Aim for 25 to 40 technologies per field in the first full content pass.
+- Dangerous technologies (self-replicating machines, strong AI, antimatter)
+  may raise the chance of world-destroying accidents (see
+  [politics.md](politics.md#catastrophes-and-decay)). That risk is part of their
+  effect text.
+
+## Open questions
+
+- Can the player lose technologies (societal collapse, loss of the only
+  research colony)? Proposed: yes, knowledge decays if no colony with
+  enough research capacity survives; fits "the fun is in the losing".
+- Can technologies be gained from aliens (trade, theft, salvage)? Proposed:
+  yes, as a way around the random draw.

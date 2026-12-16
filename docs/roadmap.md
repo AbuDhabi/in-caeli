@@ -1,0 +1,355 @@
+# Roadmap
+
+Detailed implementation plan. Work goes milestone by milestone, task by
+task, in order, unless a task says it can run in parallel.
+
+## How to use this document
+
+- Each task is sized for one working session: one focused change, one
+  commit. If a task turns out bigger, split it here first.
+- Each task in a detailed milestone has **Done when** criteria. A task is
+  done only when all of them hold and the checks in
+  [AGENTS.md](../AGENTS.md#before-you-finish) pass.
+- Mark a finished task by changing `[ ]` to `[x]` in the same commit that
+  finishes it.
+- Milestones M0 to M3 are detailed. Later milestones are outlines; detail
+  them into tasks when the milestone before them is nearly done, using
+  what was learned. Do not build ahead of the current milestone.
+- When a task leaves out part of a design on purpose (to be built in a
+  later milestone), mark the place in the code with a comment naming that
+  milestone, for example `// TODO(M7): companion stars.`
+- Design references: [architecture.md](architecture.md),
+  [interface.md](interface.md), [settings.md](settings.md), and
+  [design/](design/).
+
+## Overview
+
+| Milestone | Goal | Player can... |
+|-----------|------|---------------|
+| M0 Foundations | Skeleton: sim clock, screens, camera, text | watch a clock run |
+| M1 Home system | Generated star system on rails with a map | explore a map of the home system |
+| M2 Home world economy | Resources, industry, population, construction | grow the home world |
+| M3 Research | Fields, focus, random breakthroughs | research technologies |
+| M4 Save and setup | Save/load, new game screen, settings | keep a game, configure a new one |
+| M5 In-system expansion | Ships, sublight travel, survey, colonies, logistics, light lag, FTL comms | colonize the home system |
+| M6 Politics | Factions, government, influence, stability, loss | lose the game |
+| M7 Galaxy and FTL travel | Galaxy generation, observation, galaxy map, warp travel | leave the home system |
+| M8 Alien life | Biospheres, recognition, xenobiology | discover life |
+| M9 Alien civilizations | Alien polities, contact, diplomacy, AI | meet aliens |
+| M10 Conflict | Warships, combat, ground conflict, blockades | fight |
+| M11 Catastrophes and depth | Accidents, decadence, demography, disasters | fall apart in interesting ways |
+| M12 Polish | Art, audio, balance, tutorial hints | enjoy it |
+
+**Cross-cutting rule: every management feature ships with its automation.**
+When a task adds something the player must manage, the same milestone adds
+its Manual, Advised and Automatic modes (see
+[interface.md](interface.md#automation)).
+
+## M0 Foundations
+
+Goal: the program structure from [architecture.md](architecture.md), with a
+running clock and an empty map screen.
+
+- [x] **M0.1 Window.** `main.go` opens a window with Ebitengine.
+  Done when: `go run .` shows a window titled "In Caeli".
+
+- [ ] **M0.2 Package skeleton.** Create `internal/sim` with a `World` struct
+  holding the game time (`sim.Time`, int64 seconds) and a `Tick()` method
+  that advances time by one hour. Add the physical constants table from
+  [architecture.md](architecture.md#space-and-units) to `sim`. Create
+  `internal/game` with the `ebiten.Game` implementation; move the code from
+  `main.go` there so `main.go` only configures the window and calls
+  `ebiten.RunGame`.
+  Done when: `internal/sim` has no Ebitengine import; a test checks that 24
+  ticks advance time by 86 400 s.
+
+- [ ] **M0.3 Calendar.** Add date conversion to `sim`: `Time` to
+  year/month/day/hour with 30-day months and 360-day years, year 1 first;
+  `Time.String()` returns `Y1 M01 D01 00:00`. Add daily and monthly
+  boundary helpers (`IsDayStart`, `IsMonthStart`).
+  Done when: table-driven tests cover the epoch, end of a month, end of a
+  year, and a large time (year 500).
+
+- [ ] **M0.4 Speed control.** In `internal/game`, implement speeds 0 to 4 as
+  in [architecture.md](architecture.md#speed-control). Keys: Space pauses
+  and resumes, `1` to `4` set speed. Show the date and speed with
+  `ebitenutil.DebugPrint` for now.
+  Done when: the date runs at the documented rates; the function that
+  decides how many ticks to run in a given `Update` (speed and update
+  counter in, tick count out) is a plain function with a table-driven test
+  covering all five speeds.
+
+- [ ] **M0.5 Text rendering.** Create `internal/ui` with a text helper:
+  load Go Regular and Go Mono from `golang.org/x/image/font/gofont/goregular`
+  and `.../gomono` with `text/v2` (this dependency is pre-approved in
+  AGENTS.md), and draw a string at a position with a size and color.
+  Replace `DebugPrint` for the date and speed.
+  Done when: date and speed are drawn with the Go font; font sources load
+  once at startup; `internal/ui` does not import `internal/game`.
+
+- [ ] **M0.6 Screen stack.** Add a `Screen` interface (`Update`, `Draw`) and
+  a stack in `Game`. This interface is requested on purpose although it
+  starts with one implementation: menus and maps follow in M2 and M4.
+  Start with one screen: the system map (empty). Escape on the top screen
+  does nothing yet.
+  Done when: `Game.Update` and `Game.Draw` delegate to the top screen.
+
+- [ ] **M0.7 Camera.** Add a camera type with world center (`float64`
+  meters) and zoom (meters per pixel). Functions: world to screen, screen to
+  world, zoom at a screen point (keeps the world point under the cursor
+  fixed). Mouse wheel zooms with logarithmic steps; right or middle drag and
+  WASD/arrow keys pan.
+  Done when: camera math is tested (round trip world→screen→world, zoom
+  keeps the anchor point fixed); the system map draws a circle at the
+  origin that zooms and pans.
+
+- [ ] **M0.8 Debug overlay.** F12 toggles an overlay with actual TPS, actual
+  FPS, date, speed, camera center and zoom.
+  Done when: the overlay toggles and shows all values.
+
+## M1 Home system
+
+Goal: a generated, plausible star system with planets and moons moving on
+Keplerian orbits, shown on the system map. See
+[design/galaxy.md](design/galaxy.md).
+
+- [ ] **M1.1 Orbits.** In `sim`, add `Orbit` (semi-major axis m,
+  eccentricity, argument of periapsis rad, mean anomaly at epoch rad,
+  parent gravitational parameter GM in m³/s²) with `Period()` and
+  `Position(t)`. Solve Kepler's equation with Newton's method starting
+  from E = M (at most 10 iterations, tolerance 1e-12).
+  Done when: tests check Earth's period with `SolarGM` and `AU` (365.256
+  days, relative tolerance 1e-4), positions at periapsis and apoapsis, a
+  circular orbit returning to its start after one period, and convergence
+  at eccentricity 0.95.
+
+- [ ] **M1.2 Bodies.** Add `Body` (ID, name, kind, mass kg, radius m,
+  parent ID, orbit) and a slice of bodies in `World`. `World.BodyPosition(id,
+  t)` adds the parent's position for moons (recursively).
+  Done when: a test with a hand-made Sun–Earth–Moon system places the Moon
+  384 400 km from Earth, within 1%.
+
+- [ ] **M1.3 Star generation.** In `internal/gen`, implement the star step
+  ([design/galaxy.md](design/galaxy.md#stars)): stage, main-sequence class
+  and mass, temperature, luminosity, radius, subclass, lifetime, age,
+  metallicity, and the evolved-star and brown-dwarf values.
+  Done when: a statistical test on 10 000 stars matches the stage shares
+  and main-sequence class shares within tolerances (for example M share
+  0.70 to 0.82 of main-sequence stars); a determinism test passes; a star of
+  exactly 1.0 M☉ gives class G2, L = 1, T = 5772 K, R = 1 (relative
+  tolerance 1e-6); for every generated main-sequence star, the class from
+  its mass agrees with the class from its temperature.
+
+- [ ] **M1.4 Planet generation.** Implement the planets step: formation
+  zones, count, giant anchor, placement with spacing, types, eccentricity
+  and the no-crossing rule, per [design/galaxy.md](design/galaxy.md#planets).
+  Then the planet details step (temperature, atmosphere, hydrosphere,
+  habitability). Planets of evolved stars use the progenitor and the stage
+  effects. Companion stars wait for M7 (mark with a `TODO(M7)` comment).
+  Done when: over 1 000 systems, invariant tests hold: no two neighbor
+  planets violate `a1(1+e1)·1.1 < a2(1-e2)`; all planets lie between the
+  inner and outer limits; every gas giant except hot Jupiters lies at or
+  beyond the frost line. A statistical test checks that 12 to 28% of G-star
+  systems have a planet in the habitable zone (the design gives about 19%).
+  A determinism test passes.
+
+- [ ] **M1.5 Moons and belts.** Generate moons inside the Hill sphere and
+  asteroid and comet belts, per
+  [design/galaxy.md](design/galaxy.md#moons-and-belts).
+  Done when: invariant tests over 1 000 systems: every moon lies inside 1/3
+  of its planet's Hill radius; no belt crosses a planet's orbit (periapsis
+  to apoapsis).
+
+- [ ] **M1.6 Home system.** Generate system index 0 as the home system:
+  force a G or K main-sequence star (age 3 to 8 Gyr), then force a home
+  world into the habitable zone with the `earthlike` properties of
+  `start.home` ([settings.md](settings.md#player-start)), biosphere level 3,
+  per [design/galaxy.md](design/galaxy.md#home-system). Store the system in
+  `World`. M7 replaces "index 0" with the galaxy-level choice.
+  Done when: for 100 seeds the home world meets every `earthlike` criterion
+  and the system still passes the M1.4 invariants.
+
+- [ ] **M1.7 System map drawing.** Draw the star, orbits (ellipses as line
+  segments), bodies (minimum pixel radius), labels without overlap. Colors
+  per [interface.md](interface.md#visual-style).
+  Done when: the label-overlap logic is a tested plain function; a human
+  confirms the home system is visible, moves at speed 2 and higher, and
+  moons appear when zoomed in.
+
+- [ ] **M1.8 Selection and details.** Click selects a body; the details
+  panel (plain text for now) shows its name, type, mass, radius, orbit,
+  temperature. Home key centers on the selection. F follows the selection.
+  Done when: hit testing (screen point to body) is a tested function.
+
+## M2 Home world economy
+
+Goal: the home world has deposits, facilities, a stockpile, population, and
+construction. See [design/economy.md](design/economy.md).
+
+- [ ] **M2.1 UI toolkit basics.** In `internal/ui`: panel, label, button,
+  vertical list, tooltip. Immediate mode. Draw with `vector` and the text
+  helper from M0.5.
+  Done when: the details panel from M1.8 uses the toolkit; layout math has
+  tests.
+
+- [ ] **M2.2 Screen frame.** Top bar, nav bar, details panel, event log
+  area, per [interface.md](interface.md#screen-layout). Nav buttons and
+  F-keys switch screens (empty placeholders for screens not built yet).
+  Done when: the frame layout (panel rectangles for a given window size,
+  including the narrow-window overlay case) is a tested function; every
+  F-key from the interface table switches to its screen.
+
+- [ ] **M2.3 Resources and deposits.** Resource enum, the resources step
+  of generation (deposits per body), and a stockpile type with add and take
+  that never goes negative.
+  Done when: tests show take never drives a stockpile below zero and
+  reports the amount actually taken; deposit generation passes a
+  determinism test; icy bodies get volatiles and metallic asteroids get
+  metals in a statistical test.
+
+- [ ] **M2.4 Colonies and facilities.** Colony type, facility type table,
+  and the home world's starting colony with a starting facility set.
+  Done when: a new world has one colony on the home world with the
+  starting facilities; a test checks the facility table has no duplicate
+  IDs and every facility has inputs, outputs, workers and power defined.
+
+- [ ] **M2.5 Production step.** Daily production per the 4-step process in
+  [design/economy.md](design/economy.md#colonies-and-installations),
+  including power balance.
+  Done when: table-driven tests cover full supply, a short input (output
+  scales down), a power shortfall (all output scales down), and no workers.
+
+- [ ] **M2.6 Population.** Pops, monthly growth, needs, food consumption.
+  Done when: tests show growth with enough food, decline in famine, and
+  population never below zero; a 100-year run of the home world with the
+  default facilities ends with between 0.5 and 3 times the starting
+  population (a slow test, skipped under `-short`).
+
+- [ ] **M2.7 Construction.** Construction queue and capacity; player
+  commands (`sim.Command`) to add, remove and reorder items, applied at
+  once also while paused.
+  Done when: tests cover each command, including invalid ones (unknown
+  facility, index out of range) being rejected with an error; an item
+  completes after the expected number of days.
+
+- [ ] **M2.8 Economy and colony screens.** Tables for stockpiles,
+  production, facilities, queue (F3, F4).
+  Done when: table sorting and filtering are tested plain functions; a
+  human confirms the screens show the home colony's data.
+
+- [ ] **M2.9 Automation for construction.** Manual, Advised and Automatic
+  modes and a priority policy.
+  Done when: tests show Manual never adds items, Advised creates proposals
+  only, and Automatic adds items that follow the policy's priorities.
+
+- [ ] **M2.10 Event log.** Event type with severity; events for shortages,
+  finished construction, population milestones; auto-pause per event type
+  with defaults by severity (see
+  [interface.md](interface.md#time-and-alerts)).
+  Done when: tests show events are recorded with their game time, and that
+  an urgent event sets the pause flag while an info event does not.
+
+Done when (milestone): a 50-year run at full automation keeps the home
+world alive and growing (a slow test, skipped under `-short`), and the tick
+benchmark stays within budget.
+
+## M3 Research
+
+Goal: research per [design/technology.md](design/technology.md).
+
+- [ ] **M3.1 Tech table and effects.** `Tech` struct, effect kinds, an
+  initial table of about 10 technologies per field including the core
+  chains.
+  Done when: a test checks the table: unique IDs, every prerequisite
+  exists, no prerequisite cycles, every prerequisite of a core technology
+  is core, FTL travel requires FTL communication.
+
+- [ ] **M3.2 Research points and focus.** Points from colonies, focus
+  weights, daily accumulation.
+  Done when: tests show points split across fields in proportion to the
+  weights, and all-zero weights split evenly.
+
+- [ ] **M3.3 Breakthrough draw.** Threshold, eligible pool, core first
+  (lowest ID on ties), weighted draw with weight 0 treated as 1, tech luck
+  settings.
+  Done when: tests show a core technology is always taken when eligible;
+  under `harsh` luck the order of non-core technologies differs across
+  seeds; under `normal` luck every technology is eventually drawn.
+
+- [ ] **M3.4 Effects applied.** Unlocks and modifiers reach production,
+  construction and facility lists.
+  Done when: a test per effect kind shows the effect changes the targeted
+  number or list after the technology is learned, and not before.
+
+- [ ] **M3.5 Research screen.** Focus sliders, progress bars, sub-area
+  counts, list of known technologies (F5).
+  Done when: slider value mapping is a tested function; a human confirms
+  the screen shows progress and known technologies.
+
+- [ ] **M3.6 Research automation.** Focus set by policy.
+  Done when: tests show the Automatic mode sets focus weights that follow
+  the policy, and Manual leaves them alone.
+
+## M4 Save and setup (outline)
+
+Save and load as gzip JSON with a version number, including the RNG state
+(see [architecture.md](architecture.md#determinism)); load screen; quick
+save and quick load; autosave; main menu; new game setup screen with the
+galaxy and start settings from [settings.md](settings.md); application
+settings file and screen. Save round-trip tests, including "save, load, run
+N ticks" against "run N ticks".
+
+## M5 In-system expansion (outline)
+
+Ship components and classes; supplies; shipyards; sublight brachistochrone
+travel with moving targets; survey levels; colony ships and outposts;
+freighters and automated logistics; light lag through commands with
+delivery times and "last known" display; FTL communication relays as the
+first big research payoff. See [design/ships.md](design/ships.md).
+
+## M6 Politics (outline)
+
+Factions, government forms, selectorate groups, influence and cabal
+actions, orders delayed or ignored at low influence, stability and unrest
+stages, elections, coups, revolutions, secession into computer-controlled
+polities (passive until M9 adds polity AI), the loss condition and end
+summary. See
+[design/politics.md](design/politics.md).
+
+## M7 Galaxy and FTL travel (outline)
+
+Galaxy layout and shapes; the galaxy-level pass (home system choice, alien
+civilization hosts); lazy per-system generation; companion stars;
+observation (detection by brightness, resolution, sensor technology); galaxy
+map screen; warp limit, warp fuel, free movement and course changes in
+warp; ships out of contact without relays; interstellar logistics.
+
+## M8 Alien life (outline)
+
+Candidate bodies; biosphere levels 2 and 3; knowledge states and false
+positives; biochemistry and descriptions; study, protect, exploit, terraform
+actions. See [design/life.md](design/life.md).
+
+## M9 Alien civilizations (outline)
+
+Sapient species at levels 4 to 7 placed by the galaxy-level pass; alien
+polities using the same politics model; technology lead; species psychology
+traits; first contact; diplomacy and trade; alien AI built on the
+automation system; computer control of seceded polities.
+
+## M10 Conflict (outline)
+
+Warship components; engagement resolution; blockades; ground conflict;
+alien conquest of player colonies. Detailed design first, in
+[design/ships.md](design/ships.md#conflict).
+
+## M11 Catastrophes and depth (outline)
+
+Dangerous facility accidents, decadence, demographic collapse, natural
+disasters, knowledge decay. See
+[design/politics.md](design/politics.md#catastrophes-and-decay).
+
+## M12 Polish (outline)
+
+Sprites, sound, music, balance passes, contextual hints for new players,
+performance work for large galaxies.

@@ -14,12 +14,35 @@ an API disagree, trust this file, then trust the source in the Go module cache
 - Read the code you are about to change, and grep for its callers, before
   editing. Reuse helpers that already exist in this repo.
 - Do not add a third-party dependency without asking the human first. The
-  standard library plus Ebitengine covers almost everything.
+  standard library plus Ebitengine covers almost everything. Pre-approved:
+  `golang.org/x/image` (already in the module graph through Ebitengine; use
+  its `font/gofont/...` packages for fonts).
 - Keep the build green. Every change must pass the checks in "Before you
   finish". Do not leave half-done refactors behind.
 - If a task is ambiguous, pick the simplest reasonable reading, say which one
   you picked, and continue. Do not stall.
 - Never commit, push or rewrite git history unless the human asks.
+
+## Documentation
+
+Design decisions live in `docs/`. Read the relevant ones before you start:
+
+- [docs/roadmap.md](docs/roadmap.md): the task list. Work on the next open
+  task unless the human says otherwise. Mark a task `[x]` when it is done.
+- [docs/architecture.md](docs/architecture.md): packages, time, units,
+  determinism, saves.
+- [docs/testing.md](docs/testing.md): what and how to test.
+- [docs/interface.md](docs/interface.md) and
+  [docs/settings.md](docs/settings.md): UI and settings specifications.
+- [docs/design/](docs/design/): game rules (galaxy, life, technology,
+  politics, economy, ships).
+- [docs/sketch.md](docs/sketch.md): the human-written vision. Never edit it.
+
+Keep docs and code in step. If your change makes a doc wrong, fix the doc in
+the same change. If a doc and the task disagree, or a doc lists an "open
+question" your task depends on, ask the human instead of guessing. This is
+the one exception to "do not stall" above: design decisions belong to the
+human.
 
 ## Commands
 
@@ -32,14 +55,11 @@ gofmt -l .               # list unformatted files (output must be empty)
 go mod tidy              # after adding or removing imports
 ```
 
-Linux build needs system packages for Ebitengine (cgo, OpenGL, X11, ALSA):
-
-```bash
-sudo apt install gcc libc6-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config
-```
-
-If a build fails with missing `X11/...` or `GL/...` headers, that is the
-cause. Report it to the human; do not try to work around it in code.
+Ebitengine v2.10 builds without cgo and without a C compiler on all desktop
+platforms. Running the game needs a desktop session (OpenGL and X11
+libraries are loaded at run time). Tests need no display. If a build
+or run fails for system reasons, see [docs/building.md](docs/building.md)
+and report it to the human; do not work around it in code.
 
 ## Before you finish
 
@@ -48,7 +68,8 @@ Run all of these and fix every failure:
 1. `gofmt -l .` prints nothing (run `gofmt -w .` to fix).
 2. `go vet ./...` passes.
 3. `go build ./...` passes.
-4. `go test ./...` passes.
+4. `go test -short ./...` passes. Before marking a milestone done, also run
+   the full `go test ./...` (it includes slow tests).
 
 You usually cannot see the game window. Do not claim a visual change "works"
 unless a test or a human confirmed it. Say what you verified and what you did
@@ -56,39 +77,46 @@ not.
 
 ## Architecture
 
-The key rule: **simulation logic does not import Ebitengine.**
+Full details: [docs/architecture.md](docs/architecture.md). The key rule:
+**simulation logic does not import Ebitengine.**
 
 ```
-main.go            # entry point: window setup, ebiten.RunGame
-internal/sim/      # game state and rules. Pure Go. NO ebiten imports.
-internal/game/     # ebiten.Game implementation: input, rendering, UI
-assets/            # images, fonts, audio, loaded with //go:embed
+main.go              # entry point: window setup, ebiten.RunGame
+internal/sim/        # game state and rules. Pure Go. NO ebiten imports.
+internal/gen/        # procedural generation. Pure Go. NO ebiten imports.
+internal/game/       # ebiten.Game implementation: screens, camera, rendering
+internal/ui/         # small immediate-mode widget toolkit
+internal/settings/   # application settings file
+assets/              # images, fonts, audio, loaded with //go:embed
 ```
 
 - `internal/sim` holds the world: bodies, orbits, colonies, resources,
-  economy. It advances with a `Step()`/`Tick()`-style function that takes a
-  fixed time step. It must be testable with plain `go test`, no window.
-- `internal/game` reads input, calls into `sim`, and draws `sim` state. It
-  owns no game rules. If you find yourself writing a rule (cost, growth,
-  physics) in a `Draw` or `Update` method, move it into `sim`.
-- Add new packages only when a file in an existing package gets truly large
-  or a clear new boundary appears. Do not pre-create empty packages.
+  economy. It must be testable with plain `go test`, no window.
+- `internal/game` reads input, sends commands to `sim`, and draws `sim`
+  state. It owns no game rules. If you find yourself writing a rule (cost,
+  growth, physics) in a `Draw` or `Update` method, move it into `sim`.
+- Create a package only when the roadmap task that needs it starts. Do not
+  pre-create empty packages.
 
 ## Simulation rules
 
-- Fixed time step. Ebitengine calls `Update` at a fixed rate (default 60 TPS).
-  Advance the sim by a constant `dt` per tick, never by wall-clock time.
-  Game speed (pause, 1x, 4x...) = number of sim steps per `Update`, or a
-  scaled constant `dt`; never `time.Now()`.
+- Fixed time step: one tick = one game hour. Game time is `sim.Time`, an
+  `int64` count of seconds. Game speed sets how many ticks run per `Update`
+  (speed 1 is one tick every 15th `Update`; see
+  [docs/architecture.md](docs/architecture.md#speed-control)). Never use
+  `time.Now()` or `time.Time` in the simulation.
 - Deterministic. Use a seeded `*rand.Rand` from `math/rand/v2` stored in the
-  sim state. Do not use the global `rand` functions in `sim`. Do not iterate
-  over a Go map where order affects results; sort keys first or use a slice.
+  sim state (or derived per object in `gen`). Do not use the global `rand`
+  functions. Do not iterate over a Go map where order affects results; sort
+  keys first or use a slice.
 - Space is big. Use `float64` for positions and distances in `sim`. Convert to
-  `float32` only at the rendering boundary. Keep a camera (offset + zoom) in
-  `internal/game` to map world coordinates to screen pixels.
-- Units: document units in a comment next to each physical constant or struct
-  field (for example `// meters`, `// seconds`, `// kg`). Pick one unit system
-  and keep it.
+  `float32` only at the rendering boundary, through the camera.
+- SI units (meters, seconds, kilograms) in `sim` state, except galaxy map
+  positions, which use light-years. Generation formulas in `gen` use solar
+  units (M☉, L☉, AU) and convert to SI with the constants in
+  [docs/architecture.md](docs/architecture.md#space-and-units). Write the
+  unit in a comment next to every physical constant or struct field:
+  `Radius float64 // m`.
 
 ## Ebitengine essentials
 
@@ -109,7 +137,10 @@ func (g *Game) Draw(screen *ebiten.Image) {   // rendering only, may run at a di
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
-	return outsideWidth, outsideHeight          // logical screen size
+	// Outside size is in device-independent pixels. Multiply by the device
+	// scale factor so text stays sharp on HiDPI screens.
+	s := ebiten.Monitor().DeviceScaleFactor()
+	return int(float64(outsideWidth) * s), int(float64(outsideHeight) * s)
 }
 
 func main() {
@@ -135,10 +166,13 @@ Rules that models often get wrong:
   and `ebiten.IsKeyPressed(ebiten.KeyX)` for held keys. Mouse:
   `ebiten.CursorPosition()`, `inpututil.IsMouseButtonJustPressed(...)`,
   `ebiten.Wheel()`. Read input only in `Update`.
-- Shapes: use the `vector` package (`vector.DrawFilledRect`,
-  `vector.DrawFilledCircle`, `vector.StrokeLine`, `vector.StrokeCircle`, or
-  `vector.Path` for complex shapes). These functions take an `antialias bool`
-  argument; check the signature with `go doc` rather than guessing.
+- Shapes: use the `vector` package: `vector.FillRect`, `vector.FillCircle`,
+  `vector.StrokeRect`, `vector.StrokeLine`, `vector.StrokeCircle`, and
+  `vector.Path` with `vector.FillPath`/`vector.StrokePath` for complex
+  shapes. Check signatures with `go doc` rather than guessing.
+- Keys: there is no `ebiten.KeyPlus`. `+` is `ebiten.KeyEqual` (with Shift)
+  or `ebiten.KeyKPAdd`. When a key has a Ctrl combination (Ctrl+S), check
+  that Ctrl is not held before treating the plain key (S) as its own action.
 - Text: use `text/v2` (`github.com/hajimehoshi/ebiten/v2/text/v2`) with a
   `text.GoTextFace`. The old `.../v2/text` package (v1) is deprecated.
 - For quick debug output only: `ebitenutil.DebugPrint(screen, msg)`.
@@ -153,7 +187,11 @@ Deprecated APIs. Do not use the left column:
 | `.../v2/text` (v1)              | `.../v2/text/v2`                             |
 | `ebiten.CurrentTPS`             | `ebiten.ActualTPS`                           |
 | `ebiten.CurrentFPS`             | `ebiten.ActualFPS`                           |
-| `ebitenutil.NewImageFromFile`   | `//go:embed` + `image.Decode` + `ebiten.NewImageFromImage` |
+| `vector.DrawFilledRect`         | `vector.FillRect`                            |
+| `vector.DrawFilledCircle`       | `vector.FillCircle`                          |
+
+`ebitenutil.NewImageFromFile` is not deprecated, but do not use it: load
+assets from `//go:embed` (see below) so the game stays a single binary.
 
 When unsure of a signature, run `go doc github.com/hajimehoshi/ebiten/v2/vector`
 (or the relevant package/symbol). Do not invent functions.
@@ -182,7 +220,12 @@ When unsure of a signature, run `go doc github.com/hajimehoshi/ebiten/v2/vector`
 - Tests must not open a window. Do not test `Draw` output. If something in
   `internal/game` needs a test, extract the logic into a plain function (or
   into `sim`) and test that.
-- Compare floats with a tolerance (`math.Abs(got-want) < 1e-9`), not `==`.
+- Compare floats with a relative tolerance that fits the units, not `==`
+  and not a tiny absolute value: `math.Abs(got-want) <= 1e-9*math.Abs(want)`.
+  A distance of 1 AU in meters cannot be compared to an absolute 1e-9. See
+  [docs/testing.md](docs/testing.md#rules).
+- Slow tests (more than about a second) start with
+  `if testing.Short() { t.Skip("slow") }`.
 
 ## Go style
 
@@ -191,7 +234,8 @@ When unsure of a signature, run `go doc github.com/hajimehoshi/ebiten/v2/vector`
 - Return errors; wrap with `fmt.Errorf("load ship sprite: %w", err)`. Only
   `main` may call `log.Fatal`. Do not `panic` for recoverable errors.
 - Prefer plain structs and slices. No interface until there are two real
-  implementations. No getters/setters for plain fields.
+  implementations, unless a roadmap task asks for one by name. No
+  getters/setters for plain fields.
 - Keep comments for the "why" and for units. Do not narrate the "what".
 - Target the Go version in `go.mod`. Modern features are fine: generics,
   `min`/`max` builtins, `for i := range n`, `slices`, `maps`, `math/rand/v2`.

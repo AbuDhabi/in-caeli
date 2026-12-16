@@ -1,0 +1,189 @@
+# User interface
+
+Specification of the In Caeli user interface: screens, layout, controls and
+principles. Implementation notes are in [architecture.md](architecture.md#client).
+
+Status: specification. Nothing below is built yet unless the
+[roadmap](roadmap.md) marks it done.
+
+## Principles
+
+1. **Information first.** This is a strategy sim. Clear text, numbers and
+   simple shapes beat decoration. Placeholder vector graphics are fine for a
+   long time.
+2. **Automate anything.** Every management area has an automation setting
+   (see [Automation](#automation)). The player picks what to manage by hand.
+3. **Keyboard and mouse both work.** Every screen is reachable by a key.
+   Every frequent action has a key. The mouse does everything else.
+4. **Nothing important is hidden.** Every number the simulation uses for a
+   decision the player cares about can be inspected in a tooltip that shows
+   how it was computed ("Stability 54 = base 50 + policing 12 - famine 8").
+5. **The player is uncertain.** Where the simulation hides information
+   (unknown technologies, unidentified life, unsurveyed bodies) the UI shows
+   it as unknown, not as zero.
+6. **Time is under control.** The player can pause at any moment, and
+   important events pause the game by themselves.
+
+## Screen layout
+
+All in-game screens share one frame:
+
+```
++---------------------------------------------------------------+
+| Top bar: date | speed | key resources | alerts | menu         |
++--------+------------------------------------------+-----------+
+|        |                                          |           |
+| Nav    |            Main view                     | Details   |
+| bar    |   (map or management screen)             | panel     |
+|        |                                          |           |
++--------+------------------------------------------+-----------+
+| Event log (collapsible)                                       |
++---------------------------------------------------------------+
+```
+
+- **Top bar**: game date, speed control, a few key empire numbers, alert
+  icons, and the game menu button.
+- **Nav bar**: buttons for the main screens, each with its key.
+- **Main view**: the current map or management screen.
+- **Details panel**: information about the selected object. Collapsible.
+- **Event log**: recent events, newest first. Click an event to jump to its
+  object. Collapsible.
+
+The frame resizes with the window. Panels have minimum widths; below them,
+the details panel overlays the main view instead.
+
+## Screens
+
+### Outside a game
+
+| Screen | Purpose |
+|--------|---------|
+| Main menu | New game, load game, settings, quit |
+| New game setup | Galaxy and difficulty options (see [settings.md](settings.md#game-setup)), seed, start |
+| Load game | List of saves with date, empire name, game date; delete save |
+| Settings | Application settings (see [settings.md](settings.md#application-settings)) |
+
+### In a game
+
+| Key | Screen | Purpose |
+|-----|--------|---------|
+| F1 | System map | Orbits, bodies, ships and stations of one star system |
+| F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
+| F3 | Colonies | Table of all colonies with population, output, stability |
+| F4 | Economy | Stockpiles, production, consumption, construction queues |
+| F5 | Research | Research focus sliders, recent breakthroughs, known technologies |
+| F6 | Politics | Government, factions, stability, influence, policies |
+| F7 | Fleets | Ships and fleets, orders, ship classes |
+| F8 | Species | Known life: biospheres, alien species, contacts, diplomacy |
+| F9 | Automation | All automation settings in one place |
+| F10 | Event log | Full searchable history of events |
+
+The galaxy map exists from the start and shows everything the player has
+detected (see [design/galaxy.md](design/galaxy.md#observation)): most stars
+from the first day, dimmer and smaller objects as sensors improve or
+observatories get closer.
+
+### System map
+
+- Draws the star(s), orbits as ellipses, bodies as circles, ships and
+  stations as small markers.
+- Bodies use a minimum on-screen radius so they stay clickable; labels hide
+  when they would overlap.
+- Zoom spans from the whole system to a single moon system. Zoom follows the
+  cursor.
+- Orbit lines of moons fade out when zoomed far out.
+- Unsurveyed bodies show only what can be observed from afar (orbit, rough
+  size, rough type).
+
+### Galaxy map
+
+- Draws detected star systems as points colored by stellar class (O blue to
+  M red), sized by brightness. An unresolved binary shows as one star.
+- Shows explored status, owned systems, known alien territory, and ships in
+  warp at their current positions with their course lines.
+- Selecting a system shows its summary in the details panel; double click
+  opens its system map.
+
+### Management screens
+
+Tables with sortable columns are the default form. Every row links to its
+object (click to select, double click to open its map). Every table has a
+text filter box.
+
+## Controls
+
+### Global
+
+| Input | Action |
+|-------|--------|
+| Space | Pause / resume |
+| 1 2 3 4 | Set speed 1 to 4 |
+| = / - and keypad + / - | Speed up / slow down |
+| F1 to F10 | Open screen (see table above) |
+| Escape | Close dialog, clear selection, then open game menu |
+| Ctrl+S | Quick save (does not also pan; plain keys ignore Ctrl combinations) |
+| Ctrl+L | Quick load (asks for confirmation) |
+| F12 | Toggle debug overlay |
+
+### Map screens
+
+| Input | Action |
+|-------|--------|
+| Left click | Select object |
+| Double click | Open object (body detail, system map) |
+| Right click | Context menu: orders for selected ships, actions on target |
+| Right drag, middle drag | Pan |
+| W A S D, arrow keys | Pan |
+| Mouse wheel, Page Up / Page Down | Zoom |
+| Home | Center on selected object, or on the home world |
+| Tab | Cycle through objects of the current kind |
+| F | Follow selected object (camera moves with it) |
+
+All keys are rebindable (see [settings.md](settings.md#controls)).
+
+## Time and alerts
+
+- The top bar shows speed as a number (0 = paused, 1 to 4).
+- Events have a severity: **info**, **notable**, **urgent**.
+- Each event type has an auto-pause setting. Defaults: urgent events pause,
+  notable and info do not. The player changes this per event type.
+- Urgent events also show a popup with a short text and buttons for the
+  usual responses ("Go to", "Dismiss", and event-specific choices).
+
+## Automation
+
+The sketch asks for "plenty of options to automate almost anything". The UI
+model:
+
+- Each management area (colony construction, research focus, ship
+  logistics, surveying, budget, policing, and so on) has a **mode**:
+  - **Manual**: nothing happens without player orders.
+  - **Advised**: the game proposes actions; the player confirms them.
+  - **Automatic**: the game acts under a **policy** the player sets.
+- Policies are a few sliders or choices per area (for example construction:
+  priorities for industry, housing, research, defense). Not scripts.
+- Automation can be set globally per area and overridden per colony, fleet
+  or ship.
+- The automation screen (F9) lists all areas with their mode and policy.
+- Actions taken by automation appear in the event log with an "auto" mark,
+  so the player can see what happened and why.
+
+The game must be playable with everything on Automatic; the player then
+steers through policies and politics alone.
+
+## Visual style
+
+- Dark background (space), light text, a small set of accent colors.
+- Stellar class colors follow real star colors (O blue, B blue-white,
+  A white, F yellow-white, G yellow, K orange, M red).
+- Color is never the only carrier of meaning; pair it with an icon, a shape
+  or text, so the game stays usable with color vision deficiency.
+- Default font: Go Regular and Go Mono (embedded). UI scale is a setting.
+
+## Accessibility basics
+
+- UI scale from 75% to 200%.
+- All text at least 12 px at 100% scale.
+- Rebindable keys.
+- Tooltips stay open while the cursor is over them.
+- No information conveyed by sound alone.
