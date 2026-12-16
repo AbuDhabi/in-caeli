@@ -619,9 +619,15 @@ open questions in the design docs first.
 - [ ] **M11.4 Class designer screen.** F7 designer: start from a class or
   suggestion, component counts, name, derived numbers, save.
   Done when: a human confirms the screen.
-- **Terraforming**: quick and long options that change temperature,
-  pressure, oxygen or water within physical limits. See
+- [x] **M11.5 Terraforming rules.** Terraformer facility, seven options,
+  quick warming that fades, permanent long changes, recomputed
+  temperature, water and habitability, native life terraformed over. See
   [design/galaxy.md](design/galaxy.md#terraforming).
+  Done when: tests cover each option's change and limits, fading, the
+  needs of each option, and native life.
+- [ ] **M11.6 Terraforming screen.** Pick the option on F4; body details
+  show the changes.
+  Done when: a human confirms the screen.
 
 ## M12 Catastrophes and depth (outline)
 

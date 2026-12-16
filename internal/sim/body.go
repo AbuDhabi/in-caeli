@@ -88,4 +88,5 @@ type Body struct {
 	Anomaly       string  // odd chemistry seen from afar, "" for none; may have an abiotic cause
 	BeltWidth     float64 // m; belts only
 	Deposits      []Deposit
+	Terraform     *Terraform `json:",omitempty"` // nil until terraforming changes the body
 }

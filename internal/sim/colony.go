@@ -74,8 +74,9 @@ type Colony struct {
 	GarrisonLoss  float64 // soldiers lost since the garrison last recovered
 
 	Construction Automation
-	Migration    MigrationRole // for automated resettlement
-	Proposals    []BuildItem   // Advised mode: items proposed for the queue
+	Migration    MigrationRole   // for automated resettlement
+	Terraform    TerraformOption // what its terraformers do
+	Proposals    []BuildItem     // Advised mode: items proposed for the queue
 
 	// Results of the last daily step, for display and automation.
 	Produced                 Stockpile          // t made or mined

@@ -281,7 +281,7 @@ var Techs = [NumTechs]Tech{
 		Requires: []TechID{TechVerticalFarming}, Effects: []Effect{modify(ModFarming, 0.15)},
 		Text: "Crops designed for each colony's light and soil. Farm output +15%."},
 	{ID: TechAtmosphericProcessors, Name: "atmospheric processors", Field: Biology, SubArea: "terraforming", Weight: 0.5,
-		Effects: []Effect{action("atmospheric processing")},
+		Effects: []Effect{action("atmospheric processing"), facility(Terraformer)},
 		Text:    "Microbial and chemical plants slowly change a world's air."},
 	{ID: TechLongevity, Name: "longevity treatments", Field: Biology, SubArea: "medicine",
 		Requires: []TechID{TechGeneTherapy}, Effects: []Effect{policy("longevity treatments")},

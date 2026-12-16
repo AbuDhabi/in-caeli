@@ -164,6 +164,9 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 - Relay station (after the entanglement relay technology): 1 000 workers,
   5 MW, 50 components and 50 electronics. A colony with one gets orders and
   reports without light lag if the capital has one too.
+- Terraformer (after atmospheric processors): 100 000 workers, 200 MW,
+  2 000 alloys and 1 000 components. Its daily goods depend on the option
+  the colony picks; see [galaxy.md](galaxy.md#terraforming).
 
 ## Construction
 

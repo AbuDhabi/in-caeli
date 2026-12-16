@@ -240,11 +240,60 @@ not change). There are two kinds of option:
   an atmosphere, or importing water from comets.
 
 Each option raises or lowers temperature, pressure, oxygen or water, and
-habitability is recomputed from the new values. Design not decided yet;
-see the open questions. It is planned for milestone M11
-([roadmap](../roadmap.md)). Terraforming belongs to the Biology field's
-terraforming sub-area ([technology.md](technology.md#fields)) and touches
-the biosphere policies ([life.md](life.md#handling-alien-life)).
+habitability is recomputed from the new values. Terraforming belongs to the
+Biology field's terraforming sub-area
+([technology.md](technology.md#fields)) and touches the biosphere policies
+([life.md](life.md#handling-alien-life)).
+
+Decisions (human, M11):
+
+- Seven options. Quick: greenhouse gas factories (warm), orbital mirrors
+  (warm), orbital shades (cool). Long: thicken the atmosphere (volatiles
+  and comets), thin it (for thick and crushing worlds), oxygenate the air,
+  import water from comets.
+- A colony builds **terraformer** facilities and picks one option for
+  them. Terraformers use workers, power and goods every day like other
+  facilities; more terraformers change the world faster.
+- Quick changes need upkeep: they fade back when their terraformers stop.
+  Long changes are permanent. Nothing fails at random.
+- Native life is terraformed over: once the world has changed enough, its
+  biosphere dies, with the same faction anger as sterilizing it.
+
+Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
+
+- Terraformers need the atmospheric processors technology. They work only
+  on rocky planets, super-Earths, dwarf planets and rocky moons (not icy
+  worlds, giants, belts or stars), and only for the player's colonies.
+  One terraformer: 100 000 workers, 200 MW, 2 000 t alloys and 1 000 t
+  components, 6 000 construction points. Construction automation never
+  builds them.
+- Rates are per terraformer per year at full staff and power, for an
+  Earth-sized world; they scale with Earth's surface area over the world's,
+  so a small moon changes faster.
+
+| Option | Kind | Change per terraformer-year | Limit | Needs | Daily goods per terraformer |
+|---|---|---|---|---|---|
+| Greenhouse gases | quick | +1 K | warming +60 K | at least a thin atmosphere | 50 t volatiles |
+| Orbital mirrors | quick | +1 K | warming +60 K | | 5 t alloys, 2 t components |
+| Orbital shades | quick | -1 K | warming -60 K | | 5 t alloys, 2 t components |
+| Thicken atmosphere | long | +0.01 atm | 3 atm | surface gravity 0.1 g or more | 500 t volatiles |
+| Thin atmosphere | long | -0.01 atm | 1 atm | more than 1 atm | none |
+| Oxygenate | long | +0.05% of the way to N₂-O₂ | done at 100% | thin or denser air, oceans | 10 t food (seed organisms) |
+| Import water | long | +0.1% ocean cover | 90% | | 20 t propellant |
+
+- Quick warming fades by 10% a year, so each running terraformer holds
+  about 10 K at Earth size; stop them and the warming decays away.
+- Temperature is the world's equilibrium temperature, plus the greenhouse
+  warming of its pressure class, plus quick warming. A thickened
+  atmosphere changes the pressure class and so the temperature. Water is
+  liquid (oceans) between 273 and 373 K under a thin or denser atmosphere,
+  otherwise ice; ice that melts covers at least 30% of the surface.
+  Thickening an airless world gives it `N₂-CO₂`. Habitability is
+  recomputed every day with the generation formula below.
+- Native life dies when the world has changed enough since terraforming
+  began: temperature by 10 K or more, or a different pressure class,
+  composition or water state. Scientists lose 20 satisfaction and the
+  clergy 15, as for sterilizing.
 
 ### Planet details as implemented
 
@@ -392,6 +441,3 @@ Code: `internal/gen/galaxy.go` (layout, companion step, home pass),
 ## Open questions
 
 - Rogue planets and nebulae: skip until gameplay needs them.
-- Terraforming: which options exist, what each costs (resources,
-  facilities, time) and changes, and whether it can fail or be reversed?
-  What happens to native life on a world being terraformed?

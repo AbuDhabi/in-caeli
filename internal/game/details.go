@@ -59,6 +59,12 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Tidally locked")
 	}
 	line("Habitability %d", b.Habitability)
+	if t := b.Terraform; t != nil {
+		line("Terraformed %+.1f K since start, warming %+.1f K", b.Temperature-t.Temperature0, t.Warming)
+		if t.Oxygen > 0 && t.Oxygen < 1 {
+			line("  oxygenation %.1f%%", 100*t.Oxygen)
+		}
+	}
 	for i := range w.Fleets {
 		if f := &w.Fleets[i]; f.Body == id {
 			line("Enemy       %s: %.0f hull, %.0f troops", f.Name, f.HP, f.Troops)

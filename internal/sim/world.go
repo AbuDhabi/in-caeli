@@ -66,6 +66,7 @@ func (w *World) Tick() {
 		w.groundStep()
 		w.defenseAutomation()
 		w.resettlement()
+		w.terraformStep()
 	}
 	if w.Time.IsMonthStart() {
 		for i := range w.Colonies {

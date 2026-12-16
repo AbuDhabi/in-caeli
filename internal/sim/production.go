@@ -131,6 +131,11 @@ func (w *World) produce(c *Colony) {
 		case School:
 			c.ResearchPoints += SchoolPoints * scale
 			continue
+		case Terraformer:
+			if c.Owner == 0 {
+				w.terraformWork(c, scale, reserve)
+			}
+			continue
 		}
 		rec, ok := Facilities[f.Type].Recipes[f.Product]
 		if !ok {

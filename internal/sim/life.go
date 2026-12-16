@@ -184,14 +184,7 @@ func (c SetBioPolicy) apply(w *World) error {
 		if !w.Research.Known[TechAtmosphericProcessors] {
 			return fmt.Errorf("sterilizing a world needs atmospheric processors")
 		}
-		b.Biosphere = 0
-		sv.Policy = BioSterilize
-		if w.Politics.Active() {
-			f := w.Politics.Factions
-			f[Scientists].Satisfaction = max(f[Scientists].Satisfaction-sterilizeAnger, 0)
-			f[Clergy].Satisfaction = max(f[Clergy].Satisfaction-sterilizeAngerCl, 0)
-		}
-		w.event(EventLifeFound, -1, false, "The biosphere of %s was destroyed", b.Name)
+		w.killBiosphere(c.Body, "was destroyed")
 		return nil
 	}
 	sv.Policy = c.Policy
@@ -279,4 +272,20 @@ func (w *World) StudyText(b BodyID) string {
 		s += "; hazard: " + l.Hazard
 	}
 	return s
+}
+
+// killBiosphere destroys the native life on body id, as sterilizing does:
+// scientists and the clergy are angered. how ends the event text.
+func (w *World) killBiosphere(id BodyID, how string) {
+	b := &w.Bodies[id]
+	b.Biosphere = 0
+	if int(id) < len(w.Surveys) {
+		w.Surveys[id].Policy = BioSterilize
+	}
+	if w.Politics.Active() {
+		f := w.Politics.Factions
+		f[Scientists].Satisfaction = max(f[Scientists].Satisfaction-sterilizeAnger, 0)
+		f[Clergy].Satisfaction = max(f[Clergy].Satisfaction-sterilizeAngerCl, 0)
+	}
+	w.event(EventLifeFound, -1, false, "The biosphere of %s %s", b.Name, how)
 }

@@ -184,6 +184,9 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
 	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}})
+	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) {
+		its = append(its, item{r: row(), text: "Terraforming: " + c.Terraform.String(), cmd: sim.SetTerraform{Colony: c.ID, Option: w.NextTerraform(c)}})
+	}
 	for k := range sim.NumCategories {
 		r := row()
 		bw := r.H * 1.4

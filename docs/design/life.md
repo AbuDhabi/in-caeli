@@ -169,9 +169,9 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
     and -4 for scientists and the clergy per exploited biosphere (at most
     12).
   - Sterilize: needs atmospheric processors; destroys the biosphere at
-    once; scientists lose 20 satisfaction, the clergy 15. Terraforming the
-    sterilized world waits for the terraforming design
-    ([galaxy.md](galaxy.md#terraforming)).
+    once; scientists lose 20 satisfaction, the clergy 15. Terraforming a world
+    with native life kills it the same way once the world has changed
+    enough ([galaxy.md](galaxy.md#terraforming)).
 - Disease events from compatible life are not built (open question).
 
 ## Decisions (M9)
