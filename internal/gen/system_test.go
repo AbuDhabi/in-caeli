@@ -1,6 +1,7 @@
 package gen
 
 import (
+	"bytes"
 	"reflect"
 	"testing"
 
@@ -139,6 +140,23 @@ func TestHabitability(t *testing.T) {
 		tt.change(&p)
 		if h := habitability(&p); h < tt.lo || h > tt.hi {
 			t.Errorf("%s: habitability %d, want %d..%d", tt.name, h, tt.lo, tt.hi)
+		}
+	}
+}
+
+func TestGeneratedWorldSaves(t *testing.T) {
+	for seed := range uint64(50) {
+		w := NewWorld(seed)
+		var b bytes.Buffer
+		if err := w.Save(&b); err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+		got, err := sim.Load(&b)
+		if err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+		if !reflect.DeepEqual(got.Bodies, w.Bodies) || !reflect.DeepEqual(got.Colonies, w.Colonies) {
+			t.Fatalf("seed %d: loaded world differs", seed)
 		}
 	}
 }

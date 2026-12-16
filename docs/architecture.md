@@ -182,12 +182,18 @@ because the simulation and the client run on the same goroutine.
 
 ### Save files
 
-- Format: the `World` value encoded with `encoding/json`, compressed with
-  `compress/gzip`. JSON keeps saves debuggable; gzip keeps them small.
-- Every save has a top-level `"version"` integer. Bump it on any
+- Format: `{"version": 1, "rng": <PCG state>, "world": <World>}` encoded
+  with `encoding/json`, compressed with `compress/gzip`
+  (`sim.World.Save`, `sim.Load`). JSON keeps saves debuggable; gzip keeps
+  them small.
+- Every save has a top-level `"version"` integer (`sim.SaveVersion`). Bump it on any
   incompatible change. Old versions either load through a migration function
   or fail with a clear error message. Never silently load a mismatched save.
-- Location: `<os.UserConfigDir()>/in-caeli/saves/`.
+- Location: `<os.UserConfigDir()>/in-caeli/saves/`, one `<name>.sav` file
+  per save: `quicksave`, `autosave-Y0004-M01` (named by game date; the
+  oldest beyond `saves.autosave_keep` are deleted), and `save-Y0004-M01-D15`
+  from the game menu. A save is written to a `.tmp` file and renamed, so a
+  failed save never destroys the previous one.
 - Lazily generated systems that the player has not interacted with are not
   saved; they regenerate from the seed.
 

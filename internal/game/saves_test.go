@@ -1,0 +1,99 @@
+package game
+
+import (
+	"bytes"
+	"os"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/AbuDhabi/in-caeli/internal/sim"
+)
+
+func names(list []saveInfo) []string {
+	var n []string
+	for _, s := range list {
+		n = append(n, s.Name)
+	}
+	return n
+}
+
+func TestSaveList(t *testing.T) {
+	dir := t.TempDir()
+	w := &sim.World{Empire: "Union"}
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i, n := range []string{"b", "a", "c"} {
+		if err := writeSave(dir, n, w); err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(dir+"/"+n+saveExt, base, base.Add(time.Duration(i)*time.Hour))
+	}
+	os.WriteFile(dir+"/broken"+saveExt, []byte("x"), 0o644)
+	os.Chtimes(dir+"/broken"+saveExt, base, base.Add(-time.Hour))
+	list := listSaves(dir)
+	if got, want := names(list), []string{"c", "a", "b", "broken"}; !slices.Equal(got, want) {
+		t.Errorf("order %v, want %v", got, want)
+	}
+	if list[0].Empire != "Union" || list[3].Err == nil {
+		t.Errorf("metadata %+v", list)
+	}
+	if len(listSaves(dir+"/missing")) != 0 {
+		t.Error("missing folder has saves")
+	}
+}
+
+func TestAutosaveRotation(t *testing.T) {
+	dir := t.TempDir()
+	w := &sim.World{}
+	writeSave(dir, "mine", w)
+	for m := 1; m <= 7; m++ {
+		w.Time = sim.Time(m) * sim.Month
+		if err := autosave(dir, w, 3); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := names(listSaves(dir))
+	slices.Sort(got)
+	want := []string{autosaveName(5 * sim.Month), autosaveName(6 * sim.Month), autosaveName(7 * sim.Month), "mine"}
+	if !slices.Equal(got, want) {
+		t.Errorf("saves %v, want %v", got, want)
+	}
+}
+
+func TestAutosaveDue(t *testing.T) {
+	tests := []struct {
+		t      sim.Time
+		months int
+		want   bool
+	}{
+		{12 * sim.Month, 12, true},
+		{6 * sim.Month, 12, false},
+		{12*sim.Month + sim.Hour, 12, false},
+		{3 * sim.Month, 1, true},
+		{12 * sim.Month, 0, false},
+		{0, 12, false},
+	}
+	for _, tt := range tests {
+		if got := autosaveDue(tt.t, tt.months); got != tt.want {
+			t.Errorf("autosaveDue(%v, %d) = %v", tt.t, tt.months, got)
+		}
+	}
+}
+
+func TestSetupDeterministic(t *testing.T) {
+	s := setup{Seed: 42, Empire: "Union", Luck: sim.LuckKind}
+	a, b := s.newWorld(), s.newWorld()
+	var ba, bb bytes.Buffer
+	a.Save(&ba)
+	b.Save(&bb)
+	if !bytes.Equal(ba.Bytes(), bb.Bytes()) {
+		t.Error("same setup gave different worlds")
+	}
+	if a.Empire != "Union" || a.Research.Luck != sim.LuckKind || a.Seed != 42 {
+		t.Errorf("setup not applied: %q %v %d", a.Empire, a.Research.Luck, a.Seed)
+	}
+	if c := (setup{Seed: 43}).newWorld(); reflect.DeepEqual(c.Bodies, a.Bodies) {
+		t.Error("different seeds gave the same system")
+	}
+}

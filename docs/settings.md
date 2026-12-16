@@ -17,7 +17,7 @@ document in the same change that adds it to the code.
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `seed` | uint64 | random | any | planned | Seed for all generation. Same seed and same settings give the same galaxy. Shown so players can share it. |
+| `seed` | uint64 | random | any | done | Seed for all generation. Same seed and same settings give the same galaxy. Shown so players can share it. |
 | `galaxy.systems` | int | 300 | 50 to 2000 | planned | Number of star systems. The galaxy is stylized: these stand for the notable stars of a whole galaxy (see [design/galaxy.md](design/galaxy.md#galaxy-layout)). |
 | `galaxy.shape` | enum | `disk` | `disk`, `spiral`, `cluster`, `ring` | planned | Layout of systems on the galaxy map. |
 | `galaxy.density` | enum | `normal` | `sparse`, `normal`, `dense` | planned | Typical distance to the nearest neighbor system: 10, 6 or 4 light-years. |
@@ -40,7 +40,7 @@ document in the same change that adds it to the code.
 | `start.home` | enum | `earthlike` | `earthlike`, `marginal`, `harsh` | planned | Quality of the home world. `earthlike`: 0.7 to 1.5 M⊕, 0.7 to 1.5 atm N₂-O₂, oceans on 50 to 80% of the surface, habitability 85 or more. `marginal`: 0.5 to 2.5 M⊕, near an edge of the habitable zone, thin or thick air, oceans on 20 to 50%, habitability 70 to 84. `harsh`: high gravity (1.5 to 2.5 M⊕) or strong seasons, oceans on 5 to 20%, habitability 70 to 75. All three are breathable. |
 | `start.system` | enum | `generated` | `generated`, `sol` | planned | `sol` places the real Solar System as the home system. |
 | `start.government` | enum | `republic` | see [design/politics.md](design/politics.md) | planned | Starting form of the visible government. |
-| `start.empire_name` | string | `Terran Union` | 1 to 40 characters | planned | Display name. Changeable during the game. |
+| `start.empire_name` | string | `Terran Union` | 1 to 40 characters | done | Display name. Changeable during the game (from M6). |
 
 ### Difficulty
 
@@ -49,7 +49,7 @@ document in the same change that adds it to the code.
 | `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | planned | How fast unrest grows from bad conditions. |
 | `difficulty.disasters` | enum | `normal` | `rare`, `normal`, `frequent` | planned | Frequency of accidents and natural disasters. |
 | `difficulty.aliens` | enum | `normal` | `passive`, `normal`, `aggressive` | planned | Behavior of alien civilizations. |
-| `difficulty.tech_luck` | enum | `normal` | `kind`, `normal`, `harsh` | planned | How evenly random breakthroughs spread across a research field. `kind` favors techs the player lacks. See [design/technology.md](design/technology.md). |
+| `difficulty.tech_luck` | enum | `normal` | `kind`, `normal`, `harsh` | done | How evenly random breakthroughs spread across a research field. `kind` favors techs the player lacks. See [design/technology.md](design/technology.md). |
 
 ## Application settings
 
@@ -57,11 +57,11 @@ document in the same change that adds it to the code.
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `display.fullscreen` | bool | false | | planned | Fullscreen mode. |
-| `display.window_width` | int | 1280 | 800 to 7680 | planned | Window width in pixels when not fullscreen. Saved on exit. (`main.go` hard-codes 1280 for now.) |
-| `display.window_height` | int | 720 | 600 to 4320 | planned | Window height in pixels when not fullscreen. Saved on exit. (`main.go` hard-codes 720 for now.) |
-| `display.vsync` | bool | true | | planned | Vertical sync. |
-| `display.ui_scale` | float | 1.0 | 0.75 to 2.0 | planned | Player's multiplier on the size of all UI elements. Applied on top of the monitor's device scale factor, which the game always uses. |
+| `display.fullscreen` | bool | false | | done | Fullscreen mode. |
+| `display.window_width` | int | 1280 | 800 to 7680 | done | Window width in pixels when not fullscreen. Saved on exit. |
+| `display.window_height` | int | 720 | 600 to 4320 | done | Window height in pixels when not fullscreen. Saved on exit. |
+| `display.vsync` | bool | true | | done | Vertical sync. |
+| `display.ui_scale` | float | 1.0 | 0.75 to 2.0 | done | Player's multiplier on the size of all UI elements. Applied on top of the monitor's device scale factor, which the game always uses. |
 
 ### Interface
 
@@ -76,8 +76,8 @@ document in the same change that adds it to the code.
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `saves.autosave_months` | int | 12 | 0 to 120 | planned | Game months between autosaves. 0 turns autosave off. |
-| `saves.autosave_keep` | int | 5 | 1 to 50 | planned | Number of autosaves kept; the oldest is deleted. |
+| `saves.autosave_months` | int | 12 | 0 to 120 | done | Game months between autosaves. 0 turns autosave off. |
+| `saves.autosave_keep` | int | 5 | 1 to 50 | done | Number of autosaves kept; the oldest is deleted. |
 
 ### Audio
 
@@ -93,12 +93,13 @@ document in the same change that adds it to the code.
 |-----|------|---------|-------|--------|-------------|
 | `controls.bindings` | map | see [interface.md](interface.md#controls) | action to key | planned | Key binding per action. Action names are stable strings such as `pause`, `speed_up`, `screen_system_map`. |
 | `controls.pan_speed` | float | 1.0 | 0.25 to 4.0 | planned | Keyboard pan speed multiplier. |
-| `controls.invert_zoom` | bool | false | | planned | Reverse the mouse wheel zoom direction. |
+| `controls.invert_zoom` | bool | false | | done | Reverse the mouse wheel zoom direction. |
 
 ## File format
 
 `settings.json` holds only application settings, as one JSON object that
-mirrors the dotted keys:
+mirrors the dotted keys. So far only the settings marked done are in the
+file (`internal/settings`):
 
 ```json
 {

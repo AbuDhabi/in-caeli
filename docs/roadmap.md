@@ -290,14 +290,46 @@ Goal: research per [design/technology.md](design/technology.md).
   Done when: tests show the Automatic mode sets focus weights that follow
   the policy, and Manual leaves them alone.
 
-## M4 Save and setup (outline)
+## M4 Save and setup
 
-Save and load as gzip JSON with a version number, including the RNG state
-(see [architecture.md](architecture.md#determinism)); load screen; quick
-save and quick load; autosave; main menu; new game setup screen with the
-galaxy and start settings from [settings.md](settings.md); application
-settings file and screen. Save round-trip tests, including "save, load, run
-N ticks" against "run N ticks".
+Goal: keep a game and configure a new one. Game setup keys for parts of
+the game that do not exist yet (galaxy, life, aliens, politics) stay
+`planned` in [settings.md](settings.md) until the milestone that builds
+them.
+
+- [x] **M4.1 Save and load.** `World` saved as gzip JSON with a top-level
+  version and the RNG state (see
+  [architecture.md](architecture.md#determinism)).
+  Done when: a round-trip test shows "save, load, run N ticks" gives the
+  same world as "run N ticks"; a save with another version fails with a
+  clear error.
+
+- [x] **M4.2 Save files.** Save folder, quick save (Ctrl+S), quick load
+  (Ctrl+L, asks for confirmation), autosave every `saves.autosave_months`
+  keeping `saves.autosave_keep` files, a list of saves with empire name,
+  game date and file date.
+  Done when: tests cover autosave rotation and the save list order (in a
+  temporary folder).
+
+- [x] **M4.3 Application settings.** `internal/settings`: the file format
+  and loading rules from [settings.md](settings.md#file-format). Apply the
+  display settings, the save settings and `controls.invert_zoom`.
+  Done when: tests cover each loading rule (missing file, missing key,
+  unknown key, out of range, bad JSON).
+
+- [ ] **M4.4 Menus.** Main menu at start (new game, load game, settings,
+  quit); game menu on Escape (resume, save, load, settings, main menu,
+  quit).
+  Done when: a human confirms the menus work.
+
+- [ ] **M4.5 New game setup.** Seed (editable, with a random button),
+  empire name, tech luck.
+  Done when: a test shows the same seed and setup give the same world; a
+  human confirms the screen.
+
+- [ ] **M4.6 Load and settings screens.** Load screen with the save list
+  and delete; settings screen for the application settings built in M4.3.
+  Done when: a human confirms both screens.
 
 ## M5 In-system expansion (outline)
 

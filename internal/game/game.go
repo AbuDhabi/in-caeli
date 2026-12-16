@@ -4,12 +4,14 @@ package game
 import (
 	"image"
 	"image/color"
-	"math/rand/v2"
+	"log"
+	"path/filepath"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
-	"github.com/AbuDhabi/in-caeli/internal/gen"
+	"github.com/AbuDhabi/in-caeli/internal/settings"
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
@@ -28,7 +30,16 @@ type Screen interface {
 
 // Game is the ebiten.Game implementation.
 type Game struct {
-	world   *sim.World
+	world   *sim.World // nil outside a game
+	overlay Screen     // menu or dialog over the whole window, or nil
+	quit    bool
+
+	settings settings.Settings
+	dir      string // the game's config folder; "" if unknown
+
+	notice      string // short message shown at the top of the window
+	noticeUntil uint64 // Update count when the notice disappears
+
 	p       ui.Painter
 	screens [len(navItems)]Screen
 	current int // index into screens and navItems
@@ -47,22 +58,71 @@ type Game struct {
 	typed      []rune
 	backspaces int
 	typing     bool
+	escape     bool // Escape went down this Update
 
-	scale float64 // device scale factor
+	dpr   float64 // device scale factor
+	scale float64 // UI scale: device scale factor times display.ui_scale
 	w, h  int     // screen size, px
 	frame frame
 }
 
-// New creates a game with a new world from a random seed, starting paused
-// on the system map.
-// TODO(M4): the new game screen sets the seed.
+// New loads the settings, configures the window and opens the main menu.
 func New() (*Game, error) {
 	fonts, err := ui.LoadFonts()
 	if err != nil {
 		return nil, err
 	}
-	w := gen.NewWorld(rand.Uint64())
-	g := &Game{world: w, p: ui.Painter{Fonts: fonts, Scale: 1}, selected: sim.NoBody, resumeSpeed: 1, scale: 1}
+	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1}, selected: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
+	g.settings = settings.Defaults()
+	if dir, err := settings.Dir(); err != nil {
+		log.Print(err)
+	} else {
+		g.dir = dir
+		var msgs []string
+		g.settings, msgs = settings.Load(g.settingsPath())
+		for _, m := range msgs {
+			log.Print(m)
+			g.notify(m)
+		}
+	}
+	ebiten.SetWindowSize(g.settings.Display.WindowWidth, g.settings.Display.WindowHeight)
+	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+	ebiten.SetWindowClosingHandled(true)
+	g.applySettings()
+	g.overlay = g.mainMenu()
+	return g, nil
+}
+
+func (g *Game) settingsPath() string { return filepath.Join(g.dir, "settings.json") }
+func (g *Game) saveDir() string      { return filepath.Join(g.dir, "saves") }
+
+// applySettings applies the display settings and saves the settings file.
+func (g *Game) applySettings() {
+	ebiten.SetFullscreen(g.settings.Display.Fullscreen)
+	ebiten.SetVsyncEnabled(g.settings.Display.VSync)
+	g.writeSettings()
+}
+
+func (g *Game) writeSettings() {
+	if g.dir == "" {
+		return
+	}
+	if err := g.settings.Save(g.settingsPath()); err != nil {
+		g.notify(err.Error())
+	}
+}
+
+// notify shows a short message for a few seconds.
+func (g *Game) notify(msg string) {
+	g.notice = msg
+	g.noticeUntil = g.updates + 5*60
+}
+
+// startGame starts playing w, paused on the system map.
+func (g *Game) startGame(w *sim.World) {
+	g.world, g.overlay = w, nil
+	g.selected, g.colony, g.current = sim.NoBody, 0, navSystem
+	g.speed, g.resumeSpeed = 0, 1
 	for i, n := range navItems {
 		g.screens[i] = &placeholder{g: g, name: n.name}
 	}
@@ -70,19 +130,67 @@ func New() (*Game, error) {
 	g.screens[navColonies] = &coloniesScreen{g: g}
 	g.screens[navEconomy] = &economyScreen{g: g}
 	g.screens[navResearch] = &researchScreen{g: g, drag: -1}
-	return g, nil
+}
+
+// save saves the current world under name.
+func (g *Game) save(name string) {
+	if err := writeSave(g.saveDir(), name, g.world); err != nil {
+		g.notify(err.Error())
+		return
+	}
+	g.notify("Saved " + name)
+}
+
+// load replaces the current game with the save at path.
+func (g *Game) load(path string) {
+	w, err := readSave(path)
+	if err != nil {
+		g.notify(err.Error())
+		return
+	}
+	g.startGame(w)
+	g.notify("Loaded " + filepath.Base(path))
+}
+
+// exit saves the window size and settings before the game ends.
+func (g *Game) exit() error {
+	if !ebiten.IsFullscreen() {
+		g.settings.Display.WindowWidth, g.settings.Display.WindowHeight = ebiten.WindowSize()
+	}
+	g.writeSettings()
+	return ebiten.Termination
 }
 
 // Update reads global input, runs sim ticks, then updates the current screen.
 func (g *Game) Update() error {
 	cx, cy := ebiten.CursorPosition()
-	g.in = ui.Input{X: float64(cx) * g.scale, Y: float64(cy) * g.scale,
+	g.in = ui.Input{X: float64(cx) * g.dpr, Y: float64(cy) * g.dpr,
 		Pressed: inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
 		Held:    ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)}
 	g.typed = ebiten.AppendInputChars(g.typed[:0])
 	g.backspaces = 0
 	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
 		g.backspaces = 1
+	}
+	g.escape = inpututil.IsKeyJustPressed(ebiten.KeyEscape)
+	if ebiten.IsWindowBeingClosed() || g.quit {
+		return g.exit()
+	}
+	if g.overlay != nil {
+		g.updates++
+		g.typing = false
+		return g.overlay.Update()
+	}
+
+	ctrl := ebiten.IsKeyPressed(ebiten.KeyControl)
+	if ctrl && inpututil.IsKeyJustPressed(ebiten.KeyS) {
+		g.save(quickSaveName)
+	}
+	if ctrl && inpututil.IsKeyJustPressed(ebiten.KeyL) {
+		g.confirm("Load the quick save? Unsaved progress is lost.", func() {
+			g.load(filepath.Join(g.saveDir(), quickSaveName+saveExt))
+		})
+		return nil
 	}
 
 	for i, n := range navItems {
@@ -95,8 +203,12 @@ func (g *Game) Update() error {
 	}
 	if !g.typing {
 		g.handleSpeedKeys()
-		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-			g.selected = sim.NoBody
+		if g.escape {
+			if g.selected != sim.NoBody {
+				g.selected = sim.NoBody
+			} else {
+				g.overlay = g.gameMenu()
+			}
 		}
 	}
 	if !g.typing && len(g.typed) > 0 {
@@ -105,6 +217,11 @@ func (g *Game) Update() error {
 
 	for range ticksForUpdate(g.speed, g.updates) {
 		g.world.Tick()
+		if s := g.settings.Saves; autosaveDue(g.world.Time, s.AutosaveMonths) {
+			if err := autosave(g.saveDir(), g.world, s.AutosaveKeep); err != nil {
+				g.notify(err.Error())
+			}
+		}
 		if g.world.PauseRequested {
 			g.world.PauseRequested = false
 			g.speed = 0
@@ -146,23 +263,38 @@ func (g *Game) handleSpeedKeys() {
 	}
 }
 
-// Draw draws the current screen inside the frame, then the frame.
+// Draw draws the current screen inside the frame, then the frame, then any
+// overlay and notice.
 func (g *Game) Draw(dst *ebiten.Image) {
 	dst.Fill(colorBackground)
-	m := g.frame.main
-	sub := dst.SubImage(image.Rect(int(m.X), int(m.Y), int(m.X+m.W), int(m.Y+m.H))).(*ebiten.Image)
-	g.screens[g.current].Draw(sub)
-	g.drawFrame(dst)
+	if g.world != nil {
+		m := g.frame.main
+		sub := dst.SubImage(image.Rect(int(m.X), int(m.Y), int(m.X+m.W), int(m.Y+m.H))).(*ebiten.Image)
+		g.screens[g.current].Draw(sub)
+		g.drawFrame(dst)
+	}
+	if g.overlay != nil {
+		if g.world != nil {
+			vector.FillRect(dst, 0, 0, float32(g.w), float32(g.h), color.RGBA{0, 0, 0, 0xa0}, false)
+		}
+		g.overlay.Draw(dst)
+	}
+	if g.updates < g.noticeUntil {
+		w, h := g.p.Measure(g.notice)
+		r := ui.Rect{X: (float64(g.w) - w) / 2, Y: 40 * g.scale, W: w, H: h}.Inset(-g.p.Pad())
+		g.p.Panel(dst, r)
+		g.p.Label(dst, g.notice, r.X+g.p.Pad(), r.Y+g.p.Pad(), colorText)
+	}
 }
 
 // Layout returns the screen size in physical pixels so text stays sharp on
 // HiDPI screens, and lays out the frame.
-// TODO(M4): multiply by the display.ui_scale setting.
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
-	g.scale = ebiten.Monitor().DeviceScaleFactor()
+	g.dpr = ebiten.Monitor().DeviceScaleFactor()
+	g.scale = g.dpr * g.settings.Display.UIScale
 	g.p.Scale = g.scale
-	g.w = int(float64(outsideWidth) * g.scale)
-	g.h = int(float64(outsideHeight) * g.scale)
+	g.w = int(float64(outsideWidth) * g.dpr)
+	g.h = int(float64(outsideHeight) * g.dpr)
 	g.frame = layoutFrame(float64(g.w), float64(g.h), g.scale)
 	return g.w, g.h
 }

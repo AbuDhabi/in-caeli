@@ -107,6 +107,9 @@ func (m *systemMap) Update() error {
 	mouseIn := main.Contains(sx, sy) && !overDetails
 
 	if _, wy := ebiten.Wheel(); wy != 0 && mouseIn {
+		if g.settings.Controls.InvertZoom {
+			wy = -wy
+		}
 		c.ZoomAt(sx, sy, math.Pow(zoomStep, -wy))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyPageUp) {
@@ -119,7 +122,7 @@ func (m *systemMap) Update() error {
 	drag := ebiten.IsMouseButtonPressed(ebiten.MouseButtonRight) || ebiten.IsMouseButtonPressed(ebiten.MouseButtonMiddle)
 	drag = drag && (m.dragging || mouseIn)
 	if drag && m.dragging && (cx != m.lastX || cy != m.lastY) {
-		c.Pan(float64(cx-m.lastX)*g.scale, float64(cy-m.lastY)*g.scale)
+		c.Pan(float64(cx-m.lastX)*g.dpr, float64(cy-m.lastY)*g.dpr)
 		m.follow = false
 	}
 	m.dragging, m.lastX, m.lastY = drag, cx, cy

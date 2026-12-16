@@ -13,7 +13,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("In Caeli")
 	if err := ebiten.RunGame(g); err != nil {
 		log.Fatal(err)

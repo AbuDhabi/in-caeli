@@ -6,6 +6,7 @@ import "math/rand/v2"
 // World is the whole game state.
 type World struct {
 	Seed     uint64 // seed for all generation
+	Empire   string // display name of the player's empire
 	Time     Time
 	Bodies   []Body   // index is BodyID
 	Home     BodyID   // the player's home world
