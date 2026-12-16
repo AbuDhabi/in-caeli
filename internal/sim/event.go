@@ -43,6 +43,7 @@ const (
 	EventOrderIgnored
 	EventSystemVisited
 	EventLifeFound
+	EventContact
 
 	NumEventKinds
 )
@@ -70,6 +71,7 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventOrderIgnored:        Notable,
 	EventSystemVisited:       Notable,
 	EventLifeFound:           Urgent,
+	EventContact:             Urgent,
 }
 
 // Severity returns the severity of events of kind k.

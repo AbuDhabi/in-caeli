@@ -49,7 +49,7 @@ func checkSystem(t *testing.T, label string, sys *system) {
 
 func TestSystemInvariants(t *testing.T) {
 	for i := range 1000 {
-		sys := generate(1, i, false, false, sim.RareLife)
+		sys := generate(1, i, false, false, sim.RareLife, 0)
 		checkSystem(t, "system "+sys.star.Class.String(), &sys)
 	}
 }
@@ -60,7 +60,7 @@ func TestHabitableZoneShare(t *testing.T) {
 		if s := GenerateStar(3, i); s.Stage != sim.MainSequence || s.Class != sim.ClassG {
 			continue
 		}
-		sys := generate(3, i, false, false, sim.RareLife)
+		sys := generate(3, i, false, false, sim.RareLife, 0)
 		n++
 		z := sys.star.zones()
 		for _, p := range sys.planets {
@@ -77,7 +77,7 @@ func TestHabitableZoneShare(t *testing.T) {
 
 func TestSystemDeterministic(t *testing.T) {
 	for i := range 50 {
-		a, b := generate(5, i, false, false, sim.RareLife), generate(5, i, false, false, sim.RareLife)
+		a, b := generate(5, i, false, false, sim.RareLife, 0), generate(5, i, false, false, sim.RareLife, 0)
 		if !reflect.DeepEqual(a.bodies(5, i), b.bodies(5, i)) {
 			t.Fatalf("system %d differs between runs", i)
 		}
@@ -96,7 +96,7 @@ func TestHomeSystem(t *testing.T) {
 		if forced {
 			forcedCount++
 		}
-		sys := generate(seed, home, true, forced, sim.RareLife)
+		sys := generate(seed, home, true, forced, sim.RareLife, 0)
 		s := &sys.star
 		if !qualifiesAsHome(s, sys.companion, sys.sep) {
 			t.Errorf("seed %d: home system does not qualify", seed)

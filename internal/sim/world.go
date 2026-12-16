@@ -66,6 +66,8 @@ func (w *World) Tick() {
 		w.automateResearch()
 		w.observe()
 		w.studyStep()
+		w.contactStep()
+		w.civStep()
 		w.politicsStep()
 		w.checkLoss()
 	}

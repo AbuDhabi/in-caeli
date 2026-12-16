@@ -524,12 +524,43 @@ Sapient species and the galaxy-level placement of civilizations come in M9.
   known life and offers the actions.
   Done when: tests cover each action's effect; a human confirms the screen.
 
-## M9 Alien civilizations (outline)
+## M9 Alien civilizations
 
-Sapient species at levels 4 to 7 placed by the galaxy-level pass; alien
-polities using the same politics model; technology lead; species psychology
-traits; first contact; diplomacy and trade; alien AI built on the
-automation system; computer control of seceded polities.
+Goal: sapient species per [design/life.md](design/life.md), as abstract
+polities (see the decisions there). Diplomacy is minimal: first contact and
+an attitude. Treaties, trade (barter) and technology from aliens come later.
+
+- [x] **M9.1 Placement.** The galaxy-level pass picks host systems by the
+  rules in life.md, with `life.civilizations` and `life.max_alien_level`
+  on the new game screen; level 7 civilizations claim 1 to 5 nearby
+  systems; per-system generation forces their home world.
+  Done when: tests show hosts meet the rules, levels respect the cap, and
+  a host system's home world carries the civilization.
+
+- [x] **M9.2 Species and polities.** Each civilization is a species with a
+  name, a description, psychology traits correlated with its ecology, and
+  a technology lead; it is an abstract polity with territory, population,
+  a government form and stability.
+  Done when: tests cover trait ranges and correlations, and the lead's
+  range per level.
+
+- [x] **M9.3 Contact.** Pre-industrial worlds are found by surveys,
+  industrial ones by radio with sensor technology, spacefaring ones when a
+  ship visits, interstellar ones also when their territory nears the
+  player's; contact sets an attitude (friendly to hostile) from traits and
+  circumstances. Aliens' worlds cannot be colonized.
+  Done when: tests cover each way of contact and the attitude rules.
+
+- [x] **M9.4 Alien AI and seceded polities.** Monthly: population growth,
+  expansion of interstellar civilizations by their expansion trait,
+  stability and regime changes, attitude drift. Seceded colonies run on
+  their own automation, apart from the player's policies.
+  Done when: tests cover growth, expansion into free systems only, and a
+  seceded colony following its own policy.
+
+- [ ] **M9.5 Screens.** F8 lists known civilizations with what the player
+  knows; the galaxy map shows known alien territory.
+  Done when: a human confirms the screens.
 
 ## M10 Conflict (outline)
 

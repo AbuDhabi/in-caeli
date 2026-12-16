@@ -29,8 +29,8 @@ document in the same change that adds it to the code.
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
 | `life.abundance` | enum | `rare` | `very_rare`, `rare`, `common` | done | Chance that a suitable body has life. See [design/life.md](design/life.md). |
-| `life.civilizations` | int | 4 | 0 to 20 | planned | Target number of sapient alien civilizations. The generator places fewer if not enough suitable host stars exist. |
-| `life.max_alien_level` | enum | `interstellar` | `primitive`, `industrial`, `spacefaring`, `interstellar` | planned | Highest level an alien civilization may start at: biosphere level 4, 5, 6 or 7 (see [design/life.md](design/life.md#biosphere-levels)). Interstellar civilizations may be far more advanced than the player. |
+| `life.civilizations` | int | 4 | 0 to 20 | done | Target number of sapient alien civilizations. The generator places fewer if not enough suitable host stars exist. |
+| `life.max_alien_level` | enum | `interstellar` | `primitive`, `industrial`, `spacefaring`, `interstellar` | done | Highest level an alien civilization may start at: biosphere level 4, 5, 6 or 7 (see [design/life.md](design/life.md#biosphere-levels)). Interstellar civilizations may be far more advanced than the player. |
 
 ### Player start
 

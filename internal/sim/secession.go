@@ -5,13 +5,6 @@ import "fmt"
 // PolityID identifies a polity. 0 is the player's.
 type PolityID int32
 
-// Polity is a computer-controlled state. Until M9 adds polity AI they are
-// passive: their colonies run on their own automation.
-type Polity struct {
-	ID   PolityID
-	Name string
-}
-
 // secessionMonths is how long a colony stays in the secession stage
 // before it leaves.
 const secessionMonths = 3
@@ -40,9 +33,12 @@ func (w *World) secessionStep() {
 func (w *World) secede(c *Colony) {
 	id := PolityID(len(w.Polities) + 1)
 	name := c.Name + " Free State"
-	w.Polities = append(w.Polities, Polity{ID: id, Name: name})
+	w.Polities = append(w.Polities, Polity{ID: id, Name: name, Level: -1, HomeSystem: w.SystemOf(c.Body), Home: c.Body,
+		Systems: []SystemID{w.SystemOf(c.Body)}, Form: w.Politics.Government.Form, Stability: c.Stability,
+		Contact: Contacted, Attitude: Wary})
 	c.Owner = id
 	c.Queue, c.ShipQueue = nil, nil
+	c.Construction.Mode = Automatic // computer control
 	w.Seceded++
 	w.event(EventSecession, c.ID, false, "%s has seceded and declared itself the %s", c.Name, name)
 }

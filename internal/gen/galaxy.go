@@ -4,21 +4,24 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"strings"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 )
 
 // Options are the galaxy settings of a new game.
 type Options struct {
-	Systems   int // number of star systems
-	Shape     sim.GalaxyShape
-	Density   sim.Density
-	Abundance sim.Abundance // life.abundance
+	Systems       int // number of star systems
+	Shape         sim.GalaxyShape
+	Density       sim.Density
+	Abundance     sim.Abundance // life.abundance
+	Civilizations int           // life.civilizations
+	MaxLevel      int           // life.max_alien_level, 4 to 7
 }
 
 // DefaultOptions are the galaxy settings' defaults (docs/settings.md).
 func DefaultOptions() Options {
-	return Options{Systems: 300, Shape: sim.ShapeDisk, Density: sim.NormalDensity}
+	return Options{Systems: 300, Shape: sim.ShapeDisk, Density: sim.NormalDensity, Civilizations: 4, MaxLevel: 7}
 }
 
 // galaxyStream is the RNG stream of the galaxy level, apart from every
@@ -182,3 +185,122 @@ func systemName(r *rand.Rand) string {
 }
 
 var catalogs = []string{"HD", "HIP", "Gliese", "GJ", "Wolf", "Ross", "LHS", "Lacaille", "Struve", "BD"}
+
+// Civilization placement (docs/design/life.md#where-life-appears).
+const (
+	minCivDistance = 15 // ly from the home system
+	maxClaims      = 5  // systems an interstellar civilization holds besides its home
+)
+
+// qualifiesAsHost reports whether a system may host a civilization.
+func qualifiesAsHost(s *sim.StarSummary, age float64) bool {
+	return s.Stage == sim.MainSequence && s.Class >= sim.ClassG && s.Mass >= 0.3*sim.SolarMass && age > 3
+}
+
+// civilizations picks host systems and makes their polities. IDs start at 1.
+func civilizations(seed uint64, systems []sim.System, home int, opt Options) []sim.Polity {
+	r := rand.New(rand.NewPCG(seed, galaxyStream+1))
+	var hosts []int
+	for i := range systems {
+		s := GenerateStar(seed, i)
+		if i != home && systems[i].Companion == nil && qualifiesAsHost(&systems[i].Star, s.Age) &&
+			dist(systems, i, home) >= minCivDistance {
+			hosts = append(hosts, i)
+		}
+	}
+	r.Shuffle(len(hosts), func(a, b int) { hosts[a], hosts[b] = hosts[b], hosts[a] })
+	hosts = hosts[:min(len(hosts), opt.Civilizations)]
+	taken := map[int]bool{home: true}
+	for _, h := range hosts {
+		taken[h] = true
+	}
+	var ps []sim.Polity
+	for _, h := range hosts {
+		level := 4 + r.IntN(max(opt.MaxLevel, 4)-3)
+		sp := species(r)
+		p := sim.Polity{ID: sim.PolityID(len(ps) + 1), Name: sp.Name + " " + []string{"Clans", "Realm", "Union", "Concord", "Dominion"}[r.IntN(5)],
+			Species: sp, Level: level, HomeSystem: sim.SystemID(h), Home: sim.NoBody,
+			Systems: []sim.SystemID{sim.SystemID(h)}, Form: formFor(&sp), Stability: uniform(r, 50, 90)}
+		switch level {
+		case 4:
+			p.Population, p.TechLead = int64(logUniform(r, 1e6, 1e8)), -500
+		case 5:
+			p.Population, p.TechLead = int64(logUniform(r, 5e8, 5e9)), -100
+		case 6:
+			p.Population, p.TechLead = int64(logUniform(r, 2e9, 1e10)), -20
+		default:
+			p.Population = int64(logUniform(r, 5e9, 3e10))
+			p.TechLead = logUniform(r, 1, 300) - 10 // slightly behind to far ahead
+			for range 1 + r.IntN(maxClaims) {
+				best, bestD := -1, math.Inf(1)
+				for i := range systems {
+					if d := dist(systems, i, h); !taken[i] && d < bestD {
+						best, bestD = i, d
+					}
+				}
+				if best >= 0 {
+					taken[best] = true
+					p.Systems = append(p.Systems, sim.SystemID(best))
+				}
+			}
+		}
+		ps = append(ps, p)
+	}
+	return ps
+}
+
+func dist(systems []sim.System, a, b int) float64 {
+	return math.Hypot(systems[a].X-systems[b].X, systems[a].Y-systems[b].Y)
+}
+
+// ecologies are ancestral niches and how they shift psychology traits
+// (sociality, hierarchy, risk, xenophobia, horizon, expansion).
+var ecologies = []struct {
+	name  string
+	shift [sim.NumPsych]int
+}{
+	{"pack hunters", [sim.NumPsych]int{1, 1, 1, 0, 0, 1}},
+	{"herd grazers", [sim.NumPsych]int{1, 0, -1, 1, 0, 0}},
+	{"solitary ambush predators", [sim.NumPsych]int{-2, 0, 0, 1, 1, 0}},
+	{"colonial filter feeders", [sim.NumPsych]int{2, 1, -1, 0, 1, -1}},
+	{"foraging omnivores", [sim.NumPsych]int{0, 0, 0, -1, 0, 0}},
+	{"burrowing scavengers", [sim.NumPsych]int{0, 0, -1, 1, 1, -1}},
+}
+
+// species draws a sapient species: name, ecology, traits and description.
+func species(r *rand.Rand) sim.Species {
+	syl := []string{"ka", "th", "ru", "ven", "sho", "ix", "ael", "mor", "qu", "zan", "oth", "li", "dra", "ush", "ne", "tor"}
+	name := ""
+	for range 2 + r.IntN(2) {
+		name += syl[r.IntN(len(syl))]
+	}
+	name = strings.ToUpper(name[:1]) + name[1:]
+	e := ecologies[r.IntN(len(ecologies))]
+	sp := sim.Species{Name: name, Ecology: e.name}
+	for i := range sp.Psych {
+		sp.Psych[i] = min(max(e.shift[i]+int(math.Round(0.8*r.NormFloat64())), -2), 2)
+	}
+	limbs := []int{2, 4, 6, 8}[pick(r, []float64{2, 4, 2, 1})]
+	sense := []string{"sight", "sound", "smell", "electric fields"}[pick(r, []float64{5, 3, 2, 1})]
+	sp.Description = fmt.Sprintf("The %s descend from %s. They are %d-limbed and sense the world mainly by %s.",
+		name, e.name, limbs, sense)
+	return sp
+}
+
+// formFor picks a polity's government form from its traits.
+func formFor(sp *sim.Species) sim.GovForm {
+	ps := sp.Psych
+	switch {
+	case ps[sim.Hierarchy] >= 1 && ps[sim.Risk] >= 1:
+		return sim.Junta
+	case ps[sim.Sociality] >= 2:
+		return sim.Oligarchy
+	case ps[sim.Hierarchy] >= 1:
+		return sim.Monarchy
+	case ps[sim.Horizon] >= 1:
+		return sim.Technocracy
+	case ps[sim.Xenophobia] >= 2:
+		return sim.Theocracy
+	}
+	return sim.Republic
+}

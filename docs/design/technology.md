@@ -203,5 +203,5 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
 - Can the player lose technologies (societal collapse, loss of the only
   research colony)? Proposed: yes, knowledge decays if no colony with
   enough research capacity survives; fits "the fun is in the losing".
-- Can technologies be gained from aliens (trade, theft, salvage)? Proposed:
-  yes, as a way around the random draw.
+- Decided: technologies can be gained from aliens by exchange, espionage or
+  military means, as a way around the random draw (see life.md, decisions).

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -50,6 +51,23 @@ func (s *speciesScreen) items() []item {
 	if n == 0 {
 		its = append(its, item{r: row(), text: "No signs of life beyond the home world yet.", dim: true})
 	}
+
+	y += rowH / 2
+	its = append(its, item{r: row(), text: "Civilizations"})
+	known := 0
+	for i := range w.Polities {
+		pol := &w.Polities[i]
+		if pol.Contact == sim.NoContact || y > area.Y+area.H-rowH {
+			continue
+		}
+		known++
+		for _, l := range polityLines(w, pol) {
+			its = append(its, item{r: row(), text: l, dim: true})
+		}
+	}
+	if known == 0 {
+		its = append(its, item{r: row(), text: "No other civilization is known.", dim: true})
+	}
 	return its
 }
 
@@ -59,3 +77,31 @@ func (s *speciesScreen) Update() error {
 }
 
 func (s *speciesScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) }
+
+// polityLines describes what the player knows about a polity.
+func polityLines(w *sim.World, p *sim.Polity) []string {
+	if p.Level < 4 {
+		return []string{fmt.Sprintf("%s: seceded human state, %v, %v toward us", p.Name, p.Form, p.Attitude)}
+	}
+	head := fmt.Sprintf("%s (%s): %s, home %s", p.Name, p.Species.Name, sim.LevelName(p.Level), w.Systems[p.HomeSystem].Name)
+	if p.Contact == sim.Found {
+		return []string{head + ". They do not know of us.", "  " + p.Species.Description}
+	}
+	var traits []string
+	for i, v := range p.Species.Psych {
+		traits = append(traits, sim.PsychText(i, v))
+	}
+	return []string{
+		fmt.Sprintf("%s. %v, %s, %v toward us.", head, p.Form, plural(len(p.Systems), "system"), p.Attitude),
+		"  " + p.Species.Description,
+		"  " + strings.Join(traits, ", "),
+	}
+}
+
+// plural returns "1 system" or "3 systems".
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}

@@ -173,6 +173,53 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
     sterilized world is not designed yet.
 - Disease events from compatible life are not built (open question).
 
+## Decisions (M9)
+
+- Alien polities are **abstract**: territory (systems), population, a
+  technology lead, psychology traits, a government form and stability, and
+  simple growth and expansion rules. They do not run colonies, facilities
+  or ships. Conflict (M10) may add fleets.
+- Diplomacy is **minimal** in M9: first contact and an attitude label.
+  Treaties and trade come later; trade will be **barter** (fixed amounts of
+  goods per month, no currency).
+- The player **can gain technology from aliens**: by exchange, espionage or
+  military means. Not all of these are built at once; none are in M9.
+
+## As implemented (M9)
+
+Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
+(polities, contact, alien AI).
+
+- Hosts: main-sequence G, K or M stars of at least 0.3 solar masses, older
+  than 3 Gyr, without a companion, at least 15 ly from home; picked at
+  random on their own galaxy-level RNG stream. Levels are uniform from 4 to
+  the cap. Interstellar civilizations claim the 1 to 5 free systems nearest
+  their home. The home world is forced like the player's.
+- Species: a syllable name, an ancestral ecology (pack hunters, herd
+  grazers, solitary ambush predators, colonial filter feeders, foraging
+  omnivores, burrowing scavengers) that shifts the six traits, plus noise;
+  limbs and main sense for the description. The government form follows
+  the traits (bold and hierarchical: junta; hive-like: oligarchy;
+  hierarchical: monarchy; long-term: technocracy; very xenophobic:
+  theocracy; else republic).
+- Technology lead in years: level 4 -500, 5 -100, 6 -20; level 7 from -9
+  to +290 (log-uniform), so most interstellar powers are well ahead.
+- Contact: a landed survey of a level 4 world finds them (they do not
+  notice; level 5 and up notice the landing); level 5 and up are heard by
+  radio within 25 ly per sensor technology of a player colony; level 6 and
+  up are met when a player ship is in one of their systems; level 7 also
+  when their territory is within 10 ly of a player colony.
+- Attitude: a relation of -15 x xenophobia + 5 x sociality, minus 10 x
+  expansion when their territory is within 20 ly of the player's; 20 and
+  up friendly, -10 neutral, -30 wary, below hostile. The relation drifts
+  toward that value each month.
+- Alien AI (monthly): industrial and later civilizations grow 0.1% a
+  month; interstellar ones claim the nearest free system within 20 ly
+  every 30 years, halved per expansion point; stability walks randomly and
+  a polity below 20 changes its form.
+- Alien home worlds cannot be colonized. Seceded colonies become polities
+  that run their colony on automatic construction with their own policy.
+
 ## Open questions
 
 - Do alien species become playable populations inside the player's empire

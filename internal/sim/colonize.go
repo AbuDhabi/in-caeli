@@ -38,6 +38,9 @@ func (c FoundColony) apply(w *World) error {
 	if body.Kind == KindStar {
 		return fmt.Errorf("cannot found a colony on a star")
 	}
+	if err := w.inhabited(s.Body); err != nil {
+		return err
+	}
 	if w.colonyAt(s.Body) != nil {
 		return fmt.Errorf("%s already has a colony", body.Name)
 	}

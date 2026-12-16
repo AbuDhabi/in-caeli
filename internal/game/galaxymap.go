@@ -17,6 +17,7 @@ import (
 var (
 	colorVisited = color.RGBA{0x50, 0x60, 0x80, 0xff}
 	colorWarp    = color.RGBA{0x6a, 0x5c, 0x30, 0xff}
+	colorAlien   = color.RGBA{0xc0, 0x50, 0xd0, 0xff}
 )
 
 // doubleClickUpdates is how many Updates apart two clicks still count as a
@@ -146,6 +147,9 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 		}
 		r := starRadius(s) * scale
 		vector.FillCircle(dst, float32(x), float32(y), float32(r), starColor(&s.Star), true)
+		if pol := w.PolityAt(s.ID); pol != nil && pol.Contact != sim.NoContact {
+			vector.StrokeCircle(dst, float32(x), float32(y), float32(r+5*scale), float32(1.5*scale), colorAlien, true)
+		}
 		switch {
 		case owned[s.ID]:
 			vector.StrokeCircle(dst, float32(x), float32(y), float32(r+3*scale), float32(1.5*scale), colorHome, true)
@@ -189,6 +193,9 @@ func systemDetails(w *sim.World, id sim.SystemID) string {
 		line("Companion   %.2f solar masses at %.3g AU", s.Companion.Mass/sim.SolarMass, s.Separation/sim.AU)
 	}
 	line("Distance    %.1f ly from home", w.SystemDistance(id, w.HomeSystem()))
+	if pol := w.PolityAt(id); pol != nil && pol.Contact != sim.NoContact {
+		line("Held by     %s", pol.Name)
+	}
 	switch {
 	case s.Visited:
 		line("Explored    %d bodies", s.NumBodies)

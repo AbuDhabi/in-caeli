@@ -204,7 +204,7 @@ and goods. Add a currency only if trade with aliens needs it.
 
 ## Open questions
 
-- Markets and prices: none in the first pass; is a planned economy enough?
-  Proposed: yes, until alien trade.
+- Markets and prices: none in the first pass. Decided: alien trade is
+  barter, so no currency is needed for it.
 - Should private companies exist as a faction that builds on its own?
   Proposed: later, as an automation flavor.

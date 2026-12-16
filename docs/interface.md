@@ -74,7 +74,7 @@ the details panel overlays the main view instead.
 | F5 | Research | Research focus sliders, recent breakthroughs, known technologies |
 | F6 | Politics | Government, factions, stability, influence, policies |
 | F7 | Fleets | Ships and fleets, orders, ship classes |
-| F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. |
+| F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. |
 | F9 | Automation | All automation settings in one place |
 | F10 | Event log | Full searchable history of events |
 
@@ -106,7 +106,8 @@ observatories get closer.
 - As implemented (M7): explored systems have a thin ring, systems with a
   colony a green ring; names show for owned and selected systems and when
   zoomed in. Fleets (F7) offers "send to" the system selected on the galaxy
-  map for ships with a warp drive. Known alien territory waits for M8.
+  map for ships with a warp drive. Systems of known civilizations have a
+  purple ring (M9).
 
 ### Management screens
 

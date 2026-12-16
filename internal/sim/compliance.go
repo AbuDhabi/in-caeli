@@ -58,7 +58,7 @@ var govField = [NumFactionKinds]Field{Labor: Biology, Industrialists: Engineerin
 // automation uses: the player's, or the government's when it ignores the
 // cabal (1 each, plus 3 for what each coalition faction wants).
 func (w *World) constructionPriority(c *Colony) [NumCategories]float64 {
-	if !w.GovernmentControlled() {
+	if c.Owner != 0 || !w.GovernmentControlled() {
 		return c.Construction.Priority
 	}
 	p := [NumCategories]float64{1, 1, 1, 1}

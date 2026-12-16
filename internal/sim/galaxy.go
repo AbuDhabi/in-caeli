@@ -113,6 +113,14 @@ func (w *World) EnsureSystem(id SystemID) error {
 		}
 	}
 	sys.Generated, sys.FirstBody, sys.NumBodies = true, first, len(bs)
+	for i := range bs {
+		b := &w.Bodies[int(first)+i]
+		for j := range w.Polities {
+			if p := &w.Polities[j]; p.Level >= 4 && p.HomeSystem == id && b.Biosphere == p.Level {
+				p.Home = b.ID
+			}
+		}
+	}
 	return nil
 }
 
