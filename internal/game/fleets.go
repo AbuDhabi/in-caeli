@@ -83,7 +83,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			if ours && sh.Colonists > 0 {
 				its = append(its, item{r: row(), text: fmt.Sprintf("Settle %d colonists here", sh.Colonists), cmd: sim.Settle{Ship: sh.ID}})
 			}
-			if ours && sh.Colonists < sh.Stats.Colonists {
+			if ours && sh.Colonists < sh.Stats.PeopleCapacity() {
 				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID}})
 			}
 			for _, r := range []sim.Resource{sim.Food, sim.ConsumerGoods, sim.Alloys, sim.Components} {
@@ -147,6 +147,10 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	its = append(its, item{r: row(), text: "Defense: " + w.DefenseAuto.Mode.String(), cmd: sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)}})
 	if len(w.DefenseAuto.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d defense trips", len(w.DefenseAuto.Proposals)), cmd: sim.AcceptDefenseProposals{}})
+	}
+	its = append(its, item{r: row(), text: "Resettlement: " + w.Resettlement.Mode.String(), cmd: sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)}})
+	if len(w.Resettlement.Proposals) > 0 {
+		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d resettlement trips", len(w.Resettlement.Proposals)), cmd: sim.AcceptResettlement{}})
 	}
 	c := g.selectedColony()
 	if c == nil {

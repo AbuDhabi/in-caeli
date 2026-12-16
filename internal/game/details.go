@@ -114,7 +114,10 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	default:
 		line("Crew        none (lost)")
 	}
-	if s.Colonists > 0 {
+	switch {
+	case st.Passengers > 0:
+		line("Passengers  %d of %d", s.Colonists, st.PeopleCapacity())
+	case s.Colonists > 0:
 		line("Colonists   %d", s.Colonists)
 	}
 	if st.Cargo > 0 {

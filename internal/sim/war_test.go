@@ -6,8 +6,10 @@ import (
 )
 
 const (
-	sentinel = 6 // index of the Sentinel frigate in StartingClasses
-	legion   = 8 // index of the Legion troop ship
+	caravel  = 6 // index of the Caravel passenger liner in StartingClasses
+	sentinel = 7 // index of the Sentinel frigate
+
+	legion = 9 // index of the Legion troop ship
 )
 
 // warWorld is civWorld(7), met and at war, with the player's home colony

@@ -44,6 +44,9 @@ func (c FoundColony) apply(w *World) error {
 	if w.ColonyAt(s.Body) != nil {
 		return fmt.Errorf("%s already has a colony", body.Name)
 	}
+	if s.Stats.Colonists == 0 && s.Stats.Passengers > 0 {
+		return fmt.Errorf("%s carries passengers between colonies and cannot found one", s.Name)
+	}
 	people := s.Colonists
 	typ := Outpost
 	switch {
@@ -189,8 +192,9 @@ func (c *Colony) addPeople(n int64) {
 	c.Pops = append(c.Pops, Pop{Species: "human", Size: n, Needs: [NumNeeds]float64{1, 1, 1, 1}})
 }
 
-// LoadColonists fills a ship's colony module with people from the player
-// colony it orbits. It takes at most half the colony's people.
+// LoadColonists fills a ship's colony module or passenger cabins with
+// people from the player colony it orbits. It takes at most half the
+// colony's people.
 type LoadColonists struct{ Ship ShipID }
 
 func (c LoadColonists) apply(w *World) error {
@@ -202,7 +206,7 @@ func (c LoadColonists) apply(w *World) error {
 	if s.Trip != nil || col == nil || col.Owner != 0 {
 		return fmt.Errorf("%s is not at one of our colonies", s.Name)
 	}
-	room := s.Stats.Colonists - s.Colonists
+	room := s.Stats.PeopleCapacity() - s.Colonists
 	if room <= 0 {
 		return fmt.Errorf("%s has no room for colonists", s.Name)
 	}

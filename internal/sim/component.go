@@ -33,6 +33,7 @@ const (
 	CompArmor
 	CompWhipple
 	CompTroopBay
+	CompPassengerCabin
 
 	NumComponents
 )
@@ -53,6 +54,7 @@ type Component struct {
 	Survey          float64  // survey points per day
 	Cargo           float64  // kg of goods it holds
 	Colonists       int64    // people it carries to a new colony
+	Passengers      int64    // people it carries between colonies; cannot found one
 	Relay           bool     // FTL communication
 	WarpSpeed       float64  // ly/day
 	WarpFuel        float64  // t of helium-3 it holds
@@ -113,6 +115,8 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 20}}},
 	CompWhipple: {Name: "Whipple shield", Tech: TechWhippleShielding, Mass: 5 * tonne, HP: 40,
 		Cost: []Amount{{Alloys, 5}}},
+	CompPassengerCabin: {Name: "passenger cabin", Tech: NoTech, Mass: 20 * tonne, Crew: 1, Passengers: 2000,
+		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 5}}},
 	CompTroopBay: {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 20 * tonne, Crew: 1, Troops: 1000,
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 2}}},
 }
@@ -144,6 +148,7 @@ type ClassStats struct {
 	Survey          float64 // survey points per day
 	Cargo           float64 // kg capacity
 	Colonists       int64
+	Passengers      int64
 	Relay           bool
 	WarpSpeed       float64               // ly/day; 0 without a warp drive
 	WarpFuel        float64               // t of helium-3 capacity
@@ -173,6 +178,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Survey += comp.Survey * n
 		s.Cargo += comp.Cargo * n
 		s.Colonists += comp.Colonists * int64(p.Count)
+		s.Passengers += comp.Passengers * int64(p.Count)
 		s.Relay = s.Relay || comp.Relay
 		s.WarpSpeed = max(s.WarpSpeed, comp.WarpSpeed)
 		s.WarpFuel += comp.WarpFuel * n
@@ -189,6 +195,10 @@ func (c *ShipClass) Stats() ClassStats {
 	s.Work = s.DryMass / tonne * shipWorkPerTonne
 	return s
 }
+
+// PeopleCapacity returns how many colonists or passengers a ship of these
+// stats carries.
+func (s *ClassStats) PeopleCapacity() int64 { return s.Colonists + s.Passengers }
 
 // DeltaV returns the delta-v (m/s) of a ship of these stats carrying
 // propellant and cargo (both kg): the rocket equation.
@@ -269,6 +279,8 @@ func StartingClasses() []ShipClass {
 		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompTank, 10},
 			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColonyModule, 1}, {CompCargo, 2},
 			{CompQuarters, 2}, {CompSupplies, 4}}},
+		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
+			{CompPassengerCabin, 3}, {CompQuarters, 1}, {CompSupplies, 2}}},
 		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
 			{CompInterceptors, 3}, {CompArmor, 2}, {CompQuarters, 1}, {CompSupplies, 3}}},
 		{Name: "Lancer warp gunship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},

@@ -182,6 +182,7 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
+	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}})
 	for k := range sim.NumCategories {
 		r := row()
 		bw := r.H * 1.4

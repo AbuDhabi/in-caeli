@@ -25,9 +25,10 @@ type Delivery struct {
 type TaskKind uint8
 
 const (
-	TaskNone    TaskKind = iota
-	TaskDeliver          // carrying goods to Colony
-	TaskReturn           // flying back to the capital
+	TaskNone     TaskKind = iota
+	TaskDeliver           // carrying goods to Colony
+	TaskReturn            // flying back to the capital
+	TaskResettle          // a liner carrying passengers to Colony
 )
 
 // Task is an automated ship's current job.

@@ -266,6 +266,18 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   between colonies, or go back for more and found another colony. Fleets
   (F7) offers "Found colony here" only where there is no colony, and
   "Settle colonists" and "Load colonists" at player colonies.
+- Passenger liners: the passenger cabin (no technology; 2 000 people)
+  carries people between colonies but cannot found one. The Caravel
+  passenger liner (3 cabins, 6 000 people) is a starting class.
+- Resettlement automation (Automatic in new games; old saves start in
+  Manual): each colony is marked none, source or destination on F4. An
+  idle liner at a source loads a full cabin load and flies to the nearest
+  destination that can take it: at least 50 stability, not blockaded,
+  housing for the load (plus people already on their way), and daily food
+  production covering its people and the newcomers without a food
+  shortage. A source keeps at least twice the load. With no destination
+  that fits, the liner waits. On arrival it settles its passengers.
+  Advised mode proposes the trips.
 - Construction ships: any ship at one of the player's colonies can
   assemble a facility from prefabricated parts paid from its cargo, with
   no construction time. Fleets (F7) offers an "Assemble" button for each

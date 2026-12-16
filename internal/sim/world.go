@@ -29,6 +29,7 @@ type World struct {
 	Polities       []Polity // computer polities; ID is index+1
 	Fleets         []Fleet  // alien fleets
 	DefenseAuto    ShipAutomation
+	Resettlement   ShipAutomation
 	Seceded        int // colonies lost to secession
 	PeakPopulation int64
 	Lost           *Summary // set when the game is lost
@@ -63,6 +64,7 @@ func (w *World) Tick() {
 		w.surveyAutomation()
 		w.groundStep()
 		w.defenseAutomation()
+		w.resettlement()
 	}
 	if w.Time.IsMonthStart() {
 		for i := range w.Colonies {

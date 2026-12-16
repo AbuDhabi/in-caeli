@@ -74,7 +74,8 @@ type Colony struct {
 	GarrisonLoss  float64 // soldiers lost since the garrison last recovered
 
 	Construction Automation
-	Proposals    []BuildItem // Advised mode: items proposed for the queue
+	Migration    MigrationRole // for automated resettlement
+	Proposals    []BuildItem   // Advised mode: items proposed for the queue
 
 	// Results of the last daily step, for display and automation.
 	Produced                 Stockpile          // t made or mined
@@ -185,6 +186,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.Logistics = DefaultLogistics()
 	w.SurveyAuto.Mode = Automatic
 	w.DefenseAuto.Mode = Automatic
+	w.Resettlement.Mode = Automatic
 	w.Colonies[c.ID].Stability = 70
 	w.startPolitics()
 	w.Politics.Auto.Mode = Automatic
