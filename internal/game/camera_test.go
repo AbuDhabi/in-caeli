@@ -53,4 +53,13 @@ func TestCameraZoomClamped(t *testing.T) {
 	if c.Zoom != maxZoom {
 		t.Errorf("Zoom = %g, want %g", c.Zoom, maxZoom)
 	}
+	g := Camera{Zoom: 0.4, Min: minGalaxyZoom, Max: maxGalaxyZoom}
+	g.ZoomAt(0, 0, 0.5)
+	if g.Zoom != 0.2 {
+		t.Errorf("galaxy zoom in: %g, want 0.2", g.Zoom)
+	}
+	g.ZoomAt(0, 0, 1e-9)
+	if g.Zoom != minGalaxyZoom {
+		t.Errorf("galaxy zoom %g, want %g", g.Zoom, minGalaxyZoom)
+	}
 }
