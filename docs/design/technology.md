@@ -108,7 +108,7 @@ mining output`), unlock an action. Keep effect kinds few and general.
 
 ## Core technologies
 
-Core technologies form the guaranteed backbone. Each field has 3 to 5 at the
+Core technologies form the guaranteed backbone. Each field has 3 to 6 at the
 start of its chain. Two core chains matter most:
 
 ### FTL communication ("entanglement relay")
@@ -145,6 +145,9 @@ start of its chain. Two core chains matter most:
 - Speed in light-years per day, upgraded by random technologies. Starting
   speed: about 0.1 ly per day.
 - Details in [ships.md](ships.md#ftl-travel).
+- Warp fuel is helium-3. Helium-3 skimming (gas and ice giants) is also
+  core, right after the warp drive, so a home system without helium-3 on
+  a rocky body still gets warp fuel.
 
 No other FTL method exists. Do not add wormholes, jump gates or hyperspace
 lanes.
@@ -167,11 +170,11 @@ lanes.
 The first pass (milestone M3), in `internal/sim/tech.go` and
 `internal/sim/research.go`:
 
-- 60 technologies, 9 to 11 per field, 3 to 5 core per field. Core chain in
+- 60 technologies, 9 to 11 per field, 3 to 6 core per field. Core chain in
   Physics: entanglement relay (no prerequisites), fusion reactor, fusion
   drive (requires the reactor), spacetime metric engineering (requires the
   relay), warp drive (requires the relay, the fusion drive and metric
-  engineering).
+  engineering), helium-3 skimming (requires the reactor).
 - Research points: 10 per research lab and 1 per school per day, scaled by
   staffing and power, times the research modifier.
 - Base threshold 200 000 points. With the starting colony (about 2 000

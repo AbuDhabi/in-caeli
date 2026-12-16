@@ -178,7 +178,7 @@ var Techs = [NumTechs]Tech{
 		Requires: []TechID{TechEntanglementRelay, TechFusionDrive, TechMetricEngineering},
 		Effects:  []Effect{component("warp drive"), component("warp fuel tank")},
 		Text:     "The drive compresses spacetime ahead of a ship and expands it behind. Ships can leave the home system."},
-	{ID: TechHelium3Skimming, Name: "helium-3 skimming", Field: Physics, SubArea: "energy",
+	{ID: TechHelium3Skimming, Name: "helium-3 skimming", Field: Physics, SubArea: "energy", Core: true,
 		Requires: []TechID{TechFusionReactor}, Effects: []Effect{action("gas giant skimming")},
 		Text: "Scoops in the upper atmospheres of gas giants collect helium-3 for fusion fuel."},
 	{ID: TechRelayBandwidth, Name: "multiplexed entanglement", Field: Physics, SubArea: "FTL",

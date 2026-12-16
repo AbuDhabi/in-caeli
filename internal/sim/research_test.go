@@ -62,8 +62,8 @@ func TestTechTable(t *testing.T) {
 				core++
 			}
 		}
-		if core < 3 || core > 5 {
-			t.Errorf("%v has %d core technologies, want 3 to 5", f, core)
+		if core < 3 || core > 6 {
+			t.Errorf("%v has %d core technologies, want 3 to 6", f, core)
 		}
 	}
 }
@@ -316,5 +316,24 @@ func TestResearchDeterministic(t *testing.T) {
 	}
 	if n < 6 {
 		t.Errorf("only %d technologies after 5 years", n)
+	}
+}
+
+func TestHelium3AfterWarp(t *testing.T) {
+	w := testWorld()
+	var order []TechID
+	for range 6 {
+		w.Research.Points[Physics] = w.Research.Threshold(Physics)
+		w.updateEligible()
+		before := w.Research.Known
+		w.breakthrough(Physics)
+		for i := range Techs {
+			if w.Research.Known[i] && !before[i] {
+				order = append(order, TechID(i))
+			}
+		}
+	}
+	if len(order) != 6 || order[4] != TechWarpDrive || order[5] != TechHelium3Skimming {
+		t.Errorf("first six Physics breakthroughs: %v", order)
 	}
 }
