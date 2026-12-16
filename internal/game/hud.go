@@ -255,53 +255,79 @@ func (g *Game) renameItems() []item {
 	p := &g.p
 	d := g.frame.details.Inset(p.Pad())
 	_, h := p.MeasureMono(text)
-	r := ui.Rect{X: d.X, Y: d.Y + h + p.Pad(), W: d.W, H: p.RowHeight()}
-	half := (r.W - p.Pad()) / 2
-	left := ui.Rect{X: r.X, Y: r.Y, W: half, H: r.H}
-	right := ui.Rect{X: r.X + half + p.Pad(), Y: r.Y, W: half, H: r.H}
-	random := item{r: right, text: "Random name", do: func() {
-		g.renaming = sim.NoBody
-		if err := g.world.Apply(sim.RenameBody{Body: id, Random: true}); err != nil {
-			g.notify(err.Error())
-		}
-	}}
-	if g.renaming == id {
-		step := r.H + p.Pad()
-		random.r = ui.Rect{X: left.X, Y: r.Y + step, W: half, H: r.H}
-		return []item{
-			{r: r, text: "Name: " + g.newName + "_", on: true},
-			random,
-			{r: ui.Rect{X: r.X, Y: r.Y + 2*step, W: r.W, H: r.H}, text: "Enter saves, Esc cancels", dim: true},
-		}
+	y := d.Y + h + p.Pad()
+	row := func() ui.Rect {
+		r := ui.Rect{X: d.X, Y: y, W: d.W, H: p.RowHeight()}
+		y += p.RowHeight() + p.Pad()
+		return r
 	}
-	return []item{
-		{r: left, text: "Rename", do: func() { g.renaming, g.newName = id, g.world.Bodies[id].Name }},
-		random,
+	return g.nameRows(row, id, g.world.Bodies[id].Name, renameBody(id))
+}
+
+func renameBody(id sim.BodyID) func(string, bool) sim.Command {
+	return func(name string, random bool) sim.Command {
+		return sim.RenameBody{Body: id, Name: name, Random: random}
 	}
 }
 
-// updateRename handles the rename rows and typing a new name.
+// updateRename handles the body rename rows.
 func (g *Game) updateRename() {
 	id, _ := g.renameTarget()
-	if g.renaming != sim.NoBody && g.renaming != id {
-		g.renaming = sim.NoBody // the selection changed
+	if id == sim.NoBody {
+		return
 	}
-	its := g.renameItems()
-	if g.renaming != sim.NoBody {
-		g.typing = true
-		if v := ui.EditText(g.newName, g.typed, g.backspaces); utf8.RuneCountInString(v) <= 40 {
-			g.newName = v
-		}
-		switch {
-		case inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter):
-			if err := g.world.Apply(sim.RenameBody{Body: id, Name: g.newName}); err != nil {
+	g.updateName(id, renameBody(id))
+	g.updateItems(g.renameItems())
+}
+
+// nameRows lays out the rows that rename the object key (a body or colony
+// ID), taking rows from row: "Rename" and "Random name", or the name being
+// typed. cmd makes the rename command.
+func (g *Game) nameRows(row func() ui.Rect, key any, current string, cmd func(name string, random bool) sim.Command) []item {
+	random := func(r ui.Rect) item {
+		return item{r: r, text: "Random name", do: func() {
+			g.renaming = nil
+			if err := g.world.Apply(cmd("", true)); err != nil {
 				g.notify(err.Error())
-				return
 			}
-			g.renaming = sim.NoBody
-		case g.escape:
-			g.renaming = sim.NoBody
+		}}
+	}
+	r := row()
+	half := (r.W - g.p.Pad()) / 2
+	left := ui.Rect{X: r.X, Y: r.Y, W: half, H: r.H}
+	if g.renaming == key {
+		return []item{
+			{r: r, text: "Name: " + g.newName + "_", on: true},
+			random(row()),
+			{r: row(), text: "Enter saves, Esc cancels", dim: true},
 		}
 	}
-	g.updateItems(its)
+	return []item{
+		{r: left, text: "Rename", do: func() { g.renaming, g.newName = key, current }},
+		random(ui.Rect{X: r.X + half + g.p.Pad(), Y: r.Y, W: half, H: r.H}),
+	}
+}
+
+// updateName handles typing a new name for the object key, if it is being
+// renamed. Screens that show nameRows call it every Update; a rename whose
+// rows are no longer shown is cancelled.
+func (g *Game) updateName(key any, cmd func(name string, random bool) sim.Command) {
+	if g.renaming != key {
+		return
+	}
+	g.nameShown = true
+	g.typing = true
+	if v := ui.EditText(g.newName, g.typed, g.backspaces); utf8.RuneCountInString(v) <= 40 {
+		g.newName = v
+	}
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter):
+		if err := g.world.Apply(cmd(g.newName, false)); err != nil {
+			g.notify(err.Error())
+			return
+		}
+		g.renaming = nil
+	case g.escape:
+		g.renaming = nil
+	}
 }

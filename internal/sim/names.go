@@ -25,14 +25,12 @@ func (c RenameBody) apply(w *World) error {
 	}
 	name := strings.TrimSpace(c.Name)
 	if c.Random {
-		name = w.randomName()
+		name = w.randomName(w.nameTaken)
 	}
-	switch {
-	case name == "":
-		return fmt.Errorf("a name cannot be empty")
-	case utf8.RuneCountInString(name) > maxBodyName:
-		return fmt.Errorf("a name is at most %d characters", maxBodyName)
-	case !strings.EqualFold(name, w.Bodies[c.Body].Name) && w.nameTaken(name):
+	if err := checkName(name); err != nil {
+		return err
+	}
+	if !strings.EqualFold(name, w.Bodies[c.Body].Name) && w.nameTaken(name) {
 		return fmt.Errorf("%s is already a name", name)
 	}
 	b := &w.Bodies[c.Body]
@@ -41,6 +39,47 @@ func (c RenameBody) apply(w *World) error {
 		if sys := &w.Systems[b.System]; sys.Generated && sys.FirstBody == c.Body {
 			sys.Name = name
 		}
+	}
+	return nil
+}
+
+// RenameColony renames one of the player's colonies. With Random set, it
+// rolls a new name and ignores Name. Colony names are unique among
+// colonies; a colony may share its body's name.
+type RenameColony struct {
+	Colony ColonyID
+	Name   string
+	Random bool
+}
+
+func (c RenameColony) apply(w *World) error {
+	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) || w.Colonies[c.Colony].Owner != 0 {
+		return fmt.Errorf("no colony %d of yours", c.Colony)
+	}
+	taken := func(name string) bool {
+		return slices.ContainsFunc(w.Colonies, func(o Colony) bool { return o.ID != c.Colony && strings.EqualFold(o.Name, name) })
+	}
+	name := strings.TrimSpace(c.Name)
+	if c.Random {
+		name = w.randomName(func(n string) bool { return taken(n) || w.nameTaken(n) })
+	}
+	if err := checkName(name); err != nil {
+		return err
+	}
+	if taken(name) {
+		return fmt.Errorf("a colony named %s exists", name)
+	}
+	w.Colonies[c.Colony].Name = name
+	return nil
+}
+
+// checkName checks a new body or colony name.
+func checkName(name string) error {
+	switch {
+	case name == "":
+		return fmt.Errorf("a name cannot be empty")
+	case utf8.RuneCountInString(name) > maxBodyName:
+		return fmt.Errorf("a name is at most %d characters", maxBodyName)
 	}
 	return nil
 }
@@ -58,8 +97,9 @@ var nameSyllables = []string{
 	"the", "to", "u", "ul", "va", "ve", "vin", "wy", "xa", "ya", "zen", "zo",
 }
 
-// randomName rolls an unused name of two or three syllables.
-func (w *World) randomName() string {
+// randomName rolls a name of two or three syllables for which taken is
+// false.
+func (w *World) randomName(taken func(string) bool) string {
 	r := w.rand()
 	for {
 		var sb strings.Builder
@@ -68,7 +108,7 @@ func (w *World) randomName() string {
 		}
 		s := []rune(sb.String())
 		s[0] = unicode.ToUpper(s[0])
-		if name := string(s); len(s) >= 4 && !w.nameTaken(name) {
+		if name := string(s); len(s) >= 4 && !taken(name) {
 			return name
 		}
 	}

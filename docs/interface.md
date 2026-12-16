@@ -51,6 +51,9 @@ All in-game screens share one frame:
   rolls a new name. Names are unique among bodies and systems, ignoring
   case, and at most 40 characters. Renaming a system's star renames the
   system; its planets and moons keep their names.
+  The Economy screen (F4) has the same two buttons under the colony
+  switcher for the shown colony. Colony names are unique among colonies,
+  and a colony may share its body's name.
 - **Event log**: recent events, newest first. Click an event to jump to its
   object. Collapsible.
 

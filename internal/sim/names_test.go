@@ -37,3 +37,26 @@ func TestRenameBody(t *testing.T) {
 		t.Errorf("only %d different random names in 20 rolls", len(seen))
 	}
 }
+
+func TestRenameColony(t *testing.T) {
+	w := marsColony(t, Manual)
+	home, mars := w.Colonies[0].Name, ColonyID(1)
+	if err := applyNow(w, RenameColony{Colony: mars, Name: "Port Lowell"}); err != nil || w.Colonies[mars].Name != "Port Lowell" {
+		t.Fatalf("rename: %v, name %q", err, w.Colonies[mars].Name)
+	}
+	if err := applyNow(w, RenameColony{Colony: mars, Name: w.Bodies[w.Colonies[mars].Body].Name}); err != nil {
+		t.Errorf("the body's own name refused: %v", err)
+	}
+	for _, bad := range []string{"", home, "This name is far longer than forty characters"} {
+		if applyNow(w, RenameColony{Colony: mars, Name: bad}) == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	if err := applyNow(w, RenameColony{Colony: mars, Random: true}); err != nil || w.Colonies[mars].Name == "" {
+		t.Errorf("random: %v", err)
+	}
+	w.Colonies[mars].Owner = 1
+	if applyNow(w, RenameColony{Colony: mars, Name: "Taken over"}) == nil {
+		t.Error("renamed an alien colony")
+	}
+}

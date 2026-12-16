@@ -179,6 +179,7 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	its = append(its, s.g.colonySwitcher(row(), c.Name)...)
+	its = append(its, s.g.nameRows(row, c.ID, c.Name, renameColony(c.ID))...)
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
@@ -242,6 +243,7 @@ func (s *economyScreen) Update() error {
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.typed, g.backspaces)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.typed, g.backspaces)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
+	g.updateName(c.ID, renameColony(c.ID))
 	g.updateItems(s.items(c))
 	return nil
 }
@@ -286,4 +288,10 @@ func formatNumber(v float64) string {
 		return "-" + string(out)
 	}
 	return string(out)
+}
+
+func renameColony(id sim.ColonyID) func(string, bool) sim.Command {
+	return func(name string, random bool) sim.Command {
+		return sim.RenameColony{Colony: id, Name: name, Random: random}
+	}
 }
