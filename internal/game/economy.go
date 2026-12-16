@@ -135,7 +135,7 @@ func (s *economyScreen) facilityTable(c *sim.Colony) ui.Table {
 		if len(sim.Facilities[f.Type].Products) > 0 {
 			product = f.Product.String()
 		}
-		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.Itoa(f.Count), fmt.Sprintf("%.0f%%", 100*f.Staffed)})
+		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.Itoa(f.Count), formatPercent(f.Staffed)})
 	}
 	return t
 }
@@ -150,6 +150,13 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	col := cols[2]
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
+	if r := row(); true {
+		bw := r.H * 1.4
+		its = append(its,
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: c.Name},
+			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "<", do: func() { s.g.cycleColony(-1) }},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: ">", do: func() { s.g.cycleColony(1) }})
+	}
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
@@ -203,7 +210,7 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 
 func (s *economyScreen) Update() error {
 	g := s.g
-	c := g.homeColony()
+	c := g.selectedColony()
 	if c == nil {
 		return nil
 	}
@@ -218,7 +225,7 @@ func (s *economyScreen) Update() error {
 
 func (s *economyScreen) Draw(dst *ebiten.Image) {
 	g := s.g
-	c := g.homeColony()
+	c := g.selectedColony()
 	if c == nil {
 		return
 	}
@@ -226,6 +233,16 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	g.p.Table(dst, cols[0], s.stockTable(c), &s.stock)
 	g.p.Table(dst, cols[1], s.facilityTable(c), &s.facilities)
 	g.drawItems(dst, s.items(c))
+}
+
+// formatPercent formats share v (0 to 1) as a percentage, with two
+// significant digits below 1% so a small colony's staffing does not read 0%.
+func formatPercent(v float64) string {
+	p := 100 * v
+	if p == 0 || p >= 1 {
+		return fmt.Sprintf("%.0f%%", p)
+	}
+	return fmt.Sprintf("%.2g%%", p)
 }
 
 // formatNumber formats v rounded to an integer with thousands separators.

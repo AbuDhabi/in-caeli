@@ -196,8 +196,12 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   colony's stock; the colony module unpacks a farm and a power plant (and a
   habitat module for a habitat; an outpost gets only a power plant). The
   ship is used up.
-- Construction ships: any ship at a colony can assemble a facility from
-  prefabricated parts paid from its cargo, with no construction time.
+- Construction ships: any ship at one of the player's colonies can
+  assemble a facility from prefabricated parts paid from its cargo, with
+  no construction time. Fleets (F7) offers an "Assemble" button for each
+  facility the cargo can pay for (mines only for resources the body can
+  supply). New colonies have no construction yard, so this is how they
+  get their first one.
 - Freighters: see [economy.md](economy.md#stockpiles-and-logistics) for
   automated logistics. Cargo mass lowers delta-v a lot with nuclear thermal
   rockets, so automated freighters halve their load until the trip fits

@@ -67,6 +67,10 @@ func (s *fleetsScreen) items() []item {
 						cmd: sim.LoadCargo{Ship: sh.ID, Resource: r, Tonnes: cargoStep}})
 				}
 			}
+			for _, it := range w.Assemblable(sh) {
+				its = append(its, item{r: row(), text: "Assemble " + sim.ItemName(it.Type, it.Product),
+					cmd: sim.BuildFromShip{Ship: sh.ID, Type: it.Type, Product: it.Product}})
+			}
 			for r, t := range sh.Cargo {
 				if t > 0 {
 					its = append(its, item{r: row(), text: fmt.Sprintf("Unload %.0f t %v", t, sim.Resource(r)),
@@ -113,7 +117,7 @@ func (s *fleetsScreen) items() []item {
 	if len(w.Logistics.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d deliveries", len(w.Logistics.Proposals)), cmd: sim.AcceptDeliveries{}})
 	}
-	c := g.homeColony()
+	c := g.selectedColony()
 	if c == nil {
 		return its
 	}

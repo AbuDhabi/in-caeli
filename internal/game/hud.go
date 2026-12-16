@@ -86,7 +86,7 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	}
 	item(g.world.Time.String(), "")
 	item(speed, "Space pauses; 1 to 4 set the speed")
-	if c := g.homeColony(); c != nil {
+	if c := g.selectedColony(); c != nil {
 		pop := c.Population()
 		needs := c.Pops[0].Needs
 		item("Population "+formatPeople(pop), fmt.Sprintf(
@@ -169,12 +169,24 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	}
 }
 
-// homeColony returns the colony shown in the top bar, or nil.
-func (g *Game) homeColony() *sim.Colony {
+// selectedColony returns the colony F4 shows and F7 builds ships at.
+func (g *Game) selectedColony() *sim.Colony {
 	if int(g.colony) < len(g.world.Colonies) {
 		return &g.world.Colonies[g.colony]
 	}
 	return nil
+}
+
+// cycleColony selects the next (step 1) or previous (step -1) player colony.
+func (g *Game) cycleColony(step int) {
+	n := len(g.world.Colonies)
+	for i := 1; i <= n; i++ {
+		id := ((int(g.colony)+step*i)%n + n) % n
+		if g.world.Colonies[id].Owner == 0 {
+			g.colony = sim.ColonyID(id)
+			return
+		}
+	}
 }
 
 func formatPeople(n int64) string {

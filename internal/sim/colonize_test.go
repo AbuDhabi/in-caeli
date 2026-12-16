@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // shipAtMars launches a ship of class at the home colony and puts it in
 // orbit of Mars with cargo.
@@ -97,3 +100,46 @@ func TestBuildFromShip(t *testing.T) {
 
 // applyNow applies cmd without light lag, to test the command itself.
 func applyNow(w *World, cmd Command) error { return cmd.apply(w) }
+
+func TestAssemblable(t *testing.T) {
+	w := solarWorld()
+	var cargo Stockpile
+	for _, a := range Facilities[Mine].Cost {
+		cargo[a.Resource] = a.Tonnes
+	}
+	id := shipAtMars(w, 1, cargo)
+	s := w.Ship(id)
+	if len(w.Assemblable(s)) != 0 {
+		t.Error("offered with no colony")
+	}
+	// An outpost on an ice giant with helium-3.
+	w.Bodies[2].Kind = KindIceGiant
+	w.Bodies[2].Deposits = []Deposit{{Resource: Helium3, Amount: 1e9, Access: 4}}
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Outpost", Body: 2})
+	he3 := BuildItem{Type: Mine, Product: Helium3}
+	has := func(it BuildItem) bool { return slices.Contains(w.Assemblable(s), it) }
+	if has(he3) || applyNow(w, BuildFromShip{Ship: id, Type: Mine, Product: Helium3}) == nil {
+		t.Error("helium-3 mine on a giant without skimming")
+	}
+	if has(BuildItem{Type: Mine, Product: Metals}) {
+		t.Error("offered a mine for a resource the body lacks")
+	}
+	if has(BuildItem{Type: ConstructionYard}) {
+		t.Error("offered a yard the cargo cannot pay for")
+	}
+	w.Research.Known[TechHelium3Skimming] = true
+	if !has(he3) {
+		t.Error("helium-3 mine not offered with skimming")
+	}
+	if err := applyNow(w, BuildFromShip{Ship: id, Type: Mine, Product: Helium3}); err != nil {
+		t.Fatal(err)
+	}
+	if w.Colonies[1].Count(Mine, Helium3) != 1 {
+		t.Error("mine not assembled")
+	}
+	w.Colonies[1].Owner = 1
+	s.Cargo = cargo
+	if len(w.Assemblable(s)) != 0 {
+		t.Error("offered at a foreign colony")
+	}
+}

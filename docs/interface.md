@@ -70,7 +70,7 @@ the details panel overlays the main view instead.
 | F1 | System map | Orbits, bodies, ships and stations of one star system |
 | F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
 | F3 | Colonies | Table of all colonies with population, output, stability |
-| F4 | Economy | Stockpiles, production, consumption, construction queues |
+| F4 | Economy | Stockpiles, production, consumption, construction queues of one colony; < and > pick the colony, which is also the one F7 builds ships at and the top bar shows |
 | F5 | Research | Research focus sliders, recent breakthroughs, known technologies |
 | F6 | Politics | Government, factions, stability, influence, policies |
 | F7 | Fleets | Ships and fleets, orders, ship classes |

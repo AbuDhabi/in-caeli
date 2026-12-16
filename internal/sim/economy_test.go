@@ -50,9 +50,10 @@ func TestProduction(t *testing.T) {
 		{"short input", workers, []Facility{refinery, plant}, 1000, 500}, // half the metals: half the output
 		{"power shortfall", workers, []Facility{refinery}, 5000, 0},      // no plant: no power
 		{"no workers", 0, []Facility{refinery, plant}, 5000, 0},
-		// One facility's worth of workers: the plant is staffed first, so
-		// the refineries get nothing.
-		{"workers go to power first", int64(1e6 / WorkforceShare), []Facility{refinery, plant}, 5000, 0},
+		// One facility's worth of workers: the refineries (2e6 workers) take
+		// the plant workers that power them (200 MW = 2e5 workers), so
+		// both run at 1/2.2.
+		{"short of workers", int64(1e6 / WorkforceShare), []Facility{refinery, plant}, 5000, 1000 / 2.2},
 	}
 	for _, tt := range tests {
 		w, c := bareColony(tt.pop, tt.fs...)
@@ -230,5 +231,18 @@ func TestMinable(t *testing.T) {
 		if err := applyNow(w, AddBuildItem{Type: Mine, Product: tt.r}); (err == nil) != tt.want {
 			t.Errorf("%s: queue mine: %v", tt.name, err)
 		}
+	}
+}
+
+func TestNewColonyFeedsItself(t *testing.T) {
+	// A colony module's kit and 10 000 colonists: far fewer workers than a
+	// farm employs, but the farm must still get power and feed them.
+	w, c := bareColony(10000, colonyKits[Settlement]...)
+	w.produce(c)
+	if need := 10000 * FoodPerPerson; c.Produced[Food] < need {
+		t.Errorf("food %g t/day, need %g", c.Produced[Food], need)
+	}
+	if c.powerFactor() < 1 {
+		t.Errorf("power factor %g", c.powerFactor())
 	}
 }

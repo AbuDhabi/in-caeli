@@ -107,6 +107,10 @@ Production details:
 
 - Workers are 40% of the population. They staff facilities in the order of
   the table above (farms first), so a labor shortage idles the last types.
+  Each facility that uses power also takes the power plant workers that
+  power it, so a small colony (10 000 colonists are 0.4% of a farm's
+  workers) still runs its farm with power; power plants take any workers
+  left over.
 - Power supply covers demand or all facilities slow down in proportion.
 - Facilities run in table order, so mines run before the factories that
   use their output. Goods reserved for unpaid construction are off limits

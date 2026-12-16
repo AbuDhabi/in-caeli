@@ -12,18 +12,32 @@ const (
 	famineDeath = 0.5   // extra deaths at zero food
 )
 
-// staff assigns workers to facilities in staffing priority order.
+// staff assigns workers to facilities in staffing priority order. Each
+// facility that uses power also takes the power plant workers that power
+// it, so a short colony runs its first facilities instead of staffing a
+// farm with no power to run it. Power plants then take any workers left.
 func (c *Colony) staff() {
 	workers := float64(c.Population()) * WorkforceShare
+	plantWorkers := float64(Facilities[PowerPlant].Workers)
+	plantFree := float64(c.Count(PowerPlant, 0)) * plantWorkers
+	powerStaff := 0.0 // power plant workers taken by the facilities they power
 	for i := range c.Facilities {
 		f := &c.Facilities[i]
-		need := float64(Facilities[f.Type].Workers * int64(f.Count))
-		got := min(need, workers)
-		workers -= got
-		f.Staffed = 1
-		if need > 0 {
-			f.Staffed = got / need
+		if f.Type == PowerPlant {
+			continue
 		}
+		need := float64(Facilities[f.Type].Workers * int64(f.Count))
+		pw := min(Facilities[f.Type].Power*float64(f.Count)/PowerOutput*plantWorkers, plantFree-powerStaff)
+		f.Staffed = 1
+		if need+pw > 0 {
+			f.Staffed = min(1, workers/(need+pw))
+		}
+		workers -= f.Staffed * (need + pw)
+		powerStaff += f.Staffed * pw
+	}
+	if i, ok := c.findFacility(PowerPlant, 0); ok {
+		f := &c.Facilities[i]
+		f.Staffed = min(1, (powerStaff+workers)/plantFree)
 	}
 }
 

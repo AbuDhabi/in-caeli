@@ -82,6 +82,47 @@ func (c FoundColony) apply(w *World) error {
 	return nil
 }
 
+// canAssemble returns why ship s cannot assemble facility t making p at
+// the player colony it orbits, or nil.
+func (w *World) canAssemble(s *Ship, t FacilityType, p Resource) error {
+	col := w.colonyAt(s.Body)
+	if s.Trip != nil || col == nil || col.Owner != 0 {
+		return fmt.Errorf("%s is not at one of our colonies", s.Name)
+	}
+	if t >= NumFacilityTypes || !t.validProduct(p) {
+		return fmt.Errorf("bad facility %v (%v)", t, p)
+	}
+	if !w.FacilityAvailable(t) {
+		return fmt.Errorf("%v needs a technology first", t)
+	}
+	if t == Mine && !w.Minable(col, p) {
+		return fmt.Errorf("%s has no %v to mine", col.Name, p)
+	}
+	for _, a := range Facilities[t].Cost {
+		if s.Cargo[a.Resource] < a.Tonnes {
+			return fmt.Errorf("%s needs %.0f t of %v in its cargo", s.Name, a.Tonnes, a.Resource)
+		}
+	}
+	return nil
+}
+
+// Assemblable returns the facilities ship s can assemble where it is now.
+func (w *World) Assemblable(s *Ship) []BuildItem {
+	var its []BuildItem
+	for t := range NumFacilityTypes {
+		ps := Facilities[t].Products
+		if len(ps) == 0 {
+			ps = []Resource{0}
+		}
+		for _, p := range ps {
+			if w.canAssemble(s, t, p) == nil {
+				its = append(its, BuildItem{Type: t, Product: p})
+			}
+		}
+	}
+	return its
+}
+
 // removeShip deletes ship id.
 func (w *World) removeShip(id ShipID) {
 	w.Ships = slices.DeleteFunc(w.Ships, func(s Ship) bool { return s.ID == id })
@@ -100,22 +141,11 @@ func (c BuildFromShip) apply(w *World) error {
 	if s == nil {
 		return fmt.Errorf("no ship %d", c.Ship)
 	}
+	if err := w.canAssemble(s, c.Type, c.Product); err != nil {
+		return err
+	}
 	col := w.colonyAt(s.Body)
-	if s.Trip != nil || col == nil {
-		return fmt.Errorf("%s is not at a colony", s.Name)
-	}
-	if c.Type >= NumFacilityTypes || !c.Type.validProduct(c.Product) {
-		return fmt.Errorf("bad facility %v (%v)", c.Type, c.Product)
-	}
-	if !w.FacilityAvailable(c.Type) {
-		return fmt.Errorf("%v needs a technology first", c.Type)
-	}
 	cost := Facilities[c.Type].Cost
-	for _, a := range cost {
-		if s.Cargo[a.Resource] < a.Tonnes {
-			return fmt.Errorf("%s needs %.0f t of %v in its cargo", s.Name, a.Tonnes, a.Resource)
-		}
-	}
 	for _, a := range cost {
 		s.Cargo.Take(a.Resource, a.Tonnes)
 	}
