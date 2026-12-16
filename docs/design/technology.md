@@ -162,6 +162,41 @@ lanes.
   [politics.md](politics.md#catastrophes-and-decay)). That risk is part of their
   effect text.
 
+## As implemented
+
+The first pass (milestone M3), in `internal/sim/tech.go` and
+`internal/sim/research.go`:
+
+- 60 technologies, 9 to 11 per field, 3 to 5 core per field. Core chain in
+  Physics: entanglement relay (no prerequisites), fusion reactor, fusion
+  drive (requires the reactor), spacetime metric engineering (requires the
+  relay), warp drive (requires the relay, the fusion drive and metric
+  engineering).
+- Research points: 10 per research lab and 1 per school per day, scaled by
+  staffing and power, times the research modifier.
+- Base threshold 200 000 points. With the starting colony (about 2 000
+  points per day) and even focus, FTL comms arrive after about 2 years and
+  the warp drive after about 8 years; full Physics focus is much faster.
+- Effect kinds: unlock a facility, unlock a ship component, unlock a
+  policy, unlock an action, modify a named number (mining, farming,
+  industry, power, construction, research; values add up, so two +10%
+  technologies give +20%). Components, policies and actions are names only
+  until the milestones that use them (M5, M6).
+- Locked facilities: habitat modules (closed-loop life support), shipyards
+  (orbital assembly), defenses (kinetic interceptors).
+- Tech luck: `normal` multiplies a technology's weight by 1 + years it has
+  been eligible; `kind` also doubles the weight of technologies in the
+  sub-areas where the player knows the fewest technologies (among those in
+  the pool); `harsh` uses the weights only. The setting is stored in the
+  world (default `normal`); the new game screen sets it from M4.
+- Research automation (monthly): Automatic sets the focus to the policy
+  weights, plus 2 for Biology while any colony is short of food and plus 2
+  for Physics while any colony is short of power (capped at 10). Advised
+  shows the same as a proposal to accept. Manual leaves the focus alone.
+  On the research screen the sliders set the focus in Manual mode and the
+  policy otherwise.
+- Leads are not built yet; they need anomalies and contact (M5, M9).
+
 ## Open questions
 
 - Can the player lose technologies (societal collapse, loss of the only

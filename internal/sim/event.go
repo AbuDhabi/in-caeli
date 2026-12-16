@@ -27,6 +27,7 @@ const (
 	EventFamine
 	EventPopulationMilestone
 	EventAutoBuild
+	EventBreakthrough
 
 	NumEventKinds
 )
@@ -38,6 +39,7 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventFamine:              Urgent,
 	EventPopulationMilestone: Notable,
 	EventAutoBuild:           Info,
+	EventBreakthrough:        Notable,
 }
 
 // Severity returns the severity of events of kind k.

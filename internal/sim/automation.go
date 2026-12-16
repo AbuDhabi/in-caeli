@@ -25,7 +25,7 @@ type Automation struct {
 // DefaultConstruction is the construction automation of a new colony.
 // TODO(M9): global defaults per area, overridden per colony (F9 screen).
 func DefaultConstruction() Automation {
-	return Automation{Mode: Automatic, Priority: [NumCategories]float64{Industry: 3, Housing: 0, Research: 1, Military: 1}}
+	return Automation{Mode: Automatic, Priority: [NumCategories]float64{CatIndustry: 3, CatHousing: 0, CatResearch: 1, CatMilitary: 1}}
 }
 
 // maxAutoQueue is the queue length up to which automation adds items.
@@ -33,10 +33,10 @@ const maxAutoQueue = 2
 
 // categoryFacility is what the policy builds for each category.
 var categoryFacility = [NumCategories]BuildItem{
-	Industry: {Type: Factory, Product: ConsumerGoods},
-	Housing:  {Type: HabitatModule},
-	Research: {Type: ResearchLab},
-	Military: {Type: Defense},
+	CatIndustry: {Type: Factory, Product: ConsumerGoods},
+	CatHousing:  {Type: HabitatModule},
+	CatResearch: {Type: ResearchLab},
+	CatMilitary: {Type: Defense},
 }
 
 // automate runs the daily construction automation for colony c.
@@ -117,6 +117,9 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	a := &c.Construction
 	best, bestScore := Category(0), 0.0
 	for k := range NumCategories {
+		if !w.FacilityAvailable(categoryFacility[k].Type) {
+			continue
+		}
 		if s := a.Priority[k] / float64(1+a.Built[k]); s > bestScore {
 			best, bestScore = k, s
 		}
@@ -125,6 +128,9 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 		return BuildItem{}, 0, false
 	}
 	it = categoryFacility[best]
+	if !w.FacilityAvailable(it.Type) {
+		return BuildItem{}, 0, false
+	}
 	for _, in := range Facilities[it.Type].Recipes[it.Product].Inputs {
 		if c.Short[in.Resource] {
 			return BuildItem{}, 0, false // more consumers of a short input would not help

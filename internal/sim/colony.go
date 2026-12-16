@@ -70,6 +70,7 @@ type Colony struct {
 	Produced                 Stockpile          // t made or mined
 	Consumed                 Stockpile          // t used by facilities and people
 	PowerSupply, PowerDemand float64            // MW
+	ResearchPoints           float64            // research points made, before technology bonuses
 	Short                    [NumResources]bool // an input or need was short
 
 	// Running totals over the current month, for population needs, t.

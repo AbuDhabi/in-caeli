@@ -22,13 +22,14 @@ func TestCommands(t *testing.T) {
 		{"add product-less", []Command{AddBuildItem{Type: School}}, []FacilityType{School}, false},
 		{"unknown facility", []Command{AddBuildItem{Type: NumFacilityTypes}}, nil, true},
 		{"bad product", []Command{AddBuildItem{Type: Farm, Product: Metals}}, nil, true},
+		{"locked by technology", []Command{AddBuildItem{Type: Defense}}, nil, true},
 		{"unknown colony", []Command{AddBuildItem{Colony: 5, Type: School}}, nil, true},
 		{"remove", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, RemoveBuildItem{Index: 0}}, []FacilityType{Farm}, false},
 		{"remove out of range", []Command{AddBuildItem{Type: School}, RemoveBuildItem{Index: 1}}, []FacilityType{School}, true},
-		{"move to front", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, AddBuildItem{Type: Defense},
-			MoveBuildItem{From: 2, To: 0}}, []FacilityType{Defense, School, Farm}, false},
-		{"move to back", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, AddBuildItem{Type: Defense},
-			MoveBuildItem{From: 0, To: 2}}, []FacilityType{Farm, Defense, School}, false},
+		{"move to front", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, AddBuildItem{Type: ConstructionYard},
+			MoveBuildItem{From: 2, To: 0}}, []FacilityType{ConstructionYard, School, Farm}, false},
+		{"move to back", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, AddBuildItem{Type: ConstructionYard},
+			MoveBuildItem{From: 0, To: 2}}, []FacilityType{Farm, ConstructionYard, School}, false},
 		{"move out of range", []Command{AddBuildItem{Type: School}, MoveBuildItem{From: 0, To: 1}}, []FacilityType{School}, true},
 	}
 	for _, tt := range tests {
@@ -127,21 +128,22 @@ func TestAutomationModes(t *testing.T) {
 
 func TestAutomationPolicy(t *testing.T) {
 	w := testWorld()
+	w.learn(TechKineticInterceptors) // unlocks defenses
 	c := &w.Colonies[0]
-	for _, k := range []Category{Industry, Housing, Research, Military} {
+	for _, k := range []Category{CatIndustry, CatHousing, CatResearch, CatMilitary} {
 		w.Apply(SetConstructionPriority{Category: k, Weight: 0})
 	}
-	w.Apply(SetConstructionPriority{Category: Research, Weight: 3})
-	w.Apply(SetConstructionPriority{Category: Military, Weight: 1})
+	w.Apply(SetConstructionPriority{Category: CatResearch, Weight: 3})
+	w.Apply(SetConstructionPriority{Category: CatMilitary, Weight: 1})
 	for range 360 * 24 {
 		w.Tick()
 	}
 	b := c.Construction.Built
-	if b[Industry] != 0 || b[Housing] != 0 || b[Research] == 0 {
+	if b[CatIndustry] != 0 || b[CatHousing] != 0 || b[CatResearch] == 0 {
 		t.Fatalf("built by category: %v", b)
 	}
-	if r := float64(b[Research]) / float64(b[Military]); r < 2 || r > 4 {
-		t.Errorf("research/defense builds %d/%d, want about 3", b[Research], b[Military])
+	if r := float64(b[CatResearch]) / float64(b[CatMilitary]); r < 2 || r > 4 {
+		t.Errorf("research/defense builds %d/%d, want about 3", b[CatResearch], b[CatMilitary])
 	}
 	if c.Count(ResearchLab, 0) <= 100 {
 		t.Errorf("research labs %d, want more than the starting 100", c.Count(ResearchLab, 0))

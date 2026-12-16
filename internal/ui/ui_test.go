@@ -96,6 +96,23 @@ func TestFilterRows(t *testing.T) {
 	}
 }
 
+func TestSlider(t *testing.T) {
+	r := Rect{X: 100, Y: 0, W: 200, H: 20}
+	tests := []struct {
+		x, want float64
+	}{{100, 0}, {300, 10}, {200, 5}, {209, 5}, {211, 6}, {50, 0}, {400, 10}}
+	for _, tt := range tests {
+		if got := SliderValue(r, tt.x, 0, 10, 1); got != tt.want {
+			t.Errorf("SliderValue at x=%g: %g, want %g", tt.x, got, tt.want)
+		}
+	}
+	for v := 0.0; v <= 10; v++ {
+		if got := SliderValue(r, SliderX(r, v, 0, 10), 0, 10, 1); got != v {
+			t.Errorf("round trip %g gives %g", v, got)
+		}
+	}
+}
+
 func TestEditText(t *testing.T) {
 	if got := EditText("abc", []rune("de"), 1); got != "abde" {
 		t.Errorf("got %q", got)

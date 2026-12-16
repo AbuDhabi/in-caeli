@@ -42,6 +42,9 @@ func (c AddBuildItem) apply(w *World) error {
 	if !c.Type.validProduct(c.Product) {
 		return fmt.Errorf("%v cannot make %v", c.Type, c.Product)
 	}
+	if !w.FacilityAvailable(c.Type) {
+		return fmt.Errorf("%v needs a technology first", c.Type)
+	}
 	col.Queue = append(col.Queue, BuildItem{Type: c.Type, Product: c.Product})
 	return nil
 }
@@ -141,5 +144,52 @@ func (c SetConstructionPriority) apply(w *World) error {
 		return fmt.Errorf("bad priority %v = %g", c.Category, c.Weight)
 	}
 	col.Construction.Priority[c.Category] = c.Weight
+	return nil
+}
+
+// SetFocus sets the research focus weight of one field.
+type SetFocus struct {
+	Field  Field
+	Weight float64 // 0 to MaxFocus
+}
+
+func (c SetFocus) apply(w *World) error {
+	if c.Field >= NumFields || c.Weight < 0 || c.Weight > MaxFocus {
+		return fmt.Errorf("bad focus %v = %g", c.Field, c.Weight)
+	}
+	w.Research.Focus[c.Field] = c.Weight
+	return nil
+}
+
+// SetResearchMode sets the research automation mode.
+type SetResearchMode struct{ Mode AutoMode }
+
+func (c SetResearchMode) apply(w *World) error {
+	if c.Mode >= numAutoModes {
+		return fmt.Errorf("unknown automation mode %d", c.Mode)
+	}
+	w.Research.Auto.Mode = c.Mode
+	return nil
+}
+
+// SetResearchPolicy sets the policy focus of one field.
+type SetResearchPolicy struct {
+	Field  Field
+	Weight float64 // 0 to MaxFocus
+}
+
+func (c SetResearchPolicy) apply(w *World) error {
+	if c.Field >= NumFields || c.Weight < 0 || c.Weight > MaxFocus {
+		return fmt.Errorf("bad policy %v = %g", c.Field, c.Weight)
+	}
+	w.Research.Auto.Policy[c.Field] = c.Weight
+	return nil
+}
+
+// AcceptResearchProposal sets the focus to the Advised-mode proposal.
+type AcceptResearchProposal struct{}
+
+func (AcceptResearchProposal) apply(w *World) error {
+	w.Research.Focus = w.Research.Auto.Proposal
 	return nil
 }

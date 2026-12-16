@@ -22,6 +22,7 @@ const (
 	navSystem   = 0
 	navColonies = 2
 	navEconomy  = 3
+	navResearch = 4
 )
 
 var navItems = [...]navItem{

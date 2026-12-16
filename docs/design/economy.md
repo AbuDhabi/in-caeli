@@ -94,7 +94,7 @@ installation: it employs a million people.
 | refinery | 1e6 | 100 | 500 alloys / 500 propellant | 1 000 metals / 1 000 volatiles |
 | factory | 1e6 | 80 | 400 components / 100 electronics / 400 consumer goods | 400 metals + 400 silicates + 10 rare / 200 silicates + 20 rare / 100 components |
 | construction yard | 1e6 | 50 | 100 construction points | |
-| research lab, school | 1e6 | 50, 10 | (research from M3) | |
+| research lab, school | 1e6 | 50, 10 | 10, 1 research points per day | |
 | habitat module | 1e5 | 20 | housing for 1e6 people | |
 | shipyard, spaceport, defense, administrative center | 1e6 | 50 to 100 | (later milestones) | |
 
@@ -152,6 +152,13 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   builds consumer goods factories, housing habitat modules, research labs,
   defense defenses. Default weights: industry 3, housing 0, research 1,
   defense 1. Advised mode shows the same choice as a proposal.
+- Some facility types need a technology first (see
+  [technology.md](technology.md#as-implemented)): habitat modules, shipyards
+  and defenses. The policy skips a category whose facility is still
+  locked.
+- Technology modifiers multiply output: mining (mines), farming (farms),
+  industry (refineries and factories), power (power plants) and
+  construction (yard capacity).
 
 ## Population
 

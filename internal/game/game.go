@@ -69,6 +69,7 @@ func New() (*Game, error) {
 	g.screens[navSystem] = newSystemMap(g)
 	g.screens[navColonies] = &coloniesScreen{g: g}
 	g.screens[navEconomy] = &economyScreen{g: g}
+	g.screens[navResearch] = &researchScreen{g: g, drag: -1}
 	return g, nil
 }
 
@@ -76,7 +77,8 @@ func New() (*Game, error) {
 func (g *Game) Update() error {
 	cx, cy := ebiten.CursorPosition()
 	g.in = ui.Input{X: float64(cx) * g.scale, Y: float64(cy) * g.scale,
-		Pressed: inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)}
+		Pressed: inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
+		Held:    ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)}
 	g.typed = ebiten.AppendInputChars(g.typed[:0])
 	g.backspaces = 0
 	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {

@@ -81,6 +81,7 @@ func TooltipRect(w, h, mx, my, gap float64, screen Rect) Rect {
 type Input struct {
 	X, Y    float64
 	Pressed bool // left button went down this Update
+	Held    bool // left button is down
 }
 
 // Clicked reports whether the left button went down inside r.
@@ -184,4 +185,39 @@ func EditText(s string, typed []rune, backspaces int) string {
 		}
 	}
 	return string(rs)
+}
+
+// SliderValue maps screen x inside slider r to a value from lo to hi,
+// rounded to a multiple of step and clamped to the range.
+func SliderValue(r Rect, x, lo, hi, step float64) float64 {
+	t := min(max((x-r.X)/r.W, 0), 1)
+	v := lo + t*(hi-lo)
+	if step > 0 {
+		v = lo + math.Round((v-lo)/step)*step
+	}
+	return min(max(v, lo), hi)
+}
+
+// SliderX returns the screen x of value v on slider r; SliderValue inverts it.
+func SliderX(r Rect, v, lo, hi float64) float64 {
+	return r.X + r.W*min(max((v-lo)/(hi-lo), 0), 1)
+}
+
+// Slider draws a horizontal slider with its knob at value v.
+func (p *Painter) Slider(dst *ebiten.Image, r Rect, v, lo, hi float64, hover bool) {
+	cy := r.Y + r.H/2
+	fill(dst, Rect{r.X, cy - p.Scale, r.W, 2 * p.Scale}, colorBorder)
+	clr := ColorDim
+	if hover {
+		clr = ColorAccent
+	}
+	x := SliderX(r, v, lo, hi)
+	vector.FillCircle(dst, float32(x), float32(cy), float32(r.H/3), clr, true)
+}
+
+// Bar draws a progress bar filled to share (0 to 1).
+func (p *Painter) Bar(dst *ebiten.Image, r Rect, share float64) {
+	fill(dst, r, colorButton)
+	fill(dst, Rect{r.X, r.Y, r.W * min(max(share, 0), 1), r.H}, colorSelected)
+	vector.StrokeRect(dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), float32(p.Scale), colorBorder, false)
 }

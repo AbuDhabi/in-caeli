@@ -1,6 +1,8 @@
 // Package sim holds the game world and its rules. It must not import Ebitengine.
 package sim
 
+import "math/rand/v2"
+
 // World is the whole game state.
 type World struct {
 	Seed     uint64 // seed for all generation
@@ -8,6 +10,11 @@ type World struct {
 	Bodies   []Body   // index is BodyID
 	Home     BodyID   // the player's home world
 	Colonies []Colony // index is ColonyID
+
+	Research Research
+
+	rngSrc *rand.PCG // the running simulation's random source; see rand()
+	rng    *rand.Rand
 
 	Events         []Event
 	AutoPause      map[EventKind]bool // per-kind overrides of the default auto-pause
@@ -25,11 +32,13 @@ func (w *World) Tick() {
 			w.construct(c)
 			w.automate(c)
 		}
+		w.researchStep()
 	}
 	if w.Time.IsMonthStart() {
 		for i := range w.Colonies {
 			w.grow(&w.Colonies[i])
 		}
+		w.automateResearch()
 	}
 }
 

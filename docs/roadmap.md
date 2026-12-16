@@ -257,26 +257,26 @@ benchmark stays within budget.
 
 Goal: research per [design/technology.md](design/technology.md).
 
-- [ ] **M3.1 Tech table and effects.** `Tech` struct, effect kinds, an
+- [x] **M3.1 Tech table and effects.** `Tech` struct, effect kinds, an
   initial table of about 10 technologies per field including the core
   chains.
   Done when: a test checks the table: unique IDs, every prerequisite
   exists, no prerequisite cycles, every prerequisite of a core technology
   is core, FTL travel requires FTL communication.
 
-- [ ] **M3.2 Research points and focus.** Points from colonies, focus
+- [x] **M3.2 Research points and focus.** Points from colonies, focus
   weights, daily accumulation.
   Done when: tests show points split across fields in proportion to the
   weights, and all-zero weights split evenly.
 
-- [ ] **M3.3 Breakthrough draw.** Threshold, eligible pool, core first
+- [x] **M3.3 Breakthrough draw.** Threshold, eligible pool, core first
   (lowest ID on ties), weighted draw with weight 0 treated as 1, tech luck
   settings.
   Done when: tests show a core technology is always taken when eligible;
   under `harsh` luck the order of non-core technologies differs across
   seeds; under `normal` luck every technology is eventually drawn.
 
-- [ ] **M3.4 Effects applied.** Unlocks and modifiers reach production,
+- [x] **M3.4 Effects applied.** Unlocks and modifiers reach production,
   construction and facility lists.
   Done when: a test per effect kind shows the effect changes the targeted
   number or list after the technology is learned, and not before.
@@ -286,7 +286,7 @@ Goal: research per [design/technology.md](design/technology.md).
   Done when: slider value mapping is a tested function; a human confirms
   the screen shows progress and known technologies.
 
-- [ ] **M3.6 Research automation.** Focus set by policy.
+- [x] **M3.6 Research automation.** Focus set by policy.
   Done when: tests show the Automatic mode sets focus weights that follow
   the policy, and Manual leaves them alone.
 

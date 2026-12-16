@@ -41,12 +41,13 @@ func (w *World) produce(c *Colony) {
 	old := c.Short
 	c.Short = [NumResources]bool{}
 	c.Produced, c.Consumed = Stockpile{}, Stockpile{}
+	c.ResearchPoints = 0
 	c.staff()
 
 	c.PowerSupply, c.PowerDemand = 0, 0
 	for _, f := range c.Facilities {
 		if f.Type == PowerPlant {
-			c.PowerSupply += PowerOutput * float64(f.Count) * f.Staffed
+			c.PowerSupply += PowerOutput * float64(f.Count) * f.Staffed * w.Modifier(ModPower)
 		} else {
 			c.PowerDemand += Facilities[f.Type].Power * float64(f.Count) * f.Staffed
 		}
@@ -68,8 +69,15 @@ func (w *World) produce(c *Colony) {
 	body := &w.Bodies[c.Body]
 	for _, f := range c.Facilities {
 		scale := float64(f.Count) * f.Staffed * pf
-		if f.Type == Mine {
-			c.mine(body, f.Product, scale)
+		switch f.Type {
+		case Mine:
+			c.mine(body, f.Product, scale*w.Modifier(ModMining))
+			continue
+		case ResearchLab:
+			c.ResearchPoints += LabPoints * scale
+			continue
+		case School:
+			c.ResearchPoints += SchoolPoints * scale
 			continue
 		}
 		rec, ok := Facilities[f.Type].Recipes[f.Product]
@@ -86,8 +94,14 @@ func (w *World) produce(c *Colony) {
 		for _, in := range rec.Inputs {
 			c.Consumed[in.Resource] += c.Stock.Take(in.Resource, in.Tonnes*scale*s)
 		}
-		c.Stock.Add(f.Product, rec.Output*scale*s)
-		c.Produced[f.Product] += rec.Output * scale * s
+		out := rec.Output * scale * s
+		if f.Type == Farm {
+			out *= w.Modifier(ModFarming)
+		} else {
+			out *= w.Modifier(ModIndustry)
+		}
+		c.Stock.Add(f.Product, out)
+		c.Produced[f.Product] += out
 	}
 
 	pop := float64(c.Population())
@@ -141,7 +155,7 @@ func (w *World) construct(c *Colony) {
 	capacity := 0.0
 	if i, ok := c.findFacility(ConstructionYard, 0); ok {
 		f := c.Facilities[i]
-		capacity = YardCapacity * float64(f.Count) * f.Staffed * c.powerFactor()
+		capacity = YardCapacity * float64(f.Count) * f.Staffed * c.powerFactor() * w.Modifier(ModConstruction)
 	}
 	for i := 0; i < len(c.Queue) && capacity > 0; {
 		it := &c.Queue[i]
