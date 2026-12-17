@@ -176,8 +176,8 @@ Rules that models often get wrong:
 - Text: use `text/v2` (`github.com/hajimehoshi/ebiten/v2/text/v2`) with a
   `text.GoTextFace`. The old `.../v2/text` package (v1) is deprecated.
 - For quick debug output only: `ebitenutil.DebugPrint(screen, msg)`.
-- The Go fonts have no glyphs for astronomical symbols (⊕, ☉). Write
-  "Earth masses" or "solar masses" in UI text; subscripts such as N₂ work.
+- Text falls back to DejaVu for glyphs the Go fonts lack, so UI text may use
+  astronomical symbols (M⊕, M☉) and subscripts such as N₂.
 
 Deprecated APIs. Do not use the left column:
 

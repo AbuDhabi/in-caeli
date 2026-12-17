@@ -239,7 +239,7 @@ func systemDetails(w *sim.World, id sim.SystemID) string {
 	line("star, %s", st.Spectral(s.Star.Temperature))
 	line("Luminosity  %.3g solar", s.Star.Luminosity/sim.SolarLuminosity)
 	if s.Companion != nil && s.Resolved {
-		line("Companion   %.2f solar masses at %.3g AU", s.Companion.Mass/sim.SolarMass, s.Separation/sim.AU)
+		line("Companion   %.2f M☉ at %.3g AU", s.Companion.Mass/sim.SolarMass, s.Separation/sim.AU)
 	}
 	line("Distance    %.1f ly from home", w.SystemDistance(id, w.HomeSystem()))
 	if pol := w.PolityAt(id); pol != nil && pol.Contact != sim.NoContact {

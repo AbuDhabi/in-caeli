@@ -17,9 +17,9 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	case b.Star != nil:
 		s := b.Star
 		line("star, %s", s.Spectral(b.Temperature))
-		line("Mass        %.3g solar masses", b.Mass/sim.SolarMass)
-		line("Radius      %.3g solar radii", b.Radius/sim.SolarRadius)
-		line("Luminosity  %.3g solar luminosities", s.Luminosity/sim.SolarLuminosity)
+		line("Mass        %.3g M☉", b.Mass/sim.SolarMass)
+		line("Radius      %.3g R☉", b.Radius/sim.SolarRadius)
+		line("Luminosity  %.3g L☉", s.Luminosity/sim.SolarLuminosity)
 		line("Temperature %.0f K", b.Temperature)
 		line("Age         %.2f Gyr", s.Age/(1e9*sim.JulianYear))
 		return sb.String()
@@ -33,7 +33,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	default:
 		line("%v planet", b.Kind)
 	}
-	line("Mass        %.3g Earth masses", b.Mass/sim.EarthMass)
+	line("Mass        %.3g M⊕", b.Mass/sim.EarthMass)
 	line("Radius      %.0f km", b.Radius/1e3)
 	o := b.Orbit
 	if w.Bodies[b.Parent].Kind == sim.KindStar {

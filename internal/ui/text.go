@@ -6,42 +6,57 @@ import (
 	"fmt"
 	"image/color"
 
+	"github.com/AbuDhabi/in-caeli/assets"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"golang.org/x/image/font/gofont/gomono"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-// Fonts holds the parsed font sources. Load once with LoadFonts.
-type Fonts struct {
-	Regular *text.GoTextFaceSource
-	Mono    *text.GoTextFaceSource
+// Font is a Go font with a DejaVu fallback for glyphs the Go font lacks,
+// such as ⊕ and ☉.
+type Font struct {
+	main, fallback *text.GoTextFaceSource
 }
 
-// LoadFonts parses the embedded Go fonts.
+func (f *Font) face(size float64) text.Face {
+	m, _ := text.NewMultiFace(&text.GoTextFace{Source: f.main, Size: size}, &text.GoTextFace{Source: f.fallback, Size: size})
+	return m
+}
+
+// Fonts holds the parsed fonts. Load once with LoadFonts.
+type Fonts struct {
+	Regular *Font
+	Mono    *Font
+}
+
+// LoadFonts parses the embedded fonts.
 func LoadFonts() (*Fonts, error) {
-	reg, err := text.NewGoTextFaceSource(bytes.NewReader(goregular.TTF))
-	if err != nil {
-		return nil, fmt.Errorf("load Go Regular: %w", err)
+	var srcs [4]*text.GoTextFaceSource
+	for i, f := range []struct {
+		name string
+		ttf  []byte
+	}{{"Go Regular", goregular.TTF}, {"DejaVu Sans", assets.DejaVuSans}, {"Go Mono", gomono.TTF}, {"DejaVu Sans Mono", assets.DejaVuSansMono}} {
+		src, err := text.NewGoTextFaceSource(bytes.NewReader(f.ttf))
+		if err != nil {
+			return nil, fmt.Errorf("load %s: %w", f.name, err)
+		}
+		srcs[i] = src
 	}
-	mono, err := text.NewGoTextFaceSource(bytes.NewReader(gomono.TTF))
-	if err != nil {
-		return nil, fmt.Errorf("load Go Mono: %w", err)
-	}
-	return &Fonts{Regular: reg, Mono: mono}, nil
+	return &Fonts{Regular: &Font{srcs[0], srcs[1]}, Mono: &Font{srcs[2], srcs[3]}}, nil
 }
 
 // DrawText draws s with its top-left corner at (x, y). size is in pixels.
 // Lines split by '\n' are spaced 1.3 times the size apart.
-func DrawText(dst *ebiten.Image, s string, src *text.GoTextFaceSource, x, y, size float64, clr color.Color) {
+func DrawText(dst *ebiten.Image, s string, f *Font, x, y, size float64, clr color.Color) {
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(x, y)
 	op.ColorScale.ScaleWithColor(clr)
 	op.LineSpacing = size * 1.3
-	text.Draw(dst, s, &text.GoTextFace{Source: src, Size: size}, op)
+	text.Draw(dst, s, f.face(size), op)
 }
 
 // MeasureText returns the width and height in pixels of s as DrawText draws it.
-func MeasureText(s string, src *text.GoTextFaceSource, size float64) (w, h float64) {
-	return text.Measure(s, &text.GoTextFace{Source: src, Size: size}, size*1.3)
+func MeasureText(s string, f *Font, size float64) (w, h float64) {
+	return text.Measure(s, f.face(size), size*1.3)
 }

@@ -9,3 +9,12 @@ import _ "embed"
 //
 //go:embed menu.jpg
 var MenuBackground []byte
+
+// DejaVuSans and DejaVuSansMono are fallback fonts for glyphs the Go fonts
+// lack, such as ⊕ and ☉ (Bitstream Vera license, DejaVu-LICENSE.txt).
+//
+//go:embed DejaVuSans.ttf
+var DejaVuSans []byte
+
+//go:embed DejaVuSansMono.ttf
+var DejaVuSansMono []byte

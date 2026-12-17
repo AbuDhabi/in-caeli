@@ -240,7 +240,9 @@ if the toolkit becomes a large share of the code.
 
 Fonts: Go fonts from `golang.org/x/image/font/gofont`, which is already in
 the module graph through Ebitengine. Load once with
-`text.NewGoTextFaceSource`.
+`text.NewGoTextFaceSource`. DejaVu Sans and DejaVu Sans Mono (embedded in
+`assets/`, Bitstream Vera license) are fallbacks through `text.MultiFace` for
+glyphs the Go fonts lack, such as the unit symbols M⊕ and M☉.
 
 ### Rendering
 
