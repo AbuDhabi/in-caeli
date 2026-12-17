@@ -215,6 +215,9 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 		}
 		its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
 	}
+	for _, o := range s.g.world.OrdersTo(c.ID, false) {
+		its = append(its, item{r: row(), text: inTransit(s.g.world, o), dim: true})
+	}
 	if len(c.Proposals) > 0 {
 		its = append(its, item{r: row(), text: "Proposed"})
 		for i, q := range c.Proposals {
@@ -296,6 +299,11 @@ func formatNumber(v float64) string {
 		return "-" + string(out)
 	}
 	return string(out)
+}
+
+// inTransit describes an order still on its way at light speed.
+func inTransit(w *sim.World, o sim.InTransit) string {
+	return fmt.Sprintf("%s (in transit, arrives in %s)", o.Text, formatDuration(o.Arrive-w.Time))
 }
 
 func renameColony(id sim.ColonyID) func(string, bool) sim.Command {

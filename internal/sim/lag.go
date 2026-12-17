@@ -201,3 +201,55 @@ func (c AddShipOrder) destination(w *World) (Place, bool, bool) {
 func (c RemoveShipOrder) destination(w *World) (Place, bool, bool) {
 	return w.colonyDestination(c.Colony)
 }
+
+// InTransit is an order still on its way to a colony.
+type InTransit struct {
+	Text   string
+	Arrive Time
+}
+
+// OrdersTo returns the orders in transit to colony c: to its shipyard if
+// shipyard is set, otherwise to its construction queue and settings.
+func (w *World) OrdersTo(c ColonyID, shipyard bool) []InTransit {
+	var out []InTransit
+	for _, o := range w.Orders {
+		mk, ok := remoteTypes[o.Type]
+		if !ok {
+			continue
+		}
+		cmd := mk()
+		if json.Unmarshal(o.Cmd, cmd) != nil {
+			continue
+		}
+		var to ColonyID
+		var text string
+		yard := false
+		switch x := cmd.(type) {
+		case *AddBuildItem:
+			to, text = x.Colony, "+ "+ItemName(x.Type, x.Product)
+		case *RemoveBuildItem:
+			to, text = x.Colony, fmt.Sprintf("remove item %d", x.Index+1)
+		case *MoveBuildItem:
+			to, text = x.Colony, fmt.Sprintf("move item %d to %d", x.From+1, x.To+1)
+		case *AcceptProposal:
+			to, text = x.Colony, "accept a proposal"
+		case *SetConstructionMode:
+			to, text = x.Colony, "construction: "+x.Mode.String()
+		case *SetConstructionPriority:
+			to, text = x.Colony, fmt.Sprintf("%v priority %g", x.Category, x.Weight)
+		case *AddShipOrder:
+			to, text, yard = x.Colony, "+ ship", true
+			if x.Class >= 0 && x.Class < len(w.Classes) {
+				text = "+ " + w.Classes[x.Class].Name
+			}
+		case *RemoveShipOrder:
+			to, text, yard = x.Colony, fmt.Sprintf("remove ship %d", x.Index+1), true
+		default:
+			continue
+		}
+		if to == c && yard == shipyard {
+			out = append(out, InTransit{Text: text, Arrive: o.DeliverAt})
+		}
+	}
+	return out
+}

@@ -312,7 +312,9 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   to colonies other than the capital (construction and shipyard queues)
   wait in `World.Orders` until light from the capital reaches the target,
   rounded up to the next tick, and are checked when they arrive; a failed
-  order is reported in the event log. Orders to the capital, and research
+  order is reported in the event log. Orders in transit to a colony show
+  under its construction or shipyard queue with their arrival time
+  (`World.OrdersTo`). Orders to the capital, and research
   and automation settings, apply at once. Automation acts without delay.
   The map draws ships where they were when the light now arriving left
   them; the details panel shows the age.

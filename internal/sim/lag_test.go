@@ -123,3 +123,28 @@ func TestOrdersSaved(t *testing.T) {
 		t.Error("loaded order not delivered") // the trip is too long, so it fails on arrival
 	}
 }
+
+func TestOrdersInTransit(t *testing.T) {
+	w := marsColony(t, Manual)
+	c := w.Colonies[1].ID
+	for _, cmd := range []Command{
+		AddBuildItem{Colony: c, Type: Farm, Product: Food},
+		AddShipOrder{Colony: c, Class: 0},
+		AddBuildItem{Colony: 0, Type: Farm, Product: Food}, // the capital: no lag
+	} {
+		if err := w.Apply(cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue, yard := w.OrdersTo(c, false), w.OrdersTo(c, true)
+	if len(queue) != 1 || queue[0].Text != "+ "+ItemName(Farm, Food) || queue[0].Arrive <= w.Time {
+		t.Errorf("construction orders in transit %+v", queue)
+	}
+	if len(yard) != 1 || yard[0].Text != "+ "+w.Classes[0].Name {
+		t.Errorf("shipyard orders in transit %+v", yard)
+	}
+	w.Tick()
+	if n := len(w.OrdersTo(c, false)) + len(w.OrdersTo(c, true)); n != 0 {
+		t.Errorf("%d orders still in transit after they arrived", n)
+	}
+}

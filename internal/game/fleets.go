@@ -189,6 +189,9 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		its = append(its, item{r: row(), text: text, cmd: sim.RemoveShipOrder{Colony: c.ID, Index: i}})
 	}
+	for _, o := range w.OrdersTo(c.ID, true) {
+		its = append(its, item{r: row(), text: inTransit(w, o), dim: true})
+	}
 	return its, top
 }
 
