@@ -277,10 +277,11 @@ func TestStaffWhereUseful(t *testing.T) {
 	factory := func() *Facility { i, _ := c.findFacility(Factory, ConsumerGoods); return &c.Facilities[i] }
 	yard := func() *Facility { i, _ := c.findFacility(ConstructionYard, 0); return &c.Facilities[i] }
 
-	// Little food in stock: the farm takes everyone.
+	// Little food in stock: the farm takes nearly everyone.
+	c.autoWeights(c.Short, c.Consumed, c.Produced)
 	c.staff(WorkforceShare)
-	if yard().Staffed != 0 {
-		t.Errorf("hungry colony staffed the yard: %g", yard().Staffed)
+	if yard().Staffed > farm().Staffed/50 {
+		t.Errorf("hungry colony staffed the yard %g, the farm %g", yard().Staffed, farm().Staffed)
 	}
 	// A year of food: the farm staffs for what people eat, the factory has
 	// no components and takes nobody, and the yard gets the rest.
@@ -294,5 +295,75 @@ func TestStaffWhereUseful(t *testing.T) {
 	w.produce(c)
 	if !c.Short[Components] {
 		t.Error("missing components not reported as a shortage")
+	}
+}
+
+func TestStaffWeights(t *testing.T) {
+	// 4 000 workers, far fewer than a lab or a school needs. Without power
+	// plants, facilities take no power plant workers.
+	_, c := bareColony(10000, Facility{Type: ResearchLab, Count: 1}, Facility{Type: School, Count: 1},
+		Facility{Type: ConstructionYard, Count: 1})
+	get := func(ft FacilityType) *Facility { i, _ := c.findFacility(ft, 0); return &c.Facilities[i] }
+	lab, school, yard := get(ResearchLab), get(School), get(ConstructionYard)
+	lab.Weight, school.Weight, yard.Weight = 3, 1, 0
+	c.staff(WorkforceShare)
+	if !near(lab.Staffed, 3*school.Staffed) || yard.Staffed != 0 {
+		t.Errorf("weights 3:1:0 staffed %g, %g, %g", lab.Staffed, school.Staffed, yard.Staffed)
+	}
+	used := lab.Staffed*float64(Facilities[ResearchLab].Workers) + school.Staffed*float64(Facilities[School].Workers)
+	if !near(used, 4000) {
+		t.Errorf("used %g of 4000 workers", used)
+	}
+	// Plenty of workers: the weighted ones fill up, weight 0 gets the rest.
+	c.Pops[0].Size = 1e8
+	c.staff(WorkforceShare)
+	if lab.Staffed != 1 || school.Staffed != 1 || yard.Staffed <= 0 {
+		t.Errorf("plenty: %g, %g, %g", lab.Staffed, school.Staffed, yard.Staffed)
+	}
+}
+
+func TestSetStaffWeight(t *testing.T) {
+	w := testWorld()
+	c := &w.Colonies[0]
+	if err := applyNow(w, SetStaffWeight{Colony: c.ID, Type: School, Weight: 5}); err != nil {
+		t.Fatal(err)
+	}
+	i, _ := c.findFacility(School, 0)
+	if c.Facilities[i].Weight != 5 || !c.StaffManual {
+		t.Errorf("weight %g, manual %v", c.Facilities[i].Weight, c.StaffManual)
+	}
+	w.produce(c)
+	if c.Facilities[i].Weight != 5 {
+		t.Error("automation changed a manual weight")
+	}
+	if applyNow(w, SetStaffWeight{Colony: c.ID, Type: PowerPlant, Weight: 1}) == nil {
+		t.Error("weighted power plants")
+	}
+	applyNow(w, SetStaffMode{Colony: c.ID})
+	w.produce(c)
+	if c.StaffManual || c.Facilities[i].Weight != DefaultWeight {
+		t.Errorf("automatic: weight %g", c.Facilities[i].Weight)
+	}
+}
+
+func TestAutoWeights(t *testing.T) {
+	_, c := bareColony(10000, Facility{Type: Farm, Product: Food, Count: 1}, Facility{Type: Factory, Product: ConsumerGoods, Count: 1},
+		Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: Mine, Product: Silicates, Count: 1},
+		Facility{Type: Refinery, Product: Alloys, Count: 1}, Facility{Type: ResearchLab, Count: 1})
+	var short [NumResources]bool
+	short[Silicates] = true
+	c.Stock[Alloys] = 1000
+	c.Stock[Metals] = 1000
+	c.autoWeights(short, Stockpile{Metals: 100}, Stockpile{Alloys: 10, Metals: 100})
+	want := map[FacilityType]map[Resource]float64{
+		Farm: {Food: weightFood}, Factory: {ConsumerGoods: weightGoods},
+		Mine:        {Metals: DefaultWeight, Silicates: weightShort}, // 10 days of metals: not stocked
+		Refinery:    {Alloys: weightStocked},                         // 100 days of output
+		ResearchLab: {0: DefaultWeight},
+	}
+	for _, f := range c.Facilities {
+		if got := f.Weight; got != want[f.Type][f.Product] {
+			t.Errorf("%v (%v): weight %g, want %g", f.Type, f.Product, got, want[f.Type][f.Product])
+		}
 	}
 }

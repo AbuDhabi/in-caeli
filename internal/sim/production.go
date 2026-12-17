@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"cmp"
 	"math"
 	"slices"
 )
@@ -12,35 +13,129 @@ const (
 	famineDeath = 0.5   // extra deaths at zero food
 )
 
-// staff assigns workers to facilities in staffing priority order. Each
-// facility that uses power also takes the power plant workers that power
-// it, so a short colony runs its first facilities instead of staffing a
-// farm with no power to run it. Power plants then take any workers left.
-// Farms and consumer goods factories of a colony with enough stock staff
-// only for what its people use, and facilities missing an input take
-// nobody, so the workers go where they are needed.
+// staff assigns workers to facilities by their weights. Each facility
+// that uses power also takes the power plant workers that power it, so a
+// short colony runs whole facilities instead of staffing a farm with no
+// power to run it. Facilities with a weight share the workers: each is
+// staffed to a share proportional to its weight, up to what it can use
+// (usefulStaff), and what a capped facility cannot use goes to the others.
+// Facilities of weight 0 then take what is left, in table order, and power
+// plants take any workers left after that.
 func (c *Colony) staff(share float64) {
 	workers := float64(c.Population()) * share
 	plantWorkers := float64(Facilities[PowerPlant].Workers)
 	plantFree := float64(c.Count(PowerPlant, 0)) * plantWorkers
-	powerStaff := 0.0 // power plant workers taken by the facilities they power
+	// Power plant workers each facility takes at full staff; if the plants
+	// cannot power everything, each takes its share of what they have.
+	pw := make([]float64, len(c.Facilities))
+	pwSum := 0.0
+	for i, f := range c.Facilities {
+		if f.Type != PowerPlant {
+			pw[i] = Facilities[f.Type].Power * float64(f.Count) / PowerOutput * plantWorkers
+			pwSum += pw[i]
+		}
+	}
+	rho := 1.0
+	if pwSum > plantFree {
+		rho = plantFree / pwSum
+	}
+	type row struct {
+		i       int
+		d, u, w float64 // workers at full staff, staffing cap, weight
+	}
+	var weighted, rest []row
 	for i := range c.Facilities {
 		f := &c.Facilities[i]
 		if f.Type == PowerPlant {
 			continue
 		}
-		need := float64(Facilities[f.Type].Workers * int64(f.Count))
-		pw := min(Facilities[f.Type].Power*float64(f.Count)/PowerOutput*plantWorkers, plantFree-powerStaff)
-		f.Staffed = 1
-		if need+pw > 0 {
-			f.Staffed = min(1, workers/(need+pw), c.usefulStaff(f))
+		r := row{i, float64(Facilities[f.Type].Workers*int64(f.Count)) + rho*pw[i], c.usefulStaff(f), f.Weight}
+		switch {
+		case r.d == 0:
+			f.Staffed = 1
+		case r.w > 0:
+			weighted = append(weighted, r)
+		default:
+			rest = append(rest, r)
 		}
-		workers -= f.Staffed * (need + pw)
-		powerStaff += f.Staffed * pw
+	}
+	// Water filling: raise k until the shares k·weight, each capped, use
+	// all the workers. Rows reach their caps in order of cap over weight.
+	slices.SortFunc(weighted, func(a, b row) int {
+		return cmp.Compare(a.u/a.w, b.u/b.w)
+	})
+	powerStaff := 0.0
+	left := workers
+	wsum := 0.0
+	for _, r := range weighted {
+		wsum += r.w * r.d
+	}
+	for n, r := range weighted {
+		f := &c.Facilities[r.i]
+		// If every row from here took k·w with k = r.u/r.w, would the
+		// workers last? Then this row is capped; else all share k.
+		k := left / wsum
+		if r.u/r.w <= k {
+			f.Staffed = r.u
+		} else {
+			for _, q := range weighted[n:] {
+				c.Facilities[q.i].Staffed = k * q.w
+			}
+			left = 0
+			for _, q := range weighted[n:] {
+				powerStaff += c.Facilities[q.i].Staffed * rho * pw[q.i]
+			}
+			break
+		}
+		left -= f.Staffed * r.d
+		wsum -= r.w * r.d
+		powerStaff += f.Staffed * rho * pw[r.i]
+	}
+	for _, r := range rest {
+		f := &c.Facilities[r.i]
+		f.Staffed = max(0, min(r.u, left/r.d))
+		left -= f.Staffed * r.d
+		powerStaff += f.Staffed * rho * pw[r.i]
 	}
 	if i, ok := c.findFacility(PowerPlant, 0); ok {
 		f := &c.Facilities[i]
-		f.Staffed = min(1, (powerStaff+workers)/plantFree)
+		f.Staffed = min(1, (powerStaff+max(0, left))/plantFree)
+	}
+}
+
+// Automatic staffing weights.
+const (
+	weightFood    = 100 // farms: people eat first
+	weightGoods   = 5   // consumer goods factories: people's needs
+	weightShort   = 4   // facilities making something the colony ran short of
+	weightStocked = 0.5 // making something with stockedDays of output or use in stock
+	DefaultWeight = 1.0 // everything else, and new facilities
+)
+
+// autoWeights sets the staffing weight of each of c's facilities from
+// yesterday's shortages (short), use and output: food, then consumer
+// goods, then whatever ran short come first; products with stockedDays of
+// the larger of use and output in stock come last. Comparing with output
+// too keeps a product used only now and then from flipping each day.
+func (c *Colony) autoWeights(short [NumResources]bool, used, made Stockpile) {
+	for i := range c.Facilities {
+		f := &c.Facilities[i]
+		w := DefaultWeight
+		if f.Type == PowerPlant {
+			continue // staffed for the power others use
+		}
+		hasProduct := len(Facilities[f.Type].Products) > 0 || f.Type == Mine
+		switch {
+		case f.Type == Farm:
+			w = weightFood
+		case hasProduct && f.Product == ConsumerGoods:
+			w = weightGoods
+		case hasProduct && short[f.Product]:
+			w = weightShort
+		case hasProduct && c.Stock[f.Product] > 0 && c.Stock[f.Product] >= stockedDays*max(used[f.Product], made[f.Product]):
+			w = weightStocked
+		}
+		f.Weight = w
 	}
 }
 
@@ -86,6 +181,9 @@ func (c *Colony) powerFactor() float64 {
 // facility output, then consumption by people.
 func (w *World) produce(c *Colony) {
 	old := c.Short
+	if !c.StaffManual {
+		c.autoWeights(old, c.Consumed, c.Produced)
+	}
 	c.Short = [NumResources]bool{}
 	c.Produced, c.Consumed = Stockpile{}, Stockpile{}
 	c.ResearchPoints = 0

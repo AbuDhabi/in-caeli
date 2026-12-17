@@ -195,3 +195,42 @@ func (AcceptResearchProposal) apply(w *World) error {
 	w.Research.Focus = w.Research.Auto.Proposal
 	return nil
 }
+
+// SetStaffMode switches colony Colony's staffing between automatic and
+// manual weights. Manual starts from the weights automation last set.
+type SetStaffMode struct {
+	Colony ColonyID
+	Manual bool
+}
+
+func (c SetStaffMode) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	col.StaffManual = c.Manual
+	return nil
+}
+
+// SetStaffWeight sets the staffing weight of colony Colony's facilities of
+// Type and Product, and switches its staffing to manual.
+type SetStaffWeight struct {
+	Colony  ColonyID
+	Type    FacilityType
+	Product Resource
+	Weight  float64
+}
+
+func (c SetStaffWeight) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	i, ok := col.findFacility(c.Type, c.Product)
+	if !ok || c.Weight < 0 || c.Type == PowerPlant {
+		return fmt.Errorf("cannot weight %v (%v) at %g", c.Type, c.Product, c.Weight)
+	}
+	col.Facilities[i].Weight = c.Weight
+	col.StaffManual = true
+	return nil
+}

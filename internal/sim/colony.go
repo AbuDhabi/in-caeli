@@ -25,6 +25,7 @@ type Facility struct {
 	Product Resource // what it makes or mines; 0 for facilities without a product
 	Count   int
 	Staffed float64 // share of full staff at the last production step, 0 to 1
+	Weight  float64 // staffing weight against the colony's other facilities, 0 or more
 }
 
 // Needs of a pop, in the order they matter.
@@ -74,6 +75,7 @@ type Colony struct {
 	GarrisonLoss  float64 // soldiers lost since the garrison last recovered
 
 	Construction  Automation
+	StaffManual   bool                         // staffing weights are the player's; otherwise set daily (autoWeights)
 	Migration     MigrationRole                // for automated resettlement
 	Terraform     [NumTerraformOptions]float64 `json:"TerraformWeights"` // how its terraformers share out, by weight
 	AtmTarget     float64                      // atm, target of the atmosphere option; 0 means DefaultAtmTarget
@@ -126,7 +128,7 @@ func (c *Colony) findFacility(t FacilityType, p Resource) (int, bool) {
 func (c *Colony) addFacilities(t FacilityType, p Resource, n int) {
 	i, ok := c.findFacility(t, p)
 	if !ok {
-		c.Facilities = slices.Insert(c.Facilities, i, Facility{Type: t, Product: p})
+		c.Facilities = slices.Insert(c.Facilities, i, Facility{Type: t, Product: p, Weight: DefaultWeight})
 	}
 	c.Facilities[i].Count += n
 }

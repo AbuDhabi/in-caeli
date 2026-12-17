@@ -82,20 +82,22 @@ func digits(a float64) int {
 // SortRows sorts rows by column col, numerically when both cells are
 // numbers and by text otherwise. The sort is stable.
 func SortRows(rows [][]string, col int, desc bool) {
-	slices.SortStableFunc(rows, func(a, b []string) int {
-		var c int
-		x, xok := number(a[col])
-		y, yok := number(b[col])
-		if xok && yok {
-			c = cmp.Compare(x, y)
-		} else {
-			c = cmp.Compare(strings.ToLower(a[col]), strings.ToLower(b[col]))
-		}
-		if desc {
-			return -c
-		}
-		return c
-	})
+	slices.SortStableFunc(rows, func(a, b []string) int { return compareRows(a, b, col, desc) })
+}
+
+func compareRows(a, b []string, col int, desc bool) int {
+	var c int
+	x, xok := number(a[col])
+	y, yok := number(b[col])
+	if xok && yok {
+		c = cmp.Compare(x, y)
+	} else {
+		c = cmp.Compare(strings.ToLower(a[col]), strings.ToLower(b[col]))
+	}
+	if desc {
+		return -c
+	}
+	return c
 }
 
 // FilterRows returns the rows where any cell contains q, ignoring case.
@@ -167,9 +169,31 @@ func ScrollStart(scroll float64, n, fit int) int {
 	return min(max(int(scroll), 0), max(n-fit, 0))
 }
 
+// Shown returns the rows of t that v shows in r, filtered, sorted and
+// scrolled: their indices into t.Rows and their rectangles.
+func (p *Painter) Shown(r Rect, t *Table, v *TableView) ([]int, []Rect) {
+	_, _, body := p.tableLayout(r)
+	idx := make([]int, len(t.Rows))
+	for i := range idx {
+		idx[i] = i
+	}
+	if q := strings.ToLower(strings.TrimSpace(v.Filter)); q != "" {
+		idx = slices.DeleteFunc(idx, func(i int) bool { return len(FilterRows(t.Rows[i:i+1], q)) == 0 })
+	}
+	if v.SortCol < len(t.Columns) {
+		slices.SortStableFunc(idx, func(a, b int) int { return compareRows(t.Rows[a], t.Rows[b], v.SortCol, v.Desc) })
+	}
+	shown := VList(body, len(idx), p.RowHeight())
+	idx = idx[ScrollStart(v.Scroll, len(idx), len(shown)):]
+	return idx[:len(shown)], shown
+}
+
+// Cells splits a row rectangle of t into its cells.
+func (t *Table) Cells(row Rect) []Rect { return t.columns(row) }
+
 // Table draws t in r, filtered and sorted as v says.
 func (p *Painter) Table(dst *ebiten.Image, r Rect, t Table, v *TableView) {
-	filter, header, body := p.tableLayout(r)
+	filter, header, _ := p.tableLayout(r)
 	p.TextBox(dst, filter, v.Filter, "filter", v.Focused)
 	for i, c := range t.columns(header) {
 		name := t.Columns[i]
@@ -182,19 +206,14 @@ func (p *Painter) Table(dst *ebiten.Image, r Rect, t Table, v *TableView) {
 		}
 		p.Label(dst, name, c.X+p.Pad(), c.Y+2*p.Scale, ColorAccent)
 	}
-	rows := FilterRows(slices.Clone(t.Rows), v.Filter)
-	if v.SortCol < len(t.Columns) {
-		SortRows(rows, v.SortCol, v.Desc)
-	}
-	shown := VList(body, len(rows), p.RowHeight())
-	rows = rows[ScrollStart(v.Scroll, len(rows), len(shown)):]
+	idx, shown := p.Shown(r, &t, v)
 	for i, row := range shown {
 		for j, c := range t.columns(row) {
 			clr := color.Color(ColorText)
 			if j > 0 {
 				clr = ColorDim
 			}
-			p.Label(dst, rows[i][j], c.X+p.Pad(), c.Y+2*p.Scale, clr)
+			p.Label(dst, t.Rows[idx[i]][j], c.X+p.Pad(), c.Y+2*p.Scale, clr)
 		}
 	}
 }

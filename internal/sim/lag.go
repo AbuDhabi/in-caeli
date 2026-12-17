@@ -45,6 +45,8 @@ var remoteTypes = map[string]func() remote{
 	"AcceptProposal":          func() remote { return &AcceptProposal{} },
 	"SetConstructionMode":     func() remote { return &SetConstructionMode{} },
 	"SetConstructionPriority": func() remote { return &SetConstructionPriority{} },
+	"SetStaffMode":            func() remote { return &SetStaffMode{} },
+	"SetStaffWeight":          func() remote { return &SetStaffWeight{} },
 	"AddShipOrder":            func() remote { return &AddShipOrder{} },
 	"RemoveShipOrder":         func() remote { return &RemoveShipOrder{} },
 	"TowShip":                 func() remote { return &TowShip{} },
@@ -202,6 +204,12 @@ func (c SetConstructionMode) destination(w *World) (Place, bool, bool) {
 func (c SetConstructionPriority) destination(w *World) (Place, bool, bool) {
 	return w.colonyDestination(c.Colony)
 }
+func (c SetStaffMode) destination(w *World) (Place, bool, bool) {
+	return w.colonyDestination(c.Colony)
+}
+func (c SetStaffWeight) destination(w *World) (Place, bool, bool) {
+	return w.colonyDestination(c.Colony)
+}
 func (c AddShipOrder) destination(w *World) (Place, bool, bool) {
 	return w.colonyDestination(c.Colony)
 }
@@ -244,6 +252,13 @@ func (w *World) OrdersTo(c ColonyID, shipyard bool) []InTransit {
 			to, text = x.Colony, "construction: "+x.Mode.String()
 		case *SetConstructionPriority:
 			to, text = x.Colony, fmt.Sprintf("%v priority %g", x.Category, x.Weight)
+		case *SetStaffMode:
+			to, text = x.Colony, "staffing: automatic"
+			if x.Manual {
+				text = "staffing: manual"
+			}
+		case *SetStaffWeight:
+			to, text = x.Colony, fmt.Sprintf("%v weight %g", x.Type, x.Weight)
 		case *AddShipOrder:
 			to, text, yard = x.Colony, "+ ship", true
 			if x.Class >= 0 && x.Class < len(w.Classes) {

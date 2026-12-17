@@ -172,10 +172,11 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 	return t
 }
 
-// facilityTable lists colony c's facilities. Mines show what is left of
-// their deposit, and deposits without a mine get a row with 0 mines.
+// facilityTable lists colony c's facilities, row i for c.Facilities[i].
+// Mines show what is left of their deposit, and deposits without a mine
+// get a row with 0 mines after them.
 func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staffed"}, Widths: []float64{2.3, 4, 1.1, 1.1}}
+	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight"}, Widths: []float64{2.2, 3.5, 1.1, 1.2, 2.1}}
 	deposits := w.Bodies[c.Body].Deposits
 	left := func(r sim.Resource) string {
 		for _, d := range deposits {
@@ -194,11 +195,15 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 		case len(sim.Facilities[f.Type].Products) > 0:
 			product = f.Product.String()
 		}
-		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.Itoa(f.Count), formatPercent(f.Staffed)})
+		weight := ""
+		if f.Type != sim.PowerPlant {
+			weight = strconv.FormatFloat(f.Weight, 'g', 3, 64)
+		}
+		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.Itoa(f.Count), formatPercent(f.Staffed), weight})
 	}
 	for _, d := range deposits {
 		if !mined[d.Resource] && d.Amount > 0 {
-			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", ""})
+			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", "", ""})
 		}
 	}
 	return t
@@ -224,6 +229,11 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
 	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}})
+	staffing := "Staffing: automatic"
+	if c.StaffManual {
+		staffing = "Staffing: manual"
+	}
+	its = append(its, item{r: row(), text: staffing, cmd: sim.SetStaffMode{Colony: c.ID, Manual: !c.StaffManual}, tip: staffingTip})
 	// stepper adds a row: text, then - and + buttons running minus and plus.
 	stepper := func(text, tip string, minus, plus sim.Command) {
 		r := row()
@@ -338,7 +348,7 @@ func (s *economyScreen) Update() error {
 			s.scroll[i] = max(0, top[i]-g.in.Wheel)
 		}
 	}
-	g.updateItems(its)
+	g.updateItems(append(its, s.weightItems(c, &ft, cols[1])...))
 	return nil
 }
 
@@ -350,9 +360,10 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	}
 	cols := s.columns()
 	g.p.Table(dst, cols[0], s.stockTable(c), &s.stock)
-	g.p.Table(dst, cols[1], facilityTable(g.world, c), &s.facilities)
+	ft := facilityTable(g.world, c)
+	g.p.Table(dst, cols[1], ft, &s.facilities)
 	its, _, _ := s.items(c)
-	g.drawItems(dst, its)
+	g.drawItems(dst, append(its, s.weightItems(c, &ft, cols[1])...))
 }
 
 // formatPercent formats share v (0 to 1) as a percentage, with two
@@ -366,6 +377,31 @@ func formatPercent(v float64) string {
 }
 
 // formatNumber formats v rounded to an integer with thousands separators.
+// staffingTip explains staffing weights on the mode button.
+const staffingTip = "Workers go to facilities in proportion to their weight; a facility that cannot use more passes its share on. Weight 0: only leftover workers.\nAutomatic: farms 100, consumer goods 5, anything short 4, 90 days of output or use in stock 0.5, others 1; set daily.\nManual: your weights. Changing a weight switches to manual."
+
+// weightItems returns - and + buttons in the weight cells of the facility
+// table t in r, for the rows shown.
+func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item {
+	var its []item
+	idx, rows := s.g.p.Shown(r, t, &s.facilities)
+	for k, i := range idx {
+		if i >= len(c.Facilities) || c.Facilities[i].Type == sim.PowerPlant {
+			continue // a deposit without a mine, or power plants
+		}
+		f := c.Facilities[i]
+		cell := t.Cells(rows[k])[4]
+		bw := cell.H
+		set := func(wt float64) sim.Command {
+			return sim.SetStaffWeight{Colony: c.ID, Type: f.Type, Product: f.Product, Weight: max(0, wt)}
+		}
+		its = append(its,
+			item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Weight - 1)},
+			item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(math.Floor(f.Weight) + 1)})
+	}
+	return its
+}
+
 // atmStep is how much one target pressure button moves, atm.
 const atmStep = 0.25
 

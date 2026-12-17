@@ -233,10 +233,19 @@ func TestNaturalDisasters(t *testing.T) {
 		t.Fatalf("no supervolcano: until %v", c.FoodCutUntil)
 	}
 	c.addFacilities(Farm, Food, 1)
+	// Same farm staffing both days: the farm is staffed before the
+	// others, whose inputs come and go.
+	c.StaffManual = true
+	for i := range c.Facilities {
+		if c.Facilities[i].Type != Farm {
+			c.Facilities[i].Weight = 0
+		}
+	}
 	c.Stock[Food] = 0
 	w.produce(c)
 	normal := c.Produced[Food]
 	c.FoodCutUntil = 0
+	c.Stock[Food] = 0
 	w.produce(c)
 	if c.Produced[Food] == 0 || math.Abs(normal-volcanicFood*c.Produced[Food]) > 1e-9*c.Produced[Food] {
 		t.Errorf("farm output %g during the volcanic winter, %g after", normal, c.Produced[Food])

@@ -105,12 +105,24 @@ construction starts) and construction points are in the code table.
 
 Production details:
 
-- Workers are 40% of the population. They staff facilities in the order of
-  the table above (farms first), so a labor shortage idles the last types.
-  Each facility that uses power also takes the power plant workers that
-  power it, so a small colony (10 000 colonists are 0.4% of a farm's
-  workers) still runs its farm with power; power plants take any workers
-  left over.
+- Workers are 40% of the population. Each facility row (type and product)
+  has a staffing weight, 0 or more. Rows with a weight share the workers:
+  each is staffed to a share of its full staff proportional to its weight,
+  up to what it can use, and what a capped row cannot use goes to the
+  others. Rows of weight 0 then take what is left, in table order. Each
+  facility that uses power also takes the power plant workers that power
+  it, so a small colony (10 000 colonists are 0.4% of a farm's workers)
+  still runs its farm with power; if the plants cannot power every
+  facility, each takes its share of their workers. Power plants take any
+  workers left over.
+- Staffing is automatic or manual per colony (decision, human, after M13).
+  Automatic sets the weights daily from the day before: farms 100,
+  consumer goods factories 5, rows making something the colony ran short
+  of 4, rows whose product has 90 days of the larger of its use and output
+  in stock 0.5, everything else 1. Manual keeps the player's weights,
+  starting from the automatic ones; changing a weight switches to manual.
+  A labor shortage thus idles mostly the low-weight rows, but every
+  weighted row keeps some staff.
 - Facilities take only workers they can use. A colony with 90 days of food
   or consumer goods in stock staffs its farms or goods factories for 1.1
   times what its people use, not more. A factory or refinery with an input

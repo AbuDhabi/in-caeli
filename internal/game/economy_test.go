@@ -71,12 +71,12 @@ func TestFacilityTip(t *testing.T) {
 func TestFacilityTableDeposits(t *testing.T) {
 	w := &sim.World{Bodies: []sim.Body{{Deposits: []sim.Deposit{
 		{Resource: sim.Metals, Amount: 2.5e6}, {Resource: sim.Silicates, Amount: 4e3}, {Resource: sim.Volatiles}}}}}
-	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Mine, Product: sim.Metals, Count: 3}, {Type: sim.Farm, Product: sim.Food, Count: 1}}}
+	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Mine, Product: sim.Metals, Count: 3, Weight: 0.5}, {Type: sim.Farm, Product: sim.Food, Count: 1, Weight: 100}}}
 	got := facilityTable(w, c).Rows
 	want := [][]string{
-		{"mine", "metals (2.50 Mt)", "3", "0%"},
-		{"farm", "food", "1", "0%"},
-		{"mine", "silicates (4.0 kt)", "0", ""},
+		{"mine", "metals (2.50 Mt)", "3", "0%", "0.5"},
+		{"farm", "food", "1", "0%", "100"},
+		{"mine", "silicates (4.0 kt)", "0", "", ""},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("rows %v", got)
