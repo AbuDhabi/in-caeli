@@ -54,7 +54,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		its = append(its[:from], rows...)
 	}
 
-	// Column 1: ships.
+	// Column 1: ships. Ctrl+click adds or removes one, Shift+click a range.
+	sel := g.selectedShips()
 	setCol(0, shares)
 	label(fmt.Sprintf("Ships (%d)", len(w.Ships)))
 	from := len(its)
@@ -65,17 +66,62 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			where = "at " + w.Bodies[sh.Body].Name
 		}
 		id := sh.ID
-		its = append(its, item{r: row(), text: sh.Name + "  " + where, on: id == g.ship,
-			do: func() { g.ship, g.selected = id, sim.NoBody }})
+		its = append(its, item{r: row(), text: sh.Name + "  " + where, on: slices.Contains(sel, id),
+			do: func() { g.clickShip(id) }})
 	}
 	scroll(0, from)
 
 	// Column 2: orders for the selected ship.
 	setCol(1, shares)
 	sh := w.Ship(g.ship)
-	if sh == nil {
+	switch {
+	case len(sel) > 1:
+		// Columns 2 and 3: orders the ships share, and destinations in the
+		// anchor ship's system. Each ship plans its own trip.
+		sh = nil
+		order := func(text string, mk func(*sim.Ship) sim.Command) {
+			its = append(its, item{r: row(), text: text, do: func() {
+				if msg := orderAll(w, sel, mk); msg != "" {
+					g.notify(msg)
+				}
+			}})
+		}
+		label(fmt.Sprintf("Orders: %d ships", len(sel)))
+		order("Scrap all at the nearest shipyard", func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
+		setCol(2, shares)
+		label("Send all to")
+		anchor := w.Ship(g.ship)
+		if anchor == nil {
+			anchor = w.Ship(sel[0])
+		}
+		here := w.ShipPlace(anchor, w.Time).System
+		if g.star >= 0 && g.star != here {
+			star := g.star
+			order(w.Systems[star].Name+" (galaxy map selection)", func(o *sim.Ship) sim.Command {
+				return sim.SendToSystem{Ship: o.ID, System: star}
+			})
+		}
+		moveTo := func(b sim.BodyID) func(*sim.Ship) sim.Command {
+			return func(o *sim.Ship) sim.Command {
+				if o.Trip == nil && o.Body == b {
+					return nil // already there
+				}
+				return sim.MoveShip{Ship: o.ID, Target: b}
+			}
+		}
+		if here != w.HomeSystem() {
+			order("Home: "+w.Bodies[w.Home].Name, moveTo(w.Home))
+		}
+		from := len(its)
+		for _, b := range w.Bodies {
+			if b.Kind != sim.KindStar && b.System == here {
+				order(b.Name, moveTo(b.ID))
+			}
+		}
+		scroll(2, from)
+	case sh == nil:
 		label("Select a ship")
-	} else {
+	default:
 		label("Orders: " + sh.Name)
 		if age := w.ShipReportAge(sh); age > 0 {
 			label("  orders arrive in " + formatDuration(age))
@@ -209,6 +255,96 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		its = append(its, item{r: row(), text: inTransit(w, o), dim: true})
 	}
 	return its, top
+}
+
+// orderAll applies mk's command to each ship in ids and returns a notice
+// about the refusals, or "".
+func orderAll(w *sim.World, ids []sim.ShipID, mk func(*sim.Ship) sim.Command) string {
+	var first error
+	failed, tried := 0, 0
+	for _, id := range ids {
+		sh := w.Ship(id)
+		if sh == nil {
+			continue
+		}
+		cmd := mk(sh)
+		if cmd == nil {
+			continue
+		}
+		tried++
+		if err := w.Apply(cmd); err != nil {
+			failed++
+			if first == nil {
+				first = err
+			}
+		}
+	}
+	if failed == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d of %d ships refused: %v", failed, tried, first)
+}
+
+// selectedShips returns the selected ships that still exist, in the
+// order they were picked.
+func (g *Game) selectedShips() []sim.ShipID {
+	ids := g.ships
+	if len(ids) == 0 {
+		ids = []sim.ShipID{g.ship}
+	}
+	var out []sim.ShipID
+	for _, id := range ids {
+		if g.world.Ship(id) != nil {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// clickShip selects ship id as the click's modifiers say.
+func (g *Game) clickShip(id sim.ShipID) {
+	order := make([]sim.ShipID, len(g.world.Ships))
+	for i := range g.world.Ships {
+		order[i] = g.world.Ships[i].ID
+	}
+	ctrl, shift := ebiten.IsKeyPressed(ebiten.KeyControl), ebiten.IsKeyPressed(ebiten.KeyShift)
+	g.setShips(pickShips(order, g.selectedShips(), g.ship, id, ctrl, shift))
+	g.selected = sim.NoBody
+}
+
+// setShips makes sel the selection, with its last ship as the anchor.
+func (g *Game) setShips(sel []sim.ShipID) {
+	g.ship, g.ships = 0, nil
+	if len(sel) > 0 {
+		g.ship = sel[len(sel)-1]
+	}
+	if len(sel) > 1 {
+		g.ships = sel
+	}
+}
+
+// pickShips returns the selection after a click on ship id: alone, Ctrl
+// toggles it in sel, Shift selects the ships in order from anchor to id.
+// The last ship returned is the new anchor.
+func pickShips(order, sel []sim.ShipID, anchor, id sim.ShipID, ctrl, shift bool) []sim.ShipID {
+	a, b := slices.Index(order, anchor), slices.Index(order, id)
+	switch {
+	case shift && a >= 0 && b >= 0:
+		var out []sim.ShipID
+		if a <= b {
+			out = slices.Clone(order[a : b+1])
+		} else {
+			out = slices.Clone(order[b : a+1])
+			slices.Reverse(out)
+		}
+		return out
+	case ctrl:
+		if i := slices.Index(sel, id); i >= 0 {
+			return slices.Delete(slices.Clone(sel), i, i+1)
+		}
+		return append(slices.Clone(sel), id)
+	}
+	return []sim.ShipID{id}
 }
 
 func (s *fleetsScreen) Update() error {

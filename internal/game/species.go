@@ -33,7 +33,7 @@ func (s *speciesScreen) items() []item {
 		if sv.Policy != sim.BioNone {
 			text += fmt.Sprintf("  [%v]", sv.Policy)
 		}
-		its = append(its, item{r: row(), text: text, dim: true, do: func() { g.selected, g.ship = id, 0 }})
+		its = append(its, item{r: row(), text: text, dim: true, do: func() { g.selected, g.ship, g.ships = id, 0, nil }})
 		if sv.Life < sim.LifeConfirmed || w.Bodies[i].Biosphere < sim.Microbial || sv.Policy == sim.BioSterilize {
 			continue
 		}

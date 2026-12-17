@@ -3,6 +3,7 @@ package game
 import (
 	"image/color"
 	"math"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -15,6 +16,7 @@ import (
 const (
 	zoomStep     = 1.2 // zoom factor per wheel notch or key press
 	panKeySpeed  = 10  // px per Update while a pan key is held, before device scale
+	boxMin       = 5   // px a left drag must move to draw a selection box, before device scale
 	minMoonOrbit = 8   // px; moons show when their orbit is at least this wide, before device scale
 	labelSize    = 12  // px, before device scale
 )
@@ -51,6 +53,16 @@ type systemMap struct {
 
 	dragging     bool
 	lastX, lastY int // cursor position at the previous Update while dragging
+
+	boxing       bool    // the left button is held after a press on the map
+	boxX0, boxY0 float64 // where the press was, px
+	boxX1, boxY1 float64 // the cursor now, px
+}
+
+// boxed reports whether the held left button has dragged a selection box.
+func (m *systemMap) boxed() bool {
+	min := boxMin * m.g.scale
+	return m.boxing && (math.Abs(m.boxX1-m.boxX0) > min || math.Abs(m.boxY1-m.boxY0) > min)
 }
 
 func newSystemMap(g *Game) *systemMap {
@@ -132,18 +144,43 @@ func (m *systemMap) Update() error {
 	}
 	m.dragging, m.lastX, m.lastY = drag, cx, cy
 
+	// Click selects a ship or body; Ctrl+click adds or removes a ship; a
+	// left drag selects the ships in its box (Ctrl: adds them).
+	ctrl := ebiten.IsKeyPressed(ebiten.KeyControl)
 	if g.in.Pressed && mouseIn {
+		m.boxing, m.boxX0, m.boxY0 = true, sx, sy
 		vs := m.views()
 		ts := make([]target, len(vs))
 		for i, v := range vs {
 			ts[i] = target{v.x, v.y, v.r}
 		}
-		g.selected, g.ship, m.follow = sim.NoBody, 0, false
+		m.follow = false
 		if id := m.shipAt(sx, sy, 8*g.scale); id != 0 {
-			g.ship = id
-		} else if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
-			g.selected = vs[i].id
+			g.setShips(pickShips(nil, g.selectedShips(), g.ship, id, ctrl, false))
+			g.selected = sim.NoBody
+		} else if !ctrl {
+			g.selected, g.ship, g.ships = sim.NoBody, 0, nil
+			if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
+				g.selected = vs[i].id
+			}
 		}
+	}
+	m.boxX1, m.boxY1 = sx, sy
+	if m.boxing && !g.in.Held {
+		if ids := shipsInBox(m.shipViews(), m.boxX0, m.boxY0, m.boxX1, m.boxY1); m.boxed() && len(ids) > 0 {
+			if ctrl {
+				sel := g.selectedShips()
+				for _, id := range ids {
+					if !slices.Contains(sel, id) {
+						sel = append(sel, id)
+					}
+				}
+				ids = sel
+			}
+			g.setShips(ids)
+			g.selected = sim.NoBody
+		}
+		m.boxing = false
 	}
 
 	if !ebiten.IsKeyPressed(ebiten.KeyControl) && !g.typing {
@@ -226,6 +263,11 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	}
 
 	m.drawShips(dst)
+	if m.boxed() {
+		x0, y0 := float32(min(m.boxX0, m.boxX1)), float32(min(m.boxY0, m.boxY1))
+		vector.StrokeRect(dst, x0, y0, float32(math.Abs(m.boxX1-m.boxX0)), float32(math.Abs(m.boxY1-m.boxY0)),
+			float32(m.g.scale), colorSelection, false)
+	}
 	m.drawFleets(dst, vs)
 
 	// Labels: selected body first, then in ID order (star, planets, moons).

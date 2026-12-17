@@ -126,7 +126,11 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 			p.Mono(dst, bodyDetails(g.world, g.selected), d.X, d.Y, colorText)
 			g.drawItems(dst, g.renameItems())
 		case ship != nil:
-			p.Mono(dst, shipDetails(g.world, ship), d.X, d.Y, colorText)
+			text := shipDetails(g.world, ship)
+			if n := len(g.selectedShips()); n > 1 {
+				text = fmt.Sprintf("%d ships selected\n\n", n) + text
+			}
+			p.Mono(dst, text, d.X, d.Y, colorText)
 		default:
 			p.Label(dst, "Nothing selected", d.X, d.Y, ui.ColorDim)
 		}

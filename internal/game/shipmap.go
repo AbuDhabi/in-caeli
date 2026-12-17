@@ -2,6 +2,7 @@ package game
 
 import (
 	"image/color"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -68,9 +69,24 @@ func (m *systemMap) shipAt(x, y, r float64) sim.ShipID {
 	return 0
 }
 
+// shipsInBox returns the ships drawn inside the box with corners (x0, y0)
+// and (x1, y1), px.
+func shipsInBox(vs []shipView, x0, y0, x1, y1 float64) []sim.ShipID {
+	x0, x1 = min(x0, x1), max(x0, x1)
+	y0, y1 = min(y0, y1), max(y0, y1)
+	var ids []sim.ShipID
+	for _, v := range vs {
+		if v.x >= x0 && v.x <= x1 && v.y >= y0 && v.y <= y1 {
+			ids = append(ids, v.id)
+		}
+	}
+	return ids
+}
+
 // drawShips draws trips as lines and ships as small triangles.
 func (m *systemMap) drawShips(dst *ebiten.Image) {
 	scale := float32(m.g.scale)
+	sel := m.g.selectedShips()
 	for _, v := range m.shipViews() {
 		x, y := float32(v.x), float32(v.y)
 		if v.tx != v.x || v.ty != v.y {
@@ -85,7 +101,7 @@ func (m *systemMap) drawShips(dst *ebiten.Image) {
 		op := &vector.DrawPathOptions{AntiAlias: true}
 		op.ColorScale.ScaleWithColor(colorShip)
 		vector.FillPath(dst, &p, &vector.FillOptions{}, op)
-		if v.id == m.g.ship {
+		if slices.Contains(sel, v.id) {
 			vector.StrokeCircle(dst, x, y+s/3, 3*s, 1.5*scale, colorSelection, true)
 		}
 	}

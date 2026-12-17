@@ -45,7 +45,8 @@ type Game struct {
 	current int // index into screens and navItems
 
 	selected  sim.BodyID   // selected body, or sim.NoBody
-	ship      sim.ShipID   // selected ship, or 0
+	ship      sim.ShipID   // selected ship, or 0; the anchor of a multi-selection
+	ships     []sim.ShipID // all selected ships when more than one, else nil
 	colony    sim.ColonyID // colony shown on colony screens
 	system    sim.SystemID // system shown on the system map
 	star      sim.SystemID // system selected on the galaxy map, or -1
@@ -191,7 +192,7 @@ func (g *Game) notify(msg string) {
 // startGame starts playing w, paused on the system map.
 func (g *Game) startGame(w *sim.World) {
 	g.world, g.overlay = w, nil
-	g.selected, g.ship, g.colony, g.current = sim.NoBody, 0, 0, navSystem
+	g.selected, g.ship, g.ships, g.colony, g.current = sim.NoBody, 0, nil, 0, navSystem
 	g.renaming = nil
 	g.system, g.star = w.HomeSystem(), -1
 	g.speed, g.resumeSpeed = 0, 1
@@ -286,7 +287,7 @@ func (g *Game) Update() error {
 		g.handleSpeedKeys()
 		if g.escape {
 			if g.selected != sim.NoBody || g.ship != 0 {
-				g.selected, g.ship = sim.NoBody, 0
+				g.selected, g.ship, g.ships = sim.NoBody, 0, nil
 			} else {
 				g.overlay = g.gameMenu()
 			}
