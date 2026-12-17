@@ -70,8 +70,13 @@ func details(r *rand.Rand, p *planet, s *Star, a float64) {
 	p.hab = habitability(p)
 }
 
+// field reports whether p has a natural magnetic field.
+func (p *planet) field() bool {
+	return sim.NaturalField(p.kind, p.mass*sim.EarthMass, p.parent >= 0, p.locked)
+}
+
 // habitability scores a body for humans, 0 to 100. 70 or more: outdoors.
 // 30 to 69: breathing gear or sealed towns. Below 30: habitats only.
 func habitability(p *planet) int {
-	return sim.Habitability(p.kind, p.mass/(p.radius*p.radius), p.temperature, p.pressure, p.hydro, p.ocean, p.comp)
+	return sim.Habitability(p.kind, p.mass/(p.radius*p.radius), p.temperature, p.pressure, p.hydro, p.ocean, p.comp, p.field())
 }

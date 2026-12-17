@@ -223,7 +223,7 @@ Mass ranges do not overlap except where step 4 above decides by a draw.
 - **Tidal locking**: bodies close to M dwarfs (inside about 0.3 AU) are
   tidally locked.
 - **Habitability** for humans: a score from 0 to 100 from surface gravity,
-  temperature, pressure, oxygen and water. 70 or more: humans live outdoors.
+  temperature, pressure, oxygen, water and radiation. 70 or more: humans live outdoors.
   30 to 69: outdoors with breathing gear or in sealed towns. Below 30:
   habitats only.
 
@@ -259,6 +259,24 @@ Decisions (human, M11):
 - Native life is terraformed over: once the world has changed enough, its
   biosphere dies, with the same faction anger as sterilizing it.
 
+Decisions (human, after M13):
+
+- A colony runs several options at once. Its terraformers are shared
+  among the options that can work now, by weights the player sets (as
+  construction priorities); an option that cannot work (done, or not
+  possible here) gets no share.
+- Thicken and thin are one **atmosphere** option that moves the pressure
+  toward a target the player sets (0 to 5 atm, default 1) and holds it
+  there.
+- Atmosphere loss is **strictly realistic**. Thermal escape decides which
+  worlds can hold air at all (the "cosmic shoreline"); on any world that
+  can, losses take millions of years, so they do not matter in play.
+- Magnetic fields shield against **radiation**: a world with no field and
+  air under 0.5 atm loses habitability. A natural field, thicker air, or a
+  projected field (a terraforming option with upkeep) removes the penalty.
+- Natural fields: giants always; rocky planets and super-Earths of 0.5
+  Earth masses or more that are neither moons nor tidally locked.
+
 Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
 
 - Terraformers need the atmospheric processors technology. They work only
@@ -267,39 +285,50 @@ Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
   One terraformer: 100 000 workers, 200 MW, 2 000 t alloys and 1 000 t
   components, 6 000 construction points. Construction automation never
   builds them.
-- Rates are per terraformer per year at full staff and power, for an
-  Earth-sized world; they scale with Earth's surface area over the world's,
-  so a small moon changes faster.
+- Each day the colony's terraformer output (count times staffing and
+  power) is split among its active options in proportion to their
+  weights. Rates are per terraformer per year at full staff and power, for
+  an Earth-sized world; they scale with Earth's surface area over the
+  world's, so a small moon changes faster.
 
 | Option | Kind | Change per terraformer-year | Limit | Needs | Daily goods per terraformer |
 |---|---|---|---|---|---|
 | Greenhouse gases | quick | +1 K | warming +60 K | at least a thin atmosphere | 50 t volatiles |
 | Orbital mirrors | quick | +1 K | warming +60 K | | 5 t alloys, 2 t components |
 | Orbital shades | quick | -1 K | warming -60 K | | 5 t alloys, 2 t components |
-| Thicken atmosphere | long | +0.01 atm | 3 atm | surface gravity 0.1 g or more | 500 t volatiles |
-| Thin atmosphere | long | -0.01 atm | 1 atm | more than 1 atm | none |
+| Atmosphere | long | ±0.01 atm toward the target | the target (0 to 5 atm) | adding air: a world that holds air | 500 t volatiles when adding, none when venting |
 | Oxygenate | long | +0.05% of the way to N₂-O₂ | done at 100% | thin or denser air, oceans | 10 t food (seed organisms) |
 | Import water | long | +0.1% ocean cover | 90% | | 20 t propellant |
+| Magnetic shield | upkeep | field while it runs | | no natural field; one terraformer per Earth area (Mars: 0.28) | 5 t components, 2 t electronics |
 
-- Quick warming fades by 10% a year, so each running terraformer holds
-  about 10 K at Earth size; stop them and the warming decays away.
+- Quick warming from all options adds up, to at most ±60 K, and fades by
+  10% a year, so each running terraformer holds about 10 K at Earth size;
+  stop them and the warming decays away.
+- Retention: the ratio of escape velocity to the thermal speed of N₂ at
+  the surface temperature. Below 3 a world cannot be given air (Ceres:
+  1.6). Above 3, terraformed air leaks 10·exp(-ratio²) of its pressure a
+  year: noticeable only just above 3, nothing by 4 (the Moon is above 6,
+  Mars 14). Non-thermal losses, the ones a magnetic field slows, are left
+  out as too slow to matter.
+- The projected shield holds on a day when it got the work it needs; it
+  fails the day its terraformers stop.
 - Temperature is the world's equilibrium temperature, plus the greenhouse
-  warming of its pressure class, plus quick warming. A thickened
-  atmosphere changes the pressure class and so the temperature. Water is
-  liquid (oceans) between 273 and 373 K under a thin or denser atmosphere,
-  otherwise ice; ice that melts covers at least 30% of the surface.
-  Thickening an airless world gives it `N₂-CO₂`. Habitability is
-  recomputed every day with the generation formula below.
+  warming of its pressure class, plus quick warming. Changing the
+  pressure class changes the temperature. Water is liquid (oceans)
+  between 273 and 373 K under a thin or denser atmosphere, otherwise ice;
+  ice that melts covers at least 30% of the surface. Adding air to an
+  airless world gives it `N₂-CO₂`. Habitability is recomputed every day
+  with the generation formula below.
 - Native life dies when the world has changed enough since terraforming
   began: temperature by 10 K or more, or a different pressure class,
   composition or water state. Scientists lose 20 satisfaction and the
   clergy 15, as for sterilizing.
-- The body details list what lowers habitability, worst first, with the
-  points each costs (`HabitabilityProblems`): gravity, temperature, air
-  pressure, water, and the caps for pressure outside 0.1 to 5 atm (29) and
-  air without oxygen (69). Under each, the options that work on it, if the
-  world can be terraformed; gravity has none. The F4 terraforming button's
-  tooltip describes the chosen option (`TerraformOption.Describe`).
+- The body details show the magnetic field (natural, projected or none),
+  whether the world is too small or hot to hold air, and what lowers
+  habitability, worst first, with the points each costs
+  (`HabitabilityProblems`). On F4, each option has a weight row whose
+  tooltip describes it (`TerraformOption.Describe`) and says why it is
+  idle, if it is; a last row sets the target pressure.
 
 ### Planet details as implemented
 
@@ -323,8 +352,11 @@ play-testing.
 - Habitability starts at 100 and loses `20 × |log2 g|` (g in Earth
   gravities), `1.5` per kelvin beyond 288 ± 15 K, `10 × |log2 P|` (P in
   atm; 60 with no air), 25 without oceans, and up to 20 for ocean cover
-  outside 50 to 80%. Without `N₂-O₂` the score is at most 69; below 0.1 or
-  above 5 atm, at most 29.
+  outside 50 to 80%, and 15 for radiation with no magnetic field under
+  0.5 atm. Without `N₂-O₂` the score is at most 69; below 0.1 or above 5
+  atm, at most 29.
+- Magnetic field: giants, and rocky planets and super-Earths of 0.5 M⊕ or
+  more that are not tidally locked (moons never have one).
 - Moons: giants' moons 1e-6 to 0.03 M⊕, other moons 1e-6 to 0.02 M⊕,
   log-uniform, from 3 planet radii out to 1/3 of the Hill radius, spaced
   like planets; icy beyond the frost line, rocky inside it; always tidally

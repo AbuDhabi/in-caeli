@@ -82,6 +82,7 @@ type Body struct {
 	Hydrosphere   Hydrosphere
 	OceanCover    float64 // share of the surface under liquid water, 0 to 1
 	TidallyLocked bool
+	MagneticField bool    // a natural field; see NaturalField
 	Habitability  int     // 0 to 100, for humans
 	Biosphere     int     // life level, see docs/design/life.md
 	Life          *Life   // nil for level 0

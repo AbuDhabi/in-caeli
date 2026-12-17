@@ -189,7 +189,7 @@ func (p *planet) body(r *rand.Rand, id, parent sim.BodyID, name string, gm float
 			ArgPeriapsis: uniform(r, 0, 2*math.Pi), MeanAnomaly0: uniform(r, 0, 2*math.Pi),
 		},
 		Temperature: p.temperature, Atmosphere: p.atm, Pressure: p.pressure * sim.StandardAtmosphere,
-		Composition: p.comp, Hydrosphere: p.hydro, OceanCover: p.ocean, TidallyLocked: p.locked,
+		Composition: p.comp, Hydrosphere: p.hydro, OceanCover: p.ocean, TidallyLocked: p.locked, MagneticField: p.field(),
 		Habitability: p.hab, Biosphere: p.biosphere, Life: p.life, Anomaly: p.anomaly, BeltWidth: p.beltWidth * sim.AU,
 	}
 }

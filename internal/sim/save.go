@@ -74,6 +74,36 @@ func Load(src io.Reader) (*World, error) {
 // the save lacks, gives ships built before conflict (M10) their hit
 // points, and turns old cabal influence into faction loyalty (M11).
 func (w *World) migrate() {
+	// Saves before magnetic fields: derive them, as generation does.
+	for i := range w.Bodies {
+		b := &w.Bodies[i]
+		moon := b.Parent != NoBody && int(b.Parent) < len(w.Bodies) && w.Bodies[b.Parent].Kind != KindStar
+		b.MagneticField = NaturalField(b.Kind, b.Mass, moon, b.TidallyLocked)
+		// Habitability now counts radiation on unshielded worlds.
+		if b.Kind != KindStar && b.Kind != KindAsteroidBelt && b.Kind != KindCometBelt && b.Radius > 0 {
+			ocean := 0.0
+			if b.Hydrosphere == HydroOceans {
+				ocean = b.OceanCover
+			}
+			b.Habitability = Habitability(b.Kind, b.Gravity(), b.Temperature, b.atm(), b.Hydrosphere, ocean, b.Composition, b.Shielded())
+		}
+	}
+	// Saves before weighted terraforming had one option per colony, in an
+	// older numbering with separate thicken and thin options.
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c.OldTerraform == 0 {
+			continue
+		}
+		old := []TerraformOption{0, TerraformGreenhouse, TerraformMirrors, TerraformShades, TerraformAtmosphere, TerraformAtmosphere, TerraformOxygenate, TerraformWater}
+		if int(c.OldTerraform) < len(old) {
+			c.Terraform[old[c.OldTerraform]] = 1
+		}
+		if c.OldTerraform == 4 {
+			c.AtmTarget = 3 // old thickening went up to 3 atm
+		}
+		c.OldTerraform = 0
+	}
 	// Colonies carry their body's name since colony renaming was dropped.
 	for i := range w.Colonies {
 		if c := &w.Colonies[i]; int(c.Body) < len(w.Bodies) {

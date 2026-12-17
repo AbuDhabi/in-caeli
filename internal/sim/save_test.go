@@ -3,6 +3,7 @@ package sim
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -54,5 +55,25 @@ func TestLoadVersion(t *testing.T) {
 	}
 	if _, err := Load(strings.NewReader("not gzip")); err == nil {
 		t.Error("loaded garbage")
+	}
+}
+
+func TestMigrateTerraform(t *testing.T) {
+	w := solarWorld()
+	var c Colony
+	if err := json.Unmarshal([]byte(`{"Terraform": 4}`), &c); err != nil {
+		t.Fatal(err)
+	}
+	w.Colonies = append(w.Colonies, c)
+	w.migrate()
+	got := &w.Colonies[len(w.Colonies)-1]
+	if got.Terraform[TerraformAtmosphere] != 1 || got.AtmTarget != 3 || got.OldTerraform != 0 {
+		t.Errorf("old thickening became weights %v, target %g", got.Terraform, got.AtmTarget)
+	}
+	w.Bodies[1].Kind, w.Bodies[1].Mass = KindRocky, EarthMass
+	w.Bodies[2].Mass = 0.107 * EarthMass
+	w.migrate()
+	if !w.Bodies[1].MagneticField || w.Bodies[2].MagneticField {
+		t.Errorf("fields: Terra %v, Mars %v", w.Bodies[1].MagneticField, w.Bodies[2].MagneticField)
 	}
 }

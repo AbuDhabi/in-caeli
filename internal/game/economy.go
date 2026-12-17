@@ -224,17 +224,43 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
 	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}})
-	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) {
-		its = append(its, item{r: row(), text: "Terraforming: " + c.Terraform.String(), cmd: sim.SetTerraform{Colony: c.ID, Option: w.NextTerraform(c)},
-			tip: c.Terraform.Describe()})
-	}
-	for k := range sim.NumCategories {
+	// stepper adds a row: text, then - and + buttons running minus and plus.
+	stepper := func(text, tip string, minus, plus sim.Command) {
 		r := row()
 		bw := r.H * 1.4
 		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: fmt.Sprintf("  %v: %g", k, a.Priority[k])},
-			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)}},
-			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1}})
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip},
+			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: minus},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: plus})
+	}
+	for k := range sim.NumCategories {
+		stepper(fmt.Sprintf("  %v: %g", k, a.Priority[k]), "",
+			sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)},
+			sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1})
+	}
+	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) {
+		r := row()
+		bw := r.H * 2.8
+		toggle := "hide"
+		if c.HideTerraform {
+			toggle = "show"
+		}
+		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw, H: r.H}, text: "Terraforming (weights)"},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: toggle, cmd: sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform}})
+	}
+	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) && !c.HideTerraform {
+		for o := range sim.NumTerraformOptions {
+			wt := c.Terraform[o]
+			text, tip := fmt.Sprintf("  %v: %g (%s)", o, wt, w.TerraformStatus(c, o)), o.Describe()+"\n"+sim.TerraformStatusHelp
+			if err := w.CanTerraform(c, o); err != nil {
+				tip += "\nIdle: " + err.Error() + "."
+			}
+			stepper(text, tip, sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: max(0, wt-1)},
+				sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: wt + 1})
+		}
+		t := c.TargetPressure()
+		stepper(fmt.Sprintf("  target %.2f atm", t), "Target pressure of the atmosphere option.",
+			sim.SetAtmTarget{Colony: c.ID, Atm: max(0, t-atmStep)}, sim.SetAtmTarget{Colony: c.ID, Atm: min(sim.MaxAtmTarget, t+atmStep)})
 	}
 	// Build buttons in the upper half of what is left, then the queue.
 	bottom := col.Y + col.H
@@ -340,6 +366,9 @@ func formatPercent(v float64) string {
 }
 
 // formatNumber formats v rounded to an integer with thousands separators.
+// atmStep is how much one target pressure button moves, atm.
+const atmStep = 0.25
+
 // facilityRoles says what each facility type does, beyond its recipe.
 var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Farm:             fmt.Sprintf("Feeds %s people.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),

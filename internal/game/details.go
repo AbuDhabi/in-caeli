@@ -58,28 +58,23 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	if b.TidallyLocked {
 		line("Tidally locked")
 	}
+	field := "none"
+	switch {
+	case b.MagneticField:
+		field = "natural"
+	case b.Shielded():
+		field = "projected"
+	}
+	line("Magnetic    %s", field)
+	if sim.Terraformable(b) && !b.HoldsAir() {
+		line("Too small or hot to hold air")
+	}
 	line("Habitability %d", b.Habitability)
 	for _, pr := range sim.HabitabilityProblems(b) {
 		if pr.Cap > 0 {
 			line("  %s: max %d", pr.Text, pr.Cap)
 		} else {
 			line("  %s: -%d", pr.Text, pr.Penalty)
-		}
-		// Fixes, wrapped to stay inside the details panel.
-		fix := "    fix: "
-		for i, o := range pr.Fixes {
-			name := o.String()
-			if i < len(pr.Fixes)-1 {
-				name += ","
-			}
-			if len(fix)+len(name) > 36 {
-				line("%s", fix)
-				fix = "        "
-			}
-			fix += name + " "
-		}
-		if len(pr.Fixes) > 0 {
-			line("%s", strings.TrimRight(fix, " "))
 		}
 	}
 	if t := b.Terraform; t != nil {
