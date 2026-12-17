@@ -140,7 +140,7 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 func (s *economyScreen) columns() []ui.Rect {
 	r := s.g.frame.main.Inset(s.g.p.Pad())
 	var cols []ui.Rect
-	for _, share := range []float64{0.28, 0.30, 0.21, 0.21} {
+	for _, share := range []float64{0.26, 0.34, 0.19, 0.21} {
 		var c ui.Rect
 		c, r = r.SplitLeft(share * s.g.frame.main.W)
 		c.W -= s.g.p.Pad()
@@ -150,7 +150,7 @@ func (s *economyScreen) columns() []ui.Rect {
 }
 
 func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Resource", "Stock t", "Made/d", "Used/d"}, Widths: []float64{3.6, 2, 2, 2}}
+	t := ui.Table{Columns: []string{"Resource", "Stock t", "Made/d", "Used/d"}, Widths: []float64{3.4, 1.8, 1.6, 1.6}}
 	for r := range sim.NumResources {
 		if c.Stock[r] == 0 && c.Produced[r] == 0 && c.Consumed[r] == 0 {
 			continue
@@ -164,14 +164,34 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 	return t
 }
 
-func (s *economyScreen) facilityTable(c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staffed"}, Widths: []float64{3.2, 2.6, 1.4, 1.6}}
+// facilityTable lists colony c's facilities. Mines show what is left of
+// their deposit, and deposits without a mine get a row with 0 mines.
+func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
+	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staffed"}, Widths: []float64{2.3, 4, 1.1, 1.1}}
+	deposits := w.Bodies[c.Body].Deposits
+	left := func(r sim.Resource) string {
+		for _, d := range deposits {
+			if d.Resource == r {
+				return fmt.Sprintf("%v (%s)", r, formatTonnes(d.Amount))
+			}
+		}
+		return r.String() + " (none)"
+	}
+	mined := map[sim.Resource]bool{}
 	for _, f := range c.Facilities {
 		product := ""
-		if len(sim.Facilities[f.Type].Products) > 0 {
+		switch {
+		case f.Type == sim.Mine:
+			product, mined[f.Product] = left(f.Product), true
+		case len(sim.Facilities[f.Type].Products) > 0:
 			product = f.Product.String()
 		}
 		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.Itoa(f.Count), formatPercent(f.Staffed)})
+	}
+	for _, d := range deposits {
+		if !mined[d.Resource] && d.Amount > 0 {
+			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", ""})
+		}
 	}
 	return t
 }
@@ -258,7 +278,7 @@ func (s *economyScreen) Update() error {
 		return nil
 	}
 	cols := s.columns()
-	st, ft := s.stockTable(c), s.facilityTable(c)
+	st, ft := s.stockTable(c), facilityTable(g.world, c)
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.typed, g.backspaces)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.typed, g.backspaces)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
@@ -274,7 +294,7 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	}
 	cols := s.columns()
 	g.p.Table(dst, cols[0], s.stockTable(c), &s.stock)
-	g.p.Table(dst, cols[1], s.facilityTable(c), &s.facilities)
+	g.p.Table(dst, cols[1], facilityTable(g.world, c), &s.facilities)
 	g.drawItems(dst, s.items(c))
 }
 

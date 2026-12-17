@@ -67,3 +67,34 @@ func TestFacilityTip(t *testing.T) {
 		}
 	}
 }
+
+func TestFacilityTableDeposits(t *testing.T) {
+	w := &sim.World{Bodies: []sim.Body{{Deposits: []sim.Deposit{
+		{Resource: sim.Metals, Amount: 2.5e6}, {Resource: sim.Silicates, Amount: 4e3}, {Resource: sim.Volatiles}}}}}
+	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Mine, Product: sim.Metals, Count: 3}, {Type: sim.Farm, Product: sim.Food, Count: 1}}}
+	got := facilityTable(w, c).Rows
+	want := [][]string{
+		{"mine", "metals (2.50 Mt)", "3", "0%"},
+		{"farm", "food", "1", "0%"},
+		{"mine", "silicates (4.0 kt)", "0", ""},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("rows %v", got)
+	}
+	for i := range want {
+		if strings.Join(got[i], "|") != strings.Join(want[i], "|") {
+			t.Errorf("row %d: %v, want %v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestFormatTonnes(t *testing.T) {
+	for _, tt := range []struct {
+		v    float64
+		want string
+	}{{12, "12 t"}, {4e3, "4.0 kt"}, {2.5e6, "2.50 Mt"}, {7.1e10, "71.00 Gt"}, {2.17e15, "2.17 Pt"}} {
+		if got := formatTonnes(tt.v); got != tt.want {
+			t.Errorf("formatTonnes(%g) = %q, want %q", tt.v, got, tt.want)
+		}
+	}
+}

@@ -213,12 +213,15 @@ func formatPeople(n int64) string {
 
 // formatTonnes formats a mass in t with a short scale suffix.
 func formatTonnes(t float64) string {
-	switch {
-	case t >= 1e9:
-		return fmt.Sprintf("%.2f Gt", t/1e9)
-	case t >= 1e6:
-		return fmt.Sprintf("%.2f Mt", t/1e6)
-	case t >= 1e3:
+	for _, u := range []struct {
+		scale float64
+		unit  string
+	}{{1e18, "Et"}, {1e15, "Pt"}, {1e12, "Tt"}, {1e9, "Gt"}, {1e6, "Mt"}} {
+		if t >= u.scale {
+			return fmt.Sprintf("%.2f %s", t/u.scale, u.unit)
+		}
+	}
+	if t >= 1e3 {
 		return fmt.Sprintf("%.1f kt", t/1e3)
 	}
 	return fmt.Sprintf("%.0f t", t)
