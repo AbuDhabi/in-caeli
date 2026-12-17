@@ -81,8 +81,8 @@ the details panel overlays the main view instead.
 | F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, policy toggles (those whose technology is known), factions with loyalty and please, smear and suppress buttons, colony stability |
 | F7 | Fleets | Ships and fleets, orders, ship classes. Long ship, order and destination lists scroll with the mouse wheel. A freighter at one of the player's colonies can load up to 100 t of any good the colony has in stock, and unload what it carries. < and > next to "Build at" pick the colony that builds ships (the same selection as F4). M10: a "Defense" automation row; a "Resettlement" automation row; M11: "Design a ship class" opens the class designer in place of the four columns; ship details show hull, firepower and troops. Orders also offer "Tow <ship>" (with a tow rig, for ships at the same body), "Release <ship>", and "Scrap at the nearest shipyard". Ctrl+click in the ship list adds or removes a ship and Shift+click selects a range; with several ships selected, the orders column offers "Scrap all at the nearest shipyard" and the destinations column "Send all to" the bodies of the last-picked ship's system, home, and the galaxy map selection. Each ship plans its own trip; refusals are counted in a notice. |
 | F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. M10: "Declare war" and "Offer peace" buttons for each contacted polity, and the losses of a war. |
-| F9 | Automation | All automation settings in one place |
-| F10 | Event log | Full searchable history of events |
+| F9 | Automation | All automation settings in one place. Built: every empire-wide area (research focus, politics, ship design, survey, logistics, defense, resettlement) with its mode, which a click cycles, and buttons to accept pending proposals; a second column lists each colony's construction mode and proposals, with "Set all colonies to" one mode. Policies stay on the screen named in each row. |
+| F10 | Event log | Full searchable history of events. Built: a table of every event (date, level, text with "(auto)" for automation), newest first, sortable by column, filtered by any text in the filter box, scrolled with the mouse wheel. |
 
 The galaxy map exists from the start and shows everything the player has
 detected (see [design/galaxy.md](design/galaxy.md#observation)): most stars
@@ -119,7 +119,7 @@ observatories get closer.
 
 Tables with sortable columns are the default form. Every row links to its
 object (click to select, double click to open its map). Every table has a
-text filter box.
+text filter box and scrolls with the mouse wheel.
 
 ## Controls
 

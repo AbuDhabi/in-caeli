@@ -21,14 +21,16 @@ type navItem struct {
 
 // Indexes into navItems for the screens that exist.
 const (
-	navSystem   = 0
-	navGalaxy   = 1
-	navColonies = 2
-	navEconomy  = 3
-	navResearch = 4
-	navPolitics = 5
-	navSpecies  = 7
-	navFleets   = 6
+	navSystem     = 0
+	navGalaxy     = 1
+	navColonies   = 2
+	navEconomy    = 3
+	navResearch   = 4
+	navPolitics   = 5
+	navSpecies    = 7
+	navFleets     = 6
+	navAutomation = 8
+	navEvents     = 9
 )
 
 var navItems = [...]navItem{
@@ -48,19 +50,6 @@ func (g *Game) navButton(i int) ui.Rect {
 	n := g.frame.nav.Inset(g.p.Pad())
 	h := g.p.RowHeight() + 4*g.scale
 	return ui.Rect{X: n.X, Y: n.Y + float64(i)*(h+2*g.scale), W: n.W, H: h}
-}
-
-// placeholder stands in for a screen that is not built yet.
-type placeholder struct {
-	g    *Game
-	name string
-}
-
-func (s *placeholder) Update() error { return nil }
-
-func (s *placeholder) Draw(dst *ebiten.Image) {
-	m := s.g.frame.main.Inset(2 * s.g.p.Pad())
-	s.g.p.Label(dst, s.name+": not built yet (see docs/roadmap.md)", m.X, m.Y, ui.ColorDim)
 }
 
 // drawFrame draws the top bar, nav bar, details panel, event log, the

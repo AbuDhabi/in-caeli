@@ -124,3 +124,15 @@ func TestEditText(t *testing.T) {
 		t.Errorf("control characters kept: %q", got)
 	}
 }
+
+func TestScrollStart(t *testing.T) {
+	for _, tt := range []struct {
+		scroll float64
+		n, fit int
+		want   int
+	}{{0, 10, 4, 0}, {3, 10, 4, 3}, {9, 10, 4, 6}, {-2, 10, 4, 0}, {5, 3, 4, 0}} {
+		if got := ScrollStart(tt.scroll, tt.n, tt.fit); got != tt.want {
+			t.Errorf("ScrollStart(%g, %d, %d) = %d, want %d", tt.scroll, tt.n, tt.fit, got, tt.want)
+		}
+	}
+}

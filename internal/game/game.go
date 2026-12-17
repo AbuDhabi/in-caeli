@@ -206,9 +206,6 @@ func (g *Game) startGame(w *sim.World) {
 	g.renaming = nil
 	g.system, g.star = w.HomeSystem(), -1
 	g.speed, g.resumeSpeed = 0, 1
-	for i, n := range navItems {
-		g.screens[i] = &placeholder{g: g, name: n.name}
-	}
 	g.screens[navSystem] = newSystemMap(g)
 	g.screens[navGalaxy] = &galaxyMap{g: g, cam: Camera{Min: minGalaxyZoom, Max: maxGalaxyZoom}}
 	g.screens[navColonies] = &coloniesScreen{g: g}
@@ -217,6 +214,8 @@ func (g *Game) startGame(w *sim.World) {
 	g.screens[navFleets] = &fleetsScreen{g: g}
 	g.screens[navPolitics] = &politicsScreen{g: g}
 	g.screens[navSpecies] = &speciesScreen{g: g}
+	g.screens[navAutomation] = &automationScreen{g: g}
+	g.screens[navEvents] = &eventsScreen{g: g, table: ui.TableView{Desc: true}}
 	g.applyAutopause()
 }
 
@@ -255,6 +254,7 @@ func (g *Game) Update() error {
 	g.in = ui.Input{X: float64(cx) * g.dpr, Y: float64(cy) * g.dpr,
 		Pressed: inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
 		Held:    ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)}
+	_, g.in.Wheel = ebiten.Wheel()
 	if g.in.X != g.lastIn.X || g.in.Y != g.lastIn.Y {
 		g.stillSince = g.updates
 	}

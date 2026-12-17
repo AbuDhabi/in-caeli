@@ -122,7 +122,8 @@ type TableView struct {
 	SortCol int
 	Desc    bool
 	Filter  string
-	Focused bool // the filter box has keyboard focus
+	Focused bool    // the filter box has keyboard focus
+	Scroll  float64 // rows scrolled past at the top
 }
 
 // Layout returns the filter box, header and body rectangles of a table in r.
@@ -137,7 +138,11 @@ func (p *Painter) tableLayout(r Rect) (filter, header, body Rect) {
 // the filter box focuses it, any other click unfocuses it. Typed text
 // edits the filter while focused.
 func (v *TableView) Update(p *Painter, r Rect, t *Table, in Input, typed []rune, backspaces int) {
-	filter, header, _ := p.tableLayout(r)
+	filter, header, body := p.tableLayout(r)
+	if in.Wheel != 0 && body.Contains(in.X, in.Y) {
+		n := len(FilterRows(t.Rows, v.Filter))
+		v.Scroll = float64(ScrollStart(v.Scroll-in.Wheel, n, len(VList(body, n, p.RowHeight()))))
+	}
 	if in.Pressed {
 		v.Focused = filter.Contains(in.X, in.Y)
 	}
@@ -153,6 +158,13 @@ func (v *TableView) Update(p *Painter, r Rect, t *Table, in Input, typed []rune,
 			}
 		}
 	}
+}
+
+// ScrollStart returns the first of n rows to show when fit rows fit,
+// scrolled down by scroll rows and clamped so the last row stays at the
+// bottom.
+func ScrollStart(scroll float64, n, fit int) int {
+	return min(max(int(scroll), 0), max(n-fit, 0))
 }
 
 // Table draws t in r, filtered and sorted as v says.
@@ -174,7 +186,9 @@ func (p *Painter) Table(dst *ebiten.Image, r Rect, t Table, v *TableView) {
 	if v.SortCol < len(t.Columns) {
 		SortRows(rows, v.SortCol, v.Desc)
 	}
-	for i, row := range VList(body, len(rows), p.RowHeight()) {
+	shown := VList(body, len(rows), p.RowHeight())
+	rows = rows[ScrollStart(v.Scroll, len(rows), len(shown)):]
+	for i, row := range shown {
 		for j, c := range t.columns(row) {
 			clr := color.Color(ColorText)
 			if j > 0 {

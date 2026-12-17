@@ -80,8 +80,9 @@ func TooltipRect(w, h, mx, my, gap float64, screen Rect) Rect {
 // Input is the mouse state for one Update, in screen pixels.
 type Input struct {
 	X, Y    float64
-	Pressed bool // left button went down this Update
-	Held    bool // left button is down
+	Pressed bool    // left button went down this Update
+	Held    bool    // left button is down
+	Wheel   float64 // vertical wheel movement this Update; positive is up
 }
 
 // Clicked reports whether the left button went down inside r.
