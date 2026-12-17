@@ -101,14 +101,22 @@ func autosave(dir string, w *sim.World, keep int) error {
 	if err := writeSave(dir, autosaveName(w.Time), w); err != nil {
 		return err
 	}
-	var autos []saveInfo
-	for _, s := range listSaves(dir) {
-		if strings.HasPrefix(s.Name, autosavePrefix) {
-			autos = append(autos, s)
+	// Autosave names sort in game order, so old ones are found without
+	// reading any save.
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("list autosaves: %w", err)
+	}
+	var autos []string
+	for _, e := range entries {
+		if n := e.Name(); !e.IsDir() && strings.HasPrefix(n, autosavePrefix) && strings.HasSuffix(n, saveExt) {
+			autos = append(autos, n)
 		}
 	}
-	for _, s := range autos[min(keep, len(autos)):] {
-		if err := os.Remove(s.Path); err != nil {
+	slices.Sort(autos)
+	slices.Reverse(autos)
+	for _, n := range autos[min(keep, len(autos)):] {
+		if err := os.Remove(filepath.Join(dir, n)); err != nil {
 			return fmt.Errorf("remove old autosave: %w", err)
 		}
 	}
