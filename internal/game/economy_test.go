@@ -2,8 +2,10 @@ package game
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 
+	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
 
@@ -44,5 +46,24 @@ func TestScrollRows(t *testing.T) {
 	}
 	if got, top := scrollRows(rows, 3, 1000, 10); len(got) != 10 || top != 0 {
 		t.Error("all fit: should not scroll")
+	}
+}
+
+func TestFacilityTip(t *testing.T) {
+	for _, tt := range []struct {
+		t    sim.FacilityType
+		p    sim.Resource
+		want []string
+	}{
+		{sim.Factory, sim.Electronics, []string{"Makes 100 t/day electronics from 200 silicates, 20 rare elements.", "Staff 1.00 million, power 80 MW.", "Build: 1,000 alloys, 1,000 components, 50 electronics; 5,000 points."}},
+		{sim.Farm, sim.Food, []string{"Makes 4,000 t/day food.", "Feeds"}},
+		{sim.HabitatModule, 0, []string{"Houses"}},
+	} {
+		got := facilityTip(tt.t, tt.p)
+		for _, w := range tt.want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%v: %q lacks %q", tt.t, got, w)
+			}
+		}
 	}
 }

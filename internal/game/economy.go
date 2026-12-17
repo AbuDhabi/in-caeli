@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -61,12 +62,19 @@ type item struct {
 	text string
 	cmd  sim.Command
 	do   func() // a client action instead of a command
+	tip  string // tooltip shown while hovering, after the tooltip delay
 	on   bool   // drawn as selected
 	dim  bool   // a plain text line, not a heading
 }
 
 // updateItems runs the first clicked item's command or action.
+// It also keeps the tooltip of the item under the cursor for drawFrame.
 func (g *Game) updateItems(its []item) {
+	for _, it := range its {
+		if it.tip != "" && it.r.Contains(g.in.X, g.in.Y) {
+			g.itemTip = it.tip
+		}
+	}
 	for _, it := range its {
 		if (it.cmd != nil || it.do != nil) && g.in.Clicked(it.r) {
 			if it.cmd != nil {
@@ -236,7 +244,8 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 			if t == sim.Mine && !s.g.world.Minable(c, pr) {
 				continue
 			}
-			its = append(its, item{r: row(), text: "+ " + sim.ItemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr}})
+			its = append(its, item{r: row(), text: "+ " + sim.ItemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
+				tip: facilityTip(t, pr)})
 		}
 	}
 	return its
@@ -280,6 +289,54 @@ func formatPercent(v float64) string {
 }
 
 // formatNumber formats v rounded to an integer with thousands separators.
+// facilityRoles says what each facility type does, beyond its recipe.
+var facilityRoles = [sim.NumFacilityTypes]string{
+	sim.Farm:             fmt.Sprintf("Feeds %s people.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
+	sim.PowerPlant:       fmt.Sprintf("Supplies %s MW. Too little power slows every facility.", formatNumber(sim.PowerOutput)),
+	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day from the body's deposit; less where access is poor.", formatNumber(sim.MineOutput)),
+	sim.ConstructionYard: fmt.Sprintf("+%s construction points/day for the colony's queue.", formatNumber(sim.YardCapacity)),
+	sim.ResearchLab:      fmt.Sprintf("%g research points/day.", sim.LabPoints),
+	sim.School:           fmt.Sprintf("%g research point/day.", sim.SchoolPoints),
+	sim.HabitatModule:    fmt.Sprintf("Houses %s people.", formatPeople(sim.HabitatCapacity)),
+	sim.Shipyard:         fmt.Sprintf("Builds ships, %s work points/day each; scraps ships for half their cost.", formatNumber(sim.ShipyardCapacity)),
+	sim.Spaceport:        "Refuels, resupplies and repairs ships in orbit, from the colony's stock.",
+	sim.Defense:          "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
+	sim.AdminCenter:      "Seat of government. No other effect yet.",
+	sim.RelayStation:     "With one at the capital too, orders and reports here have no light lag.",
+	sim.Terraformer:      "Works the terraforming option chosen on F4, using its inputs.",
+}
+
+// facilityTip is the tooltip of a build button: what the facility does,
+// what it needs to run and what it costs to build.
+func facilityTip(t sim.FacilityType, p sim.Resource) string {
+	f := &sim.Facilities[t]
+	amounts := func(as []sim.Amount) string {
+		var s []string
+		for _, a := range as {
+			s = append(s, formatNumber(a.Tonnes)+" "+a.Resource.String())
+		}
+		return strings.Join(s, ", ")
+	}
+	var lines []string
+	if r, ok := f.Recipes[p]; ok {
+		line := fmt.Sprintf("Makes %s t/day %v", formatNumber(r.Output), p)
+		if len(r.Inputs) > 0 {
+			line += " from " + amounts(r.Inputs)
+		}
+		lines = append(lines, line+".")
+	}
+	if role := facilityRoles[t]; role != "" {
+		lines = append(lines, role)
+	}
+	run := "Staff " + formatPeople(f.Workers)
+	if f.Power > 0 {
+		run += fmt.Sprintf(", power %s MW", formatNumber(f.Power))
+	}
+	lines = append(lines, run+".")
+	lines = append(lines, fmt.Sprintf("Build: %s; %s points.", amounts(f.Cost), formatNumber(f.Work)))
+	return strings.Join(lines, "\n")
+}
+
 func formatNumber(v float64) string {
 	s := strconv.FormatFloat(v, 'f', 0, 64)
 	neg := s[0] == '-'

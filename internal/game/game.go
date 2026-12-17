@@ -46,6 +46,7 @@ type Game struct {
 
 	p       ui.Painter
 	menuBG  *ebiten.Image // main menu background, decoded once
+	itemTip string        // tooltip of the screen item under the cursor, set in Update
 	screens [len(navItems)]Screen
 	current int // index into screens and navItems
 
@@ -255,6 +256,7 @@ func (g *Game) Update() error {
 		Pressed: inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
 		Held:    ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)}
 	_, g.in.Wheel = ebiten.Wheel()
+	g.itemTip = ""
 	if g.in.X != g.lastIn.X || g.in.Y != g.lastIn.Y {
 		g.stillSince = g.updates
 	}

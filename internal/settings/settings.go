@@ -50,7 +50,7 @@ type Controls struct {
 func Defaults() Settings {
 	return Settings{
 		Display:  Display{WindowWidth: 1280, WindowHeight: 720, VSync: true, UIScale: 1},
-		UI:       UI{TooltipDelayMS: 400, ZoomToCursor: true},
+		UI:       UI{TooltipDelayMS: 2000, ZoomToCursor: true},
 		Saves:    Saves{AutosaveMonths: 12, AutosaveKeep: 5},
 		Controls: Controls{PanSpeed: 1},
 	}

@@ -67,7 +67,7 @@ document in the same change that adds it to the code.
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `ui.tooltip_delay_ms` | int | 400 | 0 to 2000 | done | Delay before a tooltip appears. The cursor must rest this long. |
+| `ui.tooltip_delay_ms` | int | 2000 | 0 to 2000 | done | Delay before a tooltip appears. The cursor must rest this long. |
 | `ui.edge_scroll` | bool | false | | done | Pan the map when the cursor touches the window edge. Both maps; speed follows `controls.pan_speed`. |
 | `ui.zoom_to_cursor` | bool | true | | done | Zoom toward the cursor instead of the screen center. Mouse wheel zoom on both maps. |
 | `ui.autopause` | map | see [interface.md](interface.md#time-and-alerts) | per event type | done | Which event types pause the game. Stored as event kind keys (such as `war`, `famine`) to true or false; kinds not listed keep the default. Set on the settings screen's auto-pause page; it overrides the per-save values. |
