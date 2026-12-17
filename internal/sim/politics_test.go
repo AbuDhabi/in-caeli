@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // politicsWorld is the test world with politics and nothing automated.
 func politicsWorld() *World {
@@ -381,5 +384,19 @@ func TestPoliticsAutomation(t *testing.T) {
 				t.Error("accepted proposal not carried out")
 			}
 		}
+	}
+}
+
+func TestReformLosers(t *testing.T) {
+	var p Politics
+	p.Government.Form = Republic
+	got := p.ReformLosers(Junta)
+	want := []FactionKind{Labor, Scientists, Colonists}
+	if !slices.Equal(got, want) {
+		t.Errorf("republic to junta: %v, want %v", got, want)
+	}
+	p.Government.Form = Junta
+	if got := p.ReformLosers(Republic); !slices.Equal(got, []FactionKind{Industrialists, MilitaryFaction}) {
+		t.Errorf("junta to republic: %v", got)
 	}
 }

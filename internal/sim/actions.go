@@ -106,10 +106,8 @@ func (c Reform) apply(w *World) error {
 		g.Reform, g.Progress = c.Form, 0
 	}
 	side := backlash(g.Fatigue)
-	for k := range p.Factions {
-		if formPower[c.Form][k] < formPower[g.Form][k] {
-			p.Factions[k].loseLoyalty(reformAnger * side)
-		}
+	for _, k := range p.ReformLosers(c.Form) {
+		p.Factions[k].loseLoyalty(reformAnger * side)
 	}
 	g.Progress += reformStep * effect(g.Fatigue)
 	g.Fatigue++
@@ -117,6 +115,18 @@ func (c Reform) apply(w *World) error {
 		w.changeRegime(c.Form, "reforms")
 	}
 	return nil
+}
+
+// ReformLosers returns the factions with less power under form to than
+// under the current form.
+func (p *Politics) ReformLosers(to GovForm) []FactionKind {
+	var ks []FactionKind
+	for k := range NumFactionKinds {
+		if formPower[to][k] < formPower[p.Government.Form][k] {
+			ks = append(ks, k)
+		}
+	}
+	return ks
 }
 
 // ReplaceLeader installs one of the candidates. The coalition loses

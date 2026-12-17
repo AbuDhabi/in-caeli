@@ -37,7 +37,9 @@ func (s *politicsScreen) items() []item {
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	head := func(t string) { its = append(its, item{r: row(), text: t}) }
 	text := func(t string) { its = append(its, item{r: row(), text: t, dim: true}) }
-	button := func(t string, cmd sim.Command) { its = append(its, item{r: row(), text: t, cmd: cmd}) }
+	button := func(t string, cmd sim.Command, tip string) {
+		its = append(its, item{r: row(), text: t, cmd: cmd, tip: tip})
+	}
 
 	// Column 1: government.
 	setCol(0)
@@ -65,18 +67,18 @@ func (s *politicsScreen) items() []item {
 		for _, t := range l.Traits {
 			ts = append(ts, t.String())
 		}
-		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i})
+		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i}, leaderTip(l.Traits, gov.Fatigue))
 	}
 	head("Push a reform (losers lose loyalty)")
 	for f := range sim.NumGovForms {
 		if f != gov.Form {
-			button(fmt.Sprintf("Toward %v", f), sim.Reform{Form: f})
+			button(fmt.Sprintf("Toward %v", f), sim.Reform{Form: f}, reformTip(pol.ReformLosers(f), gov.Fatigue))
 		}
 	}
 	next := (pol.Auto.Mode + 1) % 3
-	button("Politics automation: "+pol.Auto.Mode.String(), sim.SetPoliticsMode{Mode: next})
+	button("Politics automation: "+pol.Auto.Mode.String(), sim.SetPoliticsMode{Mode: next}, politicsAutoTip)
 	if pol.Auto.Proposal != nil {
-		button("Accept: "+pol.Auto.Proposal.String(), sim.AcceptPoliticsProposal{})
+		button("Accept: "+pol.Auto.Proposal.String(), sim.AcceptPoliticsProposal{}, "Same as Please on that faction.")
 	}
 	head("Policies")
 	for id := range sim.NumPolicies {
@@ -88,7 +90,7 @@ func (s *politicsScreen) items() []item {
 		if on {
 			state = "on"
 		}
-		button(fmt.Sprintf("%s: %s", title(id.String()), state), sim.SetPolicy{Policy: id, On: !on})
+		button(fmt.Sprintf("%s: %s", title(id.String()), state), sim.SetPolicy{Policy: id, On: !on}, policyTips[id])
 	}
 
 	// Column 2: factions.
@@ -110,15 +112,16 @@ func (s *politicsScreen) items() []item {
 		r := row()
 		bw := r.W / 3
 		k := f.Kind
+		fat := fatigueNote(f.Fatigue)
 		for i, b := range []struct {
-			t   string
-			cmd sim.Command
+			t, tip string
+			cmd    sim.Command
 		}{
-			{"Please", sim.Propaganda{Faction: k, Up: true}},
-			{"Smear", sim.Propaganda{Faction: k}},
-			{"Suppress", sim.Suppress{Faction: k}},
+			{"Please", "Satisfaction +15 ÷ (1 + fatigue). Other factions: loyalty −2 × (1 + fatigue).", sim.Propaganda{Faction: k, Up: true}},
+			{"Smear", "Satisfaction −15 ÷ (1 + fatigue). Loyalty −5 × (1 + fatigue).", sim.Propaganda{Faction: k}},
+			{"Suppress", "Power halved for 1 year. Satisfaction and loyalty −20 × (1 + fatigue).", sim.Suppress{Faction: k}},
 		} {
-			its = append(its, item{r: ui.Rect{X: r.X + float64(i)*bw, Y: r.Y, W: bw - p.Pad()/2, H: r.H}, text: b.t, cmd: b.cmd})
+			its = append(its, item{r: ui.Rect{X: r.X + float64(i)*bw, Y: r.Y, W: bw - p.Pad()/2, H: r.H}, text: b.t, cmd: b.cmd, tip: b.tip + "\n" + fat})
 		}
 	}
 
@@ -137,6 +140,55 @@ func (s *politicsScreen) items() []item {
 		}
 	}
 	return its
+}
+
+// fatigueNote ends the tooltip of an action that adds fatigue.
+func fatigueNote(f float64) string {
+	return fmt.Sprintf("Adds 1 fatigue; now %.2f, falls 1/12 a month.", f)
+}
+
+// leaderTip lists what a candidate's traits add to faction satisfaction
+// targets.
+func leaderTip(traits []sim.Trait, fatigue float64) string {
+	var b strings.Builder
+	for _, t := range traits {
+		var parts []string
+		for k, v := range t.Satisfaction() {
+			if v != 0 {
+				parts = append(parts, fmt.Sprintf("%v %+.0f", sim.FactionKind(k), v))
+			}
+		}
+		fmt.Fprintf(&b, "%v: %s", t, strings.Join(parts, ", "))
+		if t == sim.Corrupt {
+			b.WriteString("; stability −5 in every colony")
+		}
+		b.WriteString("\n")
+	}
+	return b.String() + "Coalition: loyalty −10 × (1 + fatigue).\n" + fatigueNote(fatigue)
+}
+
+// reformTip names the factions a reform angers.
+func reformTip(losers []sim.FactionKind, fatigue float64) string {
+	names := "none"
+	if len(losers) > 0 {
+		ns := make([]string, len(losers))
+		for i, k := range losers {
+			ns[i] = k.String()
+		}
+		names = strings.Join(ns, ", ")
+	}
+	return "Progress +25% ÷ (1 + fatigue); form changes at 100%. New target resets progress. Raises coup risk.\n" +
+		"Lose power, loyalty −5 × (1 + fatigue): " + names + ".\n" + fatigueNote(fatigue)
+}
+
+const politicsAutoTip = "Manual: no actions. Advised: proposes one, accept below. Automatic: acts.\n" +
+	"Any colony below 40 stability: pleases least satisfied faction. Else: pleases least loyal coalition faction below 40 loyalty.\n" +
+	"Skips factions under 5% power or at 0.5+ fatigue."
+
+var policyTips = [sim.NumPolicies]string{
+	sim.PolicySafety:      "Dangerous technology accidents ×0.5; their bonuses ×0.5. Industrialists target −10.",
+	sim.PolicyPronatalism: "Births ×1.5. Working share ×0.95.",
+	sim.PolicyWombs:       "Fertility at least 0.5. Clergy target −15.",
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

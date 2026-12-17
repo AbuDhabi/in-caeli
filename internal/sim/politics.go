@@ -95,6 +95,10 @@ var traitSatisfaction = [NumTraits][NumFactionKinds]float64{
 	Corrupt:        {Industrialists: 5, Labor: -10, Colonists: -5},
 }
 
+// Satisfaction returns what trait t adds to each faction's satisfaction
+// target.
+func (t Trait) Satisfaction() [NumFactionKinds]float64 { return traitSatisfaction[t] }
+
 // Leader is the head of the visible government.
 type Leader struct {
 	Name   string
