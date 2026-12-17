@@ -2,8 +2,11 @@
 package game
 
 import (
+	"bytes"
+	"fmt"
 	"image"
 	"image/color"
+	_ "image/jpeg"
 	"log"
 	"path/filepath"
 
@@ -11,6 +14,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"github.com/AbuDhabi/in-caeli/assets"
 	"github.com/AbuDhabi/in-caeli/internal/settings"
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
@@ -41,6 +45,7 @@ type Game struct {
 	noticeUntil uint64 // Update count when the notice disappears
 
 	p       ui.Painter
+	menuBG  *ebiten.Image // main menu background, decoded once
 	screens [len(navItems)]Screen
 	current int // index into screens and navItems
 
@@ -82,6 +87,11 @@ func New() (*Game, error) {
 		return nil, err
 	}
 	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1}, selected: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
+	bg, _, err := image.Decode(bytes.NewReader(assets.MenuBackground))
+	if err != nil {
+		return nil, fmt.Errorf("decode menu background: %w", err)
+	}
+	g.menuBG = ebiten.NewImageFromImage(bg)
 	g.settings = settings.Defaults()
 	if dir, err := settings.Dir(); err != nil {
 		log.Print(err)
@@ -358,7 +368,9 @@ func (g *Game) handleSpeedKeys() {
 // overlay and notice.
 func (g *Game) Draw(dst *ebiten.Image) {
 	dst.Fill(colorBackground)
-	if g.world != nil {
+	if g.world == nil {
+		g.drawMenuBackground(dst)
+	} else {
 		m := g.frame.main
 		sub := dst.SubImage(image.Rect(int(m.X), int(m.Y), int(m.X+m.W), int(m.Y+m.H))).(*ebiten.Image)
 		g.screens[g.current].Draw(sub)
@@ -376,6 +388,18 @@ func (g *Game) Draw(dst *ebiten.Image) {
 		g.p.Panel(dst, r)
 		g.p.Label(dst, g.notice, r.X+g.p.Pad(), r.Y+g.p.Pad(), colorText)
 	}
+}
+
+// drawMenuBackground fills dst with the menu picture, scaled to cover it
+// and centred, dimmed so the menu reads over it.
+func (g *Game) drawMenuBackground(dst *ebiten.Image) {
+	iw, ih := float64(g.menuBG.Bounds().Dx()), float64(g.menuBG.Bounds().Dy())
+	s := max(float64(g.w)/iw, float64(g.h)/ih)
+	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Scale(s, s)
+	op.GeoM.Translate((float64(g.w)-iw*s)/2, (float64(g.h)-ih*s)/2)
+	op.ColorScale.Scale(0.7, 0.7, 0.7, 1)
+	dst.DrawImage(g.menuBG, op)
 }
 
 // Layout returns the screen size in physical pixels so text stays sharp on

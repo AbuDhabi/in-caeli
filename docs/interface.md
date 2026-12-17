@@ -64,7 +64,7 @@ the details panel overlays the main view instead.
 
 | Screen | Purpose |
 |--------|---------|
-| Main menu | New game, load game, settings, quit |
+| Main menu | New game, load game, settings, quit. Before a game starts, these screens sit on a dimmed background picture (`assets/menu.jpg`, drawn by `assets/src/menu_background.py`). |
 | New game setup | Galaxy and difficulty options (see [settings.md](settings.md#game-setup)), seed, start |
 | Load game | List of saves with date, empire name, game date; delete save |
 | Settings | Application settings (see [settings.md](settings.md#application-settings)) |

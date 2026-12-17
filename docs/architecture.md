@@ -244,8 +244,10 @@ the module graph through Ebitengine. Load once with
 
 ### Rendering
 
-- Placeholder graphics are drawn with `vector` primitives. Sprites come
-  later, embedded from `assets/`.
+- Placeholder graphics are drawn with `vector` primitives. Pictures and
+  sprites are embedded from `assets/` (package `assets`) and decoded once
+  at start; the main menu background is the first. Generated art keeps its
+  source script in `assets/src/`.
 - Never create images per frame. Cache offscreen images and reuse them.
 - Body sizes on maps use a minimum pixel radius so small bodies stay
   visible; the true radius is used only when it is larger.
