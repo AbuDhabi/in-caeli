@@ -98,3 +98,20 @@ func TestFormatTonnes(t *testing.T) {
 		}
 	}
 }
+
+func TestScrollRowsGroupsButtons(t *testing.T) {
+	// Five rows of a label and a button side by side, room for three lines.
+	var rows []item
+	for i := range 5 {
+		y := float64(i) * 10
+		rows = append(rows, item{r: ui.Rect{Y: y, W: 50, H: 8}, text: strconv.Itoa(i)}, item{r: ui.Rect{X: 50, Y: y, W: 10, H: 8}, text: "x"})
+	}
+	got, top := scrollRows(rows, 1, 28, 10)
+	// Two rows fit above the hidden count: rows 1 and 2, each with its button.
+	if top != 1 || len(got) != 5 || got[0].text != "1" || got[1].text != "x" || got[1].r.Y != 0 || got[2].text != "2" || got[2].r.Y != 10 {
+		t.Fatalf("top %g, %v", top, got)
+	}
+	if last := got[4]; last.text != "1 above, 2 below (scroll)" || last.r.W != 60 {
+		t.Errorf("count row %+v", last)
+	}
+}

@@ -2,7 +2,7 @@ package game
 
 import (
 	"fmt"
-	"slices"
+	"math"
 	"strconv"
 	"strings"
 
@@ -54,6 +54,7 @@ func (s *coloniesScreen) Draw(dst *ebiten.Image) {
 type economyScreen struct {
 	g                 *Game
 	stock, facilities ui.TableView
+	scroll            [2]float64 // rows scrolled in the build list and the queue
 }
 
 // item is a label or, with a command, a button on the construction panel.
@@ -90,30 +91,37 @@ func (g *Game) updateItems(its []item) {
 	}
 }
 
-// scrollRows fits rows (one item each, laid out top down from the first
-// one) above bottom, scrolled down by top rows. When they do not all fit,
-// the last row says how many are hidden. It returns the rows to show and
-// top clamped to the list.
+// scrollRows fits rows (laid out top down from the first item, rowH
+// apart; items on the same line, such as a row's buttons, form one row)
+// above bottom, scrolled down by top rows. When they do not all fit, the
+// last row says how many are hidden. It returns the items to show and top
+// clamped to the list.
 func scrollRows(rows []item, top, bottom, rowH float64) ([]item, float64) {
 	if len(rows) == 0 {
 		return rows, 0
 	}
 	y0 := rows[0].r.Y
+	line := func(it item) int { return int(math.Round((it.r.Y - y0) / rowH)) }
+	n := line(rows[len(rows)-1]) + 1
 	fit := int((bottom - y0 + rowH - rows[0].r.H) / rowH)
-	if len(rows) <= fit {
+	if n <= fit {
 		return rows, 0
 	}
 	fit = max(fit-1, 1) // keep a row for the hidden count
-	top = min(max(top, 0), float64(len(rows)-fit))
+	top = min(max(top, 0), float64(n-fit))
 	first := int(top)
-	out := slices.Clone(rows[first : first+fit])
-	for i := range out {
-		out[i].r.Y = y0 + float64(i)*rowH
+	var out []item
+	x0, x1 := rows[0].r.X, rows[0].r.X+rows[0].r.W
+	for _, it := range rows {
+		x0, x1 = min(x0, it.r.X), max(x1, it.r.X+it.r.W)
+		if l := line(it); l >= first && l < first+fit {
+			it.r.Y -= float64(first) * rowH
+			out = append(out, it)
+		}
 	}
-	r := rows[0].r
-	r.Y = y0 + float64(fit)*rowH
+	r := ui.Rect{X: x0, Y: y0 + float64(fit)*rowH, W: x1 - x0, H: rows[0].r.H}
 	out = append(out, item{r: r, dim: true,
-		text: fmt.Sprintf("%d above, %d below (scroll)", first, len(rows)-first-fit)})
+		text: fmt.Sprintf("%d above, %d below (scroll)", first, n-first-fit)})
 	return out, top
 }
 
@@ -135,12 +143,12 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 	}
 }
 
-// columns returns the four columns of the screen: stockpile, facilities,
-// construction controls and queue, and build buttons.
+// columns returns the three columns of the screen: stockpile, facilities,
+// and construction (automation, build buttons, queue).
 func (s *economyScreen) columns() []ui.Rect {
 	r := s.g.frame.main.Inset(s.g.p.Pad())
 	var cols []ui.Rect
-	for _, share := range []float64{0.26, 0.34, 0.19, 0.21} {
+	for _, share := range []float64{0.3, 0.4, 0.3} {
 		var c ui.Rect
 		c, r = r.SplitLeft(share * s.g.frame.main.W)
 		c.W -= s.g.p.Pad()
@@ -196,13 +204,13 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 	return t
 }
 
-// items lays out the construction controls and build buttons for colony c.
-func (s *economyScreen) items(c *sim.Colony) []item {
+// items lays out the construction column for colony c: automation, then
+// the build buttons and the queue, each a scrolling list. top returns the
+// lists' scroll clamped, and lists their areas, for the mouse wheel.
+func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists [2]ui.Rect) {
 	p, cols := &s.g.p, s.columns()
 	rowH := p.RowHeight() + 2*s.g.scale
-	var its []item
 
-	// Column 3: automation, policy, queue, proposals.
 	col := cols[2]
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
@@ -227,7 +235,34 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)}},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1}})
 	}
+	// Build buttons in the upper half of what is left, then the queue.
+	bottom := col.Y + col.H
+	its = append(its, item{r: row(), text: "Build"})
+	from := len(its)
+	listTop := y
+	for t := range sim.NumFacilityTypes {
+		products := sim.Facilities[t].Products
+		if len(products) == 0 {
+			products = []sim.Resource{0}
+		}
+		for _, pr := range products {
+			if t == sim.Mine && !s.g.world.Minable(c, pr) {
+				continue
+			}
+			its = append(its, item{r: row(), text: "+ " + sim.ItemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
+				tip: facilityTip(t, pr)})
+		}
+	}
+	mid := listTop + (bottom-listTop)/2
+	var rows []item
+	rows, top[0] = scrollRows(its[from:], s.scroll[0], mid, rowH)
+	its = append(its[:from], rows...)
+	lists[0] = ui.Rect{X: col.X, Y: listTop, W: col.W, H: mid - listTop}
+	y = its[len(its)-1].r.Y + rowH*1.5
+
 	its = append(its, item{r: row(), text: "Queue"})
+	from = len(its)
+	listTop = y
 	for i, q := range c.Queue {
 		r := row()
 		bw := r.H * 1.4
@@ -252,23 +287,10 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 		}
 	}
 
-	// Column 4: build buttons.
-	col, y = cols[3], cols[3].Y
-	its = append(its, item{r: row(), text: "Build"})
-	for t := range sim.NumFacilityTypes {
-		products := sim.Facilities[t].Products
-		if len(products) == 0 {
-			products = []sim.Resource{0}
-		}
-		for _, pr := range products {
-			if t == sim.Mine && !s.g.world.Minable(c, pr) {
-				continue
-			}
-			its = append(its, item{r: row(), text: "+ " + sim.ItemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
-				tip: facilityTip(t, pr)})
-		}
-	}
-	return its
+	rows, top[1] = scrollRows(its[from:], s.scroll[1], bottom, rowH)
+	its = append(its[:from], rows...)
+	lists[1] = ui.Rect{X: col.X, Y: listTop, W: col.W, H: bottom - listTop}
+	return its, top, lists
 }
 
 func (s *economyScreen) Update() error {
@@ -282,7 +304,14 @@ func (s *economyScreen) Update() error {
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.typed, g.backspaces)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.typed, g.backspaces)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
-	g.updateItems(s.items(c))
+	its, top, lists := s.items(c)
+	for i, r := range lists {
+		s.scroll[i] = top[i]
+		if r.Contains(g.in.X, g.in.Y) {
+			s.scroll[i] = max(0, top[i]-g.in.Wheel)
+		}
+	}
+	g.updateItems(its)
 	return nil
 }
 
@@ -295,7 +324,8 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	cols := s.columns()
 	g.p.Table(dst, cols[0], s.stockTable(c), &s.stock)
 	g.p.Table(dst, cols[1], facilityTable(g.world, c), &s.facilities)
-	g.drawItems(dst, s.items(c))
+	its, _, _ := s.items(c)
+	g.drawItems(dst, its)
 }
 
 // formatPercent formats share v (0 to 1) as a percentage, with two
