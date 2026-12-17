@@ -2,6 +2,8 @@ package game
 
 import (
 	"fmt"
+	"image"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -68,6 +70,9 @@ func (m *menu) Draw(dst *ebiten.Image) {
 	p, in := &m.g.p, m.g.in
 	rs := m.rows()
 	panel := ui.Rect{X: rs[0].X, Y: rs[0].Y, W: rs[0].W, H: rs[len(rs)-1].Y + rs[0].H - rs[0].Y}.Inset(-2 * p.Pad())
+	if m.g.world == nil {
+		m.g.drawHalo(dst, panel)
+	}
 	p.Panel(dst, panel)
 	_, h := p.Measure(m.title)
 	p.Label(dst, m.title, rs[0].X, rs[0].Y+(rs[0].H-h)/2, ui.ColorAccent)
@@ -546,4 +551,44 @@ func (s *settingsScreen) Draw(dst *ebiten.Image) {
 		p.Button(dst, inc, "+", inc.Contains(in.X, in.Y), false)
 	}
 	p.Button(dst, last, "Back", last.Contains(in.X, in.Y), false)
+}
+
+// haloDownscale is how much smaller than the screen the halo image is made;
+// linear filtering smooths it back up.
+const haloDownscale = 4
+
+// drawHalo darkens the menu background around panel r, fading out over a
+// margin, so the panel stands out from the picture.
+func (g *Game) drawHalo(dst *ebiten.Image, r ui.Rect) {
+	key := [2]int{int(r.W), int(r.H)}
+	if g.halo == nil || g.haloKey != key {
+		if g.halo != nil {
+			g.halo.Deallocate()
+		}
+		g.halo, g.haloKey = ebiten.NewImageFromImage(haloImage(r.W/haloDownscale, r.H/haloDownscale, haloMargin/haloDownscale*g.scale)), key
+	}
+	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+	op.GeoM.Scale(haloDownscale, haloDownscale)
+	op.GeoM.Translate(r.X-haloMargin*g.scale, r.Y-haloMargin*g.scale)
+	dst.DrawImage(g.halo, op)
+}
+
+// haloMargin is how far the halo reaches beyond a panel, px at UI scale 1.
+const haloMargin = 140
+
+// haloImage returns a black image of a w×h box plus margin m on each side:
+// nearly opaque inside the box, fading smoothly to clear at the edge.
+func haloImage(w, h, m float64) *image.RGBA {
+	iw, ih := int(w+2*m), int(h+2*m)
+	img := image.NewRGBA(image.Rect(0, 0, iw, ih))
+	for y := range ih {
+		for x := range iw {
+			dx := max(m-float64(x), float64(x)-(m+w), 0)
+			dy := max(m-float64(y), float64(y)-(m+h), 0)
+			t := max(0, 1-math.Hypot(dx, dy)/m)
+			a := uint8(220 * t * t * (3 - 2*t)) // smoothstep
+			img.Pix[img.PixOffset(x, y)+3] = a
+		}
+	}
+	return img
 }
