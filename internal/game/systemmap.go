@@ -115,7 +115,7 @@ func (m *systemMap) Update() error {
 		if g.settings.Controls.InvertZoom {
 			wy = -wy
 		}
-		c.ZoomAt(sx, sy, math.Pow(zoomStep, -wy))
+		g.zoomAt(c, math.Pow(zoomStep, -wy))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyPageUp) {
 		c.ZoomAt(c.CX, c.CY, 1/zoomStep)
@@ -173,8 +173,8 @@ func (m *systemMap) handleKeys() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyF) && m.g.selected != sim.NoBody {
 		m.follow = !m.follow
 	}
-	step := panKeySpeed * m.g.scale
-	var dx, dy float64
+	step := panKeySpeed * m.g.scale * m.g.settings.Controls.PanSpeed
+	dx, dy := m.g.edgePan()
 	if ebiten.IsKeyPressed(ebiten.KeyA) || ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
 		dx += step
 	}

@@ -50,7 +50,7 @@ func TestCompanions(t *testing.T) {
 	n, close, wide, withPlanets := 0, 0, 0, 0
 	const total = 4000
 	for i := range total {
-		s := GenerateStar(7, i)
+		s := GenerateStar(7, i, sim.Era{})
 		c, sep := companion(7, i, &s)
 		if c == nil {
 			continue
@@ -59,7 +59,7 @@ func TestCompanions(t *testing.T) {
 		if s.Stage != sim.MainSequence || c.Mass > s.Mass || c.Mass < 0.08 || sep < 0.05 || sep > 5000 {
 			t.Fatalf("system %d: companion %g M☉ at %g AU of a %g M☉ star", i, c.Mass, sep, s.Mass)
 		}
-		sys := generate(7, i, false, false, sim.RareLife, 0)
+		sys := generate(7, i, false, false, sim.RareLife, 0, sim.Era{}, HomeEarthlike)
 		for _, p := range sys.planets {
 			if (sep < 5 && p.a <= 3*sep) || (sep >= 5 && p.a >= sep/3) {
 				t.Fatalf("system %d: planet at %g AU with a companion at %g AU", i, p.a, sep)

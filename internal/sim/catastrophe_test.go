@@ -274,3 +274,13 @@ func TestKnowledgeDecay(t *testing.T) {
 		t.Error("research recovered but the count did not reset")
 	}
 }
+
+func TestEventKeys(t *testing.T) {
+	seen := map[string]bool{}
+	for k := range NumEventKinds {
+		if key := k.Key(); key == "" || seen[key] {
+			t.Errorf("kind %d: key %q empty or duplicate", k, key)
+		}
+		seen[k.Key()] = true
+	}
+}

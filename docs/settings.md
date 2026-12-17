@@ -21,8 +21,8 @@ document in the same change that adds it to the code.
 | `galaxy.systems` | int | 300 | 50 to 2000 | done | Number of star systems. The galaxy is stylized: these stand for the notable stars of a whole galaxy (see [design/galaxy.md](design/galaxy.md#galaxy-layout)). |
 | `galaxy.shape` | enum | `disk` | `disk`, `spiral`, `cluster`, `ring` | done | Layout of systems on the galaxy map. |
 | `galaxy.density` | enum | `normal` | `sparse`, `normal`, `dense` | done | Typical distance to the nearest neighbor system: 10, 6 or 4 light-years. |
-| `galaxy.age` | enum | `normal` | `young`, `normal`, `old` | planned | Shifts star shares: more massive stars and fewer white dwarfs when young, the reverse when old. See [design/galaxy.md](design/galaxy.md#stars). |
-| `galaxy.metallicity` | enum | `normal` | `low`, `normal`, `high` | planned | Shifts heavy element content: more and larger planets when high. |
+| `galaxy.age` | enum | `normal` | `young`, `normal`, `old` | done | Shifts star shares: more massive stars and fewer white dwarfs when young, the reverse when old. See [design/galaxy.md](design/galaxy.md#stars). [Fe/H] and star shares follow [design/galaxy.md](design/galaxy.md#stars). |
+| `galaxy.metallicity` | enum | `normal` | `low`, `normal`, `high` | done | Shifts heavy element content: more and larger planets when high. Shifts mean [Fe/H] by -0.3 (low) or +0.2 (high); giant planets follow [Fe/H]. |
 
 ### Life
 
@@ -37,18 +37,18 @@ document in the same change that adds it to the code.
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
 | `start.species` | enum | `human` | `human` | planned | Player species. Only humans at first. |
-| `start.home` | enum | `earthlike` | `earthlike`, `marginal`, `harsh` | planned | Quality of the home world. `earthlike`: 0.7 to 1.5 M⊕, 0.7 to 1.5 atm N₂-O₂, oceans on 50 to 80% of the surface, habitability 85 or more. `marginal`: 0.5 to 2.5 M⊕, near an edge of the habitable zone, thin or thick air, oceans on 20 to 50%, habitability 70 to 84. `harsh`: high gravity (1.5 to 2.5 M⊕) or strong seasons, oceans on 5 to 20%, habitability 70 to 75. All three are breathable. |
-| `start.system` | enum | `generated` | `generated`, `sol` | planned | `sol` places the real Solar System as the home system. |
-| `start.government` | enum | `republic` | see [design/politics.md](design/politics.md) | planned | Starting form of the visible government. |
+| `start.home` | enum | `earthlike` | `earthlike`, `marginal`, `harsh` | done | Quality of the home world. `earthlike`: 0.7 to 1.5 M⊕, 0.7 to 1.5 atm N₂-O₂, oceans on 50 to 80% of the surface, habitability 85 or more. `marginal`: 0.5 to 2.5 M⊕, near an edge of the habitable zone, thin or thick air, oceans on 20 to 50%, habitability 70 to 84. `harsh`: high gravity (1.5 to 2.5 M⊕) or strong seasons, oceans on 5 to 20%, habitability 70 to 75. All three are breathable. Code: `forceHome` in `internal/gen/planets.go`. |
+| `start.system` | enum | `generated` | `generated`, `sol` | done | `sol` places the real Solar System as the home system. Earth is the home world; the Sun, the planets, Ceres, Pluto, the major moons and both belts carry their real names and rounded real values. |
+| `start.government` | enum | `republic` | see [design/politics.md](design/politics.md) | done | Starting form of the visible government. |
 | `start.empire_name` | string | `Terran Union` | 1 to 40 characters | done | Display name. Changeable during the game (from M6). |
 
 ### Difficulty
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | planned | How fast unrest grows from bad conditions. |
+| `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | done | How fast unrest grows from bad conditions. Scales every negative stability part: x0.5 (low), x1, x1.5 (high). |
 | `difficulty.disasters` | enum | `normal` | `rare`, `normal`, `frequent` | done | Frequency of accidents and natural disasters: chances x0.5, x1 or x2. Set on the new game screen and stored in the save. See [design/politics.md](design/politics.md#catastrophes-and-decay). |
-| `difficulty.aliens` | enum | `normal` | `passive`, `normal`, `aggressive` | planned | Behavior of alien civilizations. |
+| `difficulty.aliens` | enum | `normal` | `passive`, `normal`, `aggressive` | done | Behavior of alien civilizations. `passive`: aliens never declare war and build fleets at half rate in a war; `aggressive`: twice the chance to declare war and 1.5 times the fleets. |
 | `difficulty.tech_luck` | enum | `normal` | `kind`, `normal`, `harsh` | done | How evenly random breakthroughs spread across a research field. `kind` favors techs the player lacks. See [design/technology.md](design/technology.md). |
 
 ## Application settings
@@ -67,10 +67,10 @@ document in the same change that adds it to the code.
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `ui.tooltip_delay_ms` | int | 400 | 0 to 2000 | planned | Delay before a tooltip appears. |
-| `ui.edge_scroll` | bool | false | | planned | Pan the map when the cursor touches the window edge. |
-| `ui.zoom_to_cursor` | bool | true | | planned | Zoom toward the cursor instead of the screen center. |
-| `ui.autopause` | map | see [interface.md](interface.md#time-and-alerts) | per event type | planned | Which event types pause the game. |
+| `ui.tooltip_delay_ms` | int | 400 | 0 to 2000 | done | Delay before a tooltip appears. The cursor must rest this long. |
+| `ui.edge_scroll` | bool | false | | done | Pan the map when the cursor touches the window edge. Both maps; speed follows `controls.pan_speed`. |
+| `ui.zoom_to_cursor` | bool | true | | done | Zoom toward the cursor instead of the screen center. Mouse wheel zoom on both maps. |
+| `ui.autopause` | map | see [interface.md](interface.md#time-and-alerts) | per event type | done | Which event types pause the game. Stored as event kind keys (such as `war`, `famine`) to true or false; kinds not listed keep the default. Set on the settings screen's auto-pause page; it overrides the per-save values. |
 
 ### Saves
 
@@ -92,7 +92,7 @@ document in the same change that adds it to the code.
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
 | `controls.bindings` | map | see [interface.md](interface.md#controls) | action to key | planned | Key binding per action. Action names are stable strings such as `pause`, `speed_up`, `screen_system_map`. |
-| `controls.pan_speed` | float | 1.0 | 0.25 to 4.0 | planned | Keyboard pan speed multiplier. |
+| `controls.pan_speed` | float | 1.0 | 0.25 to 4.0 | done | Keyboard pan speed multiplier. Also scales edge scrolling. |
 | `controls.invert_zoom` | bool | false | | done | Reverse the mouse wheel zoom direction. |
 
 ## File format

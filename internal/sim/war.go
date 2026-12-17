@@ -133,7 +133,7 @@ func (w *World) warStep() {
 			continue
 		}
 		if !p.War {
-			if p.Attitude == Hostile && r.Float64() < declareChance*(1+0.5*float64(p.Species.Psych[Risk])) {
+			if p.Attitude == Hostile && r.Float64() < declareChance*declareFactors[w.Aliens]*(1+0.5*float64(p.Species.Psych[Risk])) {
 				w.startWar(p)
 				w.event(EventWar, -1, false, "The %s declared war on us", p.Name)
 			}
@@ -145,7 +145,7 @@ func (w *World) warStep() {
 			continue
 		}
 		if w.fleetCount(p.ID) < maxFleets {
-			p.Reserve += fleetPerBillion * float64(p.Population) / 1e9
+			p.Reserve += fleetPerBillion * fleetFactors[w.Aliens] * float64(p.Population) / 1e9
 		}
 		for p.Reserve >= fleetSize {
 			p.Reserve -= fleetSize

@@ -159,7 +159,8 @@ All keys are rebindable (see [settings.md](settings.md#controls)).
 - The top bar shows speed as a number (0 = paused, 1 to 4).
 - Events have a severity: **info**, **notable**, **urgent**.
 - Each event type has an auto-pause setting. Defaults: urgent events pause,
-  notable and info do not. The player changes this per event type.
+  notable and info do not. The player changes this per event type. Built (M13): Settings, then "Auto-pause: Open" lists every
+  event type with a toggle.
 - Urgent events also show a popup with a short text and buttons for the
   usual responses ("Go to", "Dismiss", and event-specific choices).
 

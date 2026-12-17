@@ -14,6 +14,7 @@ import (
 // Settings are the application settings that the game uses so far.
 type Settings struct {
 	Display  Display  `json:"display"`
+	UI       UI       `json:"ui"`
 	Saves    Saves    `json:"saves"`
 	Controls Controls `json:"controls"`
 }
@@ -26,20 +27,32 @@ type Display struct {
 	UIScale      float64 `json:"ui_scale"`
 }
 
+type UI struct {
+	TooltipDelayMS int  `json:"tooltip_delay_ms"` // ms
+	EdgeScroll     bool `json:"edge_scroll"`
+	ZoomToCursor   bool `json:"zoom_to_cursor"`
+	// Autopause maps event kind keys (sim.EventKind.Key) to whether that
+	// kind pauses; kinds not listed keep the default (urgent ones pause).
+	Autopause map[string]bool `json:"autopause,omitempty"`
+}
+
 type Saves struct {
 	AutosaveMonths int `json:"autosave_months"` // 0 is off
 	AutosaveKeep   int `json:"autosave_keep"`
 }
 
 type Controls struct {
-	InvertZoom bool `json:"invert_zoom"`
+	InvertZoom bool    `json:"invert_zoom"`
+	PanSpeed   float64 `json:"pan_speed"` // multiplier
 }
 
 // Defaults returns the default settings.
 func Defaults() Settings {
 	return Settings{
-		Display: Display{WindowWidth: 1280, WindowHeight: 720, VSync: true, UIScale: 1},
-		Saves:   Saves{AutosaveMonths: 12, AutosaveKeep: 5},
+		Display:  Display{WindowWidth: 1280, WindowHeight: 720, VSync: true, UIScale: 1},
+		UI:       UI{TooltipDelayMS: 400, ZoomToCursor: true},
+		Saves:    Saves{AutosaveMonths: 12, AutosaveKeep: 5},
+		Controls: Controls{PanSpeed: 1},
 	}
 }
 
@@ -89,10 +102,15 @@ func (s *Settings) clamp() []string {
 	clampInt("display.window_height", &s.Display.WindowHeight, 600, 4320)
 	clampInt("saves.autosave_months", &s.Saves.AutosaveMonths, 0, 120)
 	clampInt("saves.autosave_keep", &s.Saves.AutosaveKeep, 1, 50)
-	if c := min(max(s.Display.UIScale, 0.75), 2); c != s.Display.UIScale {
-		msgs = append(msgs, fmt.Sprintf("setting display.ui_scale = %g out of range 0.75 to 2, using %g", s.Display.UIScale, c))
-		s.Display.UIScale = c
+	clampInt("ui.tooltip_delay_ms", &s.UI.TooltipDelayMS, 0, 2000)
+	clampFloat := func(key string, v *float64, lo, hi float64) {
+		if c := min(max(*v, lo), hi); c != *v {
+			msgs = append(msgs, fmt.Sprintf("setting %s = %g out of range %g to %g, using %g", key, *v, lo, hi, c))
+			*v = c
+		}
 	}
+	clampFloat("display.ui_scale", &s.Display.UIScale, 0.75, 2)
+	clampFloat("controls.pan_speed", &s.Controls.PanSpeed, 0.25, 4)
 	return msgs
 }
 

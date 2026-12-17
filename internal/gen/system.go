@@ -23,19 +23,19 @@ type system struct {
 // generate runs the per-system pipeline. home applies the home system
 // rules; forced replaces the star with a home star and drops any companion.
 // civ is the level of a civilization whose home world is forced here, or 0.
-func generate(seed uint64, index int, home, forced bool, ab sim.Abundance, civ int) system {
+func generate(seed uint64, index int, home, forced bool, ab sim.Abundance, civ int, era sim.Era, q HomeQuality) system {
 	var sys system
 	if forced {
-		sys.star = homeStar(newRand(seed, index, stepStar))
+		sys.star = homeStar(newRand(seed, index, stepStar), era)
 	} else {
-		sys.star = GenerateStar(seed, index)
+		sys.star = GenerateStar(seed, index, era)
 		sys.companion, sys.sep = companion(seed, index, &sys.star)
 	}
 	s := &sys.star
 	rp := newRand(seed, index, stepPlanets)
 	sys.planets = limitPlanets(generatePlanets(rp, s), sys.sep)
 	if home || civ >= 4 {
-		sys.planets = forceHome(rp, s, sys.planets)
+		sys.planets = forceHome(rp, s, sys.planets, q)
 	}
 	if civ >= 4 {
 		for i := range sys.planets {
@@ -66,7 +66,7 @@ func init() {
 				civ, desc = p.Level, "Home of the "+p.Species.Name+". "+p.Species.Description
 			}
 		}
-		sys := generate(w.Seed, int(id), false, false, w.Abundance, civ)
+		sys := generate(w.Seed, int(id), false, false, w.Abundance, civ, w.Era, HomeEarthlike)
 		bs := sys.bodies(w.Seed, int(id))
 		for i := range bs {
 			if civ > 0 && bs[i].Biosphere == civ {
@@ -81,14 +81,22 @@ func init() {
 // NewWorld creates a world: the galaxy, the home system and the home colony.
 func NewWorld(seed uint64, opt Options) *sim.World {
 	systems, home, forced := galaxy(seed, opt)
-	w := &sim.World{Seed: seed, Home: sim.NoBody, Systems: systems, Abundance: opt.Abundance}
+	w := &sim.World{Seed: seed, Home: sim.NoBody, Systems: systems, Abundance: opt.Abundance, Era: opt.Era}
 	w.Polities = civilizations(seed, systems, home, opt)
-	sys := generate(seed, home, true, forced, opt.Abundance, 0)
-	if forced {
+	var sys system
+	if opt.Sol {
+		sys = solSystem()
+	} else {
+		sys = generate(seed, home, true, forced, opt.Abundance, 0, opt.Era, opt.Home)
+	}
+	if forced || opt.Sol {
 		hs := &w.Systems[home]
 		hs.Star, hs.Companion, hs.Separation = summary(&sys.star), nil, 0
 	}
 	w.Bodies = sys.bodies(seed, home)
+	if opt.Sol {
+		nameSol(w, home)
+	}
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
 		b.System = sim.SystemID(home)

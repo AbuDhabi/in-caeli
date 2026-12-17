@@ -101,6 +101,11 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 			parts = append(parts, StabilityPart{"corrupt leader", -5})
 		}
 	}
+	for i := range parts {
+		if parts[i].Value < 0 {
+			parts[i].Value *= unrestFactors[w.Unrest]
+		}
+	}
 	return parts
 }
 

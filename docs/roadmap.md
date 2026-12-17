@@ -654,7 +654,34 @@ disasters, knowledge decay. See
   the new game screen.
   Done when: a human confirms the screens.
 
-## M13 Polish (outline)
+## M13 Polish
 
 Sprites, sound, music, balance passes, contextual hints for new players,
 performance work for large galaxies.
+
+Decided (human): this round builds the planned settings that need no
+assets, and a performance pass. Art stays vector shapes. Sound, music, key
+bindings, new-player hints and other species wait.
+
+- [x] **M13.1 Difficulty.** `difficulty.unrest` and `difficulty.aliens`.
+  Done when: tests show both scale what they say.
+- [x] **M13.2 Galaxy age and metallicity.** `galaxy.age`, `galaxy.metallicity`.
+  Done when: tests show the star and planet shares shift.
+- [x] **M13.3 Player start.** `start.home`, `start.government`,
+  `start.system` (Sol).
+  Done when: tests check each home quality's ranges, the starting form and
+  the Sol system's bodies.
+- [ ] **M13.4 Interface settings.** `ui.tooltip_delay_ms`, `ui.edge_scroll`,
+  `ui.zoom_to_cursor`, `ui.autopause`, `controls.pan_speed`, on the settings
+  screen.
+  Done when: settings tests pass and a human confirms the behavior.
+- [ ] **M13.5 Performance.** Profile a 2000-system galaxy over years of
+  game time and fix the hot spots.
+  Done when: a benchmark shows the gain and a human confirms the game runs
+  smoothly at top speed.
+  Measured: the simulation is cheap (a game year of a fresh 2000-system
+  galaxy in 2 ms; a month of a 41-year save in 3 ms). The galaxy map drew
+  2000 systems at 11 FPS: text between vector fills broke batching, and
+  antialiased vector circles cost about 4 ms per 1000. Labels now draw
+  after the shapes, and stars and rings are cached tinted sprites: 60 FPS
+  at top speed.

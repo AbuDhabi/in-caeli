@@ -3,6 +3,7 @@ package settings
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -18,7 +19,7 @@ func write(t *testing.T, content string) string {
 func TestLoad(t *testing.T) {
 	t.Run("missing file", func(t *testing.T) {
 		s, msgs := Load(filepath.Join(t.TempDir(), "none.json"))
-		if s != Defaults() || msgs != nil {
+		if !reflect.DeepEqual(s, Defaults()) || msgs != nil {
 			t.Errorf("got %+v %v", s, msgs)
 		}
 	})
@@ -26,20 +27,22 @@ func TestLoad(t *testing.T) {
 		s, msgs := Load(write(t, `{"display": {"fullscreen": true}, "audio": {"master": 0.2}}`))
 		want := Defaults()
 		want.Display.Fullscreen = true
-		if s != want || msgs != nil {
+		if !reflect.DeepEqual(s, want) || msgs != nil {
 			t.Errorf("got %+v %v", s, msgs)
 		}
 	})
 	t.Run("out of range", func(t *testing.T) {
-		s, msgs := Load(write(t, `{"display": {"window_width": 100, "ui_scale": 5}, "saves": {"autosave_keep": 0}}`))
-		if s.Display.WindowWidth != 800 || s.Display.UIScale != 2 || s.Saves.AutosaveKeep != 1 || len(msgs) != 3 {
+		s, msgs := Load(write(t, `{"display": {"window_width": 100, "ui_scale": 5}, "saves": {"autosave_keep": 0},
+			"ui": {"tooltip_delay_ms": 5000}, "controls": {"pan_speed": 0}}`))
+		if s.Display.WindowWidth != 800 || s.Display.UIScale != 2 || s.Saves.AutosaveKeep != 1 ||
+			s.UI.TooltipDelayMS != 2000 || s.Controls.PanSpeed != 0.25 || len(msgs) != 5 {
 			t.Errorf("got %+v %v", s, msgs)
 		}
 	})
 	t.Run("bad JSON", func(t *testing.T) {
 		p := write(t, `{"display": `)
 		s, msgs := Load(p)
-		if s != Defaults() || len(msgs) != 1 {
+		if !reflect.DeepEqual(s, Defaults()) || len(msgs) != 1 {
 			t.Errorf("got %+v %v", s, msgs)
 		}
 		if _, err := os.Stat(p + ".bad"); err != nil {
@@ -56,11 +59,13 @@ func TestSaveRoundTrip(t *testing.T) {
 	s := Defaults()
 	s.Controls.InvertZoom = true
 	s.Saves.AutosaveMonths = 3
+	s.UI.Autopause = map[string]bool{"war": false}
+	s.Controls.PanSpeed = 2
 	if err := s.Save(p); err != nil {
 		t.Fatal(err)
 	}
 	got, msgs := Load(p)
-	if got != s || msgs != nil {
+	if !reflect.DeepEqual(got, s) || msgs != nil {
 		t.Errorf("got %+v %v", got, msgs)
 	}
 }

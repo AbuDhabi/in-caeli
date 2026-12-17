@@ -7,6 +7,7 @@ import "math/rand/v2"
 type World struct {
 	Seed      uint64    // seed for all generation
 	Abundance Abundance // life.abundance, for systems generated later
+	Era       Era       // galaxy.age and galaxy.metallicity, for systems generated later
 	Empire    string    // display name of the player's empire
 	Time      Time
 	Systems   []System // index is SystemID; empty in single-system test worlds
@@ -32,8 +33,10 @@ type World struct {
 	Resettlement   ShipAutomation
 	DesignAuto     AutoMode // ship class design automation
 	Policies       [NumPolicies]bool
-	Disasters      Disasters // difficulty: how often accidents and disasters strike
-	Seceded        int       // colonies lost to secession
+	Disasters      Disasters  // difficulty: how often accidents and disasters strike
+	Unrest         Difficulty // difficulty: how hard bad conditions hit stability
+	Aliens         Difficulty // difficulty: how warlike alien polities are
+	Seceded        int        // colonies lost to secession
 	PeakPopulation int64
 	Lost           *Summary // set when the game is lost
 

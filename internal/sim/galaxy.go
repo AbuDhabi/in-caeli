@@ -39,6 +39,43 @@ var densityNames = [NumDensities]string{"sparse", "normal", "dense"}
 
 func (d Density) String() string { return densityNames[d] }
 
+// Era holds the galaxy settings that shape stars and planets.
+type Era struct {
+	Age   GalaxyAge
+	Metal Metallicity
+}
+
+// GalaxyAge is the galaxy.age setting. The zero value is normal, so old
+// saves keep normal.
+type GalaxyAge uint8
+
+const (
+	AgeNormal GalaxyAge = iota
+	AgeYoung
+	AgeOld
+
+	NumGalaxyAges
+)
+
+var ageNames = [NumGalaxyAges]string{"normal", "young", "old"}
+
+func (a GalaxyAge) String() string { return ageNames[a] }
+
+// Metallicity is the galaxy.metallicity setting. The zero value is normal.
+type Metallicity uint8
+
+const (
+	MetalNormal Metallicity = iota
+	MetalLow
+	MetalHigh
+
+	NumMetallicities
+)
+
+var metalNames = [NumMetallicities]string{"normal", "low", "high"}
+
+func (m Metallicity) String() string { return metalNames[m] }
+
 // Spacing returns the typical nearest-neighbor distance, ly.
 func (d Density) Spacing() float64 { return [NumDensities]float64{10, 6, 4}[d] }
 

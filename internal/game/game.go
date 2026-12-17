@@ -64,7 +64,9 @@ type Game struct {
 	typed      []rune
 	backspaces int
 	typing     bool
-	escape     bool // Escape went down this Update
+	escape     bool   // Escape went down this Update
+	stillSince uint64 // Update count when the cursor last moved
+	lastIn     ui.Input
 
 	dpr   float64 // device scale factor
 	scale float64 // UI scale: device scale factor times display.ui_scale
@@ -106,7 +108,69 @@ func (g *Game) saveDir() string      { return filepath.Join(g.dir, "saves") }
 func (g *Game) applySettings() {
 	ebiten.SetFullscreen(g.settings.Display.Fullscreen)
 	ebiten.SetVsyncEnabled(g.settings.Display.VSync)
+	g.applyAutopause()
 	g.writeSettings()
+}
+
+// applyAutopause copies the ui.autopause setting into the world.
+func (g *Game) applyAutopause() {
+	if g.world != nil {
+		g.world.AutoPause = autopauseKinds(g.settings.UI.Autopause)
+	}
+}
+
+// autopauseKinds converts the ui.autopause setting to event kinds; unknown
+// keys are ignored.
+func autopauseKinds(m map[string]bool) map[sim.EventKind]bool {
+	out := map[sim.EventKind]bool{}
+	for k := range sim.NumEventKinds {
+		if v, ok := m[k.Key()]; ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// tooltipShown reports whether the cursor has rested long enough for a
+// tooltip (ui.tooltip_delay_ms; Update runs 60 times a second).
+func (g *Game) tooltipShown() bool {
+	return float64(g.updates-g.stillSince)*1000/60 >= float64(g.settings.UI.TooltipDelayMS)
+}
+
+// zoomAt zooms camera c by factor toward the cursor, or toward the screen
+// center when ui.zoom_to_cursor is off.
+func (g *Game) zoomAt(c *Camera, factor float64) {
+	if g.settings.UI.ZoomToCursor {
+		c.ZoomAt(g.in.X, g.in.Y, factor)
+	} else {
+		c.ZoomAt(c.CX, c.CY, factor)
+	}
+}
+
+// edgeMargin is how close to the window edge the cursor pans the map, px
+// before device scale.
+const edgeMargin = 8
+
+// edgePan returns the pan for this Update from the cursor at the window
+// edge (ui.edge_scroll), px.
+func (g *Game) edgePan() (dx, dy float64) {
+	if !g.settings.UI.EdgeScroll || !ebiten.IsFocused() {
+		return 0, 0
+	}
+	m, step := edgeMargin*g.dpr, panKeySpeed*g.scale*g.settings.Controls.PanSpeed
+	switch {
+	case g.in.X < m:
+		dx = step
+	case g.in.X > float64(g.w)-m:
+		dx = -step
+	}
+	switch {
+	case g.in.Y < m:
+		dy = step
+	case g.in.Y > float64(g.h)-m:
+		dy = -step
+	}
+	return dx, dy
 }
 
 func (g *Game) writeSettings() {
@@ -142,6 +206,7 @@ func (g *Game) startGame(w *sim.World) {
 	g.screens[navFleets] = &fleetsScreen{g: g}
 	g.screens[navPolitics] = &politicsScreen{g: g}
 	g.screens[navSpecies] = &speciesScreen{g: g}
+	g.applyAutopause()
 }
 
 // save saves the current world under name.
@@ -179,6 +244,10 @@ func (g *Game) Update() error {
 	g.in = ui.Input{X: float64(cx) * g.dpr, Y: float64(cy) * g.dpr,
 		Pressed: inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
 		Held:    ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)}
+	if g.in.X != g.lastIn.X || g.in.Y != g.lastIn.Y {
+		g.stillSince = g.updates
+	}
+	g.lastIn = g.in
 	g.typed = ebiten.AppendInputChars(g.typed[:0])
 	g.backspaces = 0
 	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
@@ -318,4 +387,13 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
 	g.h = int(float64(outsideHeight) * g.dpr)
 	g.frame = layoutFrame(float64(g.w), float64(g.h), g.scale)
 	return g.w, g.h
+}
+
+// pauses reports whether events of kind k pause the game under the
+// settings: the ui.autopause entry, or by default urgent events.
+func (g *Game) pauses(k sim.EventKind) bool {
+	if v, ok := g.settings.UI.Autopause[k.Key()]; ok {
+		return v
+	}
+	return k.Severity() == sim.Urgent
 }

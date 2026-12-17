@@ -20,7 +20,7 @@ func TestCivilizationPlacement(t *testing.T) {
 		claimed := map[sim.SystemID]bool{}
 		for _, p := range w.Polities {
 			h := &w.Systems[p.HomeSystem]
-			age := GenerateStar(seed, int(p.HomeSystem)).Age
+			age := GenerateStar(seed, int(p.HomeSystem), sim.Era{}).Age
 			if !qualifiesAsHost(&h.Star, age) || h.Companion != nil || w.SystemDistance(p.HomeSystem, home) < minCivDistance {
 				t.Errorf("seed %d: %s hosted by an unsuitable system", seed, p.Name)
 			}

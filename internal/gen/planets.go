@@ -242,30 +242,80 @@ func smallRockyPlanets(r *rand.Rand, n int, lo, hi float64) []planet {
 	return ps
 }
 
+// HomeQuality is the start.home setting. The zero value is earthlike.
+type HomeQuality uint8
+
+const (
+	HomeEarthlike HomeQuality = iota
+	HomeMarginal
+	HomeHarsh
+
+	NumHomeQualities
+)
+
+var homeNames = [NumHomeQualities]string{"earthlike", "marginal", "harsh"}
+
+func (q HomeQuality) String() string { return homeNames[q] }
+
+// homeHab is the habitability range of each home quality.
+var homeHab = [NumHomeQualities][2]int{{85, 100}, {70, 84}, {70, 75}}
+
 // forceHome places the home world in the habitable zone with the
-// start.home = earthlike properties, removing planets too close to it.
-// TODO(M4): marginal and harsh home worlds.
-func forceHome(r *rand.Rand, s *Star, ps []planet) []planet {
-	const albedo, greenhouse = 0.3, 33 // greenhouse warming of an Earth-like atmosphere, K
-	h := planet{kind: sim.KindRocky, parent: -1, forced: true, biosphere: 3,
-		life: &sim.Life{Solvent: "water", Compatible: true, Description: "Earth's own biosphere."}}
-	h.mass = uniform(r, 0.7, 1.5)
-	h.radius = rockyRadius(h.mass)
-	h.e = math.Min(rayleigh(r, 0.02), 0.05)
-	// Pick a surface temperature, then the distance that gives it. 280 to
-	// 292 K keeps the planet inside the habitable zone.
-	h.temperature = uniform(r, 280, 292)
-	teq := h.temperature - greenhouse
+// start.home properties of quality q (docs/settings.md#player-start),
+// removing planets too close to it.
+func forceHome(r *rand.Rand, s *Star, ps []planet, q HomeQuality) []planet {
+	const albedo = 0.3
+	var h planet
+	// Draw until habitability falls in the quality's range; the draws are
+	// wide enough that a few tries do.
+	for range 200 {
+		h = drawHome(r, q)
+		if h.hab >= homeHab[q][0] && h.hab <= homeHab[q][1] {
+			break
+		}
+	}
+	// Place it at the distance that gives its surface temperature.
+	teq := h.temperature - sim.Greenhouse[h.atm]
 	x := 278 * math.Pow(s.Luminosity*(1-albedo), 0.25) / teq
 	h.a = x * x
-	h.atm, h.pressure, h.comp = sim.AtmEarthlike, uniform(r, 0.7, 1.5), "N₂-O₂"
-	h.hydro, h.ocean = sim.HydroOceans, uniform(r, 0.5, 0.8)
-	h.hab = habitability(&h)
 
 	ps = slices.DeleteFunc(ps, func(p planet) bool { return !spaced(h.a, []planet{p}) })
 	ps = append(ps, h)
 	fixCrossings(ps)
 	return ps
+}
+
+// drawHome draws a home world of quality q, without its distance.
+func drawHome(r *rand.Rand, q HomeQuality) planet {
+	h := planet{kind: sim.KindRocky, parent: -1, forced: true, biosphere: 3,
+		life: &sim.Life{Solvent: "water", Compatible: true, Description: "Earth's own biosphere."}}
+	h.e = math.Min(rayleigh(r, 0.02), 0.05)
+	h.comp, h.hydro = "N₂-O₂", sim.HydroOceans
+	switch q {
+	case HomeEarthlike:
+		h.mass, h.pressure, h.ocean = uniform(r, 0.7, 1.5), uniform(r, 0.7, 1.5), uniform(r, 0.5, 0.8)
+		h.temperature = uniform(r, 280, 292) // inside the habitable zone
+	case HomeMarginal:
+		h.mass, h.ocean = uniform(r, 0.5, 2.5), uniform(r, 0.2, 0.5)
+		// Near an edge of the habitable zone, with thin or thick air.
+		if r.IntN(2) == 0 {
+			h.temperature, h.pressure = uniform(r, 268, 278), uniform(r, 2, 3)
+		} else {
+			h.temperature, h.pressure = uniform(r, 298, 308), uniform(r, 0.3, 0.49)
+		}
+	case HomeHarsh:
+		h.pressure, h.ocean, h.temperature = uniform(r, 0.7, 1.5), uniform(r, 0.05, 0.2), uniform(r, 280, 296)
+		// High gravity or strong seasons.
+		if r.IntN(2) == 0 {
+			h.mass = uniform(r, 1.5, 2.5)
+		} else {
+			h.mass, h.e = uniform(r, 0.7, 1.5), uniform(r, 0.2, 0.3)
+		}
+	}
+	h.radius = rockyRadius(h.mass)
+	h.atm = sim.PressureClass(h.pressure)
+	h.hab = habitability(&h)
+	return h
 }
 
 // zones returns the formation zones of the star planets formed around.

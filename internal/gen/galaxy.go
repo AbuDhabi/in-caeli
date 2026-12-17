@@ -17,6 +17,9 @@ type Options struct {
 	Abundance     sim.Abundance // life.abundance
 	Civilizations int           // life.civilizations
 	MaxLevel      int           // life.max_alien_level, 4 to 7
+	Era           sim.Era       // galaxy.age and galaxy.metallicity
+	Home          HomeQuality   // start.home
+	Sol           bool          // start.system = sol
 }
 
 // DefaultOptions are the galaxy settings' defaults (docs/settings.md).
@@ -157,7 +160,7 @@ func galaxy(seed uint64, opt Options) (systems []sim.System, home int, forced bo
 	var candidates []int
 	closest, closestD := 0, math.Inf(1)
 	for i, p := range ps {
-		s := GenerateStar(seed, i)
+		s := GenerateStar(seed, i, opt.Era)
 		c, sep := companion(seed, i, &s)
 		sys := sim.System{ID: sim.SystemID(i), Name: systemName(newRand(seed, i, stepFinish)), X: p[0], Y: p[1], Star: summary(&s)}
 		if c != nil {
@@ -202,7 +205,7 @@ func civilizations(seed uint64, systems []sim.System, home int, opt Options) []s
 	r := rand.New(rand.NewPCG(seed, galaxyStream+1))
 	var hosts []int
 	for i := range systems {
-		s := GenerateStar(seed, i)
+		s := GenerateStar(seed, i, opt.Era)
 		if i != home && systems[i].Companion == nil && qualifiesAsHost(&systems[i].Star, s.Age) &&
 			dist(systems, i, home) >= minCivDistance {
 			hosts = append(hosts, i)

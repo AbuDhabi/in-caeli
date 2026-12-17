@@ -152,7 +152,7 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 		p.Mono(dst, fmt.Sprintf("%s %s %s", e.Time, mark, text), r.X, r.Y, clr)
 	}
 
-	if tip != "" {
+	if tip != "" && g.tooltipShown() {
 		p.Tooltip(dst, tip, in.X, in.Y, ui.Rect{W: float64(g.w), H: float64(g.h)})
 	}
 

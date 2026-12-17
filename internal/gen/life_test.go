@@ -14,7 +14,7 @@ func TestLifeGeneration(t *testing.T) {
 	for ab := range sim.NumAbundances {
 		cands, alive, complexN, anomalous, falsePos := 0, 0, 0, 0, 0
 		for i := range 6000 {
-			sys := generate(21, i, false, false, ab, 0)
+			sys := generate(21, i, false, false, ab, 0, sim.Era{}, HomeEarthlike)
 			s := &sys.star
 			check := func(p *planet, a float64) {
 				ok, top := candidate(p, s, a)

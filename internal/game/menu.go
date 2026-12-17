@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -128,6 +129,9 @@ type setup struct {
 	Empire    string
 	Luck      sim.TechLuck
 	Disasters sim.Disasters
+	Unrest    sim.Difficulty
+	Aliens    sim.Difficulty
+	Form      sim.GovForm
 	Galaxy    gen.Options // zero means the defaults
 }
 
@@ -140,7 +144,8 @@ func (s setup) newWorld() *sim.World {
 	w := gen.NewWorld(s.Seed, opt)
 	w.Empire = s.Empire
 	w.Research.Luck = s.Luck
-	w.Disasters = s.Disasters
+	w.Disasters, w.Unrest, w.Aliens = s.Disasters, s.Unrest, s.Aliens
+	w.SetStartForm(s.Form)
 	return w
 }
 
@@ -155,13 +160,12 @@ var civCounts = []int{0, 1, 2, 4, 8, 12, 20}
 
 // newGame is the new game setup screen.
 type newGame struct {
-	g         *Game
-	seed      string
-	empire    string
-	luck      sim.TechLuck
-	disasters sim.Disasters
-	galaxy    gen.Options
-	focus     int // 0 none, 1 seed, 2 empire name
+	g      *Game
+	seed   string
+	empire string
+	setup  setup // Seed and Empire come from the text boxes
+	galaxy gen.Options
+	focus  int // 0 none, 1 seed, 2 empire name
 }
 
 func newNewGame(g *Game) *newGame {
@@ -169,9 +173,55 @@ func newNewGame(g *Game) *newGame {
 }
 
 // rows: title, seed label, seed box + random, empire label, empire box,
-// tech luck, systems, shape, density, life, civilizations, alien level,
-// disasters, start, back.
-func (s *newGame) rows() []ui.Rect { return s.g.column(420*s.g.scale, 15) }
+// the options in two columns, start, back.
+func (s *newGame) rows() []ui.Rect {
+	return s.g.column(840*s.g.scale, 7+(len(s.options())+1)/2)
+}
+
+// option is one setting the new game screen cycles through.
+type option struct {
+	label string
+	next  func()
+}
+
+// cycle returns a function that steps v to the next of n values.
+func cycle[T ~uint8](v *T, n T) func() { return func() { *v = (*v + 1) % n } }
+
+func (s *newGame) options() []option {
+	o, st := &s.galaxy, &s.setup
+	return []option{
+		{"Star systems: " + strconv.Itoa(o.Systems), func() {
+			o.Systems = systemCounts[(slices.Index(systemCounts, o.Systems)+1)%len(systemCounts)]
+		}},
+		{"Home world: " + o.Home.String(), cycle(&o.Home, gen.NumHomeQualities)},
+		{"Galaxy shape: " + o.Shape.String(), cycle(&o.Shape, sim.NumShapes)},
+		{"Start system: " + map[bool]string{false: "generated", true: "Sol"}[o.Sol], func() { o.Sol = !o.Sol }},
+		{"Galaxy density: " + o.Density.String(), cycle(&o.Density, sim.NumDensities)},
+		{"Government: " + st.Form.String(), cycle(&st.Form, sim.NumGovForms)},
+		{"Galaxy age: " + o.Era.Age.String(), cycle(&o.Era.Age, sim.NumGalaxyAges)},
+		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames)))},
+		{"Metallicity: " + o.Era.Metal.String(), cycle(&o.Era.Metal, sim.NumMetallicities)},
+		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties)},
+		{"Alien life: " + o.Abundance.String(), cycle(&o.Abundance, sim.NumAbundances)},
+		{"Aliens: " + sim.AlienNames[st.Aliens], cycle(&st.Aliens, sim.NumDifficulties)},
+		{"Alien civilizations: " + strconv.Itoa(o.Civilizations), func() {
+			o.Civilizations = civCounts[(slices.Index(civCounts, o.Civilizations)+1)%len(civCounts)]
+		}},
+		{"Disasters: " + st.Disasters.String(), cycle(&st.Disasters, sim.NumDisasters)},
+		{"Most advanced aliens: " + sim.LevelName(o.MaxLevel), func() { o.MaxLevel = 4 + (o.MaxLevel-3)%4 }},
+	}
+}
+
+// optionRect returns the rectangle of option i: two columns under the
+// empire name.
+func (s *newGame) optionRect(rs []ui.Rect, i int) ui.Rect {
+	r := rs[5+i/2]
+	r.W = (r.W - s.g.p.Pad()) / 2
+	if i%2 == 1 {
+		r.X += r.W + s.g.p.Pad()
+	}
+	return r
+}
 
 func (s *newGame) Update() error {
 	g := s.g
@@ -205,28 +255,16 @@ func (s *newGame) Update() error {
 			s.empire = v
 		}
 	}
+	for i, o := range s.options() {
+		if g.in.Clicked(s.optionRect(rs, i)) {
+			o.next()
+		}
+	}
+	start, back := rs[len(rs)-2], rs[len(rs)-1]
 	switch {
 	case g.in.Clicked(random):
 		s.seed = strconv.FormatUint(rand.Uint64(), 10)
-	case g.in.Clicked(rs[5]):
-		s.luck = (s.luck + 1) % sim.TechLuck(len(luckNames))
-	case g.in.Clicked(rs[6]):
-		i := slices.Index(systemCounts, s.galaxy.Systems)
-		s.galaxy.Systems = systemCounts[(i+1)%len(systemCounts)]
-	case g.in.Clicked(rs[7]):
-		s.galaxy.Shape = (s.galaxy.Shape + 1) % sim.NumShapes
-	case g.in.Clicked(rs[8]):
-		s.galaxy.Density = (s.galaxy.Density + 1) % sim.NumDensities
-	case g.in.Clicked(rs[9]):
-		s.galaxy.Abundance = (s.galaxy.Abundance + 1) % sim.NumAbundances
-	case g.in.Clicked(rs[10]):
-		i := slices.Index(civCounts, s.galaxy.Civilizations)
-		s.galaxy.Civilizations = civCounts[(i+1)%len(civCounts)]
-	case g.in.Clicked(rs[11]):
-		s.galaxy.MaxLevel = 4 + (s.galaxy.MaxLevel-3)%4
-	case g.in.Clicked(rs[12]):
-		s.disasters = (s.disasters + 1) % sim.NumDisasters
-	case g.in.Clicked(rs[13]):
+	case g.in.Clicked(start):
 		seed, err := strconv.ParseUint(s.seed, 10, 64)
 		if err != nil {
 			g.notify("The seed must be a whole number from 0 to 18446744073709551615.")
@@ -236,8 +274,10 @@ func (s *newGame) Update() error {
 		if empire == "" {
 			empire = defaultEmpire
 		}
-		g.startGame(setup{Seed: seed, Empire: empire, Luck: s.luck, Disasters: s.disasters, Galaxy: s.galaxy}.newWorld())
-	case g.in.Clicked(rs[14]) || (g.escape && s.focus == 0):
+		st := s.setup
+		st.Seed, st.Empire, st.Galaxy = seed, empire, s.galaxy
+		g.startGame(st.newWorld())
+	case g.in.Clicked(back) || (g.escape && s.focus == 0):
 		g.menuBack()
 	}
 	if g.escape {
@@ -249,7 +289,7 @@ func (s *newGame) Update() error {
 func (s *newGame) Draw(dst *ebiten.Image) {
 	p, in := &s.g.p, s.g.in
 	rs := s.rows()
-	p.Panel(dst, ui.Rect{X: rs[0].X, Y: rs[0].Y, W: rs[0].W, H: rs[14].Y + rs[14].H - rs[0].Y}.Inset(-2*p.Pad()))
+	p.Panel(dst, ui.Rect{X: rs[0].X, Y: rs[0].Y, W: rs[0].W, H: rs[len(rs)-1].Y + rs[len(rs)-1].H - rs[0].Y}.Inset(-2*p.Pad()))
 	_, h := p.Measure("Ag")
 	text := func(r ui.Rect, t string) { p.Label(dst, t, r.X, r.Y+(r.H-h)/2, ui.ColorDim) }
 	p.Label(dst, "New game", rs[0].X, rs[0].Y+(rs[0].H-h)/2, ui.ColorAccent)
@@ -261,20 +301,13 @@ func (s *newGame) Draw(dst *ebiten.Image) {
 	p.Button(dst, random, "Random", random.Contains(in.X, in.Y), false)
 	text(rs[3], "Empire name")
 	p.TextBox(dst, rs[4], s.empire, defaultEmpire, s.focus == 2)
-	p.Button(dst, rs[5], "Tech luck: "+luckNames[s.luck], rs[5].Contains(in.X, in.Y), false)
-	for i, t := range []string{
-		fmt.Sprintf("Star systems: %d", s.galaxy.Systems),
-		"Galaxy shape: " + s.galaxy.Shape.String(),
-		"Galaxy density: " + s.galaxy.Density.String(),
-		"Alien life: " + s.galaxy.Abundance.String(),
-		fmt.Sprintf("Alien civilizations: %d", s.galaxy.Civilizations),
-		"Most advanced aliens: " + sim.LevelName(s.galaxy.MaxLevel),
-		"Disasters: " + s.disasters.String(),
-	} {
-		p.Button(dst, rs[6+i], t, rs[6+i].Contains(in.X, in.Y), false)
+	for i, o := range s.options() {
+		r := s.optionRect(rs, i)
+		p.Button(dst, r, o.label, r.Contains(in.X, in.Y), false)
 	}
-	p.Button(dst, rs[13], "Start", rs[13].Contains(in.X, in.Y), false)
-	p.Button(dst, rs[14], "Back", rs[14].Contains(in.X, in.Y), false)
+	start, back := rs[len(rs)-2], rs[len(rs)-1]
+	p.Button(dst, start, "Start", start.Contains(in.X, in.Y), false)
+	p.Button(dst, back, "Back", back.Contains(in.X, in.Y), false)
 }
 
 // loadScreen lists the saves with Load and Delete buttons.
@@ -364,8 +397,12 @@ func (s *loadScreen) Draw(dst *ebiten.Image) {
 	p.Button(dst, back, "Back", back.Contains(in.X, in.Y), false)
 }
 
-// settingsScreen edits the application settings. Changes apply and save at once.
-type settingsScreen struct{ g *Game }
+// settingsScreen edits the application settings. Changes apply and save at
+// once. The auto-pause page lists the event kinds in two columns.
+type settingsScreen struct {
+	g         *Game
+	autopause bool
+}
 
 // settingRow is one setting: its label and value, and what the - and +
 // (or toggle) buttons do.
@@ -374,6 +411,7 @@ type settingRow struct {
 	value string
 	dec   func() // nil for a toggle
 	inc   func() // the toggle for a bool
+	verb  string // the toggle button's text; "Toggle" if empty
 }
 
 func (s *settingsScreen) items() []settingRow {
@@ -384,23 +422,66 @@ func (s *settingsScreen) items() []settingRow {
 		}
 		return "off"
 	}
+	if s.autopause {
+		var rows []settingRow
+		for k := range sim.NumEventKinds {
+			if k == sim.EventOrderIgnored {
+				continue
+			}
+			rows = append(rows, settingRow{label: strings.ReplaceAll(k.Key(), "_", " "), value: onOff(s.g.pauses(k)),
+				inc: func() {
+					if st.UI.Autopause == nil {
+						st.UI.Autopause = map[string]bool{}
+					}
+					st.UI.Autopause[k.Key()] = !s.g.pauses(k)
+				}})
+		}
+		return rows
+	}
 	return []settingRow{
-		{"Fullscreen", onOff(st.Display.Fullscreen), nil, func() { st.Display.Fullscreen = !st.Display.Fullscreen }},
-		{"Vertical sync", onOff(st.Display.VSync), nil, func() { st.Display.VSync = !st.Display.VSync }},
+		{"Fullscreen", onOff(st.Display.Fullscreen), nil, func() { st.Display.Fullscreen = !st.Display.Fullscreen }, ""},
+		{"Vertical sync", onOff(st.Display.VSync), nil, func() { st.Display.VSync = !st.Display.VSync }, ""},
 		{"UI scale", fmt.Sprintf("%.2f", st.Display.UIScale),
 			func() { st.Display.UIScale = max(0.75, st.Display.UIScale-0.25) },
-			func() { st.Display.UIScale = min(2, st.Display.UIScale+0.25) }},
+			func() { st.Display.UIScale = min(2, st.Display.UIScale+0.25) }, ""},
 		{"Autosave every (months, 0 is off)", strconv.Itoa(st.Saves.AutosaveMonths),
 			func() { st.Saves.AutosaveMonths = max(0, st.Saves.AutosaveMonths-1) },
-			func() { st.Saves.AutosaveMonths = min(120, st.Saves.AutosaveMonths+1) }},
+			func() { st.Saves.AutosaveMonths = min(120, st.Saves.AutosaveMonths+1) }, ""},
 		{"Autosaves kept", strconv.Itoa(st.Saves.AutosaveKeep),
 			func() { st.Saves.AutosaveKeep = max(1, st.Saves.AutosaveKeep-1) },
-			func() { st.Saves.AutosaveKeep = min(50, st.Saves.AutosaveKeep+1) }},
-		{"Invert mouse wheel zoom", onOff(st.Controls.InvertZoom), nil, func() { st.Controls.InvertZoom = !st.Controls.InvertZoom }},
+			func() { st.Saves.AutosaveKeep = min(50, st.Saves.AutosaveKeep+1) }, ""},
+		{"Invert mouse wheel zoom", onOff(st.Controls.InvertZoom), nil, func() { st.Controls.InvertZoom = !st.Controls.InvertZoom }, ""},
+		{"Zoom toward the cursor", onOff(st.UI.ZoomToCursor), nil, func() { st.UI.ZoomToCursor = !st.UI.ZoomToCursor }, ""},
+		{"Pan at the window edge", onOff(st.UI.EdgeScroll), nil, func() { st.UI.EdgeScroll = !st.UI.EdgeScroll }, ""},
+		{"Pan speed", fmt.Sprintf("%.2f", st.Controls.PanSpeed),
+			func() { st.Controls.PanSpeed = max(0.25, st.Controls.PanSpeed-0.25) },
+			func() { st.Controls.PanSpeed = min(4, st.Controls.PanSpeed+0.25) }, ""},
+		{"Tooltip delay (ms)", strconv.Itoa(st.UI.TooltipDelayMS),
+			func() { st.UI.TooltipDelayMS = max(0, st.UI.TooltipDelayMS-100) },
+			func() { st.UI.TooltipDelayMS = min(2000, st.UI.TooltipDelayMS+100) }, ""},
+		{"Auto-pause", "per event type", nil, func() { s.autopause = true }, "Open"},
 	}
 }
 
-func (s *settingsScreen) rows() []ui.Rect { return s.g.column(480*s.g.scale, len(s.items())+2) }
+// rows returns the title row, one rectangle per setting and the Back row.
+func (s *settingsScreen) rows() []ui.Rect {
+	n := len(s.items())
+	if !s.autopause {
+		return s.g.column(480*s.g.scale, n+2)
+	}
+	col := s.g.column(960*s.g.scale, (n+1)/2+2)
+	rs := []ui.Rect{col[0]}
+	pad := s.g.p.Pad()
+	for i := range n {
+		r := col[1+i/2]
+		r.W = (r.W - 2*pad) / 2
+		if i%2 == 1 {
+			r.X += r.W + 2*pad
+		}
+		rs = append(rs, r)
+	}
+	return append(rs, col[len(col)-1])
+}
 
 // controls splits a setting row into its label, - and + (or toggle) buttons.
 func (s *settingsScreen) controls(r ui.Rect, toggle bool) (label, dec, inc ui.Rect) {
@@ -430,7 +511,11 @@ func (s *settingsScreen) Update() error {
 		}
 	}
 	if g.in.Clicked(rs[len(rs)-1]) || g.escape {
-		g.menuBack()
+		if s.autopause {
+			s.autopause = false
+		} else {
+			g.menuBack()
+		}
 	}
 	return nil
 }
@@ -441,12 +526,20 @@ func (s *settingsScreen) Draw(dst *ebiten.Image) {
 	last := rs[len(rs)-1]
 	p.Panel(dst, ui.Rect{X: rs[0].X, Y: rs[0].Y, W: rs[0].W, H: last.Y + last.H - rs[0].Y}.Inset(-2*p.Pad()))
 	_, h := p.Measure("Ag")
-	p.Label(dst, "Settings", rs[0].X, rs[0].Y+(rs[0].H-h)/2, ui.ColorAccent)
+	title := "Settings"
+	if s.autopause {
+		title = "Auto-pause: which events pause the game"
+	}
+	p.Label(dst, title, rs[0].X, rs[0].Y+(rs[0].H-h)/2, ui.ColorAccent)
 	for i, it := range s.items() {
 		label, dec, inc := s.controls(rs[i+1], it.dec == nil)
 		p.Label(dst, it.label+": "+it.value, label.X, label.Y+(label.H-h)/2, colorText)
 		if it.dec == nil {
-			p.Button(dst, inc, "Toggle", inc.Contains(in.X, in.Y), false)
+			verb := it.verb
+			if verb == "" {
+				verb = "Toggle"
+			}
+			p.Button(dst, inc, verb, inc.Contains(in.X, in.Y), false)
 			continue
 		}
 		p.Button(dst, dec, "-", dec.Contains(in.X, in.Y), false)

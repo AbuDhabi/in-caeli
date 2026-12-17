@@ -82,6 +82,19 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventForgotten:           Urgent,
 }
 
+// eventKeys are stable names of the event kinds, for the ui.autopause
+// setting.
+var eventKeys = [NumEventKinds]string{
+	"construction_done", "shortage", "famine", "population_milestone", "auto_build",
+	"breakthrough", "ship_built", "ship_arrived", "out_of_supplies", "survey_done",
+	"colony_founded", "logistics", "order_failed", "unrest", "regime_change",
+	"leader_change", "secession", "game_lost", "order_ignored", "system_visited",
+	"life_found", "contact", "war", "combat", "disaster", "forgotten",
+}
+
+// Key returns the stable name of kind k.
+func (k EventKind) Key() string { return eventKeys[k] }
+
 // Severity returns the severity of events of kind k.
 func (k EventKind) Severity() Severity { return eventSeverity[k] }
 

@@ -34,8 +34,7 @@ func (s *Star) formation() (l, m float64, c sim.StarClass) {
 	return s.Luminosity, s.Mass, s.Class
 }
 
-// Stage shares at galaxy.age = normal.
-// TODO(M4): galaxy.age and galaxy.metallicity settings shift these.
+// Stage shares at galaxy.age = normal; see stageWeights for the others.
 var stageShares = [...]float64{
 	sim.MainSequence: 0.884,
 	sim.WhiteDwarf:   0.06,
@@ -129,18 +128,45 @@ func subclass(c sim.StarClass, t float64) int {
 	return min(max(int(10*(ci.maxT-t)/(ci.maxT-ci.minT)), 0), 9)
 }
 
+// White dwarf shares and the factor on O, B and A shares per galaxy.age
+// (docs/design/galaxy.md#stage). Main sequence and M take up the difference.
+var (
+	whiteDwarfShares = [sim.NumGalaxyAges]float64{0.06, 0.03, 0.10}
+	massiveFactors   = [sim.NumGalaxyAges]float64{1, 2, 0.5}
+	fehShifts        = [sim.NumMetallicities]float64{0, -0.3, 0.2} // dex
+)
+
+// stageWeights returns the stage shares for galaxy age a.
+func stageWeights(a sim.GalaxyAge) []float64 {
+	w := stageShares
+	w[sim.MainSequence] += w[sim.WhiteDwarf] - whiteDwarfShares[a]
+	w[sim.WhiteDwarf] = whiteDwarfShares[a]
+	return w[:]
+}
+
+// classWeights returns the main-sequence class shares for galaxy age a.
+func classWeights(a sim.GalaxyAge) []float64 {
+	w := make([]float64, len(classes))
+	moved := 0.0
+	for i, c := range classes {
+		w[i] = c.share
+		if sim.StarClass(i) <= sim.ClassA {
+			w[i] *= massiveFactors[a]
+			moved += w[i] - c.share
+		}
+	}
+	w[sim.ClassM] -= moved
+	return w
+}
+
 // GenerateStar runs the star step for system index.
-func GenerateStar(seed uint64, index int) Star {
+func GenerateStar(seed uint64, index int, era sim.Era) Star {
 	r := newRand(seed, index, stepStar)
-	stage := sim.StarStage(pick(r, stageShares[:]))
+	stage := sim.StarStage(pick(r, stageWeights(era.Age)))
 	var s Star
 	switch stage {
 	case sim.MainSequence:
-		shares := make([]float64, len(classes))
-		for i, c := range classes {
-			shares[i] = c.share
-		}
-		c := classes[pick(r, shares)]
+		c := classes[pick(r, classWeights(era.Age))]
 		s = mainSequence(logUniform(r, c.minM, c.maxM))
 		s.Age = uniform(r, math.Min(0.1, 0.5*s.Lifetime), math.Min(12, 0.95*s.Lifetime))
 	case sim.Giant, sim.WhiteDwarf:
@@ -172,19 +198,19 @@ func GenerateStar(seed uint64, index int) Star {
 		s = Star{Stage: stage, Mass: logUniform(r, 5, 20), Age: uniform(r, 0.1, 12)}
 		s.Radius = 2 * sim.SolarGM * s.Mass / (sim.SpeedOfLight * sim.SpeedOfLight) / sim.SolarRadius
 	}
-	s.FeH = r.NormFloat64() * 0.2
+	s.FeH = r.NormFloat64()*0.2 + fehShifts[era.Metal]
 	return s
 }
 
 // homeStar runs the star step for the home system: a G or K main-sequence
 // star aged 3 to 8 Gyr.
-func homeStar(r *rand.Rand) Star {
+func homeStar(r *rand.Rand, era sim.Era) Star {
 	c := sim.ClassG
 	if pick(r, []float64{classes[sim.ClassG].share, classes[sim.ClassK].share}) == 1 {
 		c = sim.ClassK
 	}
 	s := mainSequence(logUniform(r, classes[c].minM, classes[c].maxM))
 	s.Age = uniform(r, 3, 8)
-	s.FeH = r.NormFloat64() * 0.2
+	s.FeH = r.NormFloat64()*0.2 + fehShifts[era.Metal]
 	return s
 }

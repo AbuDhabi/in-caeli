@@ -152,6 +152,13 @@ func (w *World) startPolitics() {
 	w.updateSupport()
 }
 
+// SetStartForm sets the government form of a new game (start.government).
+func (w *World) SetStartForm(f GovForm) {
+	w.Politics.Government.Form = f
+	w.updateFactionSizes()
+	w.updateSupport()
+}
+
 // newLeader makes a leader with a random name and 2 or 3 different traits.
 func (w *World) newLeader() Leader {
 	r := w.rand()

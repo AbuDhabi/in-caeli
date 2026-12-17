@@ -31,8 +31,10 @@ type galaxyMap struct {
 	cam          Camera
 	dragging     bool
 	lastX, lastY int
-	frame        int // Updates so far
-	lastClick    int // frame of the last click on a system
+	frame        int           // Updates so far
+	lastClick    int           // frame of the last click on a system
+	labels       []galaxyLabel // Draw's reused label buffer
+	sprites      map[circleKey]*ebiten.Image
 }
 
 // starRadius returns the drawn radius of a system's star, px before scale:
@@ -72,7 +74,7 @@ func (m *galaxyMap) Update() error {
 		if g.settings.Controls.InvertZoom {
 			wy = -wy
 		}
-		c.ZoomAt(sx, sy, math.Pow(zoomStep, -wy))
+		g.zoomAt(c, math.Pow(zoomStep, -wy))
 	}
 	cx, cy := ebiten.CursorPosition()
 	drag := ebiten.IsMouseButtonPressed(ebiten.MouseButtonRight) || ebiten.IsMouseButtonPressed(ebiten.MouseButtonMiddle)
@@ -81,6 +83,9 @@ func (m *galaxyMap) Update() error {
 		c.Pan(float64(cx-m.lastX)*g.dpr, float64(cy-m.lastY)*g.dpr)
 	}
 	m.dragging, m.lastX, m.lastY = drag, cx, cy
+	if dx, dy := g.edgePan(); dx != 0 || dy != 0 {
+		c.Pan(dx, dy)
+	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyHome) {
 		c.X, c.Y = w.GalaxyPosition(w.HomeSystem())
 	}
@@ -136,6 +141,9 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 		}
 	}
 	size := labelSize * scale
+	// Shapes first, labels after: a text draw between vector fills breaks
+	// Ebitengine's batching of the fills (11 FPS with 2000 systems).
+	labels := m.labels[:0]
 	for i := range w.Systems {
 		s := &w.Systems[i]
 		if !s.Detected {
@@ -146,22 +154,22 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 			continue
 		}
 		r := starRadius(s) * scale
-		vector.FillCircle(dst, float32(x), float32(y), float32(r), starColor(&s.Star), true)
+		m.circle(dst, x, y, r, 0, starColor(&s.Star))
 		if pol := w.PolityAt(s.ID); pol != nil && pol.Contact != sim.NoContact {
-			vector.StrokeCircle(dst, float32(x), float32(y), float32(r+5*scale), float32(1.5*scale), colorAlien, true)
+			m.circle(dst, x, y, r+5*scale, 1.5*scale, colorAlien)
 		}
 		switch {
 		case owned[s.ID]:
-			vector.StrokeCircle(dst, float32(x), float32(y), float32(r+3*scale), float32(1.5*scale), colorHome, true)
+			m.circle(dst, x, y, r+3*scale, 1.5*scale, colorHome)
 		case s.Visited:
-			vector.StrokeCircle(dst, float32(x), float32(y), float32(r+3*scale), float32(scale), colorVisited, true)
+			m.circle(dst, x, y, r+3*scale, scale, colorVisited)
 		}
 		if s.ID == g.star {
-			vector.StrokeCircle(dst, float32(x), float32(y), float32(r+6*scale), float32(1.5*scale), colorSelection, true)
+			m.circle(dst, x, y, r+6*scale, 1.5*scale, colorSelection)
 		}
 		// Names only when zoomed in enough, and always for owned systems.
 		if owned[s.ID] || s.ID == g.star || c.Zoom < 0.15/scale {
-			ui.DrawText(dst, s.Name, g.p.Fonts.Regular, x+r+3*scale, y-size/2, size, colorLabel)
+			labels = append(labels, galaxyLabel{s.Name, x + r + 3*scale, y - size/2})
 		}
 	}
 	// Ships in warp at their last known positions, with course lines.
@@ -178,6 +186,47 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 		vector.StrokeLine(dst, float32(x), float32(y), float32(tx), float32(ty), float32(scale), colorWarp, true)
 		vector.FillCircle(dst, float32(x), float32(y), float32(3*scale), colorShip, true)
 	}
+	for _, l := range labels {
+		ui.DrawText(dst, l.text, g.p.Fonts.Regular, l.x, l.y, size, colorLabel)
+	}
+	m.labels = labels
+}
+
+// circleKey names a cached circle sprite: radius and stroke width in px,
+// rounded to quarter pixels; width 0 is a filled disc.
+type circleKey struct{ r, w float64 }
+
+// circle draws a disc (w = 0) or ring of radius r px centered at x, y. The
+// circles are white sprites made once per size and tinted, so thousands of
+// stars draw in one batch; vector fills cost about 4 ms per 1000 circles.
+func (m *galaxyMap) circle(dst *ebiten.Image, x, y, r, w float64, clr color.RGBA) {
+	k := circleKey{math.Round(r*4) / 4, math.Round(w*4) / 4}
+	img := m.sprites[k]
+	if img == nil {
+		if m.sprites == nil {
+			m.sprites = map[circleKey]*ebiten.Image{}
+		}
+		size := int(math.Ceil(2*(k.r+k.w))) + 4
+		img = ebiten.NewImage(size, size)
+		c := float32(size) / 2
+		if k.w == 0 {
+			vector.FillCircle(img, c, c, float32(k.r), color.White, true)
+		} else {
+			vector.StrokeCircle(img, c, c, float32(k.r), float32(k.w), color.White, true)
+		}
+		m.sprites[k] = img
+	}
+	half := float64(img.Bounds().Dx()) / 2
+	var op ebiten.DrawImageOptions
+	op.GeoM.Translate(x-half, y-half)
+	op.ColorScale.ScaleWithColor(clr)
+	dst.DrawImage(img, &op)
+}
+
+// galaxyLabel is a system name to draw after the shapes.
+type galaxyLabel struct {
+	text string
+	x, y float64
 }
 
 // systemDetails returns the plain-text summary of a system on the galaxy map.
