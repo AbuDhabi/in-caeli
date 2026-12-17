@@ -134,10 +134,13 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	if s.Trip == nil && s.Body == target {
 		return Trip{}, 0, fmt.Errorf("%s is already at %s", s.Name, w.Bodies[target].Name)
 	}
+	if t := w.Tug(s); t != nil {
+		return Trip{}, 0, fmt.Errorf("%s is in tow by %s", s.Name, t.Name)
+	}
 	if s.Propellant <= 0 {
 		return Trip{}, 0, fmt.Errorf("%s has no propellant", s.Name)
 	}
-	cargo := s.Cargo.Total() * tonne
+	cargo := w.carried(s)
 	a := s.Stats.Acceleration(s.Propellant, cargo)
 	dv := tripDeltaVShare * s.Stats.DeltaV(s.Propellant, cargo)
 	p := w.ShipPlace(s, w.Time)
@@ -241,11 +244,16 @@ func (c MoveShip) apply(w *World) error {
 		return err
 	}
 	s.WarpFuel += w.unusedWarpFuel(s)
-	s.Propellant -= s.Stats.PropellantFor(dv, s.Propellant, s.Cargo.Total()*tonne)
+	s.Propellant -= s.Stats.PropellantFor(dv, s.Propellant, w.carried(s))
 	if tr.FTL != nil {
 		s.WarpFuel -= tr.FTL.Fuel
 	}
 	s.Body, s.Trip = NoBody, &tr
+	if t := w.Towed(s); t != nil {
+		// The towed ship flies the same trip.
+		trip := tr
+		t.Body, t.Trip = NoBody, &trip
+	}
 	return nil
 }
 

@@ -23,7 +23,6 @@ var colonyKits = [...][]Facility{
 // ship's cargo becomes the colony's stock, and the ship is used up.
 type FoundColony struct {
 	Ship ShipID
-	Name string // "" uses the body's name
 }
 
 func (c FoundColony) apply(w *World) error {
@@ -60,12 +59,8 @@ func (c FoundColony) apply(w *World) error {
 	if people == 0 {
 		return fmt.Errorf("%s has nobody to found a colony with", s.Name)
 	}
-	name := c.Name
-	if name == "" {
-		name = body.Name
-	}
 	col := Colony{
-		ID: ColonyID(len(w.Colonies)), Name: name, Body: s.Body, Type: typ,
+		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: typ,
 		Pops:         []Pop{{Species: "human", Size: people, Needs: [NumNeeds]float64{1, 1, 1, 1}}},
 		Stock:        s.Cargo,
 		Construction: DefaultConstruction(),
@@ -80,8 +75,8 @@ func (c FoundColony) apply(w *World) error {
 		w.updateLife(col.Body)
 	}
 	w.removeShip(s.ID)
-	w.event(EventColonyFounded, col.ID, false, "Founded %s, a %v on %s, with %s",
-		name, typ, body.Name, formatPeople(people))
+	w.event(EventColonyFounded, col.ID, false, "Founded a %v on %s, with %s",
+		typ, body.Name, formatPeople(people))
 	return nil
 }
 

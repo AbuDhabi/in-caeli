@@ -32,6 +32,7 @@ const (
 	TaskDeliver           // carrying goods to Colony
 	TaskReturn            // flying back to the capital
 	TaskResettle          // a liner carrying passengers to Colony
+	TaskScrap             // flying to Colony's shipyard to be scrapped
 )
 
 // Task is an automated ship's current job.

@@ -35,6 +35,9 @@ func (c RenameBody) apply(w *World) error {
 	}
 	b := &w.Bodies[c.Body]
 	b.Name = name
+	if col := w.ColonyAt(c.Body); col != nil {
+		col.Name = name // a colony carries its body's name
+	}
 	if int(b.System) < len(w.Systems) {
 		if sys := &w.Systems[b.System]; sys.Generated && sys.FirstBody == c.Body {
 			sys.Name = name
@@ -43,37 +46,7 @@ func (c RenameBody) apply(w *World) error {
 	return nil
 }
 
-// RenameColony renames one of the player's colonies. With Random set, it
-// rolls a new name and ignores Name. Colony names are unique among
-// colonies; a colony may share its body's name.
-type RenameColony struct {
-	Colony ColonyID
-	Name   string
-	Random bool
-}
-
-func (c RenameColony) apply(w *World) error {
-	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) || w.Colonies[c.Colony].Owner != 0 {
-		return fmt.Errorf("no colony %d of yours", c.Colony)
-	}
-	taken := func(name string) bool {
-		return slices.ContainsFunc(w.Colonies, func(o Colony) bool { return o.ID != c.Colony && strings.EqualFold(o.Name, name) })
-	}
-	name := strings.TrimSpace(c.Name)
-	if c.Random {
-		name = w.randomName(func(n string) bool { return taken(n) || w.nameTaken(n) })
-	}
-	if err := checkName(name); err != nil {
-		return err
-	}
-	if taken(name) {
-		return fmt.Errorf("a colony named %s exists", name)
-	}
-	w.Colonies[c.Colony].Name = name
-	return nil
-}
-
-// checkName checks a new body or colony name.
+// checkName checks a new body name.
 func checkName(name string) error {
 	switch {
 	case name == "":

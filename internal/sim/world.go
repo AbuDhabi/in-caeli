@@ -54,6 +54,7 @@ func (w *World) Tick() {
 	w.Time += Hour
 	w.deliverOrders()
 	w.moveShips()
+	w.scrapArrived()
 	w.combatStep()
 	if w.Time.IsDayStart() {
 		for i := range w.Colonies {

@@ -50,10 +50,8 @@ All in-game screens share one frame:
   "Rename" opens a text field (Enter saves, Esc cancels) and "Random name"
   rolls a new name. Names are unique among bodies and systems, ignoring
   case, and at most 40 characters. Renaming a system's star renames the
-  system; its planets and moons keep their names.
-  The Economy screen (F4) has the same two buttons under the colony
-  switcher for the shown colony. Colony names are unique among colonies,
-  and a colony may share its body's name.
+  system; its planets and moons keep their names. A colony always carries
+  its body's name, so renaming the body renames the colony.
 - **Event log**: recent events, newest first. Click an event to jump to its
   object. Collapsible.
 
@@ -81,7 +79,7 @@ the details panel overlays the main view instead.
 | F4 | Economy | Stockpiles, production, consumption, construction queues of one colony; < and > pick the colony, which is also the one F7 builds ships at and the top bar shows. "Resettlement: none/source/destination" marks the colony for passenger liners. "Terraforming: <option>" (once terraformers are known, on worlds that can be terraformed) cycles through the options this world allows; body details show the change since terraforming began. "Society: driven/comfortable/complacent/decadent" hints at the colony's decadence and says when births have fallen below deaths. |
 | F5 | Research | Research focus sliders, recent breakthroughs, known technologies |
 | F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, policy toggles (those whose technology is known), factions with loyalty and please, smear and suppress buttons, colony stability |
-| F7 | Fleets | Ships and fleets, orders, ship classes. Long ship, order and destination lists scroll with the mouse wheel. A freighter at one of the player's colonies can load up to 100 t of any good the colony has in stock, and unload what it carries. < and > next to "Build at" pick the colony that builds ships (the same selection as F4). M10: a "Defense" automation row; a "Resettlement" automation row; M11: "Design a ship class" opens the class designer in place of the four columns; ship details show hull, firepower and troops. |
+| F7 | Fleets | Ships and fleets, orders, ship classes. Long ship, order and destination lists scroll with the mouse wheel. A freighter at one of the player's colonies can load up to 100 t of any good the colony has in stock, and unload what it carries. < and > next to "Build at" pick the colony that builds ships (the same selection as F4). M10: a "Defense" automation row; a "Resettlement" automation row; M11: "Design a ship class" opens the class designer in place of the four columns; ship details show hull, firepower and troops. Orders also offer "Tow <ship>" (with a tow rig, for ships at the same body), "Release <ship>", and "Scrap at the nearest shipyard". |
 | F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. M10: "Declare war" and "Offer peace" buttons for each contacted polity, and the losses of a war. |
 | F9 | Automation | All automation settings in one place |
 | F10 | Event log | Full searchable history of events |

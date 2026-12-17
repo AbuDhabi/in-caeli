@@ -179,7 +179,6 @@ func (s *economyScreen) items(c *sim.Colony) []item {
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	its = append(its, s.g.colonySwitcher(row(), c.Name)...)
-	its = append(its, s.g.nameRows(row, c.ID, c.Name, renameColony(c.ID))...)
 	society := "Society: " + sim.SocietyHint(c)
 	if s.g.world.BirthsBelowDeaths(c) {
 		society += ", births below deaths"
@@ -254,7 +253,6 @@ func (s *economyScreen) Update() error {
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.typed, g.backspaces)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.typed, g.backspaces)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
-	g.updateName(c.ID, renameColony(c.ID))
 	g.updateItems(s.items(c))
 	return nil
 }
@@ -304,10 +302,4 @@ func formatNumber(v float64) string {
 // inTransit describes an order still on its way at light speed.
 func inTransit(w *sim.World, o sim.InTransit) string {
 	return fmt.Sprintf("%s (in transit, arrives in %s)", o.Text, formatDuration(o.Arrive-w.Time))
-}
-
-func renameColony(id sim.ColonyID) func(string, bool) sim.Command {
-	return func(name string, random bool) sim.Command {
-		return sim.RenameColony{Colony: id, Name: name, Random: random}
-	}
 }

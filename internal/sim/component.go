@@ -34,6 +34,7 @@ const (
 	CompWhipple
 	CompTroopBay
 	CompPassengerCabin
+	CompTowRig
 
 	NumComponents
 )
@@ -61,6 +62,7 @@ type Component struct {
 	Attack          float64  // firepower points; see docs/design/ships.md#conflict
 	HP              float64  // damage it absorbs, points
 	Troops          float64  // soldiers it carries
+	Tow             bool     // can take another ship in tow
 }
 
 // IsDrive reports whether c is a drive.
@@ -119,6 +121,8 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 5}}},
 	CompTroopBay: {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 20 * tonne, Crew: 1, Troops: 1000,
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 2}}},
+	CompTowRig: {Name: "tow rig", Tech: NoTech, Mass: 5 * tonne, Crew: 1, Tow: true,
+		Cost: []Amount{{Alloys, 5}, {Components, 2}}},
 }
 
 // shipWorkPerTonne is the shipyard work to build one tonne of dry ship mass.
@@ -151,11 +155,12 @@ type ClassStats struct {
 	Colonists       int64
 	Passengers      int64
 	Relay           bool
-	WarpSpeed       float64               // ly/day; 0 without a warp drive
-	WarpFuel        float64               // t of helium-3 capacity
-	Attack          float64               // firepower points
-	HP              float64               // damage it absorbs, points
-	Troops          float64               // soldiers carried
+	WarpSpeed       float64 // ly/day; 0 without a warp drive
+	WarpFuel        float64 // t of helium-3 capacity
+	Attack          float64 // firepower points
+	HP              float64 // damage it absorbs, points
+	Troops          float64 // soldiers carried
+	Tow             bool
 	Cost            [NumResources]float64 // t
 	Work            float64               // shipyard work points
 }
@@ -186,6 +191,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Attack += comp.Attack * n
 		s.HP += comp.HP * n
 		s.Troops += comp.Troops * n
+		s.Tow = s.Tow || comp.Tow
 		for _, a := range comp.Cost {
 			s.Cost[a.Resource] += a.Tonnes * n
 		}

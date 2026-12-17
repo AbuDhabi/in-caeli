@@ -30,6 +30,8 @@ type Ship struct {
 	Colonists  int64
 	HP         float64 // points; the ship is destroyed at 0
 	Troops     float64 // soldiers on board
+	Towing     ShipID  // ship this one tows, or 0
+	TowedBy    ShipID  // ship towing this one, or 0
 }
 
 // ShipOrder is a ship in a colony's shipyard queue.

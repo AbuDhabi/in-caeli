@@ -74,6 +74,12 @@ func Load(src io.Reader) (*World, error) {
 // the save lacks, gives ships built before conflict (M10) their hit
 // points, and turns old cabal influence into faction loyalty (M11).
 func (w *World) migrate() {
+	// Colonies carry their body's name since colony renaming was dropped.
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; int(c.Body) < len(w.Bodies) {
+			c.Name = w.Bodies[c.Body].Name
+		}
+	}
 	// Saves before M12 did not record the order technologies were learned.
 	if r := &w.Research; len(r.Learned) == 0 {
 		for id, k := range r.Known {

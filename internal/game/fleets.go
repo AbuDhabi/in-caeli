@@ -111,7 +111,23 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 						cmd: sim.LoadCargo{Ship: sh.ID, Resource: sim.Resource(r), Tonnes: -t}})
 				}
 			}
+			if t := w.Towed(sh); t != nil {
+				its = append(its, item{r: row(), text: "Release " + t.Name, cmd: sim.ReleaseTow{Tug: sh.ID}})
+			} else if sh.Stats.Tow {
+				for i := range w.Ships {
+					if o := &w.Ships[i]; w.CanTow(sh, o) == nil {
+						its = append(its, item{r: row(), text: "Tow " + o.Name, cmd: sim.TowShip{Tug: sh.ID, Target: o.ID}})
+					}
+				}
+			}
 			scroll(1, from)
+		}
+		if t := w.Tug(sh); t != nil {
+			label("  in tow by " + t.Name)
+		} else if sh.Task.Kind != sim.TaskScrap {
+			its = append(its, item{r: row(), text: "Scrap at the nearest shipyard", cmd: sim.ScrapShip{Ship: sh.ID}})
+		} else {
+			label("  going to be scrapped")
 		}
 	}
 
