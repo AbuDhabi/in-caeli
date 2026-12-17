@@ -279,12 +279,18 @@ func (g *Game) updateRename() {
 	g.updateItems(g.renameItems())
 }
 
+// dieRune is the random-name button's label: a die face, drawn through the
+// DejaVu fallback font, which the Go fonts lack.
+const dieRune = "⚄" // U+2684
+
 // nameRows lays out the rows that rename the object key (a body or colony
-// ID), taking rows from row: "Rename" and "Random name", or the name being
-// typed. cmd makes the rename command.
+// ID), taking rows from row: "Rename" and a die button that rolls a new
+// name, or the name being typed. cmd makes the rename command.
 func (g *Game) nameRows(row func() ui.Rect, key any, current string, cmd func(name string, random bool) sim.Command) []item {
+	dieW, _ := g.p.Measure(dieRune)
+	dieW += 2 * g.p.Pad()
 	random := func(r ui.Rect) item {
-		return item{r: r, text: "Random name", do: func() {
+		return item{r: r, text: dieRune, tip: "Random name", do: func() {
 			g.renaming = nil
 			if err := g.world.Apply(cmd("", true)); err != nil {
 				g.notify(err.Error())
@@ -292,18 +298,17 @@ func (g *Game) nameRows(row func() ui.Rect, key any, current string, cmd func(na
 		}}
 	}
 	r := row()
-	half := (r.W - g.p.Pad()) / 2
-	left := ui.Rect{X: r.X, Y: r.Y, W: half, H: r.H}
+	pad := g.p.Pad()
 	if g.renaming == key {
 		return []item{
 			{r: r, text: "Name: " + g.newName + "_", on: true},
-			random(row()),
+			random(ui.Rect{X: r.X + r.W - dieW, Y: r.Y, W: dieW, H: r.H}),
 			{r: row(), text: "Enter saves, Esc cancels", dim: true},
 		}
 	}
 	return []item{
-		{r: left, text: "Rename", do: func() { g.renaming, g.newName = key, current }},
-		random(ui.Rect{X: r.X + half + g.p.Pad(), Y: r.Y, W: half, H: r.H}),
+		{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - dieW - pad, H: r.H}, text: "Rename", do: func() { g.renaming, g.newName = key, current }},
+		random(ui.Rect{X: r.X + r.W - dieW, Y: r.Y, W: dieW, H: r.H}),
 	}
 }
 

@@ -49,8 +49,8 @@ All in-game screens share one frame:
   For a body, habitability comes with its problems and the terraforming
   options that fix each.
   Below a body's details (or a visited system's, on the galaxy map):
-  "Rename" opens a text field (Enter saves, Esc cancels) and "Random name"
-  rolls a new name. Names are unique among bodies and systems, ignoring
+  "Rename" opens a text field (Enter saves, Esc cancels) and the die button
+  (⚄, "Random name" on hover) rolls a new name. Names are unique among bodies and systems, ignoring
   case, and at most 40 characters. Renaming a system's star renames the
   system; its planets and moons keep their names. A colony always carries
   its body's name, so renaming the body renames the colony.
