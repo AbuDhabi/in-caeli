@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Terraforming. See docs/design/galaxy.md#terraforming.
@@ -315,4 +316,129 @@ func Habitability(k BodyKind, g, temp, atm float64, hydro Hydrosphere, ocean flo
 		s = math.Min(s, 29)
 	}
 	return int(math.Round(math.Max(0, math.Min(s, 100))))
+}
+
+// Describe returns a short reference for option o: what it does, how fast,
+// what it uses and its limits. Rates are per terraformer at full staff and
+// power on an Earth-sized world; smaller worlds change faster.
+func (o TerraformOption) Describe() string {
+	info := &terraformInfos[o]
+	var s string
+	switch o {
+	case TerraformNone:
+		return "Terraformers idle. Click for the next option this world allows."
+	case TerraformGreenhouse:
+		s = fmt.Sprintf("Warms %g K/year. Needs at least a thin atmosphere.", info.Rate)
+	case TerraformMirrors:
+		s = fmt.Sprintf("Warms %g K/year.", info.Rate)
+	case TerraformShades:
+		s = fmt.Sprintf("Cools %g K/year.", -info.Rate)
+	case TerraformThicken:
+		s = fmt.Sprintf("Adds %g atm/year, up to %d atm. Needs %g g or more.", info.Rate, maxThickAtm, minThickenG)
+	case TerraformThin:
+		s = fmt.Sprintf("Removes %g atm/year, down to %d atm.", -info.Rate, minThinAtm)
+	case TerraformOxygenate:
+		s = fmt.Sprintf("Oxygenates the air, %g%%/year; at 100%% the air is breathable. Needs a thin atmosphere and oceans. Permanent.", 100*info.Rate)
+	case TerraformWater:
+		s = fmt.Sprintf("Adds %g%% ocean cover/year, up to %.0f%%. Permanent.", 100*info.Rate, 100*maxOceanCover)
+	}
+	if o.Quick() {
+		s += fmt.Sprintf(" Up to %d K either way; fades %.0f%%/year without upkeep.", maxWarming, 100*warmingFade)
+	} else if o == TerraformThicken || o == TerraformThin {
+		s += " Permanent."
+	}
+	s += " Rates per terraformer, Earth-sized world."
+	if len(info.Inputs) > 0 {
+		s += "\nUses per terraformer per day:"
+		for i, in := range info.Inputs {
+			if i > 0 {
+				s += ","
+			}
+			s += fmt.Sprintf(" %g t %v", in.Tonnes, in.Resource)
+		}
+		s += "."
+	}
+	return s + fmt.Sprintf("\nA change of %d K or more, or of air or water, kills native life.", lifeKillWarming)
+}
+
+// HabitabilityProblem is one thing that lowers a body's habitability.
+type HabitabilityProblem struct {
+	Text    string            // what is wrong, with the value
+	Penalty int               // points lost
+	Cap     int               // or: the most habitability can be while this lasts
+	Fixes   []TerraformOption // options that work on it, if terraformers can work here
+}
+
+// HabitabilityProblems lists what keeps body b's habitability below 100,
+// worst first, following Habitability.
+func HabitabilityProblems(b *Body) []HabitabilityProblem {
+	switch b.Kind {
+	case KindSubNeptune, KindIceGiant, KindGasGiant:
+		return []HabitabilityProblem{{Text: "no solid surface", Penalty: 100}}
+	}
+	var ps []HabitabilityProblem
+	problem := func(p HabitabilityProblem) {
+		if !Terraformable(b) {
+			p.Fixes = nil
+		}
+		ps = append(ps, p)
+	}
+	add := func(pen float64, text string, fixes ...TerraformOption) {
+		if p := int(math.Round(pen)); p > 0 {
+			problem(HabitabilityProblem{Text: text, Penalty: p, Fixes: fixes})
+		}
+	}
+	g, t, atm := b.Gravity(), b.Temperature, b.atm()
+	add(20*math.Abs(math.Log2(g)), fmt.Sprintf("gravity %.2f g", g))
+	warm := []TerraformOption{TerraformMirrors}
+	if b.Atmosphere >= AtmThin {
+		warm = []TerraformOption{TerraformGreenhouse, TerraformMirrors}
+	}
+	switch tp := 1.5 * math.Max(0, math.Abs(t-288)-15); {
+	case t < 288:
+		add(tp, fmt.Sprintf("cold, %.0f K", t), warm...)
+	case atm > minThinAtm:
+		add(tp, fmt.Sprintf("hot, %.0f K", t), TerraformShades, TerraformThin)
+	default:
+		add(tp, fmt.Sprintf("hot, %.0f K", t), TerraformShades)
+	}
+	thicken := []TerraformOption{TerraformThicken}
+	if g < minThickenG {
+		thicken = nil
+	}
+	switch {
+	case atm <= 0:
+		add(60, "no atmosphere", thicken...)
+	case atm < 1:
+		add(10*math.Abs(math.Log2(atm)), fmt.Sprintf("thin air, %.2g atm", atm), thicken...)
+	default:
+		add(10*math.Abs(math.Log2(atm)), fmt.Sprintf("thick air, %.2g atm", atm), TerraformThin)
+	}
+	switch {
+	case b.Hydrosphere == HydroIce && b.Atmosphere < AtmThin:
+		add(25, "water only as ice", append(thicken, warm...)...) // liquid water needs air
+	case b.Hydrosphere == HydroIce:
+		add(25, "water only as ice", warm...)
+	case b.Hydrosphere == HydroSubsurface:
+		add(25, "water only under the surface")
+	case b.Hydrosphere == HydroNone:
+		add(25, "no water", TerraformWater)
+	case b.OceanCover < 0.5:
+		add(20*(0.5-b.OceanCover)/0.5, fmt.Sprintf("dry, %.0f%% ocean", 100*b.OceanCover), TerraformWater)
+	default:
+		add(20*(b.OceanCover-0.8)/0.5, fmt.Sprintf("wet, %.0f%% ocean", 100*b.OceanCover))
+	}
+	slices.SortStableFunc(ps, func(a, b HabitabilityProblem) int { return b.Penalty - a.Penalty })
+	// Caps go last: they bound the score whatever the penalties.
+	if atm < 0.1 || atm > 5 {
+		fix := thicken
+		if atm > 5 {
+			fix = []TerraformOption{TerraformThin}
+		}
+		problem(HabitabilityProblem{Text: "pressure not 0.1-5 atm", Cap: 29, Fixes: fix})
+	}
+	if b.Composition != oxygenComp {
+		problem(HabitabilityProblem{Text: "no breathable oxygen", Cap: 69, Fixes: []TerraformOption{TerraformOxygenate}})
+	}
+	return ps
 }

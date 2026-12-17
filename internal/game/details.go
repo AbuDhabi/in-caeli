@@ -59,6 +59,29 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Tidally locked")
 	}
 	line("Habitability %d", b.Habitability)
+	for _, pr := range sim.HabitabilityProblems(b) {
+		if pr.Cap > 0 {
+			line("  %s: max %d", pr.Text, pr.Cap)
+		} else {
+			line("  %s: -%d", pr.Text, pr.Penalty)
+		}
+		// Fixes, wrapped to stay inside the details panel.
+		fix := "    fix: "
+		for i, o := range pr.Fixes {
+			name := o.String()
+			if i < len(pr.Fixes)-1 {
+				name += ","
+			}
+			if len(fix)+len(name) > 36 {
+				line("%s", fix)
+				fix = "        "
+			}
+			fix += name + " "
+		}
+		if len(pr.Fixes) > 0 {
+			line("%s", strings.TrimRight(fix, " "))
+		}
+	}
 	if t := b.Terraform; t != nil {
 		line("Terraformed %+.1f K since start, warming %+.1f K", b.Temperature-t.Temperature0, t.Warming)
 		if t.Oxygen > 0 && t.Oxygen < 1 {

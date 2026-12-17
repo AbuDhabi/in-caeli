@@ -2,6 +2,8 @@ package sim
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -186,6 +188,49 @@ func TestNextTerraform(t *testing.T) {
 	for i := range want {
 		if seen[i] != want[i] {
 			t.Errorf("cycle %v, want %v", seen, want)
+		}
+	}
+}
+
+func TestHabitabilityProblems(t *testing.T) {
+	mars := Body{Kind: KindRocky, Mass: 0.107 * EarthMass, Radius: 0.532 * EarthRadius, Temperature: 210,
+		Pressure: 0.006 * StandardAtmosphere, Atmosphere: AtmTrace, Composition: "CO₂", Hydrosphere: HydroIce}
+	got := map[string]HabitabilityProblem{}
+	penalties := 0
+	for _, p := range HabitabilityProblems(&mars) {
+		got[p.Text[:4]] = p
+		penalties += p.Penalty
+	}
+	g := mars.Gravity()
+	want := Habitability(mars.Kind, g, mars.Temperature, mars.atm(), mars.Hydrosphere, 0, mars.Composition)
+	if 100-penalties > 29 || want != 0 && want != min(100-penalties, 29) {
+		t.Errorf("penalties %d do not explain habitability %d", penalties, want)
+	}
+	if p := got["cold"]; !slices.Equal(p.Fixes, []TerraformOption{TerraformMirrors}) {
+		t.Errorf("cold: %+v (greenhouse gases need a thin atmosphere)", p)
+	}
+	if p := got["thin"]; !slices.Equal(p.Fixes, []TerraformOption{TerraformThicken}) {
+		t.Errorf("thin air: %+v", p)
+	}
+	if p := got["pres"]; p.Cap != 29 || got["no b"].Cap != 69 || got["grav"].Fixes != nil {
+		t.Errorf("caps or gravity: %+v %+v %+v", p, got["no b"], got["grav"])
+	}
+
+	earth := Body{Kind: KindRocky, Mass: EarthMass, Radius: EarthRadius, Temperature: 288, Pressure: StandardAtmosphere,
+		Atmosphere: AtmEarthlike, Composition: oxygenComp, Hydrosphere: HydroOceans, OceanCover: 0.7}
+	if ps := HabitabilityProblems(&earth); len(ps) != 0 {
+		t.Errorf("Earth: %+v", ps)
+	}
+	if ps := HabitabilityProblems(&Body{Kind: KindGasGiant}); len(ps) != 1 || ps[0].Fixes != nil {
+		t.Errorf("gas giant: %+v", ps)
+	}
+}
+
+func TestTerraformDescribe(t *testing.T) {
+	for o := range NumTerraformOptions {
+		d := o.Describe()
+		if d == "" || o.Quick() != strings.Contains(d, "fades") {
+			t.Errorf("%v: %q", o, d)
 		}
 	}
 }

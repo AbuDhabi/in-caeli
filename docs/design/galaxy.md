@@ -294,6 +294,12 @@ Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
   began: temperature by 10 K or more, or a different pressure class,
   composition or water state. Scientists lose 20 satisfaction and the
   clergy 15, as for sterilizing.
+- The body details list what lowers habitability, worst first, with the
+  points each costs (`HabitabilityProblems`): gravity, temperature, air
+  pressure, water, and the caps for pressure outside 0.1 to 5 atm (29) and
+  air without oxygen (69). Under each, the options that work on it, if the
+  world can be terraformed; gravity has none. The F4 terraforming button's
+  tooltip describes the chosen option (`TerraformOption.Describe`).
 
 ### Planet details as implemented
 
