@@ -98,6 +98,9 @@ type Painter struct {
 // TextSize is the default text size in pixels.
 func (p *Painter) TextSize() float64 { return 13 * p.Scale }
 
+// LineHeight is the distance between lines of text in pixels.
+func (p *Painter) LineHeight() float64 { return p.TextSize() * lineSpacing }
+
 // RowHeight is the height of one list or table row in pixels.
 func (p *Painter) RowHeight() float64 { return 20 * p.Scale }
 

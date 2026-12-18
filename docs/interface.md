@@ -47,8 +47,13 @@ All in-game screens share one frame:
 - **Main view**: the current map or management screen.
 - **Details panel**: information about the selected object. Collapsible.
   For a body, habitability comes with its problems and the terraforming
-  options that fix each.
-  Below a body's details (or a visited system's, on the galaxy map):
+  options that fix each. Long lines wrap to the panel's width, preferring
+  to break after a comma; a "Label   value" line continues under its
+  value. Details too tall for the panel scroll with the mouse wheel (three
+  lines a step), with a scroll bar at the right edge; the scroll resets
+  when the panel shows another object.
+  Below a body's details (or a visited system's, on the galaxy map), and
+  always in view when they scroll:
   "Rename" opens a text field (Enter saves, Esc cancels) and the die button
   (⚄, "Random name" on hover) rolls a new name. Names are unique among bodies and systems, ignoring
   case, and at most 40 characters. Renaming a system's star renames the

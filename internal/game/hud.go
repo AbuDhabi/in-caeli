@@ -2,11 +2,14 @@ package game
 
 import (
 	"fmt"
+	"image"
+	"math"
 	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
@@ -102,26 +105,25 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	}
 
 	// Details panel: shown when something is selected, or always when there is room.
-	ship := g.world.Ship(g.ship)
-	onGalaxy := g.current == navGalaxy && g.star >= 0
-	if g.selected != sim.NoBody || ship != nil || onGalaxy || !f.overlay {
+	if v := g.details(); v.key != nil || !f.overlay {
 		p.Panel(dst, f.details)
 		d := f.details.Inset(pad)
-		switch {
-		case onGalaxy:
-			p.Mono(dst, systemDetails(g.world, g.star), d.X, d.Y, colorText)
-			g.drawItems(dst, g.renameItems())
-		case g.selected != sim.NoBody:
-			p.Mono(dst, bodyDetails(g.world, g.selected), d.X, d.Y, colorText)
-			g.drawItems(dst, g.renameItems())
-		case ship != nil:
-			text := shipDetails(g.world, ship)
-			if n := len(g.selectedShips()); n > 1 {
-				text = fmt.Sprintf("%d ships selected\n\n", n) + text
-			}
-			p.Mono(dst, text, d.X, d.Y, colorText)
-		default:
+		if v.key == nil {
 			p.Label(dst, "Nothing selected", d.X, d.Y, ui.ColorDim)
+		} else {
+			t := v.text
+			clip := image.Rect(int(t.X), int(t.Y), int(math.Ceil(t.X+t.W)), int(math.Ceil(t.Y+t.H)))
+			p.Mono(dst.SubImage(clip).(*ebiten.Image), strings.Join(v.lines, "\n"), t.X, t.Y, colorText)
+			if v.fit < v.total {
+				// Scroll bar in the right padding.
+				bx := float32(f.details.X + f.details.W - pad/2 - g.scale)
+				bw := float32(2 * g.scale)
+				vector.FillRect(dst, bx, float32(t.Y), bw, float32(t.H), ui.ColorDim, false)
+				y := t.Y + t.H*float64(v.first)/float64(v.total)
+				h := t.H * float64(v.fit) / float64(v.total)
+				vector.FillRect(dst, bx, float32(y), bw, float32(h), colorText, false)
+			}
+			g.drawItems(dst, g.renameItems())
 		}
 	}
 
@@ -227,34 +229,87 @@ func formatTonnes(t float64) string {
 	return fmt.Sprintf("%.0f t", t)
 }
 
-// renameTarget returns the body the details panel shows and can rename:
-// the selected body, or the first star of the system selected on the
-// galaxy map once it is generated. It returns sim.NoBody otherwise.
-func (g *Game) renameTarget() (sim.BodyID, string) {
-	w := g.world
-	if g.current == navGalaxy && g.star >= 0 {
-		s := &w.Systems[g.star]
-		if !s.Generated {
-			return sim.NoBody, ""
+// detailsView is what the details panel shows: its text wrapped to the
+// panel and scrolled, and the body it can rename.
+type detailsView struct {
+	key        any        // the object shown, or nil; the scroll resets when it changes
+	lines      []string   // the lines shown
+	first      int        // lines scrolled past at the top
+	fit, total int        // lines shown and lines in all
+	text       ui.Rect    // where the lines are drawn
+	renameY    float64    // top of the rename rows
+	renames    sim.BodyID // the body the rename rows rename, or sim.NoBody
+}
+
+// details lays out the details panel. It can rename the selected body, or
+// the first star of the system selected on the galaxy map once it is
+// generated.
+func (g *Game) details() detailsView {
+	w, p := g.world, &g.p
+	v := detailsView{renames: sim.NoBody}
+	var s string
+	ship := w.Ship(g.ship)
+	switch {
+	case g.current == navGalaxy && g.star >= 0:
+		v.key, s = g.star, systemDetails(w, g.star)
+		if sys := &w.Systems[g.star]; sys.Generated {
+			v.renames = sys.FirstBody
 		}
-		return s.FirstBody, systemDetails(w, g.star)
+	case g.selected != sim.NoBody:
+		v.key, s, v.renames = g.selected, bodyDetails(w, g.selected), g.selected
+	case ship != nil:
+		v.key, s = g.ship, shipDetails(w, ship)
+		if n := len(g.selectedShips()); n > 1 {
+			s = fmt.Sprintf("%d ships selected\n\n", n) + s
+		}
+	default:
+		return v
 	}
-	if g.selected != sim.NoBody {
-		return g.selected, bodyDetails(w, g.selected)
+	d := g.frame.details.Inset(p.Pad())
+	cw, _ := p.MeasureMono("0")
+	all := wrapDetails(s, max(int(d.W/cw), 10))
+	lh := p.LineHeight()
+	reserve := 0.0 // room for the rename row and the hint below it while typing
+	if v.renames != sim.NoBody {
+		reserve = 2 * (p.RowHeight() + p.Pad())
 	}
-	return sim.NoBody, ""
+	v.total, v.fit = len(all), len(all)
+	if float64(v.total)*lh+reserve > d.H {
+		v.fit = min(max(int((d.H-reserve)/lh), 1), v.total)
+	}
+	v.first = ui.ScrollStart(float64(g.detailsScroll), v.total, v.fit)
+	v.lines = all[v.first : v.first+v.fit]
+	v.text = ui.Rect{X: d.X, Y: d.Y, W: d.W, H: float64(v.fit) * lh}
+	v.renameY = v.text.Y + v.text.H + p.Pad()
+	return v
+}
+
+// detailsWheelLines is how many lines one wheel step scrolls the details panel.
+const detailsWheelLines = 3
+
+// updateDetails scrolls the details panel with the mouse wheel and resets
+// the scroll when the panel shows something else.
+func (g *Game) updateDetails() {
+	v := g.details()
+	if v.key != g.detailsKey {
+		g.detailsKey, g.detailsScroll = v.key, 0
+		return
+	}
+	if g.in.Wheel != 0 && v.fit < v.total && g.frame.details.Contains(g.in.X, g.in.Y) {
+		g.detailsScroll = ui.ScrollStart(float64(v.first)-detailsWheelLines*g.in.Wheel, v.total, v.fit)
+	}
 }
 
 // renameItems lays out the rename rows below the details text.
 func (g *Game) renameItems() []item {
-	id, text := g.renameTarget()
+	v := g.details()
+	id := v.renames
 	if id == sim.NoBody {
 		return nil
 	}
 	p := &g.p
 	d := g.frame.details.Inset(p.Pad())
-	_, h := p.MeasureMono(text)
-	y := d.Y + h + p.Pad()
+	y := v.renameY
 	row := func() ui.Rect {
 		r := ui.Rect{X: d.X, Y: y, W: d.W, H: p.RowHeight()}
 		y += p.RowHeight() + p.Pad()
@@ -271,7 +326,7 @@ func renameBody(id sim.BodyID) func(string, bool) sim.Command {
 
 // updateRename handles the body rename rows.
 func (g *Game) updateRename() {
-	id, _ := g.renameTarget()
+	id := g.details().renames
 	if id == sim.NoBody {
 		return
 	}

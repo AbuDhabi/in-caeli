@@ -46,17 +46,20 @@ func LoadFonts() (*Fonts, error) {
 	return &Fonts{Regular: &Font{srcs[0], srcs[1]}, Mono: &Font{srcs[2], srcs[3]}}, nil
 }
 
+// lineSpacing is the line height as a multiple of the text size.
+const lineSpacing = 1.3
+
 // DrawText draws s with its top-left corner at (x, y). size is in pixels.
-// Lines split by '\n' are spaced 1.3 times the size apart.
+// Lines split by '\n' are spaced lineSpacing times the size apart.
 func DrawText(dst *ebiten.Image, s string, f *Font, x, y, size float64, clr color.Color) {
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(x, y)
 	op.ColorScale.ScaleWithColor(clr)
-	op.LineSpacing = size * 1.3
+	op.LineSpacing = size * lineSpacing
 	text.Draw(dst, s, f.face(size), op)
 }
 
 // MeasureText returns the width and height in pixels of s as DrawText draws it.
 func MeasureText(s string, f *Font, size float64) (w, h float64) {
-	return text.Measure(s, f.face(size), size*1.3)
+	return text.Measure(s, f.face(size), size*lineSpacing)
 }

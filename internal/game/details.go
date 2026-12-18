@@ -2,7 +2,9 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 )
@@ -220,6 +222,69 @@ func wrap(s string, n int) []string {
 	}
 	if cur != "" {
 		out = append(out, cur)
+	}
+	return out
+}
+
+// wrapDetails splits details text into lines of at most cols runes,
+// breaking at spaces, after a comma where it can. A continued
+// "Label   value" line lines up under the value; any other continued line
+// is indented two spaces past its start. A word longer than a line is
+// left whole.
+func wrapDetails(s string, cols int) []string {
+	var out []string
+	for _, l := range strings.Split(strings.TrimRight(s, "\n"), "\n") {
+		if utf8.RuneCountInString(l) <= cols {
+			out = append(out, l)
+			continue
+		}
+		start := len(l) - len(strings.TrimLeft(l, " ")) // byte offset of the first word
+		indent := start + 2
+		if i := strings.Index(l, "  "); start == 0 && i > 0 {
+			if j := strings.IndexFunc(l[i:], func(r rune) bool { return r != ' ' }); j > 0 {
+				start = i + j
+				indent = utf8.RuneCountInString(l[:start])
+			}
+		}
+		if indent > cols/2 {
+			indent = 2
+		}
+		prefix := l[:start]
+		var words []string         // words on the line being filled
+		width := func(k int) int { // of the line with the first k words
+			n := utf8.RuneCountInString(prefix) + k - 1
+			for _, w := range words[:k] {
+				n += utf8.RuneCountInString(w)
+			}
+			return n
+		}
+		emit := func(k int) {
+			out = append(out, prefix+strings.Join(words[:k], " "))
+			words = slices.Clone(words[k:])
+			prefix = strings.Repeat(" ", indent)
+		}
+		for _, w := range strings.Fields(l[start:]) {
+			words = append(words, w)
+			if len(words) == 1 || width(len(words)) <= cols {
+				continue
+			}
+			// Break before w, or after the last comma if that line is
+			// still at least half full.
+			k := len(words) - 1
+			for i := k; i > 0; i-- {
+				if strings.HasSuffix(words[i-1], ",") {
+					if width(i) >= cols/2 {
+						k = i
+					}
+					break
+				}
+			}
+			emit(k)
+			if len(words) > 1 && width(len(words)) > cols {
+				emit(len(words) - 1)
+			}
+		}
+		emit(len(words))
 	}
 	return out
 }

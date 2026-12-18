@@ -65,6 +65,9 @@ type Game struct {
 	newName   string       // the name being typed
 	nameShown bool         // the rows for renaming were shown this Update
 
+	detailsKey    any // what the details panel showed last Update
+	detailsScroll int // details lines scrolled past at the top
+
 	speed       int    // 0 is paused
 	resumeSpeed int    // speed that Space resumes to
 	updates     uint64 // Update calls since start
@@ -390,6 +393,7 @@ func (g *Game) Update() error {
 	}
 	g.updates++
 	g.typing, g.nameShown = false, false
+	g.updateDetails()
 	g.updateRename()
 	err := g.screens[g.current].Update()
 	if !g.nameShown {
