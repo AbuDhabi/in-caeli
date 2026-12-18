@@ -80,7 +80,7 @@ func (w *World) best(t ComponentType) ComponentType {
 func (w *World) SuggestedClasses() []ShipClass {
 	var out []ShipClass
 	for _, cl := range w.Classes {
-		if cl.Retired {
+		if cl.Retired || !w.ClassAvailable(&cl) {
 			continue
 		}
 		var parts []Part

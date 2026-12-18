@@ -269,7 +269,20 @@ func (w *World) ComponentAvailable(t ComponentType) bool {
 	return tech == NoTech || w.Research.Known[tech]
 }
 
-// StartingClasses are the ship classes every game starts with.
+// ClassAvailable reports whether every component of class c can be built.
+// Starting classes stay hidden from the shipyard and designer lists until
+// it does.
+func (w *World) ClassAvailable(c *ShipClass) bool {
+	for _, p := range c.Parts {
+		if p.Component >= NumComponents || !w.ComponentAvailable(p.Component) {
+			return false
+		}
+	}
+	return true
+}
+
+// StartingClasses are the ship classes every game starts with. Those whose
+// components need unknown technologies are hidden until they are known.
 func StartingClasses() []ShipClass {
 	return []ShipClass{
 		{Name: "Pathfinder survey ship", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 12},

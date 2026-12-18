@@ -318,7 +318,10 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   cannot be saved, if it cannot. Names are unique (any case), at most 40
   characters. Classes are never deleted, because shipyard queues refer to
   them; a retired class is hidden from the shipyard list and can be
-  restored.
+  restored. A class with a component whose technology is not known
+  (starting classes such as the Wayfarer scout or the Sentinel frigate)
+  is hidden from the shipyard list, the designer and suggestions until
+  the technology is known.
 - Class design automation (Advised in new games, Manual in older saves):
   for each active class it suggests a "Mk N" version with every component
   swapped for the best known one in its line (thermal rocket to fusion

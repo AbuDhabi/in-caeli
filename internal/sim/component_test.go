@@ -100,3 +100,40 @@ func TestClassValidate(t *testing.T) {
 		t.Errorf("fusion drive after the technology: %v", err)
 	}
 }
+
+func TestClassAvailable(t *testing.T) {
+	tests := []struct {
+		name  string
+		techs []TechID
+		want  bool
+	}{
+		{name: "Mule freighter", want: true},
+		{name: "Wayfarer scout"},
+		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive, TechWarpDrive, TechEntanglementRelay}, want: true},
+		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive, TechWarpDrive}},
+		{name: "Sentinel frigate"},
+		{name: "Sentinel frigate", techs: []TechID{TechKineticInterceptors, TechCompositeArmor}, want: true},
+	}
+
+	for _, tc := range tests {
+		w := testWorld()
+		for _, tech := range tc.techs {
+			w.Research.Known[tech] = true
+		}
+
+		var class *ShipClass
+		for i := range w.Classes {
+			if w.Classes[i].Name == tc.name {
+				class = &w.Classes[i]
+				break
+			}
+		}
+		if class == nil {
+			t.Fatalf("class %q not found", tc.name)
+		}
+
+		if got := w.ClassAvailable(class); got != tc.want {
+			t.Errorf("ClassAvailable(%q) with techs %v = %v, want %v", tc.name, tc.techs, got, tc.want)
+		}
+	}
+}

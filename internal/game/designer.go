@@ -38,6 +38,9 @@ func (s *fleetsScreen) designItems() []item {
 	setCol(0)
 	label("Start from a class")
 	for i, cl := range w.Classes {
+		if !w.ClassAvailable(&cl) {
+			continue
+		}
 		r := row()
 		bw := r.W * 0.3
 		name, parts := cl.Name, slices.Clone(cl.Parts)

@@ -288,7 +288,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		return its, top
 	}
 	for i, cl := range w.Classes {
-		if cl.Retired {
+		if cl.Retired || !w.ClassAvailable(&cl) {
 			continue
 		}
 		st := cl.Stats()
