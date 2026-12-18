@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -50,6 +51,11 @@ func (s *researchScreen) Update() error {
 	}
 	if r.Auto.Mode == sim.Advised && g.in.Clicked(accept) {
 		_ = g.world.Apply(sim.AcceptResearchProposal{})
+	}
+	for i, row := range s.knownRows() {
+		if row.Contains(g.in.X, g.in.Y) {
+			g.itemTip = techTip(s.known()[i])
+		}
 	}
 	if !g.in.Held {
 		s.drag = -1
@@ -108,16 +114,50 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 	}
 
 	p.Label(dst, "Known technologies", known.X, known.Y, ui.ColorAccent)
-	var names []string
+	ids := s.known()
+	for i, row := range s.knownRows() {
+		t := &sim.Techs[ids[i]]
+		p.Label(dst, fmt.Sprintf("%s (%v)", t.Name, t.Field), row.X, row.Y, ui.ColorDim)
+	}
+}
+
+// known returns the known technologies in technology order.
+func (s *researchScreen) known() []sim.TechID {
+	var ids []sim.TechID
 	for _, t := range sim.Techs {
-		if r.Known[t.ID] {
-			names = append(names, fmt.Sprintf("%s (%v)", t.Name, t.Field))
+		if s.g.world.Research.Known[t.ID] {
+			ids = append(ids, t.ID)
 		}
 	}
-	list := known
+	return ids
+}
+
+// knownRows returns the rectangles of the known technology rows.
+func (s *researchScreen) knownRows() []ui.Rect {
+	p := &s.g.p
+	_, _, _, _, _, _, list := s.layout()
 	list.Y += p.RowHeight()
 	list.H -= p.RowHeight()
-	for i, row := range ui.VList(list, len(names), p.RowHeight()) {
-		p.Label(dst, names[i], row.X, row.Y, ui.ColorDim)
+	return ui.VList(list, len(s.known()), p.RowHeight())
+}
+
+// techTip is the tooltip of a known technology: field, sub-area, core or
+// starting, prerequisites, and its effect text.
+func techTip(id sim.TechID) string {
+	t := &sim.Techs[id]
+	head := title(fmt.Sprintf("%v, %s", t.Field, t.SubArea))
+	if t.Core {
+		head += ", core"
 	}
+	if slices.Contains(sim.StartingTechs, id) {
+		head += ", known from the start"
+	}
+	if len(t.Requires) > 0 {
+		names := make([]string, len(t.Requires))
+		for i, r := range t.Requires {
+			names[i] = sim.Techs[r].Name
+		}
+		head += ". Requires " + strings.Join(names, ", ")
+	}
+	return head + ".\n" + t.Text
 }

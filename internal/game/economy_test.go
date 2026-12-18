@@ -115,3 +115,21 @@ func TestScrollRowsGroupsButtons(t *testing.T) {
 		t.Errorf("count row %+v", last)
 	}
 }
+
+func TestTechTip(t *testing.T) {
+	tests := []struct {
+		id   sim.TechID
+		want []string
+	}{
+		{sim.TechOrbitalAssembly, []string{"Engineering, spacecraft, core, known from the start.\n", "Shipyards can be built."}},
+		{sim.TechAntimatterCatalysis, []string{"Physics, energy. Requires fusion reactor.\n", "Power output +30%"}},
+	}
+	for _, tt := range tests {
+		got := techTip(tt.id)
+		for _, w := range tt.want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%v: tip %q lacks %q", tt.id, got, w)
+			}
+		}
+	}
+}
