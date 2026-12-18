@@ -106,22 +106,34 @@ func autosave(dir string, w *sim.World, keep int) error {
 	if err := writeSave(dir, autosaveName(w.Time), w); err != nil {
 		return err
 	}
-	// Autosave names sort in game order, so old ones are found without
-	// reading any save.
+	// Oldest by file time, not by name: a new game's early dates sort
+	// before an older game's late ones. No save is read.
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return fmt.Errorf("list autosaves: %w", err)
 	}
-	var autos []string
+	type auto struct {
+		name string
+		mod  time.Time
+	}
+	var autos []auto
 	for _, e := range entries {
 		if n := e.Name(); !e.IsDir() && strings.HasPrefix(n, autosavePrefix) && strings.HasSuffix(n, saveExt) {
-			autos = append(autos, n)
+			fi, err := e.Info()
+			if err != nil {
+				continue
+			}
+			autos = append(autos, auto{n, fi.ModTime()})
 		}
 	}
-	slices.Sort(autos)
-	slices.Reverse(autos)
-	for _, n := range autos[min(keep, len(autos)):] {
-		if err := os.Remove(filepath.Join(dir, n)); err != nil {
+	slices.SortFunc(autos, func(a, b auto) int {
+		if c := b.mod.Compare(a.mod); c != 0 {
+			return c
+		}
+		return strings.Compare(b.name, a.name)
+	})
+	for _, a := range autos[min(keep, len(autos)):] {
+		if err := os.Remove(filepath.Join(dir, a.name)); err != nil {
 			return fmt.Errorf("remove old autosave: %w", err)
 		}
 	}

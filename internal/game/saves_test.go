@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -58,6 +59,37 @@ func TestAutosaveRotation(t *testing.T) {
 	want := []string{autosaveName(5 * sim.Month), autosaveName(6 * sim.Month), autosaveName(7 * sim.Month), "mine"}
 	if !slices.Equal(got, want) {
 		t.Errorf("saves %v, want %v", got, want)
+	}
+}
+
+// TestAutosaveNewGame checks that a new game's autosaves survive an older
+// game's autosaves with later dates.
+func TestAutosaveNewGame(t *testing.T) {
+	dir := t.TempDir()
+	old := &sim.World{}
+	past := time.Now().Add(-time.Hour)
+	for y := 100; y < 103; y++ {
+		old.Time = sim.Time(y*12) * sim.Month
+		if err := autosave(dir, old, 3); err != nil {
+			t.Fatal(err)
+		}
+		os.Chtimes(filepath.Join(dir, autosaveName(old.Time)+saveExt), past, past)
+	}
+	w := &sim.World{}
+	for m := 1; m <= 2; m++ {
+		w.Time = sim.Time(m) * sim.Month
+		if err := autosave(dir, w, 3); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := names(listSaves(dir))
+	for _, want := range []string{autosaveName(sim.Month), autosaveName(2 * sim.Month)} {
+		if !slices.Contains(got, want) {
+			t.Errorf("new game's %s deleted; saves %v", want, got)
+		}
+	}
+	if len(got) != 3 {
+		t.Errorf("kept %d autosaves, want 3: %v", len(got), got)
 	}
 }
 

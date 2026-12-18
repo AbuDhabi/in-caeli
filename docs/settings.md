@@ -77,7 +77,7 @@ document in the same change that adds it to the code.
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
 | `saves.autosave_months` | int | 12 | 0 to 120 | done | Game months between autosaves. 0 turns autosave off. |
-| `saves.autosave_keep` | int | 5 | 1 to 50 | done | Number of autosaves kept; the oldest is deleted. |
+| `saves.autosave_keep` | int | 5 | 1 to 50 | done | Number of autosaves kept; the oldest by file time is deleted, across all games. |
 
 ### Audio
 

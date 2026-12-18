@@ -192,7 +192,7 @@ because the simulation and the client run on the same goroutine.
   or fail with a clear error message. Never silently load a mismatched save.
 - Location: `<os.UserConfigDir()>/in-caeli/saves/`, one `<name>.sav` file
   per save: `quicksave`, `autosave-Y0004-M01` (named by game date; the
-  oldest beyond `saves.autosave_keep` are deleted), and `save-Y0004-M01-D15`
+  oldest by file time beyond `saves.autosave_keep` are deleted), and `save-Y0004-M01-D15`
   from the game menu. A save is written to a `.tmp` file and renamed, so a
   failed save never destroys the previous one.
 - Lazily generated systems that the player has not interacted with are not
