@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // PolityID identifies a polity. 0 is the player's.
 type PolityID int32
@@ -75,8 +78,8 @@ func (w *World) checkLoss() {
 		return
 	}
 	techs := 0
-	for _, k := range w.Research.Known {
-		if k {
+	for id, k := range w.Research.Known {
+		if k && !slices.Contains(StartingTechs, TechID(id)) {
 			techs++
 		}
 	}

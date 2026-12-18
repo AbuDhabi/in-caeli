@@ -188,6 +188,10 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
 - Locked facilities: habitat modules (closed-loop life support), shipyards
   (orbital assembly), defenses (kinetic interceptors), relay stations
   (entanglement relay).
+- Starting technology: orbital assembly is known from the start of a new
+  game (`StartingTechs`), so the player can build a shipyard and ships
+  right away. It is not a breakthrough and does not raise the Engineering
+  threshold, and the loss summary does not count it.
 - Tech luck: `normal` multiplies a technology's weight by 1 + years it has
   been eligible; `kind` also doubles the weight of technologies in the
   sub-areas where the player knows the fewest technologies (among those in

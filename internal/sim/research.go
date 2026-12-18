@@ -256,6 +256,29 @@ func subAreaIndex(t Tech) int {
 	return 0
 }
 
+// StartingTechs are known from the start, so ships can be built before
+// the first breakthrough.
+var StartingTechs = []TechID{TechOrbitalAssembly}
+
+// grantStartingTechs makes the starting technologies known without
+// breakthrough events or counting as breakthroughs.
+func (w *World) grantStartingTechs() {
+	r := &w.Research
+	for _, id := range StartingTechs {
+		if r.Known[id] {
+			continue
+		}
+		r.Known[id], r.Eligible[id] = true, false
+		r.Learned = append(r.Learned, id)
+		for _, e := range Techs[id].Effects {
+			if e.Kind == Modify {
+				r.Mods[e.Modifier] += e.Value
+			}
+		}
+	}
+	w.updateEligible()
+}
+
 // learn makes technology id known and applies its modifiers.
 func (w *World) learn(id TechID) {
 	r := &w.Research

@@ -207,6 +207,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	c.Stock.Add(Electronics, 5000)
 	c.Stock.Add(Propellant, 20000)
 	w.Colonies = append(w.Colonies, c)
+	w.grantStartingTechs()
 	w.Classes = StartingClasses()
 	w.startSurveys()
 	w.Logistics = DefaultLogistics()

@@ -188,12 +188,15 @@ func TestThresholdGrows(t *testing.T) {
 func TestEffects(t *testing.T) {
 	t.Run("unlock facility", func(t *testing.T) {
 		w := testWorld()
-		if w.FacilityAvailable(Shipyard) || w.Apply(AddBuildItem{Type: Shipyard}) == nil {
-			t.Fatal("shipyard available before orbital assembly")
+		if w.FacilityAvailable(HabitatModule) || w.Apply(AddBuildItem{Type: HabitatModule}) == nil {
+			t.Fatal("habitat module available before closed-loop life support")
 		}
-		w.learn(TechOrbitalAssembly)
-		if !w.FacilityAvailable(Shipyard) || w.Apply(AddBuildItem{Type: Shipyard}) != nil {
-			t.Error("shipyard not available after orbital assembly")
+		w.learn(TechLifeSupport)
+		if !w.FacilityAvailable(HabitatModule) || w.Apply(AddBuildItem{Type: HabitatModule}) != nil {
+			t.Error("habitat module not available after closed-loop life support")
+		}
+		if !w.FacilityAvailable(Shipyard) {
+			t.Error("shipyard locked although orbital assembly is a starting technology")
 		}
 		if !w.FacilityAvailable(Farm) {
 			t.Error("farm locked")
@@ -335,5 +338,21 @@ func TestHelium3AfterWarp(t *testing.T) {
 	}
 	if len(order) != 6 || order[4] != TechWarpDrive || order[5] != TechHelium3Skimming {
 		t.Errorf("first six Physics breakthroughs: %v", order)
+	}
+}
+
+func TestStartingTechs(t *testing.T) {
+	w := testWorld()
+	r := &w.Research
+	if !r.Known[TechOrbitalAssembly] || !w.FacilityAvailable(Shipyard) {
+		t.Error("orbital assembly not known at start")
+	}
+	if r.Breakthroughs[Engineering] != 0 {
+		t.Errorf("starting technology counted as %d breakthroughs", r.Breakthroughs[Engineering])
+	}
+	for _, e := range w.Events {
+		if e.Kind == EventBreakthrough {
+			t.Errorf("breakthrough event at start: %s", e.Text)
+		}
 	}
 }
