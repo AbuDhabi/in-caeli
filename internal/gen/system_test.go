@@ -184,3 +184,48 @@ func TestGeneratedWorldSaves(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeSystemHasGiant(t *testing.T) {
+	for i := 0; i < 300; i++ {
+		sys := generate(9, i, true, false, sim.RareLife, 0, sim.Era{}, HomeEarthlike)
+		if len(sys.planets) == 0 {
+			continue
+		}
+		giants := 0
+		forced := 0
+		for j, p := range sys.planets {
+			if p.kind.IsGiant() {
+				giants++
+			}
+			if p.forced {
+				forced++
+			}
+			if j > 0 && sys.planets[j-1].a > p.a {
+				t.Errorf("i=%d: planets not sorted by a: %v before %v", i, sys.planets[j-1].a, p.a)
+			}
+		}
+		if giants == 0 {
+			t.Errorf("i=%d: system has no giant planet", i)
+		}
+		if forced != 1 {
+			t.Errorf("i=%d: %d forced planets, want exactly 1", i, forced)
+		}
+	}
+	noGiant := 0
+	for i := 0; i < 300; i++ {
+		sys := generate(9, i, false, false, sim.RareLife, 0, sim.Era{}, HomeEarthlike)
+		hasGiant := false
+		for _, p := range sys.planets {
+			if p.kind.IsGiant() {
+				hasGiant = true
+				break
+			}
+		}
+		if !hasGiant {
+			noGiant++
+		}
+	}
+	if noGiant == 0 {
+		t.Error("control: every system has a giant anyway, test proves nothing")
+	}
+}

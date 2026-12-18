@@ -37,6 +37,9 @@ func generate(seed uint64, index int, home, forced bool, ab sim.Abundance, civ i
 	if home || civ >= 4 {
 		sys.planets = forceHome(rp, s, sys.planets, q)
 	}
+	if home {
+		sys.planets = forceGiant(rp, s, sys.planets)
+	}
 	if civ >= 4 {
 		for i := range sys.planets {
 			if p := &sys.planets[i]; p.forced {

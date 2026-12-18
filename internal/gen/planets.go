@@ -285,6 +285,28 @@ func forceHome(r *rand.Rand, s *Star, ps []planet, q HomeQuality) []planet {
 	return ps
 }
 
+// forceGiant adds a gas giant beyond the frost line if ps has no giant, so
+// the home system has helium-3 to skim. Planets too close to it make way,
+// except the home world.
+func forceGiant(r *rand.Rand, s *Star, ps []planet) []planet {
+	if slices.ContainsFunc(ps, func(p planet) bool { return p.kind.IsGiant() }) {
+		return ps
+	}
+	g := planet{kind: sim.KindGasGiant, mass: logUniform(r, 50, 4000), parent: -1,
+		e: math.Min(rayleigh(r, 0.05), 0.5), radius: jupiterRadius * uniform(r, 0.9, 1.2)}
+	frost := s.zones().frost
+	for range 50 {
+		g.a = frost * logUniform(r, 1, 3)
+		if spaced(g.a, ps) {
+			break
+		}
+	}
+	ps = slices.DeleteFunc(ps, func(p planet) bool { return !p.forced && !spaced(g.a, []planet{p}) })
+	ps = append(ps, g)
+	fixCrossings(ps)
+	return ps
+}
+
 // drawHome draws a home world of quality q, without its distance.
 func drawHome(r *rand.Rand, q HomeQuality) planet {
 	h := planet{kind: sim.KindRocky, parent: -1, forced: true, biosphere: 3,
