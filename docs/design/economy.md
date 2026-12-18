@@ -223,7 +223,8 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 - Construction automation (Automatic by default), once a day, adds one item
   while the queue is shorter than 2: first a farm if food production is
   under 105% of consumption, then a power plant if supply is under 105% of
-  demand, then (if at least a million workers are free) a mine, refinery
+  demand (each only while every existing farm or plant is at least 99%
+  staffed: idle ones mean too few workers or a full stock), then (if at least a million workers are free) a mine, refinery
   or factory for a short resource, then the policy: the category with the
   highest weight divided by (1 + items the policy built in it). Industry
   builds consumer goods factories, housing habitat modules, research labs,

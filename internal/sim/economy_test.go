@@ -367,3 +367,85 @@ func TestAutoWeights(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildSkipsIdleFacilities(t *testing.T) {
+	tests := []struct {
+		name         string
+		farmStaffed  float64
+		plantStaffed float64
+		foodShort    bool
+		powerShort   bool
+		want         BuildItem
+		wantOK       bool
+		avoidType    FacilityType
+	}{
+		{
+			name:         "food short, farms full",
+			farmStaffed:  1,
+			plantStaffed: 1,
+			foodShort:    true,
+			powerShort:   false,
+			want:         BuildItem{Type: Farm, Product: Food},
+			wantOK:       true,
+		},
+		{
+			name:         "food short, farms idle",
+			farmStaffed:  0.2,
+			plantStaffed: 1,
+			foodShort:    true,
+			powerShort:   false,
+			avoidType:    Farm,
+		},
+		{
+			name:         "power short, plants full",
+			farmStaffed:  1,
+			plantStaffed: 1,
+			foodShort:    false,
+			powerShort:   true,
+			want:         BuildItem{Type: PowerPlant},
+			wantOK:       true,
+		},
+		{
+			name:         "power short, plants idle",
+			farmStaffed:  1,
+			plantStaffed: 0.3,
+			foodShort:    false,
+			powerShort:   true,
+			avoidType:    PowerPlant,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			w, c := bareColony(1e9,
+				Facility{Type: Farm, Product: Food, Count: 10},
+				Facility{Type: PowerPlant, Count: 5},
+			)
+			for i := range c.Facilities {
+				switch c.Facilities[i].Type {
+				case Farm:
+					c.Facilities[i].Staffed = tc.farmStaffed
+				case PowerPlant:
+					c.Facilities[i].Staffed = tc.plantStaffed
+				}
+			}
+			if tc.foodShort {
+				c.Produced[Food] = 0
+			} else {
+				c.Produced[Food] = 2 * float64(c.Population()) * FoodPerPerson
+			}
+			if tc.powerShort {
+				c.PowerSupply, c.PowerDemand = 1, 10
+			} else {
+				c.PowerSupply, c.PowerDemand = 10, 10
+			}
+			it, _, ok := w.chooseBuild(c)
+			if tc.wantOK {
+				if !ok || it != tc.want {
+					t.Errorf("%s: chooseBuild() = (%+v, ok=%v), want (%+v, ok=true)", tc.name, it, ok, tc.want)
+				}
+			} else if ok && it.Type == tc.avoidType {
+				t.Errorf("%s: chooseBuild() returned %+v, want no %v item", tc.name, it, tc.avoidType)
+			}
+		})
+	}
+}

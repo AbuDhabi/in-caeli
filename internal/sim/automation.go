@@ -28,6 +28,10 @@ func DefaultConstruction() Automation {
 	return Automation{Mode: Automatic, Priority: [NumCategories]float64{CatIndustry: 3, CatHousing: 0, CatResearch: 1, CatMilitary: 1}}
 }
 
+// fullStaff is the staffed share above which a facility counts as fully
+// staffed when automation decides to build more of it.
+const fullStaff = 0.99
+
 // maxAutoQueue is the queue length up to which automation adds items.
 const maxAutoQueue = 2
 
@@ -82,10 +86,20 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 		return BuildItem{Type: t, Product: p}, NumCategories, !queued(t, p)
 	}
 
-	if need := float64(c.Population()) * FoodPerPerson; c.Produced[Food] < need*1.05 {
+	// More farms or plants do not help while the ones there are not fully
+	// staffed: they are short of workers, or held back by a full stock.
+	busy := func(t FacilityType, p Resource) bool {
+		for _, f := range c.Facilities {
+			if f.Type == t && f.Product == p && f.Count > 0 && f.Staffed < fullStaff {
+				return false
+			}
+		}
+		return true
+	}
+	if need := float64(c.Population()) * FoodPerPerson; c.Produced[Food] < need*1.05 && busy(Farm, Food) {
 		return fix(Farm, Food)
 	}
-	if c.PowerSupply < c.PowerDemand*1.05 {
+	if c.PowerSupply < c.PowerDemand*1.05 && busy(PowerPlant, 0) {
 		return fix(PowerPlant, 0)
 	}
 	free := float64(c.Population()) * w.workShare(c)
