@@ -83,7 +83,9 @@ git push origin v0.1.0
 ```
 
 The workflow runs the checks, builds the six zips and creates a GitHub
-Release for the tag with generated notes. To try the build without
+Release for the tag with generated notes. If a release for the tag already
+exists (for example, one written by hand on GitHub), it adds the zips to
+that release and keeps its notes. To try the build without
 publishing, start the Release workflow by hand from the Actions tab: the
 zips appear as a workflow artifact on the run page. To build the same zips
 locally, run `scripts/release.sh` (output in `dist/`).
