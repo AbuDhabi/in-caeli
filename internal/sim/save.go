@@ -34,6 +34,84 @@ func (w *World) Save(dst io.Writer) error {
 	return zw.Close()
 }
 
+// SaveHeader summarizes a save for the load list.
+type SaveHeader struct {
+	Empire string
+	Time   Time
+}
+
+// ReadSaveHeader reads a save's empire and date without loading the world.
+// Save writes the version before the world, and Empire and Time near the
+// start of the world, so only the first few kilobytes are decompressed.
+func ReadSaveHeader(src io.Reader) (SaveHeader, error) {
+	var h SaveHeader
+	zr, err := gzip.NewReader(src)
+	if err != nil {
+		return h, fmt.Errorf("load: not a save file: %w", err)
+	}
+	dec := json.NewDecoder(zr)
+	key := func() (string, error) {
+		t, err := dec.Token()
+		if err != nil {
+			return "", fmt.Errorf("load: %w", err)
+		}
+		k, _ := t.(string)
+		return k, nil
+	}
+	open := func() error {
+		if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+			return fmt.Errorf("load: not a save file")
+		}
+		return nil
+	}
+	if err := open(); err != nil {
+		return h, err
+	}
+	version := 0
+	for dec.More() {
+		k, err := key()
+		if err != nil {
+			return h, err
+		}
+		switch k {
+		case "version":
+			if err := dec.Decode(&version); err != nil {
+				return h, fmt.Errorf("load: %w", err)
+			}
+		case "world":
+			if version != SaveVersion {
+				return h, fmt.Errorf("load: save version %d, this game reads version %d", version, SaveVersion)
+			}
+			if err := open(); err != nil {
+				return h, err
+			}
+			for seen := 0; seen < 2 && dec.More(); {
+				k, err := key()
+				if err != nil {
+					return h, err
+				}
+				var v any = &json.RawMessage{}
+				switch k {
+				case "Empire":
+					v, seen = &h.Empire, seen+1
+				case "Time":
+					v, seen = &h.Time, seen+1
+				}
+				if err := dec.Decode(v); err != nil {
+					return h, fmt.Errorf("load: %w", err)
+				}
+			}
+			return h, nil
+		default:
+			var skip json.RawMessage
+			if err := dec.Decode(&skip); err != nil {
+				return h, fmt.Errorf("load: %w", err)
+			}
+		}
+	}
+	return h, fmt.Errorf("load: save has no world")
+}
+
 // Load reads a world written by Save.
 func Load(src io.Reader) (*World, error) {
 	zr, err := gzip.NewReader(src)

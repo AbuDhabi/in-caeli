@@ -59,10 +59,19 @@ func readSave(path string) (*sim.World, error) {
 	return sim.Load(f)
 }
 
+// readSaveSummary returns a save's empire and date.
+func readSaveSummary(path string) (string, sim.Time, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", 0, err
+	}
+	defer f.Close()
+	h, err := sim.ReadSaveHeader(f)
+	return h.Empire, h.Time, err
+}
+
 // listSaves returns the saves in dir, newest first. A missing folder has
 // no saves.
-// ponytail: loads every save in full to read its header; add a separate
-// header if save lists get slow.
 func listSaves(dir string) []saveInfo {
 	entries, _ := os.ReadDir(dir)
 	var list []saveInfo
@@ -74,11 +83,7 @@ func listSaves(dir string) []saveInfo {
 		if fi, err := e.Info(); err == nil {
 			s.Modified = fi.ModTime()
 		}
-		if w, err := readSave(s.Path); err != nil {
-			s.Err = err
-		} else {
-			s.Empire, s.Date = w.Empire, w.Time
-		}
+		s.Empire, s.Date, s.Err = readSaveSummary(s.Path)
 		list = append(list, s)
 	}
 	slices.SortStableFunc(list, func(a, b saveInfo) int {

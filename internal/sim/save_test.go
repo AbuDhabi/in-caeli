@@ -77,3 +77,34 @@ func TestMigrateTerraform(t *testing.T) {
 		t.Errorf("fields: Terra %v, Mars %v", w.Bodies[1].MagneticField, w.Bodies[2].MagneticField)
 	}
 }
+
+func TestReadSaveHeader(t *testing.T) {
+	w := testWorld()
+	w.Empire = "Ærø Ünion"
+	w.Time = 1234 * Hour
+	h, err := ReadSaveHeader(bytes.NewReader(encode(t, w)))
+	if err != nil || h.Empire != w.Empire || h.Time != w.Time {
+		t.Errorf("save: %+v, %v; want %q at %d", h, err, w.Empire, w.Time)
+	}
+
+	gz := func(s string) *bytes.Reader {
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		zw.Write([]byte(s))
+		zw.Close()
+		return bytes.NewReader(b.Bytes())
+	}
+	for _, tt := range []struct{ name, data, err string }{
+		{"wrong version", `{"version": 999, "world": {"Empire": "X", "Time": 5}}`, "version 999"},
+		{"no version", `{"world": {"Empire": "X"}}`, "version 0"},
+		{"no world", `{"version": 1, "rng": "AA=="}`, "no world"},
+		{"not an object", `[1, 2]`, "not a save"},
+	} {
+		if _, err := ReadSaveHeader(gz(tt.data)); err == nil || !strings.Contains(err.Error(), tt.err) {
+			t.Errorf("%s: err = %v, want %q", tt.name, err, tt.err)
+		}
+	}
+	if _, err := ReadSaveHeader(strings.NewReader("not gzip")); err == nil {
+		t.Error("read garbage")
+	}
+}
