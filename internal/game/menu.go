@@ -569,8 +569,8 @@ func (s *settingsScreen) Draw(dst *ebiten.Image) {
 // linear filtering smooths it back up.
 const haloDownscale = 4
 
-// drawHalo darkens the menu background around panel r, fading out over a
-// margin, so the panel stands out from the picture.
+// drawHalo lightens the menu background around panel r with a white glow,
+// fading out over a margin, so the panel stands out from the picture.
 func (g *Game) drawHalo(dst *ebiten.Image, r ui.Rect) {
 	key := [2]int{int(r.W), int(r.H)}
 	if g.halo == nil || g.haloKey != key {
@@ -588,7 +588,7 @@ func (g *Game) drawHalo(dst *ebiten.Image, r ui.Rect) {
 // haloMargin is how far the halo reaches beyond a panel, px at UI scale 1.
 const haloMargin = 140
 
-// haloImage returns a black image of a w×h box plus margin m on each side:
+// haloImage returns a white image of a w×h box plus margin m on each side:
 // nearly opaque inside the box, fading smoothly to clear at the edge.
 func haloImage(w, h, m float64) *image.RGBA {
 	iw, ih := int(w+2*m), int(h+2*m)
@@ -599,7 +599,10 @@ func haloImage(w, h, m float64) *image.RGBA {
 			dy := max(m-float64(y), float64(y)-(m+h), 0)
 			t := max(0, 1-math.Hypot(dx, dy)/m)
 			a := uint8(220 * t * t * (3 - 2*t)) // smoothstep
-			img.Pix[img.PixOffset(x, y)+3] = a
+			// Ebitengine reads *image.RGBA pixels as premultiplied alpha, so
+			// white must be stored premultiplied too: R=G=B=A, not RGB=255.
+			o := img.PixOffset(x, y)
+			img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = a, a, a, a
 		}
 	}
 	return img

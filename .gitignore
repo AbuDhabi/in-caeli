@@ -35,3 +35,6 @@ go.work.sum
 
 # Built game binary
 /in-caeli
+
+# Qwen temp directory
+/.qwen

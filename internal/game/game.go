@@ -49,7 +49,7 @@ type Game struct {
 	p       ui.Painter
 	menuBG  *ebiten.Image // main menu background, decoded once
 	music   *audio.Player // background music, plays from start to exit
-	halo    *ebiten.Image // dark glow behind main menu panels, remade on resize
+	halo    *ebiten.Image // white glow behind main menu panels, remade on resize
 	haloKey [2]int        // the panel size halo was made for, px
 	itemTip string        // tooltip of the screen item under the cursor, set in Update
 	screens [len(navItems)]Screen
