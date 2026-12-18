@@ -33,6 +33,7 @@ type Ship struct {
 	Troops     float64 // soldiers on board
 	Towing     ShipID  // ship this one tows, or 0
 	TowedBy    ShipID  // ship towing this one, or 0
+	Manual     bool    // automation gives it no new jobs; false keeps old saves automatic
 }
 
 // Kit is a dismantled facility, or part of one, in a ship's hold.
@@ -235,4 +236,20 @@ func (w *World) supplyShips() {
 		s.Crew -= max(1, int(float64(s.Crew)*crewLossPerDay))
 		s.Crew = max(s.Crew, 0)
 	}
+}
+
+// SetShipManual takes a ship off automation (Manual true) or puts it back.
+// A manual ship finishes its current automated job but gets no new one.
+type SetShipManual struct {
+	Ship   ShipID
+	Manual bool
+}
+
+func (c SetShipManual) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	s.Manual = c.Manual
+	return nil
 }

@@ -44,7 +44,7 @@ func (w *World) surveyAutomation() {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if !s.isSurveyor() || s.Trip != nil || !w.surveyDone(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+		if !s.isSurveyor() || s.Manual || s.Trip != nil || !w.surveyDone(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
 			continue
 		}
 		home := w.restockColony(s)
@@ -185,7 +185,7 @@ type AcceptSurveyProposals struct{}
 
 func (AcceptSurveyProposals) apply(w *World) error {
 	for _, p := range w.SurveyAuto.Proposals {
-		if s := w.Ship(p.Ship); s != nil && s.Trip == nil {
+		if s := w.Ship(p.Ship); s != nil && !s.Manual && s.Trip == nil {
 			_ = MoveShip{Ship: p.Ship, Target: p.Target}.apply(w)
 		}
 	}
@@ -204,7 +204,7 @@ func (w *World) defenseAutomation() {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if s.Stats.Attack == 0 || s.Trip != nil || w.hostileAt(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+		if s.Stats.Attack == 0 || s.Manual || s.Trip != nil || w.hostileAt(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
 			continue
 		}
 		sx, sy := w.BodyPosition(s.Body, w.Time)
@@ -248,7 +248,7 @@ type AcceptDefenseProposals struct{}
 
 func (AcceptDefenseProposals) apply(w *World) error {
 	for _, p := range w.DefenseAuto.Proposals {
-		if s := w.Ship(p.Ship); s != nil && s.Trip == nil {
+		if s := w.Ship(p.Ship); s != nil && !s.Manual && s.Trip == nil {
 			_ = MoveShip{Ship: p.Ship, Target: p.Target}.apply(w)
 		}
 	}

@@ -366,6 +366,12 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   flies from survey to survey slows down with every trip: a ship whose
   delta-v is below 40% of a full tank's returns to restock first, and a
   ship without crew takes no survey trip longer than a year.
+- Each ship is automatic (the default, also for older saves) or manual.
+  Survey, logistics, defense and resettlement automation give a manual
+  ship no new job and drop it from proposals; a ship switched to manual
+  finishes the job it has (a freighter delivers and returns, a liner
+  settles its passengers). Player orders do not change the setting. The
+  switch is an order to the ship, so it has light lag.
 
 ## Open questions
 

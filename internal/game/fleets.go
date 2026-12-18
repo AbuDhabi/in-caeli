@@ -90,6 +90,9 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		if sh.Trip == nil {
 			where = "at " + w.Bodies[sh.Body].Name
 		}
+		if sh.Manual {
+			where += "  (manual)"
+		}
 		id := sh.ID
 		its = append(its, item{r: row(), text: sh.Name + "  " + where, on: slices.Contains(sel, id),
 			do: func() { g.clickShip(id) }})
@@ -112,6 +115,13 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			}})
 		}
 		label(fmt.Sprintf("Orders: %d ships", len(sel)))
+		for _, manual := range []bool{false, true} {
+			text := "Set all automatic"
+			if manual {
+				text = "Set all manual"
+			}
+			order(text, func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: manual} })
+		}
 		order("Scrap all at the nearest shipyard", func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
 		setCol(2, shares)
 		label("Send all to")
@@ -151,6 +161,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		if age := w.ShipReportAge(sh); age > 0 {
 			label("  orders arrive in " + formatDuration(age))
 		}
+		auto := "Automatic: on"
+		if sh.Manual {
+			auto = "Automatic: off"
+		}
+		its = append(its, item{r: row(), text: auto, cmd: sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual},
+			tip: "Off: automation gives this ship no new jobs. It finishes its current one."})
 		if sh.Trip == nil {
 			from := len(its)
 			col := w.ColonyAt(sh.Body)

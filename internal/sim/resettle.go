@@ -98,7 +98,7 @@ func (w *World) resettlement() {
 			}
 			continue
 		}
-		if s.Task.Kind != TaskNone {
+		if s.Task.Kind != TaskNone || s.Manual {
 			continue
 		}
 		load := s.Stats.PeopleCapacity()
@@ -233,7 +233,7 @@ type AcceptResettlement struct{}
 func (AcceptResettlement) apply(w *World) error {
 	for _, p := range w.Resettlement.Proposals {
 		s, c := w.Ship(p.Ship), w.ColonyAt(p.Target)
-		if s != nil && c != nil && s.Trip == nil && s.Task.Kind == TaskNone {
+		if s != nil && c != nil && !s.Manual && s.Trip == nil && s.Task.Kind == TaskNone {
 			w.resettle(s, c)
 		}
 	}

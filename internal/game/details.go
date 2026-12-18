@@ -116,6 +116,9 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	line := func(format string, args ...any) { fmt.Fprintf(&sb, format+"\n", args...) }
 	line("%s", s.Name)
 	line("%s", s.Class)
+	if s.Manual {
+		line("Manual, no automated jobs")
+	}
 	if age := w.ShipReportAge(s); age > 0 {
 		line("Last known  %s ago (light lag)", formatDuration(age))
 	}

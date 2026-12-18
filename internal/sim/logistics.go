@@ -345,10 +345,10 @@ func (w *World) dispatch(d Delivery) {
 	}
 }
 
-// idleFreighter reports whether s is an empty freighter with no task at
-// body at.
+// idleFreighter reports whether s is an empty automatic freighter with no
+// task at body at.
 func (s *Ship) idleFreighter(at BodyID) bool {
-	return s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Load() == 0
+	return !s.Manual && s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Load() == 0
 }
 
 // pickup fetches d's surplus for the capital. An idle freighter at the
