@@ -60,11 +60,55 @@ go build -trimpath -ldflags "-s -w" -o in-caeli .
 - `-trimpath` removes local file paths from the binary.
 - `-s -w` strips debug information and makes the binary smaller.
 
-The game reads its version and git revision with
-`runtime/debug.ReadBuildInfo`, so no `-X` linker flags are needed. Tag
-releases in git as `vMAJOR.MINOR.PATCH` (for example `v0.1.0`); an untagged
-build reports a pseudo-version such as `v0.0.0-20261216085225-61c8bca91954`.
-Build from a clean checkout to avoid the `+dirty` suffix.
+Go stamps the module version and git revision into the binary; read them
+with `go version -m in-caeli`. Tag releases in git as `vMAJOR.MINOR.PATCH`
+(for example `v0.1.0`); an untagged build reports a pseudo-version such as
+`v0.0.0-20261216085225-61c8bca91954`. Build from a clean checkout to avoid
+the `+dirty` suffix.
+
+## Publishing a release
+
+GitHub Actions builds the downloads in
+[.github/workflows/release.yml](../.github/workflows/release.yml). It runs
+[scripts/release.sh](../scripts/release.sh), which cross-compiles for
+Linux, Windows and macOS on amd64 and arm64 and packs each build into
+`in-caeli-<version>-<os>-<arch>.zip` with the license files and the player
+instructions in [scripts/release-README.txt](../scripts/release-README.txt).
+
+To publish a release, tag a commit on `main` and push the tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The workflow runs the checks, builds the six zips and creates a GitHub
+Release for the tag with generated notes. To try the build without
+publishing, start the Release workflow by hand from the Actions tab: the
+zips appear as a workflow artifact on the run page. To build the same zips
+locally, run `scripts/release.sh` (output in `dist/`).
+
+A separate workflow,
+[.github/workflows/check.yml](../.github/workflows/check.yml), runs
+`gofmt`, `go vet`, `go build` and the short tests on every push to `main`
+and on pull requests.
+
+## Running a downloaded release
+
+Download the zip for your system from the
+[Releases page](https://github.com/AbuDhabi/in-caeli/releases) and unzip
+it. `amd64` is for most PCs and Intel Macs, `arm64` for Apple silicon Macs
+and ARM machines. The binaries are not signed, so the system warns on first
+start.
+
+- **Windows:** run `in-caeli.exe`. If SmartScreen warns, click
+  "More info", then "Run anyway".
+- **macOS:** in Terminal, in the unzipped folder, run
+  `xattr -d com.apple.quarantine in-caeli`, then `./in-caeli`. Or try to
+  open it once, then click "Open Anyway" in System Settings > Privacy &
+  Security.
+- **Linux:** run `./in-caeli` from a desktop session with OpenGL. If it is
+  not executable, run `chmod +x in-caeli` first.
 
 ## Cross-compiling
 
@@ -77,7 +121,8 @@ GOOS=linux   GOARCH=amd64 go build -o in-caeli-linux-amd64 .
 ```
 
 macOS binaries must still be signed and notarized to run without warnings
-on other people's Macs. That needs a Mac and an Apple developer account.
+on other people's Macs. That needs a Mac and an Apple developer account,
+so release builds are unsigned.
 
 ## Troubleshooting
 

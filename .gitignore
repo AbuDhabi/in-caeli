@@ -38,3 +38,6 @@ go.work.sum
 
 # Qwen temp directory
 /.qwen
+
+# Release archives from scripts/release.sh
+/dist

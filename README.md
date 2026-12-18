@@ -9,7 +9,15 @@ Version: **0.1**
 
 Status: Barely started.
 
-## Quickstart
+## Download
+
+Ready-to-run builds for Windows, macOS and Linux are on the
+[Releases page](https://github.com/AbuDhabi/in-caeli/releases). Unzip and
+run; no installation is needed. See the `README.txt` inside the zip, or
+[docs/building.md](docs/building.md#running-a-downloaded-release), for
+first-start warnings on unsigned builds.
+
+## Quickstart (from source)
 
 Install Go (version in [go.mod](go.mod) or newer; see
 [docs/building.md](docs/building.md#requirements)). No C compiler is needed.
