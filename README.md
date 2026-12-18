@@ -17,7 +17,7 @@ run; no installation is needed. See the `README.txt` inside the zip, or
 [docs/building.md](docs/building.md#running-a-downloaded-release), for
 first-start warnings on unsigned builds.
 
-## Quickstart (from source)
+## From source
 
 Install Go (version in [go.mod](go.mod) or newer; see
 [docs/building.md](docs/building.md#requirements)). No C compiler is needed.
