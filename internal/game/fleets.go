@@ -167,6 +167,24 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		its = append(its, item{r: row(), text: auto, cmd: sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual},
 			tip: "Off: automation gives this ship no new jobs. It finishes its current one."})
+		// Before the docked orders, whose list can scroll out of view.
+		if t := w.Tug(sh); t != nil {
+			label("  in tow by " + t.Name)
+		} else if sh.Task.Kind != sim.TaskScrap {
+			its = append(its, item{r: row(), text: "Scrap at the nearest shipyard", cmd: sim.ScrapShip{Ship: sh.ID}})
+		} else {
+			label("  going to be scrapped")
+		}
+		id, name, people := sh.ID, sh.Name, int64(sh.Crew)+sh.Colonists
+		its = append(its, item{r: row(), text: "Scuttle", tip: scuttleTip(people), do: func() {
+			q := fmt.Sprintf("Scuttle %s with %d aboard?", name, people)
+			g.confirm(q, func() {
+				g.overlay = nil
+				if err := w.Apply(sim.ScuttleShip{Ship: id}); err != nil {
+					g.notify(err.Error())
+				}
+			})
+		}})
 		if sh.Trip == nil {
 			from := len(its)
 			col := w.ColonyAt(sh.Body)
@@ -226,23 +244,6 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			}
 			scroll(1, from)
 		}
-		if t := w.Tug(sh); t != nil {
-			label("  in tow by " + t.Name)
-		} else if sh.Task.Kind != sim.TaskScrap {
-			its = append(its, item{r: row(), text: "Scrap at the nearest shipyard", cmd: sim.ScrapShip{Ship: sh.ID}})
-		} else {
-			label("  going to be scrapped")
-		}
-		id, name, people := sh.ID, sh.Name, int64(sh.Crew)+sh.Colonists
-		its = append(its, item{r: row(), text: "Scuttle", tip: scuttleTip(people), do: func() {
-			q := fmt.Sprintf("Scuttle %s with %d aboard?", name, people)
-			g.confirm(q, func() {
-				g.overlay = nil
-				if err := w.Apply(sim.ScuttleShip{Ship: id}); err != nil {
-					g.notify(err.Error())
-				}
-			})
-		}})
 	}
 
 	// Column 3: destinations for the selected ship.
