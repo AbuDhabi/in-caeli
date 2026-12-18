@@ -52,7 +52,10 @@ All in-game screens share one frame:
   "Rename" opens a text field (Enter saves, Esc cancels) and the die button
   (⚄, "Random name" on hover) rolls a new name. Names are unique among bodies and systems, ignoring
   case, and at most 40 characters. Renaming a system's star renames the
-  system; its planets and moons keep their names. A colony always carries
+  system. Children still named by the default pattern follow their parent:
+  renaming "Gliese 1234" makes "Gliese 1234 b" "Newname b", its moon
+  "Newname b I", and the belts and companion likewise; children the player
+  renamed keep their names, as does a child whose new name is taken. A colony always carries
   its body's name, so renaming the body renames the colony.
 - **Event log**: recent events, newest first. Click an event to jump to its
   object. Collapsible.

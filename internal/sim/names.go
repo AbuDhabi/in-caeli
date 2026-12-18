@@ -12,7 +12,8 @@ import (
 const maxBodyName = 40
 
 // RenameBody renames a body. With Random set, it rolls a new name and
-// ignores Name. Renaming a system's first star renames the system too.
+// ignores Name. Renaming a system's first star renames the system too, and
+// children with default names follow (see setName).
 type RenameBody struct {
 	Body   BodyID
 	Name   string
@@ -33,17 +34,44 @@ func (c RenameBody) apply(w *World) error {
 	if !strings.EqualFold(name, w.Bodies[c.Body].Name) && w.nameTaken(name) {
 		return fmt.Errorf("%s is already a name", name)
 	}
-	b := &w.Bodies[c.Body]
+	w.setName(c.Body, name)
+	return nil
+}
+
+// setName names body id, its colony and, for a system's first star, the
+// system. Children still named by the default pattern after the old name
+// ("Old b", "Old asteroid belt", "Old b I") follow: "New b" and so on,
+// unless that name is taken.
+func (w *World) setName(id BodyID, name string) {
+	b := &w.Bodies[id]
+	old := b.Name
 	b.Name = name
-	if col := w.ColonyAt(c.Body); col != nil {
+	if col := w.ColonyAt(id); col != nil {
 		col.Name = name // a colony carries its body's name
 	}
 	if int(b.System) < len(w.Systems) {
-		if sys := &w.Systems[b.System]; sys.Generated && sys.FirstBody == c.Body {
+		if sys := &w.Systems[b.System]; sys.Generated && sys.FirstBody == id {
 			sys.Name = name
 		}
 	}
-	return nil
+	for i := range w.Bodies {
+		ch := &w.Bodies[i]
+		if ch.Parent != id || ch.ID == id {
+			continue
+		}
+		suffix, ok := strings.CutPrefix(ch.Name, old+" ")
+		if !ok {
+			continue
+		}
+		// Exact match: default names such as "X b" and the companion "X B"
+		// differ only in case.
+		n := name + " " + suffix
+		taken := slices.ContainsFunc(w.Bodies, func(b Body) bool { return b.Name == n }) ||
+			slices.ContainsFunc(w.Systems, func(s System) bool { return s.Name == n })
+		if utf8.RuneCountInString(n) <= maxBodyName && !taken {
+			w.setName(ch.ID, n)
+		}
+	}
 }
 
 // checkName checks a new body name.
