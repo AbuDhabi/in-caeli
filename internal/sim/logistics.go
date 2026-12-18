@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -25,6 +26,7 @@ type Delivery struct {
 	Resource Resource
 	Tonnes   float64
 	Pickup   bool
+	Days     float64 // estimated trip; slower freighters than Days + KeepDays stay home
 }
 
 // TaskKind is what an automated ship is doing.
@@ -141,32 +143,45 @@ func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony, first Res
 	}
 }
 
-// deliveriesNeeded returns what each player colony lacks to have KeepDays
-// of food and consumer goods and to pay for its construction queue,
-// counting goods already on the way.
+// batchDays is how many days of a colony's net use automated logistics
+// adds to each delivery, and the smallest delivery it sends unless a full
+// hold is smaller, so freighters do not fly a day's goods each day.
+const batchDays = 30
+
+// deliveriesNeeded returns what each player colony needs so that goods a
+// freighter leaving today brings still leave it KeepDays of its net use of
+// every good on arrival, batched as freightLoad says, plus the goods its
+// construction queue still needs, counting goods already on the way. The
+// capital keeps KeepDays of its own net use. See
+// docs/design/economy.md#stockpiles-and-logistics.
 func (w *World) deliveriesNeeded() []Delivery {
 	var ds []Delivery
 	capital := w.capital()
+	keep := w.Logistics.KeepDays
+	var spare Stockpile // what the capital can send beyond its own needs, t
+	for r := range NumResources {
+		spare[r] = capital.Stock[r] - keep*capital.netUse(r)
+	}
+	// Food and consumer goods go first when freighters are few.
+	order := []Resource{Food, ConsumerGoods}
+	for r := range NumResources {
+		if r != Food && r != ConsumerGoods {
+			order = append(order, r)
+		}
+	}
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c == capital || c.Owner != 0 || c.Blockaded {
 			continue
 		}
-		pop := float64(c.Population())
-		for _, r := range []Resource{Food, ConsumerGoods} {
-			perDay := pop * FoodPerPerson
-			if r == ConsumerGoods {
-				perDay = pop * GoodsPerPerson
-			}
-			need := w.Logistics.KeepDays*perDay - c.Stock[r] - w.inTransit(c.ID, r)
-			if need > 1 {
-				ds = append(ds, Delivery{Colony: c.ID, Resource: r, Tonnes: need})
-			}
-		}
+		days, hold := w.freightTrip(c)
 		reserve := c.queueReserve()
-		for r, t := range reserve {
-			if need := t - c.Stock[r] - w.inTransit(c.ID, Resource(r)); need > 1 {
-				ds = append(ds, Delivery{Colony: c.ID, Resource: Resource(r), Tonnes: need})
+		for _, r := range order {
+			urgent, extra := freightLoad(c.netUse(r), days+keep, hold, c.Stock[r]+w.inTransit(c.ID, r), reserve[r])
+			extra = min(extra, max(0, spare[r]))
+			spare[r] -= extra
+			if t := urgent + extra; t > 1 {
+				ds = append(ds, Delivery{Colony: c.ID, Resource: r, Tonnes: t, Days: days})
 			}
 		}
 		// Fetch what the capital is short of, if no freighter is bound
@@ -179,6 +194,85 @@ func (w *World) deliveriesNeeded() []Delivery {
 		}
 	}
 	return ds
+}
+
+// freightLoad returns how much of a good to send to a colony that uses
+// use t/day net, has have t in stock and on the way, and needs queue t for
+// its construction queue: urgent is what the queue lacks now; extra fills
+// cover+batchDays days of use on top of the queue, once it is batchDays of
+// use or a full hold (hold t), whichever is smaller, or a freighter goes
+// anyway; in full holds when a hold is smaller. Waiting for the batch never
+// takes stock below cover days.
+func freightLoad(use, cover, hold, have, queue float64) (urgent, extra float64) {
+	urgent = max(0, queue-have)
+	extra = max(0, use*(cover+batchDays)+queue-have) - urgent
+	if urgent <= 1 && extra < min(batchDays*use, hold) {
+		return urgent, 0
+	}
+	if urgent <= 1 && hold < batchDays*use {
+		extra = hold * math.Floor(extra/hold) // full holds; the rest waits
+	}
+	return urgent, extra
+}
+
+// netUse returns what colony c used of r yesterday beyond what it made,
+// not counting construction and ship building, in t/day. Food and consumer
+// goods count what its people need even if they went short.
+func (c *Colony) netUse(r Resource) float64 {
+	use := c.Consumed[r] - c.Spent[r]
+	switch r {
+	case Food:
+		use = max(use, float64(c.Population())*FoodPerPerson)
+	case ConsumerGoods:
+		use = max(use, float64(c.Population())*GoodsPerPerson)
+	}
+	return max(0, use-c.Produced[r])
+}
+
+// freightTrip estimates the trip of a freighter leaving the capital for
+// colony c today: the days the fastest freighter class takes with a full
+// hold, fuelled and supplied, rounded up because freighters unload at the
+// daily step, and its hold in t. Busy freighters count, so the estimate
+// does not depend on which ones happen to be idle. Without freighters it
+// returns 0 days and an unlimited hold.
+func (w *World) freightTrip(c *Colony) (days, hold float64) {
+	capital := w.capital()
+	days, hold = math.Inf(1), math.Inf(1)
+	seen := map[string]bool{}
+	for i := range w.Ships {
+		s := w.Ships[i]
+		if s.Stats.Cargo == 0 || s.Stats.Colonists > 0 || seen[s.Class] {
+			continue
+		}
+		seen[s.Class] = true
+		s.Body, s.Trip, s.Cargo, s.Kits, s.Towing, s.TowedBy = capital.Body, nil, Stockpile{}, nil, 0, 0
+		s.Propellant, s.WarpFuel, s.Supplies = s.Stats.Propellant, s.Stats.WarpFuel, s.Stats.Supplies
+		tr, _, err := w.planLoaded(&s, c.Body, Food, s.Stats.Cargo/tonne)
+		if d := float64(tr.Arrive-tr.Depart) / float64(Day); err == nil && d < days {
+			days, hold = d, s.Stats.Cargo/tonne
+		}
+	}
+	if math.IsInf(days, 1) {
+		return 0, hold
+	}
+	return math.Ceil(days), hold
+}
+
+// planLoaded plans empty freighter s's trip to target with load t of r,
+// halving the load until the trip fits its delta-v and supplies, and
+// returns the trip and the load. It leaves s empty.
+func (w *World) planLoaded(s *Ship, target BodyID, r Resource, load float64) (Trip, float64, error) {
+	err := fmt.Errorf("nothing to carry")
+	for ; load >= 1; load /= 2 {
+		s.Cargo[r] = load
+		var tr Trip
+		tr, _, err = w.PlanTrip(s, target)
+		s.Cargo[r] = 0
+		if err == nil {
+			return tr, load, nil
+		}
+	}
+	return Trip{}, 0, err
 }
 
 // wanted returns the first resource the capital is short of that colony c
@@ -232,19 +326,15 @@ func (w *World) dispatch(d Delivery) {
 			return
 		}
 		s := &w.Ships[i]
-		if s.Task.Kind != TaskNone || s.Trip != nil || s.Body != capital.Body || s.Stats.Cargo == 0 || s.Stats.Colonists > 0 || s.Load() > 0 {
+		if !s.idleFreighter(capital.Body) {
 			continue
 		}
-		// Heavy loads cost delta-v; halve the load until the trip works.
-		load := min(d.Tonnes, s.Stats.Cargo/tonne, capital.Stock[d.Resource])
-		err := fmt.Errorf("nothing to carry")
-		for ; load >= 1; load /= 2 {
-			s.Cargo[d.Resource] = load
-			if err = (MoveShip{Ship: s.ID, Target: target.Body}).apply(w); err == nil {
-				break
-			}
+		tr, load, err := w.planLoaded(s, target.Body, d.Resource, min(d.Tonnes, s.Stats.Cargo/tonne, capital.Stock[d.Resource]))
+		if err != nil || d.Days > 0 && float64(tr.Arrive-tr.Depart)/float64(Day) > d.Days+w.Logistics.KeepDays {
+			continue
 		}
-		if err != nil {
+		s.Cargo[d.Resource] = load
+		if (MoveShip{Ship: s.ID, Target: target.Body}).apply(w) != nil {
 			s.Cargo = Stockpile{}
 			continue
 		}
@@ -255,6 +345,12 @@ func (w *World) dispatch(d Delivery) {
 	}
 }
 
+// idleFreighter reports whether s is an empty freighter with no task at
+// body at.
+func (s *Ship) idleFreighter(at BodyID) bool {
+	return s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Load() == 0
+}
+
 // pickup fetches d's surplus for the capital. An idle freighter at the
 // colony loads it and flies to the capital; otherwise one idle, empty
 // freighter flies from the capital, delivers nothing and comes back with
@@ -262,12 +358,9 @@ func (w *World) dispatch(d Delivery) {
 func (w *World) pickup(d Delivery) {
 	capital := w.capital()
 	target := &w.Colonies[d.Colony]
-	idle := func(s *Ship, at BodyID) bool {
-		return s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Load() == 0
-	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if !idle(s, target.Body) {
+		if !s.idleFreighter(target.Body) {
 			continue
 		}
 		s.Task = Task{Kind: TaskReturn}
@@ -280,7 +373,7 @@ func (w *World) pickup(d Delivery) {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if !idle(s, capital.Body) {
+		if !s.idleFreighter(capital.Body) {
 			continue
 		}
 		if (MoveShip{Ship: s.ID, Target: target.Body}).apply(w) != nil {

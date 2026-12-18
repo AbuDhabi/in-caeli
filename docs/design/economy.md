@@ -159,11 +159,28 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 - Interstellar logistics requires FTL ships and is slower and costlier.
 - Before freighters exist, colonies on the same body share one stockpile.
 - As implemented (M5): automated logistics is on (Automatic) by default.
-  Every day it finds each colony's shortfall of food and consumer goods
-  against 90 days of use, and of the goods its construction queue still
-  needs, minus goods already on the way, and sends idle
+  Every day it finds what each colony will lack when a freighter leaving
+  today arrives, if its use goes on as yesterday, and sends idle
   freighters (ships with cargo bays and no colonists, at the capital) with
   goods from the capital. A freighter unloads at the colony and flies back.
+- Predicted need (decided, human): for every good, a colony's net use is
+  what it used yesterday beyond what it made, not counting construction
+  and ship building; for food and consumer goods, at least what its people
+  need, even when they went short. The trip is the one the fastest
+  freighter class would take from the capital with a full hold, in whole
+  days, since freighters unload at the daily step. Logistics fills each
+  colony up to trip + KeepDays (90) + 30 days of net use, plus what its
+  construction queue still needs, counting goods already on the way. It
+  sends once the shortfall is 30 days of use or a full hold of that
+  freighter class, whichever is smaller (in full holds when a hold is
+  smaller), or at once when the construction queue lacks goods. So a
+  colony still has KeepDays of use when the goods arrive, and freighters
+  do not fly a day's goods each day; nearby colonies top up whenever a
+  freighter is free. The capital keeps KeepDays of its own net use of
+  each good; colonies take what is left in list order, food and consumer
+  goods first. A freighter whose loaded trip takes longer than the
+  estimate + KeepDays stays home, so slow ships do not hold goods in
+  transit that the colony counts on.
   Advised mode lists the deliveries for the player to accept; Manual moves
   nothing. On the way back a freighter carries the colony's surplus (all
   goods except food, consumer goods, propellant and goods its construction

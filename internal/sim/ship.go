@@ -86,7 +86,9 @@ func (w *World) buildShips(c *Colony) {
 				}
 			}
 			for r, t := range s.Cost {
-				c.Consumed[r] += c.Stock.Take(Resource(r), t)
+				t := c.Stock.Take(Resource(r), t)
+				c.Consumed[r] += t
+				c.Spent[r] += t
 			}
 			o.Paid = true
 		}

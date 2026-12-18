@@ -1,6 +1,10 @@
 package sim
 
-import "testing"
+import (
+	"math"
+	"slices"
+	"testing"
+)
 
 // marsColony founds a small habitat on Mars and returns its ID, with one
 // idle freighter at the capital.
@@ -26,17 +30,19 @@ func TestLogisticsAutomatic(t *testing.T) {
 	w := marsColony(t, Automatic)
 	runDays(w, 1)
 	f := &w.Ships[0]
-	if f.Task.Kind != TaskDeliver || f.Trip == nil || f.Cargo[Food] <= 0 {
+	i := slices.IndexFunc(f.Cargo[:], func(t float64) bool { return t > 0 })
+	if f.Task.Kind != TaskDeliver || f.Trip == nil || i < 0 {
 		t.Fatalf("freighter not sent: %+v", f.Task)
 	}
-	carried := f.Cargo[Food]
+	r := Resource(i)
+	carried := f.Cargo[r]
 	arrive := f.Trip.Arrive
-	before := w.Colonies[1].Stock[Food]
+	before := w.Colonies[1].Stock[r]
 	for w.Time < arrive+Day {
 		w.Tick()
 	}
-	if got := w.Colonies[1].Stock[Food]; got <= before {
-		t.Errorf("Mars food %g, was %g, freighter carried %g", got, before, carried)
+	if got := w.Colonies[1].Stock[r]; got <= before {
+		t.Errorf("Mars %v %g, was %g, freighter carried %g", r, got, before, carried)
 	}
 	if f.Task.Kind != TaskReturn || f.Cargo.Total() != 0 {
 		t.Errorf("freighter after delivery: %+v cargo %g", f.Task, f.Cargo.Total())
@@ -291,4 +297,70 @@ func TestPartialFacilityIdle(t *testing.T) {
 	if got := c.Produced[Food]; got > want*(1+1e-9) || got <= 0 {
 		t.Errorf("2.6 farms made %g t food, want at most %g", got, want)
 	}
+}
+
+func TestFreightLoad(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		use, cover, hold, have, queue float64 // t/day, days, t, t, t
+		wantUrgent, wantExtra         float64 // t
+	}{
+		{"well stocked", 10, 3, 50, 400, 0, 0, 0},
+		{"short less than 30 days and a hold: wait", 5, 4, 15, 160, 0, 0, 0}, // 5*34-160 = 10 < min(150, 15)
+		{"short 30 days of use", 10, 10, 1000, 100, 0, 0, 300},               // 10*40-100 = 300 >= min(300, 1000)
+		{"short a full hold", 10, 10, 50, 340, 0, 0, 50},                     // 400-340 = 60 >= min(300, 50), in full holds
+		{"queue short, no use", 0, 5, 50, 4, 10, 6, 0},                       // 10-4
+		{"queue short: top up without waiting", 2, 1, 500, 8, 10, 2, 62},     // 2*31+10-8 = 64, of which 2 urgent
+		{"no use, no queue", 0, 5, 20, 10, 0, 0, 0},
+	} {
+		urgent, extra := freightLoad(tc.use, tc.cover, tc.hold, tc.have, tc.queue)
+		if math.Abs(urgent-tc.wantUrgent) > 1e-9*tc.wantUrgent || math.Abs(extra-tc.wantExtra) > 1e-9*tc.wantExtra {
+			t.Errorf("%s: got %g urgent, %g extra; want %g, %g", tc.name, urgent, extra, tc.wantUrgent, tc.wantExtra)
+		}
+	}
+}
+
+// TestLogisticsCoversTrip runs a Moon colony whose freighter trips take
+// longer than KeepDays: freighters must also carry what it uses while they
+// fly, or it runs out of consumer goods between deliveries.
+func TestLogisticsCoversTrip(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow")
+	}
+	w := solarWorld()
+	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Moon", Kind: KindRocky, Parent: 1,
+		Orbit: Orbit{A: 3.844e8, GM: 3.986e14}})
+	w.Surveys = append(w.Surveys, Survey{Level: Observed})
+	id := shipAtMars(w, 2, Stockpile{})
+	w.Ship(id).Body = 3
+	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats())
+	}
+	w.Logistics.KeepDays = 1
+	moon := &w.Colonies[1]
+	days, _ := w.freightTrip(moon)
+	if days <= w.Logistics.KeepDays {
+		t.Fatalf("trip to the Moon %.1f days; the test needs more than KeepDays", days)
+	}
+	use := float64(moon.Population()) * GoodsPerPerson
+	moon.Stock[ConsumerGoods] = (days + w.Logistics.KeepDays) * use // lasts until a freighter arrives
+	shortDays, trips := 0, 0
+	for range 365 {
+		runDays(w, 1)
+		if moon.Short[ConsumerGoods] {
+			shortDays++
+		}
+		for _, s := range w.Ships {
+			if s.Trip != nil && s.Task.Kind == TaskDeliver && s.Cargo[ConsumerGoods] > 0 && w.Time-s.Trip.Depart < Day {
+				trips++
+			}
+		}
+	}
+	if shortDays > 0 || trips == 0 {
+		t.Errorf("Moon short of consumer goods %d days in a year, %d deliveries, trip %.1f days", shortDays, trips, days)
+	}
+	t.Logf("trip %.1f days, %d deliveries", days, trips)
 }

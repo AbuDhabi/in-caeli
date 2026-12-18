@@ -185,7 +185,7 @@ func (w *World) produce(c *Colony) {
 		c.autoWeights(old, c.Consumed, c.Produced)
 	}
 	c.Short = [NumResources]bool{}
-	c.Produced, c.Consumed = Stockpile{}, Stockpile{}
+	c.Produced, c.Consumed, c.Spent = Stockpile{}, Stockpile{}, Stockpile{}
 	c.ResearchPoints = 0
 	c.staff(w.workShare(c))
 
@@ -381,7 +381,9 @@ func (w *World) construct(c *Colony) {
 				continue
 			}
 			for _, a := range info.Cost {
-				c.Consumed[a.Resource] += c.Stock.Take(a.Resource, a.Tonnes)
+				t := c.Stock.Take(a.Resource, a.Tonnes)
+				c.Consumed[a.Resource] += t
+				c.Spent[a.Resource] += t
 			}
 			it.Paid = true
 		}

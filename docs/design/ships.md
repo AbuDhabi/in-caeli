@@ -336,9 +336,11 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
 - Freighters: see [economy.md](economy.md#stockpiles-and-logistics) for
   automated logistics. Cargo mass lowers delta-v a lot with nuclear thermal
   rockets, so automated freighters halve their load until the trip fits
-  their delta-v and supplies. Freighters also move facilities between
-  colonies (see [economy.md](economy.md#stockpiles-and-logistics));
-  automation leaves ships with facilities aboard alone.
+  their delta-v and supplies, and stay home when their loaded trip takes
+  longer than the fastest freighter class's trip + KeepDays. Freighters
+  also move facilities between colonies (see
+  [economy.md](economy.md#stockpiles-and-logistics)); automation leaves
+  ships with facilities aboard alone.
 - Light lag: orders to ships (move, found colony, assemble, load cargo) and
   to colonies other than the capital (construction and shipyard queues)
   wait in `World.Orders` until light from the capital reaches the target,

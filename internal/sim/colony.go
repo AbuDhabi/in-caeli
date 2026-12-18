@@ -90,6 +90,7 @@ type Colony struct {
 	// Results of the last daily step, for display and automation.
 	Produced                 Stockpile          // t made or mined
 	Consumed                 Stockpile          // t used by facilities and people
+	Spent                    Stockpile          // t of Consumed paid for construction and ships
 	PowerSupply, PowerDemand float64            // MW
 	ResearchPoints           float64            // research points made, before technology bonuses
 	Short                    [NumResources]bool // an input or need was short
