@@ -104,6 +104,25 @@ func (m *systemMap) views() []view {
 	return vs
 }
 
+// belts returns the belts of the shown system, in body ID order.
+func (m *systemMap) belts() []*sim.Body {
+	var bs []*sim.Body
+	for i := range m.g.world.Bodies {
+		if b := &m.g.world.Bodies[i]; b.Kind.IsBelt() && b.System == m.g.system {
+			bs = append(bs, b)
+		}
+	}
+	return bs
+}
+
+// beltRing is belt b as drawn on screen: a band around the system center at
+// least one pixel wide.
+func (m *systemMap) beltRing(b *sim.Body) ring {
+	c := &m.cam
+	x, y := c.WorldToScreen(0, 0)
+	return ring{x, y, b.Orbit.A / c.Zoom, math.Max(b.BeltWidth/c.Zoom, m.g.scale) / 2}
+}
+
 func (m *systemMap) Update() error {
 	c, w, g := &m.cam, m.g.world, m.g
 	main := g.frame.main
@@ -162,6 +181,14 @@ func (m *systemMap) Update() error {
 			g.selected, g.ship, g.ships = sim.NoBody, 0, nil
 			if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
 				g.selected = vs[i].id
+			} else if bs := m.belts(); len(bs) > 0 {
+				rs := make([]ring, len(bs))
+				for i, b := range bs {
+					rs[i] = m.beltRing(b)
+				}
+				if i := ringHit(rs, sx, sy, 6*g.scale); i >= 0 {
+					g.selected = bs[i].ID
+				}
 			}
 		}
 	}
@@ -190,9 +217,19 @@ func (m *systemMap) Update() error {
 		m.follow = false
 	}
 	if m.follow {
-		c.X, c.Y = w.BodyPosition(g.selected, w.Time)
+		c.X, c.Y = m.focus(g.selected)
 	}
 	return nil
+}
+
+// focus is where the camera centers on body id: its position, or for a belt,
+// its parent's.
+func (m *systemMap) focus(id sim.BodyID) (x, y float64) {
+	w := m.g.world
+	if b := &w.Bodies[id]; b.Kind.IsBelt() && b.Parent != sim.NoBody {
+		id = b.Parent
+	}
+	return w.BodyPosition(id, w.Time)
 }
 
 func (m *systemMap) handleKeys() {
@@ -204,7 +241,7 @@ func (m *systemMap) handleKeys() {
 		}
 		c.X, c.Y = 0, 0
 		if id != sim.NoBody {
-			c.X, c.Y = w.BodyPosition(id, w.Time)
+			c.X, c.Y = m.focus(id)
 		}
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF) && m.g.selected != sim.NoBody {
@@ -242,15 +279,19 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	}
 
 	// Belts and orbits first, bodies on top.
-	sx, sy := c.WorldToScreen(0, 0)
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
 		if b.System != m.g.system {
 			continue
 		}
 		if b.Kind.IsBelt() {
-			vector.StrokeCircle(dst, float32(sx), float32(sy), float32(b.Orbit.A/c.Zoom),
-				float32(math.Max(b.BeltWidth/c.Zoom, scale)), colorBelt, true)
+			r := m.beltRing(b)
+			vector.StrokeCircle(dst, float32(r.x), float32(r.y), float32(r.r), float32(2*r.half), colorBelt, true)
+			if b.ID == m.g.selected {
+				for _, e := range []float64{r.r - r.half, r.r + r.half} {
+					vector.StrokeCircle(dst, float32(r.x), float32(r.y), float32(e), float32(1.5*scale), colorSelection, true)
+				}
+			}
 		} else if shown[b.ID] && b.Parent != sim.NoBody {
 			m.drawOrbit(dst, b)
 		}

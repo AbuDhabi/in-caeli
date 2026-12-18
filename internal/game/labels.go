@@ -41,3 +41,20 @@ func hitTest(ts []target, x, y, slop float64) int {
 	}
 	return best
 }
+
+// ring is a clickable annulus on screen: center, middle radius and half
+// width, px.
+type ring struct{ x, y, r, half float64 }
+
+// ringHit returns the index of the ring whose band, widened by slop on both
+// sides, contains (x, y) and whose middle circle is nearest to it, or -1.
+func ringHit(rs []ring, x, y, slop float64) int {
+	best, bestD := -1, math.Inf(1)
+	for i, r := range rs {
+		d := math.Abs(math.Hypot(x-r.x, y-r.y) - r.r)
+		if d <= r.half+slop && d < bestD {
+			best, bestD = i, d
+		}
+	}
+	return best
+}

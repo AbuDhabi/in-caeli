@@ -97,6 +97,9 @@ observatories get closer.
   stations as small markers.
 - Bodies use a minimum on-screen radius so they stay clickable; labels hide
   when they would overlap.
+- Asteroid and comet belts draw as faint rings. Clicking on or near a ring
+  selects the belt (a body drawn over it wins) and outlines its edges;
+  centering on a belt (Home, F, the galaxy list) centers on its star.
 - Zoom spans from the whole system to a single moon system. Zoom follows the
   cursor.
 - Orbit lines of moons fade out when zoomed far out.

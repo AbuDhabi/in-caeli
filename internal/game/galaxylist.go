@@ -270,7 +270,7 @@ func (g *Game) showBody(id sim.BodyID, open bool) {
 	g.openSystem(g.world.SystemOf(id))
 	g.selected, g.star, g.ship, g.ships = id, -1, 0, nil
 	if m, ok := g.screens[navSystem].(*systemMap); ok {
-		m.cam.X, m.cam.Y = g.world.BodyPosition(id, g.world.Time)
+		m.cam.X, m.cam.Y = m.focus(id)
 	}
 	if !open {
 		g.current = cur

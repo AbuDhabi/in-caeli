@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -42,5 +43,35 @@ func TestHitTest(t *testing.T) {
 		if got := hitTest(ts, tt.x, tt.y, 8); got != tt.want {
 			t.Errorf("%s: got %d, want %d", tt.name, got, tt.want)
 		}
+	}
+}
+
+func TestRingHit(t *testing.T) {
+	rings := []ring{
+		{x: 0, y: 0, r: 100, half: 5},
+		{x: 0, y: 0, r: 130, half: 2},
+	}
+	const slop = 6
+
+	tests := []struct {
+		name string
+		x, y float64
+		want int
+	}{
+		{"exactly on middle of ring 0", 100, 0, 0},
+		{"just inside inner edge plus slop of ring 0", 90, 0, 0},
+		{"just outside inner edge plus slop of ring 0", 88, 0, -1},
+		{"center is a miss", 0, 0, -1},
+		{"between rings nearer ring 1", 0, 122, 1},
+		{"diagonal point on ring 1", 130 / math.Sqrt2, 130 / math.Sqrt2, 1},
+		{"far away is a miss", 1000, 1000, -1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ringHit(rings, tt.x, tt.y, slop); got != tt.want {
+				t.Errorf("ringHit(%v, %v, %v) = %d, want %d", tt.x, tt.y, slop, got, tt.want)
+			}
+		})
 	}
 }
