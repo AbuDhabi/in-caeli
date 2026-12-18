@@ -24,7 +24,7 @@ func TestLoad(t *testing.T) {
 		}
 	})
 	t.Run("missing and unknown keys", func(t *testing.T) {
-		s, msgs := Load(write(t, `{"display": {"fullscreen": true}, "audio": {"master": 0.2}}`))
+		s, msgs := Load(write(t, `{"display": {"fullscreen": true}, "sound": {"master": 0.2}}`))
 		want := Defaults()
 		want.Display.Fullscreen = true
 		if !reflect.DeepEqual(s, want) || msgs != nil {
@@ -33,9 +33,9 @@ func TestLoad(t *testing.T) {
 	})
 	t.Run("out of range", func(t *testing.T) {
 		s, msgs := Load(write(t, `{"display": {"window_width": 100, "ui_scale": 5}, "saves": {"autosave_keep": 0},
-			"ui": {"tooltip_delay_ms": 5000}, "controls": {"pan_speed": 0}}`))
+			"ui": {"tooltip_delay_ms": 5000}, "controls": {"pan_speed": 0}, "audio": {"master": -1, "music": 2}}`))
 		if s.Display.WindowWidth != 800 || s.Display.UIScale != 2 || s.Saves.AutosaveKeep != 1 ||
-			s.UI.TooltipDelayMS != 2000 || s.Controls.PanSpeed != 0.25 || len(msgs) != 5 {
+			s.UI.TooltipDelayMS != 2000 || s.Controls.PanSpeed != 0.25 || s.Audio.Master != 0 || s.Audio.Music != 1 || len(msgs) != 7 {
 			t.Errorf("got %+v %v", s, msgs)
 		}
 	})
@@ -61,6 +61,7 @@ func TestSaveRoundTrip(t *testing.T) {
 	s.Saves.AutosaveMonths = 3
 	s.UI.Autopause = map[string]bool{"war": false}
 	s.Controls.PanSpeed = 2
+	s.Audio.Music = 0.3
 	if err := s.Save(p); err != nil {
 		t.Fatal(err)
 	}

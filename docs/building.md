@@ -14,9 +14,10 @@ How to build and run In Caeli from source.
   which every desktop installation has. Wayland desktops run the game
   through XWayland.
 
-Audio is not used yet. When the roadmap adds it, check whether Linux builds
-then need ALSA development headers (`libasound2-dev`) and update this
-section.
+Audio needs no C headers either. On Linux, Ebitengine's audio library
+(oto) talks to PulseAudio (or PipeWire's PulseAudio server) in pure Go and
+falls back to ALSA's `libasound.so.2`, loaded at run time, so builds need
+nothing extra.
 
 ### Installing Go on Linux
 

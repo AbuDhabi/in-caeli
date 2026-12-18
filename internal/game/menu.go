@@ -464,9 +464,21 @@ func (s *settingsScreen) items() []settingRow {
 		{"Tooltip delay (ms)", strconv.Itoa(st.UI.TooltipDelayMS),
 			func() { st.UI.TooltipDelayMS = max(0, st.UI.TooltipDelayMS-100) },
 			func() { st.UI.TooltipDelayMS = min(2000, st.UI.TooltipDelayMS+100) }, ""},
+		{"Master volume", percent(st.Audio.Master),
+			func() { st.Audio.Master = step(st.Audio.Master, -0.1) },
+			func() { st.Audio.Master = step(st.Audio.Master, 0.1) }, ""},
+		{"Music volume", percent(st.Audio.Music),
+			func() { st.Audio.Music = step(st.Audio.Music, -0.1) },
+			func() { st.Audio.Music = step(st.Audio.Music, 0.1) }, ""},
 		{"Auto-pause", "per event type", nil, func() { s.autopause = true }, "Open"},
 	}
 }
+
+// percent formats a 0 to 1 volume.
+func percent(v float64) string { return fmt.Sprintf("%.0f%%", 100*v) }
+
+// step moves a 0 to 1 volume by d, rounded to tenths so steps do not drift.
+func step(v, d float64) float64 { return min(max(math.Round((v+d)*10)/10, 0), 1) }
 
 // rows returns the title row, one rectangle per setting and the Back row.
 func (s *settingsScreen) rows() []ui.Rect {

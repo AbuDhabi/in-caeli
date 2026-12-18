@@ -83,9 +83,9 @@ document in the same change that adds it to the code.
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `audio.master` | float | 0.8 | 0.0 to 1.0 | planned | Master volume. |
-| `audio.music` | float | 0.6 | 0.0 to 1.0 | planned | Music volume. |
-| `audio.effects` | float | 0.8 | 0.0 to 1.0 | planned | Sound effect volume. |
+| `audio.master` | float | 0.8 | 0.0 to 1.0 | done | Master volume, a linear gain. 0 mutes. Steps of 0.1 on the settings screen. |
+| `audio.music` | float | 0.6 | 0.0 to 1.0 | done | Music volume, multiplied by the master volume. 0 mutes the music. See [architecture.md](architecture.md#audio). |
+| `audio.effects` | float | 0.8 | 0.0 to 1.0 | planned | Sound effect volume. There are no sound effects yet. |
 
 ### Controls
 

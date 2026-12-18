@@ -8,9 +8,11 @@ import (
 	"image/color"
 	_ "image/jpeg"
 	"log"
+	"math/rand/v2"
 	"path/filepath"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
@@ -46,6 +48,7 @@ type Game struct {
 
 	p       ui.Painter
 	menuBG  *ebiten.Image // main menu background, decoded once
+	music   *audio.Player // background music, plays from start to exit
 	halo    *ebiten.Image // dark glow behind main menu panels, remade on resize
 	haloKey [2]int        // the panel size halo was made for, px
 	itemTip string        // tooltip of the screen item under the cursor, set in Update
@@ -110,7 +113,12 @@ func New() (*Game, error) {
 	ebiten.SetWindowSize(g.settings.Display.WindowWidth, g.settings.Display.WindowHeight)
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowClosingHandled(true)
+	g.music, err = audio.NewContext(musicRate).NewPlayerF32(newMusicSynth(rand.Uint64()))
+	if err != nil {
+		return nil, fmt.Errorf("start music: %w", err)
+	}
 	g.applySettings()
+	g.music.Play()
 	g.overlay = g.mainMenu()
 	return g, nil
 }
@@ -118,10 +126,12 @@ func New() (*Game, error) {
 func (g *Game) settingsPath() string { return filepath.Join(g.dir, "settings.json") }
 func (g *Game) saveDir() string      { return filepath.Join(g.dir, "saves") }
 
-// applySettings applies the display settings and saves the settings file.
+// applySettings applies the display and audio settings and saves the
+// settings file.
 func (g *Game) applySettings() {
 	ebiten.SetFullscreen(g.settings.Display.Fullscreen)
 	ebiten.SetVsyncEnabled(g.settings.Display.VSync)
+	g.music.SetVolume(g.settings.Audio.Master * g.settings.Audio.Music)
 	g.applyAutopause()
 	g.writeSettings()
 }

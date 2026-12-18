@@ -685,3 +685,9 @@ bindings, new-player hints and other species wait.
   antialiased vector circles cost about 4 ms per 1000. Labels now draw
   after the shapes, and stars and rings are cached tinted sprites: 60 FPS
   at top speed.
+- [ ] **M13.6 Music.** Requested by the human ahead of the other audio:
+  one endless synthesized space-ambient piece in the menus and in game,
+  with `audio.master` and `audio.music` on the settings screen. See
+  [architecture.md](architecture.md#audio).
+  Done when: synthesis and settings tests pass and a human confirms the
+  music plays and sounds right.

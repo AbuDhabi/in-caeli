@@ -254,6 +254,18 @@ glyphs the Go fonts lack, such as the unit symbols M⊕ and M☉.
 - Body sizes on maps use a minimum pixel radius so small bodies stay
   visible; the true radius is used only when it is larger.
 
+### Audio
+
+Background music is synthesized at run time in `internal/game/music.go`;
+there are no audio files. `musicSynth` is an endless `io.Reader` of 32-bit
+float stereo PCM at 44.1 kHz, played by one `audio.Player` from start to
+exit, in the menus and in a game, paused or not. It plays slow pad chords
+(D dorian, a new chord every 20 to 30 s with long fades) over a low drone,
+and every 4 to 14 s a soft bell note on a chord tone through a ping-pong
+echo. The chord lengths and bells come from a `math/rand/v2` source seeded
+at start, so the piece never repeats exactly. The player's volume is
+`audio.master` times `audio.music`. Audio stays out of `internal/sim`.
+
 ## Settings
 
 Application settings (resolution, UI scale, key bindings, audio) are

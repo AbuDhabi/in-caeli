@@ -16,6 +16,7 @@ type Settings struct {
 	Display  Display  `json:"display"`
 	UI       UI       `json:"ui"`
 	Saves    Saves    `json:"saves"`
+	Audio    Audio    `json:"audio"`
 	Controls Controls `json:"controls"`
 }
 
@@ -41,6 +42,12 @@ type Saves struct {
 	AutosaveKeep   int `json:"autosave_keep"`
 }
 
+// Audio volumes are linear gains from 0 (silent) to 1.
+type Audio struct {
+	Master float64 `json:"master"`
+	Music  float64 `json:"music"`
+}
+
 type Controls struct {
 	InvertZoom bool    `json:"invert_zoom"`
 	PanSpeed   float64 `json:"pan_speed"` // multiplier
@@ -52,6 +59,7 @@ func Defaults() Settings {
 		Display:  Display{WindowWidth: 1280, WindowHeight: 720, VSync: true, UIScale: 1},
 		UI:       UI{TooltipDelayMS: 2000, ZoomToCursor: true},
 		Saves:    Saves{AutosaveMonths: 12, AutosaveKeep: 5},
+		Audio:    Audio{Master: 0.8, Music: 0.6},
 		Controls: Controls{PanSpeed: 1},
 	}
 }
@@ -111,6 +119,8 @@ func (s *Settings) clamp() []string {
 	}
 	clampFloat("display.ui_scale", &s.Display.UIScale, 0.75, 2)
 	clampFloat("controls.pan_speed", &s.Controls.PanSpeed, 0.25, 4)
+	clampFloat("audio.master", &s.Audio.Master, 0, 1)
+	clampFloat("audio.music", &s.Audio.Music, 0, 1)
 	return msgs
 }
 
