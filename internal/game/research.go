@@ -63,6 +63,12 @@ func (s *researchScreen) Update() error {
 			g.itemTip = techTip(ids[first+i])
 		}
 	}
+	_, _, _, _, _, hint, _ := s.layout()
+	for f := range sim.NumFields {
+		if hint[f].Contains(g.in.X, g.in.Y) {
+			g.itemTip = knownTip(g.world, f)
+		}
+	}
 	if !g.in.Held {
 		s.drag = -1
 	}
@@ -159,6 +165,25 @@ func (s *researchScreen) knownRows() (int, []ui.Rect) {
 	fit := len(ui.VList(list, n, s.g.p.RowHeight()))
 	first := ui.ScrollStart(float64(s.scroll), n, fit)
 	return first, ui.VList(list, n-first, s.g.p.RowHeight())
+}
+
+// knownTip is the tooltip of a field's known-technology counts: the known
+// technologies of each sub-area.
+func knownTip(w *sim.World, f sim.Field) string {
+	lines := make([]string, len(sim.SubAreas[f]))
+	for i, a := range sim.SubAreas[f] {
+		var names []string
+		for _, t := range sim.Techs {
+			if t.Field == f && t.SubArea == a && w.Research.Known[t.ID] {
+				names = append(names, t.Name)
+			}
+		}
+		if len(names) == 0 {
+			names = []string{"none"}
+		}
+		lines[i] = title(a) + ": " + strings.Join(names, ", ")
+	}
+	return strings.Join(lines, "\n")
 }
 
 // techTip is the tooltip of a known technology: field, sub-area, core or
