@@ -14,8 +14,9 @@ import (
 // researchScreen (F5) shows research focus, progress and known technologies.
 // In Manual mode the sliders set the focus; otherwise they set the policy.
 type researchScreen struct {
-	g    *Game
-	drag int // field whose slider is being dragged, or -1
+	g      *Game
+	drag   int // field whose slider is being dragged, or -1
+	scroll int // known technologies scrolled past at the top
 }
 
 // fieldRows returns, per field, the rectangles of its label, slider, and
@@ -52,9 +53,14 @@ func (s *researchScreen) Update() error {
 	if r.Auto.Mode == sim.Advised && g.in.Clicked(accept) {
 		_ = g.world.Apply(sim.AcceptResearchProposal{})
 	}
-	for i, row := range s.knownRows() {
+	list, ids := s.knownList(), s.known()
+	if g.in.Wheel != 0 && list.Contains(g.in.X, g.in.Y) {
+		s.scroll = ui.ScrollStart(float64(s.scroll)-g.in.Wheel, len(ids), len(ui.VList(list, len(ids), g.p.RowHeight())))
+	}
+	first, rows := s.knownRows()
+	for i, row := range rows {
 		if row.Contains(g.in.X, g.in.Y) {
-			g.itemTip = techTip(s.known()[i])
+			g.itemTip = techTip(ids[first+i])
 		}
 	}
 	if !g.in.Held {
@@ -115,8 +121,12 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 
 	p.Label(dst, "Known technologies", known.X, known.Y, ui.ColorAccent)
 	ids := s.known()
-	for i, row := range s.knownRows() {
-		t := &sim.Techs[ids[i]]
+	first, rows := s.knownRows()
+	if first > 0 || first+len(rows) < len(ids) {
+		p.Label(dst, fmt.Sprintf("%d to %d of %d", first+1, first+len(rows), len(ids)), known.X+known.W/2, known.Y, ui.ColorDim)
+	}
+	for i, row := range rows {
+		t := &sim.Techs[ids[first+i]]
 		p.Label(dst, fmt.Sprintf("%s (%v)", t.Name, t.Field), row.X, row.Y, ui.ColorDim)
 	}
 }
@@ -132,13 +142,23 @@ func (s *researchScreen) known() []sim.TechID {
 	return ids
 }
 
-// knownRows returns the rectangles of the known technology rows.
-func (s *researchScreen) knownRows() []ui.Rect {
+// knownList returns the area of the known technology rows.
+func (s *researchScreen) knownList() ui.Rect {
 	p := &s.g.p
 	_, _, _, _, _, _, list := s.layout()
 	list.Y += p.RowHeight()
 	list.H -= p.RowHeight()
-	return ui.VList(list, len(s.known()), p.RowHeight())
+	return list
+}
+
+// knownRows returns the index of the first shown known technology, after
+// scrolling, and the rectangles of the shown rows.
+func (s *researchScreen) knownRows() (int, []ui.Rect) {
+	n := len(s.known())
+	list := s.knownList()
+	fit := len(ui.VList(list, n, s.g.p.RowHeight()))
+	first := ui.ScrollStart(float64(s.scroll), n, fit)
+	return first, ui.VList(list, n-first, s.g.p.RowHeight())
 }
 
 // techTip is the tooltip of a known technology: field, sub-area, core or
