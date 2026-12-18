@@ -281,6 +281,9 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	from := len(its)
 	listTop := y
 	for t := range sim.NumFacilityTypes {
+		if !s.g.world.FacilityAvailable(t) {
+			continue
+		}
 		products := sim.Facilities[t].Products
 		if len(products) == 0 {
 			products = []sim.Resource{0}
