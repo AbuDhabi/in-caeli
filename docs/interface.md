@@ -116,6 +116,18 @@ observatories get closer.
   zoomed in. Fleets (F7) offers "send to" the system selected on the galaxy
   map for ships with a warp drive. Systems of known civilizations have a
   purple ring (M9).
+- A "List" button at the top left (or L) swaps the map for a tree of the
+  detected systems, nearest home first. Each explored system lists its
+  bodies: stars, planets, then moons and belts under their parent, with
+  kind, survey level, habitability and known deposits ("?" before an
+  orbital survey). Unexplored systems are rows without bodies. Buttons
+  cycle three filters: survey (any, unsurveyed, orbital+, landed),
+  habitability (any, ≥1, ≥50) and deposit (any, any known, one raw
+  resource); a text box filters by body name, or by system name for a
+  whole system. Parents of matching bodies stay as dim rows; systems
+  without a match, and unexplored systems while a filter is set, hide.
+  Click a system's arrow to collapse it. Click selects a system or body;
+  double click opens the system map on it. "Map" (or L) returns.
 
 ### Management screens
 

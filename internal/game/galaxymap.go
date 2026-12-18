@@ -35,6 +35,15 @@ type galaxyMap struct {
 	lastClick    int           // frame of the last click on a system
 	labels       []galaxyLabel // Draw's reused label buffer
 	sprites      map[circleKey]*ebiten.Image
+
+	// The list subview (galaxylist.go).
+	list      bool // the list shows instead of the map
+	filter    listFilter
+	focused   bool // the text filter has keyboard focus
+	rows      []treeRow
+	scroll    int // rows scrolled past at the top
+	collapsed map[sim.SystemID]bool
+	lastRow   treeRow // the row clicked last, for double clicks
 }
 
 // starRadius returns the drawn radius of a system's star, px before scale:
@@ -70,6 +79,18 @@ func (m *galaxyMap) Update() error {
 	}
 	sx, sy := g.in.X, g.in.Y
 	mouseIn := main.Contains(sx, sy) && !(g.frame.overlay && g.frame.details.Contains(sx, sy))
+	its := m.listItems()
+	if !m.focused && g.listKey() {
+		m.toggleList()
+	} else {
+		g.updateItems(its)
+	}
+	if m.list {
+		m.updateList(mouseIn)
+		return nil
+	}
+	m.focused = false
+	mouseIn = mouseIn && !its[0].r.Contains(sx, sy)
 	if _, wy := ebiten.Wheel(); wy != 0 && mouseIn {
 		if g.settings.Controls.InvertZoom {
 			wy = -wy
@@ -130,6 +151,11 @@ func (g *Game) openSystem(id sim.SystemID) {
 
 func (m *galaxyMap) Draw(dst *ebiten.Image) {
 	c, g, w := &m.cam, m.g, m.g.world
+	if m.list {
+		m.drawList(dst)
+		g.drawItems(dst, m.listItems())
+		return
+	}
 	if c.Zoom == 0 {
 		return
 	}
@@ -190,6 +216,7 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 		ui.DrawText(dst, l.text, g.p.Fonts.Regular, l.x, l.y, size, colorLabel)
 	}
 	m.labels = labels
+	g.drawItems(dst, m.listItems())
 }
 
 // circleKey names a cached circle sprite: radius and stroke width in px,
