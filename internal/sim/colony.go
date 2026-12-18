@@ -181,6 +181,7 @@ var homeFacilities = []Facility{
 	{Type: ConstructionYard, Count: 50},
 	{Type: ResearchLab, Count: 100},
 	{Type: School, Count: 100},
+	{Type: Shipyard, Count: 1},
 	{Type: Spaceport, Count: 1},
 	{Type: AdminCenter, Count: 1},
 }

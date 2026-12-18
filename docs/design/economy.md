@@ -162,8 +162,8 @@ goods, some alloys, components and propellant, the starting ship classes,
 and: 1 100 farms, 50 power plants, mines
 (40 metals, 30 silicates, 5 volatiles, 1 rare elements, 1 fissiles), 10
 refineries (alloys), factories (60 components, 10 electronics, 200 consumer
-goods), 50 construction yards, 100 research labs, 100 schools, a spaceport
-and an administrative center. The home world always has easy (access 1)
+goods), 50 construction yards, 100 research labs, 100 schools, a shipyard,
+a spaceport and an administrative center. The home world always has easy (access 1)
 deposits of metals, silicates, volatiles, rare elements and fissiles.
 
 ## Stockpiles and logistics

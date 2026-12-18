@@ -5,12 +5,9 @@ import (
 	"testing"
 )
 
-// shipyardWorld returns the test world with one shipyard at the home colony.
-func shipyardWorld() *World {
-	w := testWorld()
-	w.Colonies[0].addFacilities(Shipyard, 0, 1)
-	return w
-}
+// shipyardWorld returns the test world, whose home colony starts with one
+// shipyard.
+func shipyardWorld() *World { return testWorld() }
 
 func TestShipBuilt(t *testing.T) {
 	w := shipyardWorld()
@@ -73,10 +70,13 @@ func TestShipWaitsForGoods(t *testing.T) {
 
 func TestShipOrderCommands(t *testing.T) {
 	w := testWorld()
+	c := &w.Colonies[0]
+	yards := slices.Clone(c.Facilities)
+	c.Facilities = slices.DeleteFunc(c.Facilities, func(f Facility) bool { return f.Type == Shipyard })
 	if w.Apply(AddShipOrder{Colony: 0, Class: 0}) == nil {
 		t.Error("order without a shipyard accepted")
 	}
-	w.Colonies[0].addFacilities(Shipyard, 0, 1)
+	c.Facilities = yards
 	if w.Apply(AddShipOrder{Colony: 0, Class: 99}) == nil || w.Apply(AddShipOrder{Colony: 5, Class: 0}) == nil {
 		t.Error("bad order accepted")
 	}
