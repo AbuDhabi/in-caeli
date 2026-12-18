@@ -126,6 +126,7 @@ type TableView struct {
 	Filter  string
 	Focused bool    // the filter box has keyboard focus
 	Scroll  float64 // rows scrolled past at the top
+	edit    TextEdit
 }
 
 // Layout returns the filter box, header and body rectangles of a table in r.
@@ -139,7 +140,7 @@ func (p *Painter) tableLayout(r Rect) (filter, header, body Rect) {
 // Update handles clicks on the table in r: header clicks sort, a click on
 // the filter box focuses it, any other click unfocuses it. Typed text
 // edits the filter while focused.
-func (v *TableView) Update(p *Painter, r Rect, t *Table, in Input, typed []rune, backspaces int) {
+func (v *TableView) Update(p *Painter, r Rect, t *Table, in Input, keys TextInput) {
 	filter, header, body := p.tableLayout(r)
 	if in.Wheel != 0 && body.Contains(in.X, in.Y) {
 		n := len(FilterRows(t.Rows, v.Filter))
@@ -149,7 +150,7 @@ func (v *TableView) Update(p *Painter, r Rect, t *Table, in Input, typed []rune,
 		v.Focused = filter.Contains(in.X, in.Y)
 	}
 	if v.Focused {
-		v.Filter = EditText(v.Filter, typed, backspaces)
+		v.Filter = p.EditText(&v.edit, filter, v.Filter, in, keys, 100, nil)
 	}
 	for i, c := range t.columns(header) {
 		if in.Clicked(c) {
@@ -194,7 +195,11 @@ func (t *Table) Cells(row Rect) []Rect { return t.columns(row) }
 // Table draws t in r, filtered and sorted as v says.
 func (p *Painter) Table(dst *ebiten.Image, r Rect, t Table, v *TableView) {
 	filter, header, _ := p.tableLayout(r)
-	p.TextBox(dst, filter, v.Filter, "filter", v.Focused)
+	var e *TextEdit
+	if v.Focused {
+		e = &v.edit
+	}
+	p.TextBox(dst, filter, v.Filter, "filter", e)
 	for i, c := range t.columns(header) {
 		name := t.Columns[i]
 		if v.SortCol == i {

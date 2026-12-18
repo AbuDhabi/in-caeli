@@ -41,7 +41,7 @@ func (s *coloniesScreen) tableData() ui.Table {
 func (s *coloniesScreen) Update() error {
 	g := s.g
 	t := s.tableData()
-	s.table.Update(&g.p, s.area(), &t, g.in, g.typed, g.backspaces)
+	s.table.Update(&g.p, s.area(), &t, g.in, g.keys)
 	g.typing = g.typing || s.table.Focused
 	return nil
 }
@@ -66,6 +66,7 @@ type item struct {
 	tip  string // tooltip shown while hovering, after the tooltip delay
 	on   bool   // drawn as selected
 	dim  bool   // a plain text line, not a heading
+	box  any    // the editing key of a text box showing text, or nil
 }
 
 // updateItems runs the first clicked item's command or action.
@@ -131,7 +132,9 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 		if it.r.Y+it.r.H > g.frame.main.Y+g.frame.main.H {
 			continue
 		}
-		if it.cmd == nil && it.do == nil {
+		if it.box != nil {
+			g.p.TextBox(dst, it.r, it.text, "", g.editing(it.box))
+		} else if it.cmd == nil && it.do == nil {
 			clr := ui.ColorAccent
 			if it.dim {
 				clr = colorText
@@ -338,8 +341,8 @@ func (s *economyScreen) Update() error {
 	}
 	cols := s.columns()
 	st, ft := s.stockTable(c), facilityTable(g.world, c)
-	s.stock.Update(&g.p, cols[0], &st, g.in, g.typed, g.backspaces)
-	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.typed, g.backspaces)
+	s.stock.Update(&g.p, cols[0], &st, g.in, g.keys)
+	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.keys)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
 	its, top, lists := s.items(c)
 	for i, r := range lists {

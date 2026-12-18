@@ -81,11 +81,11 @@ func (s *fleetsScreen) designItems() []item {
 
 	// Column 3: name, numbers, save.
 	setCol(2)
-	name := "Name: " + d.Name
 	if s.naming {
-		name += "_"
+		its = append(its, item{r: row(), text: d.Name, box: &s.naming})
+	} else {
+		its = append(its, item{r: row(), text: "Name: " + d.Name, do: func() { s.naming = true }})
 	}
-	its = append(its, item{r: row(), text: name, on: s.naming, do: func() { s.naming = true }})
 	for _, l := range classLines(d) {
 		text(l)
 	}

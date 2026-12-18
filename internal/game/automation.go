@@ -131,7 +131,7 @@ func (s *eventsScreen) Update() error {
 	if n := len(g.world.Events); n != s.n || s.rows.Columns == nil {
 		s.rows, s.n = eventTable(g.world.Events), n
 	}
-	s.table.Update(&g.p, s.area(), &s.rows, g.in, g.typed, g.backspaces)
+	s.table.Update(&g.p, s.area(), &s.rows, g.in, g.keys)
 	g.typing = g.typing || s.table.Focused
 	return nil
 }

@@ -171,6 +171,28 @@ text filter box and scrolls with the mouse wheel.
 
 All keys are rebindable (see [settings.md](settings.md#controls)).
 
+### Text boxes
+
+Text boxes (filters, seed, empire name, renames, class names) edit like
+ordinary text inputs. While one has focus, global and map keys are ignored.
+The caret blinks and the selection is highlighted.
+
+| Input | Action |
+|-------|--------|
+| Left click | Put the caret; with Shift, select up to the click |
+| Left drag | Select |
+| Left / Right | Move the caret one character |
+| Ctrl+Left / Ctrl+Right | Move to the start of the previous word / the end of the next |
+| Home / End | Move to the start / end |
+| Shift with any move | Select |
+| Ctrl+A | Select all |
+| Backspace / Delete | Delete the selection, or one character |
+| Ctrl+Backspace / Ctrl+Delete | Delete to the start of the word / the end of the next word |
+
+Typing replaces the selection. Arrows, Backspace and Delete repeat when
+held: first after 400 ms, then 30 times a second. Words are runs of letters
+and digits. There is no clipboard: Ebitengine has no clipboard API.
+
 ## Time and alerts
 
 - The top bar shows speed as a number (0 = paused, 1 to 4).

@@ -2,8 +2,8 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -275,8 +275,9 @@ func (g *Game) updateRename() {
 	if id == sim.NoBody {
 		return
 	}
-	g.updateName(id, renameBody(id))
-	g.updateItems(g.renameItems())
+	its := g.renameItems()
+	g.updateName(id, renameBody(id), its)
+	g.updateItems(its)
 }
 
 // dieRune is the random-name button's label: a die face, drawn through the
@@ -301,7 +302,7 @@ func (g *Game) nameRows(row func() ui.Rect, key any, current string, cmd func(na
 	pad := g.p.Pad()
 	if g.renaming == key {
 		return []item{
-			{r: r, text: "Name: " + g.newName + "_", on: true},
+			{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - dieW - pad, H: r.H}, text: g.newName, box: key},
 			random(ui.Rect{X: r.X + r.W - dieW, Y: r.Y, W: dieW, H: r.H}),
 			{r: row(), text: "Enter saves, Esc cancels", dim: true},
 		}
@@ -315,14 +316,13 @@ func (g *Game) nameRows(row func() ui.Rect, key any, current string, cmd func(na
 // updateName handles typing a new name for the object key, if it is being
 // renamed. Screens that show nameRows call it every Update; a rename whose
 // rows are no longer shown is cancelled.
-func (g *Game) updateName(key any, cmd func(name string, random bool) sim.Command) {
+func (g *Game) updateName(key any, cmd func(name string, random bool) sim.Command, its []item) {
 	if g.renaming != key {
 		return
 	}
 	g.nameShown = true
-	g.typing = true
-	if v := ui.EditText(g.newName, g.typed, g.backspaces); utf8.RuneCountInString(v) <= 40 {
-		g.newName = v
+	if i := slices.IndexFunc(its, func(it item) bool { return it.box == key }); i >= 0 {
+		g.editText(key, its[i].r, &g.newName, 40, nil)
 	}
 	switch {
 	case inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter):

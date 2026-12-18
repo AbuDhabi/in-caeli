@@ -19,6 +19,7 @@ var (
 	colorButton   = color.RGBA{0x18, 0x20, 0x34, 0xff}
 	colorHover    = color.RGBA{0x24, 0x30, 0x4c, 0xff}
 	colorSelected = color.RGBA{0x1c, 0x3a, 0x5a, 0xff}
+	colorTextSel  = color.RGBA{0x30, 0x62, 0x9c, 0xff} // selected text in a text box
 )
 
 // Rect is a screen rectangle in pixels.
@@ -157,35 +158,35 @@ func (p *Painter) Tooltip(dst *ebiten.Image, s string, mx, my float64, screen Re
 	p.Label(dst, s, r.X+p.Pad(), r.Y+p.Pad(), ColorText)
 }
 
-// TextBox draws a one-line text input. focused shows a cursor.
-func (p *Painter) TextBox(dst *ebiten.Image, r Rect, s, placeholder string, focused bool) {
+// TextBox draws a one-line text input showing s. e is the caret and
+// selection of a focused box, nil when it is not focused.
+func (p *Painter) TextBox(dst *ebiten.Image, r Rect, s, placeholder string, e *TextEdit) {
 	bg := colorButton
-	if focused {
+	if e != nil {
 		bg = colorHover
 	}
 	fill(dst, r, bg)
 	vector.StrokeRect(dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), float32(p.Scale), colorBorder, false)
-	clr := color.Color(ColorText)
-	text := s
-	if focused {
-		text += "_"
-	} else if s == "" {
-		text, clr = placeholder, ColorDim
-	}
 	_, h := p.Measure("Ag")
-	p.Label(dst, text, r.X+p.Pad(), r.Y+(r.H-h)/2, clr)
-}
-
-// EditText applies typed characters and backspaces to s.
-func EditText(s string, typed []rune, backspaces int) string {
-	rs := []rune(s)
-	rs = rs[:max(0, len(rs)-backspaces)]
-	for _, r := range typed {
-		if r >= ' ' {
-			rs = append(rs, r)
+	x, y := r.X+p.Pad(), r.Y+(r.H-h)/2
+	if e == nil && s == "" {
+		p.Label(dst, placeholder, x, y, ColorDim)
+		return
+	}
+	if e != nil {
+		rs := []rune(s)
+		at := func(i int) float64 {
+			w, _ := p.Measure(string(rs[:min(max(i, 0), len(rs))]))
+			return x + w
+		}
+		if a, b := e.Selection(); a != b {
+			fill(dst, Rect{at(a), y, at(b) - at(a), h}, colorTextSel)
+		}
+		if e.CaretVisible() {
+			fill(dst, Rect{at(e.Caret), y, max(1, p.Scale), h}, ColorText)
 		}
 	}
-	return string(rs)
+	p.Label(dst, s, x, y, ColorText)
 }
 
 // SliderValue maps screen x inside slider r to a value from lo to hi,

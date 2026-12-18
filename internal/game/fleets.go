@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -405,11 +404,8 @@ func (s *fleetsScreen) Update() error {
 	if s.draft != nil {
 		its := s.designItems()
 		if s.naming {
-			g.typing = true
-			if v := ui.EditText(s.draft.Name, g.typed, g.backspaces); len([]rune(v)) <= 40 {
-				s.draft.Name = v
-			}
-			i := slices.IndexFunc(its, func(it item) bool { return strings.HasPrefix(it.text, "Name: ") })
+			i := slices.IndexFunc(its, func(it item) bool { return it.box != nil })
+			g.editText(&s.naming, its[i].r, &s.draft.Name, 40, nil)
 			if g.in.Pressed && !g.in.Clicked(its[i].r) {
 				s.naming = false
 			}

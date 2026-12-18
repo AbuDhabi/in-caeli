@@ -225,8 +225,7 @@ func (m *galaxyMap) updateList(mouseIn bool) {
 		m.focused = bar[4].Contains(g.in.X, g.in.Y)
 	}
 	if m.focused {
-		m.filter.text = ui.EditText(m.filter.text, g.typed, g.backspaces)
-		g.typing = true
+		g.editText(&m.filter, bar[4], &m.filter.text, 100, nil)
 	}
 	m.rows = bodyTree(g.world, m.filter, m.collapsed)
 	fit := len(ui.VList(body, len(m.rows), g.p.RowHeight()))
@@ -281,7 +280,7 @@ func (g *Game) showBody(id sim.BodyID, open bool) {
 func (m *galaxyMap) drawList(dst *ebiten.Image) {
 	g, p := m.g, &m.g.p
 	bar, header, body := m.listLayout()
-	p.TextBox(dst, bar[4], m.filter.text, "filter by name", m.focused)
+	p.TextBox(dst, bar[4], m.filter.text, "filter by name", g.editing(&m.filter))
 	for i, c := range listColumns.Cells(header) {
 		p.Label(dst, listColumns.Columns[i], c.X+p.Pad(), c.Y+2*g.scale, ui.ColorAccent)
 	}

@@ -244,21 +244,9 @@ func (s *newGame) Update() error {
 	}
 	switch s.focus {
 	case 1:
-		g.typing = true
-		var digits []rune
-		for _, r := range g.typed {
-			if r >= '0' && r <= '9' {
-				digits = append(digits, r)
-			}
-		}
-		if v := ui.EditText(s.seed, digits, g.backspaces); len(v) <= 20 {
-			s.seed = v
-		}
+		g.editText(&s.seed, seedBox, &s.seed, 20, func(r rune) bool { return r >= '0' && r <= '9' })
 	case 2:
-		g.typing = true
-		if v := ui.EditText(s.empire, g.typed, g.backspaces); len([]rune(v)) <= 40 {
-			s.empire = v
-		}
+		g.editText(&s.empire, rs[4], &s.empire, 40, nil)
 	}
 	for i, o := range s.options() {
 		if g.in.Clicked(s.optionRect(rs, i)) {
@@ -302,10 +290,10 @@ func (s *newGame) Draw(dst *ebiten.Image) {
 	seedBox, random := rs[2].SplitLeft(rs[2].W * 0.7)
 	random.X += p.Pad()
 	random.W -= p.Pad()
-	p.TextBox(dst, seedBox, s.seed, "seed", s.focus == 1)
+	p.TextBox(dst, seedBox, s.seed, "seed", s.g.editing(&s.seed))
 	p.Button(dst, random, "Random", random.Contains(in.X, in.Y), false)
 	text(rs[3], "Empire name")
-	p.TextBox(dst, rs[4], s.empire, defaultEmpire, s.focus == 2)
+	p.TextBox(dst, rs[4], s.empire, defaultEmpire, s.g.editing(&s.empire))
 	for i, o := range s.options() {
 		r := s.optionRect(rs, i)
 		p.Button(dst, r, o.label, r.Contains(in.X, in.Y), false)

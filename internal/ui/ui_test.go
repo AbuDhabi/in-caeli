@@ -113,18 +113,6 @@ func TestSlider(t *testing.T) {
 	}
 }
 
-func TestEditText(t *testing.T) {
-	if got := EditText("abc", []rune("de"), 1); got != "abde" {
-		t.Errorf("got %q", got)
-	}
-	if got := EditText("a", nil, 5); got != "" {
-		t.Errorf("got %q", got)
-	}
-	if got := EditText("", []rune{'x', '\n'}, 0); got != "x" {
-		t.Errorf("control characters kept: %q", got)
-	}
-}
-
 func TestScrollStart(t *testing.T) {
 	for _, tt := range []struct {
 		scroll float64

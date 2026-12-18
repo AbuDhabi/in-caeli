@@ -73,8 +73,7 @@ type Game struct {
 	// Input for this Update. typing is set by a screen whose text box has
 	// focus; global keys are ignored then.
 	in         ui.Input
-	typed      []rune
-	backspaces int
+	keys       ui.TextInput // typed text and editing keys
 	typing     bool
 	escape     bool   // Escape went down this Update
 	stillSince uint64 // Update count when the cursor last moved
@@ -84,6 +83,60 @@ type Game struct {
 	scale float64 // UI scale: device scale factor times display.ui_scale
 	w, h  int     // screen size, px
 	frame frame
+
+	// The text box being edited outside tables: its key (any comparable
+	// value naming it), caret and the Update it was last edited in.
+	editKey any
+	edit    ui.TextEdit
+	editAt  uint64
+}
+
+// editKeys maps keyboard keys to text editing keys.
+var editKeys = []struct {
+	key  ebiten.Key
+	edit ui.EditKey
+}{
+	{ebiten.KeyArrowLeft, ui.KeyLeft}, {ebiten.KeyArrowRight, ui.KeyRight},
+	{ebiten.KeyHome, ui.KeyHome}, {ebiten.KeyEnd, ui.KeyEnd},
+	{ebiten.KeyBackspace, ui.KeyBackspace}, {ebiten.KeyDelete, ui.KeyDelete},
+}
+
+// readKeys reads the typed text and editing keys of this Update.
+func (g *Game) readKeys() {
+	k := &g.keys
+	k.Chars = ebiten.AppendInputChars(k.Chars[:0])
+	k.Keys = k.Keys[:0]
+	k.Ctrl, k.Shift = ebiten.IsKeyPressed(ebiten.KeyControl), ebiten.IsKeyPressed(ebiten.KeyShift)
+	for _, e := range editKeys {
+		if ui.KeyRepeats(inpututil.KeyPressDuration(e.key)) {
+			k.Keys = append(k.Keys, e.edit)
+		}
+	}
+	if k.Ctrl && inpututil.IsKeyJustPressed(ebiten.KeyA) {
+		k.Keys = append(k.Keys, ui.KeySelectAll)
+	}
+}
+
+// editText edits *s, shown in the focused text box r and named by key, with
+// this Update's keys and mouse. A box that was not edited in the previous
+// Update starts with the caret at the end.
+func (g *Game) editText(key any, r ui.Rect, s *string, maxRunes int, accept func(rune) bool) {
+	if key != g.editKey || g.editAt+1 != g.updates {
+		g.editKey = key
+		g.edit.Reset(*s)
+	}
+	g.editAt = g.updates
+	g.typing = true
+	*s = g.p.EditText(&g.edit, r, *s, g.in, g.keys, maxRunes, accept)
+}
+
+// editing returns the caret and selection of the text box named key if it
+// was edited in this Update, else nil.
+func (g *Game) editing(key any) *ui.TextEdit {
+	if key == g.editKey && g.editAt == g.updates {
+		return &g.edit
+	}
+	return nil
 }
 
 // New loads the settings, configures the window and opens the main menu.
@@ -273,11 +326,7 @@ func (g *Game) Update() error {
 		g.stillSince = g.updates
 	}
 	g.lastIn = g.in
-	g.typed = ebiten.AppendInputChars(g.typed[:0])
-	g.backspaces = 0
-	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
-		g.backspaces = 1
-	}
+	g.readKeys()
 	g.escape = inpututil.IsKeyJustPressed(ebiten.KeyEscape)
 	if ebiten.IsWindowBeingClosed() || g.quit {
 		return g.exit()
@@ -317,8 +366,9 @@ func (g *Game) Update() error {
 			}
 		}
 	}
-	if !g.typing && len(g.typed) > 0 {
-		g.typed = g.typed[:0] // keys typed as hotkeys are not text
+	if !g.typing {
+		// Keys pressed as hotkeys are not text.
+		g.keys.Chars, g.keys.Keys = g.keys.Chars[:0], g.keys.Keys[:0]
 	}
 
 	for range ticksForUpdate(g.speed, g.updates) {
