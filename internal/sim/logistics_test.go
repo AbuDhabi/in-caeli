@@ -169,3 +169,126 @@ func TestIdleFreighterAtColonyFetches(t *testing.T) {
 		t.Errorf("idle freighter at Mars: task %+v, cargo %v", f.Task, f.Cargo)
 	}
 }
+
+func TestAddParts(t *testing.T) {
+	tests := []struct {
+		name       string
+		facilities []Facility
+		n          int
+		wantCount  int
+		wantParts  int
+	}{{
+		name:       "add 260 hundredths",
+		facilities: []Facility{{Type: Factory, Product: Components}},
+		n:          260,
+		wantCount:  2,
+		wantParts:  60,
+	}, {
+		name:       "add 40 hundredths",
+		facilities: []Facility{{Type: Factory, Product: Components}},
+		n:          40,
+		wantCount:  0,
+		wantParts:  40,
+	}, {
+		name:       "borrow from 3 whole",
+		facilities: []Facility{{Type: Factory, Product: Components, Count: 3}},
+		n:          -1,
+		wantCount:  2,
+		wantParts:  99,
+	}, {
+		name:       "carry over",
+		facilities: []Facility{{Type: Factory, Product: Components, Count: 2, Parts: 60}},
+		n:          40,
+		wantCount:  3,
+		wantParts:  0,
+	}, {
+		name:       "drain to zero",
+		facilities: []Facility{{Type: Factory, Product: Components, Count: 1, Parts: 50}},
+		n:          -150,
+		wantCount:  0,
+		wantParts:  0,
+	}, {
+		name:       "carry from 99",
+		facilities: []Facility{{Type: Factory, Product: Components, Parts: 99}},
+		n:          1,
+		wantCount:  1,
+		wantParts:  0,
+	}, {
+		name:      "round down",
+		n:         260,
+		wantCount: 2,
+		wantParts: 60,
+	}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := Colony{Facilities: tt.facilities}
+			c.addParts(Factory, Components, tt.n)
+			if len(c.Facilities) != 1 {
+				t.Fatalf("got %d facilities, want 1", len(c.Facilities))
+			}
+			if got := c.Facilities[0].Count; got != tt.wantCount {
+				t.Errorf("Count = %d, want %d", got, tt.wantCount)
+			}
+			if got := c.Facilities[0].Parts; got != tt.wantParts {
+				t.Errorf("Parts = %d, want %d", got, tt.wantParts)
+			}
+			if got := c.Count(Factory, Components); got != tt.wantCount {
+				t.Errorf("Count() = %d, want %d", got, tt.wantCount)
+			}
+		})
+	}
+}
+
+func TestLoadFacility(t *testing.T) {
+	w := solarWorld()
+	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats()) // 400 t hold
+	s := &w.Ships[0]
+	home := &w.Colonies[0]
+	schools := home.Count(School, 0) // 200 t each
+	steps := []struct {
+		name         string
+		parts        int
+		ok           bool
+		count, carry int // whole schools at home, hundredths aboard
+	}{
+		{"load a hundredth", 1, true, schools - 1, 1},
+		{"load past the hold", 200, false, schools - 1, 1},
+		{"fill the hold", 199, true, schools - 2, 200},
+		{"unload more than carried", -201, false, schools - 2, 200},
+		{"unload part", -50, true, schools - 2, 150},
+		{"unload the rest", -150, true, schools, 0},
+		{"nothing", 0, false, schools, 0},
+	}
+	for _, st := range steps {
+		err := w.Apply(LoadFacility{Ship: s.ID, Type: School, Parts: st.parts})
+		carry := 0
+		if len(s.Kits) > 0 {
+			carry = s.Kits[0].Parts
+		}
+		if (err == nil) != st.ok || home.Count(School, 0) != st.count || carry != st.carry {
+			t.Fatalf("%s: err %v, %d schools, %d aboard; want ok %v, %d, %d", st.name, err, home.Count(School, 0), carry, st.ok, st.count, st.carry)
+		}
+	}
+	if len(s.Kits) != 0 {
+		t.Errorf("empty kit left in the hold: %v", s.Kits)
+	}
+}
+
+// A partial facility does not work: 0.4 farms make no food.
+func TestPartialFacilityIdle(t *testing.T) {
+	w := solarWorld()
+	c := &w.Colonies[0]
+	c.Facilities = nil
+	c.addParts(PowerPlant, 0, 500)
+	c.addParts(Farm, Food, 40)
+	w.produce(c)
+	if c.Produced[Food] != 0 || c.PowerDemand != 0 {
+		t.Errorf("0.4 farms made %g t food and used %g MW", c.Produced[Food], c.PowerDemand)
+	}
+	c.addParts(Farm, Food, 220) // 2.6 farms work as 2
+	w.produce(c)
+	want := 2 * Facilities[Farm].Recipes[Food].Output
+	if got := c.Produced[Food]; got > want*(1+1e-9) || got <= 0 {
+		t.Errorf("2.6 farms made %g t food, want at most %g", got, want)
+	}
+}

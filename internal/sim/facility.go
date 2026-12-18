@@ -130,6 +130,15 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 
 func (f FacilityType) String() string { return Facilities[f].Name }
 
+// Mass returns the cargo mass of one dismantled facility: its build cost, t.
+func (f FacilityType) Mass() float64 {
+	m := 0.0
+	for _, a := range Facilities[f].Cost {
+		m += a.Tonnes
+	}
+	return m
+}
+
 // validProduct reports whether p is an allowed product of f. A facility
 // without products takes product 0 and ignores it.
 func (f FacilityType) validProduct(p Resource) bool {

@@ -173,6 +173,17 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   bound for that colony, logistics fetches it: an idle freighter at that
   colony brings its surplus, or an idle, empty one flies there from the
   capital.
+- Moving facilities (decided, human): a freighter at one of the player's
+  colonies can dismantle facilities into its hold and reassemble them at
+  any colony, free and instantly, in steps down to 1% of a facility. A
+  dismantled facility takes its build cost in tonnes of hold space (a
+  factory 2 050 t). Any facility may go anywhere, even where it cannot
+  work (a mine on a body without the deposit). A colony counts facilities
+  in hundredths, but only whole facilities work, take staff and use power:
+  2.6 factories work as 2, and 0.4 as none. Kits aboard go to the colony
+  when the ship founds one or is scrapped, and are lost with the ship.
+  Old saves need no migration. Code: `LoadFacility` in
+  `internal/sim/logistics.go`.
 - Relay station (after the entanglement relay technology): 1 000 workers,
   5 MW, 50 components and 50 electronics. A colony with one gets orders and
   reports without light lag if the capital has one too.

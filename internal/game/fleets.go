@@ -25,6 +25,32 @@ type fleetsScreen struct {
 // cargoStep is how much one load or unload button moves, in t.
 const cargoStep = 100
 
+// facilityStepParts are the hundredths of a facility the load and unload
+// buttons move: 1%, 10% and one whole facility.
+var facilityStepParts = []int{1, 10, 100}
+
+// facilitySteps adds a line for one facility: its name and amount, then a
+// button per step that moves up to most hundredths (sign +1 loads, -1
+// unloads). It adds nothing when most is 0.
+func facilitySteps(its *[]item, row func() ui.Rect, name, amount string, most, sign int, cmd func(n int) sim.Command) {
+	if most <= 0 {
+		return
+	}
+	r := row()
+	bw := r.W * 0.14
+	label, buttons := r.SplitLeft(r.W - 3*bw)
+	*its = append(*its, item{r: label, text: name + " " + amount, dim: true,
+		tip: "Hold space: build cost in t per facility. Partial facilities do not work."})
+	for i, n := range facilityStepParts {
+		n = min(n, most)
+		if i > 0 && n == min(facilityStepParts[i-1], most) {
+			break
+		}
+		b := ui.Rect{X: buttons.X + float64(i)*bw, Y: r.Y, W: bw - 2, H: r.H}
+		*its = append(*its, item{r: b, text: fmt.Sprintf("%+g", float64(sign*n)/100), cmd: cmd(n)})
+	}
+}
+
 // fleetShares are the column widths of the fleets screen, as shares.
 var fleetShares = []float64{0.28, 0.26, 0.2, 0.26}
 
@@ -139,7 +165,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			if ours && sh.Colonists < sh.Stats.PeopleCapacity() {
 				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID}})
 			}
-			if room := sh.Stats.Cargo/1000 - sh.Cargo.Total(); ours && room >= 1 {
+			if room := sh.Stats.Cargo/1000 - sh.Load(); ours && room >= 1 {
 				for r := range sim.NumResources {
 					if t := math.Floor(min(cargoStep, room, col.Stock[r])); t >= 1 {
 						its = append(its, item{r: row(), text: fmt.Sprintf("Load %.0f t %v", t, r),
@@ -155,6 +181,23 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 				if t > 0 {
 					its = append(its, item{r: row(), text: fmt.Sprintf("Unload %.0f t %v", t, sim.Resource(r)),
 						cmd: sim.LoadCargo{Ship: sh.ID, Resource: sim.Resource(r), Tonnes: -t}})
+				}
+			}
+			if ours {
+				room := sh.Stats.Cargo/1000 - sh.Load()
+				for _, f := range col.Facilities {
+					have := f.Count*100 + f.Parts
+					fit := int(math.Floor(room / f.Type.Mass() * 100))
+					facilitySteps(&its, row, sim.ItemName(f.Type, f.Product), fmt.Sprintf("%g", f.Amount()), min(have, fit), 1,
+						func(n int) sim.Command {
+							return sim.LoadFacility{Ship: sh.ID, Type: f.Type, Product: f.Product, Parts: n}
+						})
+				}
+				for _, k := range sh.Kits {
+					facilitySteps(&its, row, sim.ItemName(k.Type, k.Product), fmt.Sprintf("%g aboard", float64(k.Parts)/100), k.Parts, -1,
+						func(n int) sim.Command {
+							return sim.LoadFacility{Ship: sh.ID, Type: k.Type, Product: k.Product, Parts: -n}
+						})
 				}
 			}
 			if t := w.Towed(sh); t != nil {

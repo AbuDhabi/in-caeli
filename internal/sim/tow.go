@@ -36,9 +36,9 @@ func (w *World) Tug(s *Ship) *Ship {
 // carried returns the mass s carries besides its own dry mass and
 // propellant (kg): its cargo and the whole ship it tows.
 func (w *World) carried(s *Ship) float64 {
-	m := s.Cargo.Total() * tonne
+	m := s.Load() * tonne
 	if t := w.Towed(s); t != nil {
-		m += t.Stats.DryMass + t.Propellant + t.Cargo.Total()*tonne
+		m += t.Stats.DryMass + t.Propellant + t.Load()*tonne
 	}
 	return m
 }
@@ -157,6 +157,7 @@ func (w *World) scrap(s *Ship) {
 	for r, t := range s.Cargo {
 		c.Stock.Add(Resource(r), t)
 	}
+	unloadKits(s, c)
 	c.Stock.Add(Propellant, s.Propellant/tonne)
 	c.Stock.Add(Helium3, s.WarpFuel)
 	if len(c.Pops) > 0 {

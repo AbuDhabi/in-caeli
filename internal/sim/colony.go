@@ -23,9 +23,10 @@ func (t ColonyType) String() string { return colonyTypeNames[t] }
 type Facility struct {
 	Type    FacilityType
 	Product Resource // what it makes or mines; 0 for facilities without a product
-	Count   int
-	Staffed float64 // share of full staff at the last production step, 0 to 1
-	Weight  float64 // staffing weight against the colony's other facilities, 0 or more
+	Count   int      // whole facilities; only these work
+	Parts   int      // hundredths of one more facility, 0 to 99; moved by freighters, does not work
+	Staffed float64  // share of full staff at the last production step, 0 to 1
+	Weight  float64  // staffing weight against the colony's other facilities, 0 or more
 }
 
 // Needs of a pop, in the order they matter.
@@ -131,6 +132,21 @@ func (c *Colony) addFacilities(t FacilityType, p Resource, n int) {
 		c.Facilities = slices.Insert(c.Facilities, i, Facility{Type: t, Product: p, Weight: DefaultWeight})
 	}
 	c.Facilities[i].Count += n
+}
+
+// Amount returns the facilities in f, counting the partial one.
+func (f Facility) Amount() float64 { return float64(f.Count) + float64(f.Parts)/100 }
+
+// addParts adds n hundredths of a facility (negative removes), keeping the
+// slice sorted. Whole facilities form from the hundredths.
+func (c *Colony) addParts(t FacilityType, p Resource, n int) {
+	i, ok := c.findFacility(t, p)
+	if !ok {
+		c.Facilities = slices.Insert(c.Facilities, i, Facility{Type: t, Product: p, Weight: DefaultWeight})
+	}
+	f := &c.Facilities[i]
+	h := f.Count*100 + f.Parts + n
+	f.Count, f.Parts = h/100, h%100
 }
 
 // capacity returns how many people the colony houses.

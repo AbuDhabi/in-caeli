@@ -91,7 +91,7 @@ const (
 
 // lowFuel reports whether s should refuel before its next survey.
 func lowFuel(s *Ship) bool {
-	cargo := s.Cargo.Total() * tonne
+	cargo := s.Load() * tonne
 	return s.Stats.DeltaV(s.Propellant, cargo) < refuelDeltaV*s.Stats.DeltaV(s.Stats.Propellant, cargo)
 }
 
@@ -139,7 +139,7 @@ func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 		frame := w.commonFrame(target, home.Body)
 		x, y := w.BodyPosition(target, end)
 		fx, fy := w.framePos(frame, end)
-		cargo := s.Cargo.Total() * tonne
+		cargo := s.Load() * tonne
 		back, _, err := w.sublight(&t, x-fx, y-fy, end, home.Body, frame,
 			s.Stats.Acceleration(s.Propellant, cargo), tripDeltaVShare*s.Stats.DeltaV(s.Propellant, cargo))
 		if err != nil {

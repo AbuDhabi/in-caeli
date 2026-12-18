@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // DefaultKeepDays is how many days of food and consumer goods automated
 // logistics keeps at each colony.
@@ -229,7 +232,7 @@ func (w *World) dispatch(d Delivery) {
 			return
 		}
 		s := &w.Ships[i]
-		if s.Task.Kind != TaskNone || s.Trip != nil || s.Body != capital.Body || s.Stats.Cargo == 0 || s.Stats.Colonists > 0 || s.Cargo.Total() > 0 {
+		if s.Task.Kind != TaskNone || s.Trip != nil || s.Body != capital.Body || s.Stats.Cargo == 0 || s.Stats.Colonists > 0 || s.Load() > 0 {
 			continue
 		}
 		// Heavy loads cost delta-v; halve the load until the trip works.
@@ -260,7 +263,7 @@ func (w *World) pickup(d Delivery) {
 	capital := w.capital()
 	target := &w.Colonies[d.Colony]
 	idle := func(s *Ship, at BodyID) bool {
-		return s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Cargo.Total() == 0
+		return s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Load() == 0
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
@@ -310,7 +313,7 @@ func (c LoadCargo) apply(w *World) error {
 		return fmt.Errorf("unknown resource %d", c.Resource)
 	}
 	if c.Tonnes >= 0 {
-		room := s.Stats.Cargo/tonne - s.Cargo.Total()
+		room := s.Stats.Cargo/tonne - s.Load()
 		if c.Tonnes > room || c.Tonnes > col.Stock[c.Resource] {
 			return fmt.Errorf("%s can take %.0f t; %s has %.0f t of %v", s.Name, room, col.Name, col.Stock[c.Resource], c.Resource)
 		}
@@ -322,6 +325,68 @@ func (c LoadCargo) apply(w *World) error {
 	}
 	col.Stock.Add(c.Resource, s.Cargo.Take(c.Resource, -c.Tonnes))
 	return nil
+}
+
+// LoadFacility dismantles Parts hundredths of a facility at the colony a
+// ship orbits into its hold (negative Parts unloads and reassembles them).
+// Both are free and instant; a partial facility does not work.
+type LoadFacility struct {
+	Ship    ShipID
+	Type    FacilityType
+	Product Resource
+	Parts   int // hundredths of a facility
+}
+
+func (c LoadFacility) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	col := w.ColonyAt(s.Body)
+	if s.Trip != nil || col == nil || col.Owner != 0 {
+		return fmt.Errorf("%s is not at one of our colonies", s.Name)
+	}
+	if c.Type >= NumFacilityTypes || !c.Type.validProduct(c.Product) {
+		return fmt.Errorf("unknown facility %d/%d", c.Type, c.Product)
+	}
+	name := ItemName(c.Type, c.Product)
+	k := slices.IndexFunc(s.Kits, func(k Kit) bool { return k.Type == c.Type && k.Product == c.Product })
+	switch {
+	case c.Parts > 0:
+		have := 0
+		if i, ok := col.findFacility(c.Type, c.Product); ok {
+			have = col.Facilities[i].Count*100 + col.Facilities[i].Parts
+		}
+		room := s.Stats.Cargo/tonne - s.Load()
+		if c.Parts > have || c.Type.Mass()*float64(c.Parts)/100 > room {
+			return fmt.Errorf("%s has %.2f %s; %s has room for %.0f t", col.Name, float64(have)/100, name, s.Name, room)
+		}
+		col.addParts(c.Type, c.Product, -c.Parts)
+		if k < 0 {
+			s.Kits = append(s.Kits, Kit{Type: c.Type, Product: c.Product})
+			k = len(s.Kits) - 1
+		}
+		s.Kits[k].Parts += c.Parts
+	case c.Parts < 0:
+		if k < 0 || -c.Parts > s.Kits[k].Parts {
+			return fmt.Errorf("%s does not carry %.2f %s", s.Name, float64(-c.Parts)/100, name)
+		}
+		col.addParts(c.Type, c.Product, -c.Parts)
+		if s.Kits[k].Parts += c.Parts; s.Kits[k].Parts == 0 {
+			s.Kits = slices.Delete(s.Kits, k, k+1)
+		}
+	default:
+		return fmt.Errorf("nothing to move")
+	}
+	return nil
+}
+
+// unloadKits reassembles every kit in s's hold at colony c.
+func unloadKits(s *Ship, c *Colony) {
+	for _, k := range s.Kits {
+		c.addParts(k.Type, k.Product, k.Parts)
+	}
+	s.Kits = nil
 }
 
 // SetLogisticsMode sets the automated logistics mode.

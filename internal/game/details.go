@@ -126,7 +126,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("In orbit of %s", w.Bodies[s.Body].Name)
 	}
 	st := &s.Stats
-	cargo := s.Cargo.Total() * 1000
+	cargo := s.Load() * 1000
 	line("Delta-v     %.1f km/s", st.DeltaV(s.Propellant, cargo)/1e3)
 	line("Propellant  %.0f of %.0f t", s.Propellant/1000, st.Propellant/1000)
 	switch {
@@ -145,11 +145,14 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Colonists   %d", s.Colonists)
 	}
 	if st.Cargo > 0 {
-		line("Cargo       %.0f of %.0f t", s.Cargo.Total(), st.Cargo/1000)
+		line("Cargo       %.0f of %.0f t", s.Load(), st.Cargo/1000)
 		for r, t := range s.Cargo {
 			if t > 0 {
 				line("  %v %.0f t", sim.Resource(r), t)
 			}
+		}
+		for _, k := range s.Kits {
+			line("  %s %g", sim.ItemName(k.Type, k.Product), float64(k.Parts)/100)
 		}
 	}
 	if st.Survey > 0 {

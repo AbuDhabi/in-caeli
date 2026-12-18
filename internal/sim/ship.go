@@ -27,11 +27,28 @@ type Ship struct {
 	Propellant float64   // kg
 	WarpFuel   float64   // t of helium-3
 	Cargo      Stockpile // t
+	Kits       []Kit     // dismantled facilities in the hold
 	Colonists  int64
 	HP         float64 // points; the ship is destroyed at 0
 	Troops     float64 // soldiers on board
 	Towing     ShipID  // ship this one tows, or 0
 	TowedBy    ShipID  // ship towing this one, or 0
+}
+
+// Kit is a dismantled facility, or part of one, in a ship's hold.
+type Kit struct {
+	Type    FacilityType
+	Product Resource
+	Parts   int // hundredths of a facility
+}
+
+// Load returns the mass in the hold: goods and kits, t.
+func (s *Ship) Load() float64 {
+	t := s.Cargo.Total()
+	for _, k := range s.Kits {
+		t += k.Type.Mass() * float64(k.Parts) / 100
+	}
+	return t
 }
 
 // ShipOrder is a ship in a colony's shipyard queue.

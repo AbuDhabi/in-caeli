@@ -69,6 +69,7 @@ func (c FoundColony) apply(w *World) error {
 	for _, f := range colonyKits[typ] {
 		col.addFacilities(f.Type, f.Product, f.Count)
 	}
+	unloadKits(s, &col)
 	w.Colonies = append(w.Colonies, col)
 	if int(col.Body) < len(w.Surveys) && w.Surveys[col.Body].Level < LandedSurvey {
 		w.Surveys[col.Body].Level = LandedSurvey // the colonists see for themselves
