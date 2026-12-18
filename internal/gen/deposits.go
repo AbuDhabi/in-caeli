@@ -15,38 +15,56 @@ var depositBase = [sim.NumResources]float64{
 
 const beltDeposit = 1e-3 // belt deposits are sized like a body of this many M⊕
 
+// activeMass is the mass (M⊕) from which a dry solid body counts as
+// geologically active: large enough for lasting volcanism and tectonics,
+// which concentrate ores.
+const activeMass = 0.5
+
 // deposits runs the resources step for one body of mass m (M⊕; 0 for belts).
-// Each deposit is present with the given chance; access is drawn from a
-// range (1 is easiest).
+// Each deposit is present with the given chance; its size is scaled by
+// size and its access drawn from a range (1 is easiest).
+//
+// Solid worlds hold every raw resource; geology decides how concentrated
+// and reachable it is. Water or an active interior makes rich, easy ores;
+// dead, dry worlds have thin ores, polar ice and bound water.
 func deposits(r *rand.Rand, b *sim.Body, mass float64) []sim.Deposit {
 	type rule struct {
-		res      sim.Resource
-		chance   float64
-		accessLo float64
-		accessHi float64
+		res                sim.Resource
+		chance, size       float64
+		accessLo, accessHi float64
 	}
 	var rules []rule
 	switch b.Kind {
 	case sim.KindRocky, sim.KindSuperEarth, sim.KindDwarfPlanet:
-		rules = []rule{{sim.Metals, 1, 1, 3}, {sim.Silicates, 1, 1, 2}, {sim.RareElements, 0.5, 1, 4}, {sim.Fissiles, 0.3, 1, 4}}
-		if b.Atmosphere == sim.AtmNone {
-			rules = append(rules, rule{sim.Helium3, 0.5, 4, 8}) // regolith
+		wet := b.Hydrosphere != sim.HydroNone
+		if wet || mass >= activeMass {
+			rules = []rule{{sim.Metals, 1, 1, 1, 3}, {sim.Silicates, 1, 1, 1, 2},
+				{sim.RareElements, 1, 1, 1, 4}, {sim.Fissiles, 1, 1, 1, 4}}
+		} else {
+			rules = []rule{{sim.Metals, 1, 0.3, 2, 4}, {sim.Silicates, 1, 1, 1, 3},
+				{sim.RareElements, 1, 0.3, 3, 6}, {sim.Fissiles, 1, 0.3, 3, 6}}
 		}
-		if b.Hydrosphere != sim.HydroNone {
-			rules = append(rules, rule{sim.Volatiles, 1, 1, 2})
+		if wet {
+			rules = append(rules, rule{sim.Volatiles, 1, 1, 1, 2})
+		} else {
+			rules = append(rules, rule{sim.Volatiles, 1, 0.05, 4, 8}) // polar ice, bound water
+		}
+		if b.Atmosphere == sim.AtmNone {
+			rules = append(rules, rule{sim.Helium3, 1, 1, 4, 8}) // solar wind in regolith
 		}
 	case sim.KindIcyWorld:
-		rules = []rule{{sim.Volatiles, 1, 1, 2}, {sim.Silicates, 0.5, 2, 4}}
+		// A rock and metal core under the ice shell.
+		rules = []rule{{sim.Volatiles, 1, 1, 1, 2}, {sim.Silicates, 1, 0.5, 4, 7}, {sim.Metals, 1, 0.3, 5, 8}}
 	case sim.KindGasGiant, sim.KindIceGiant:
-		rules = []rule{{sim.Volatiles, 1, 2, 4}, {sim.Helium3, 1, 3, 6}} // orbital skimming
+		rules = []rule{{sim.Volatiles, 1, 1, 2, 4}, {sim.Helium3, 1, 1, 3, 6}} // orbital skimming
 	case sim.KindSubNeptune:
-		rules = []rule{{sim.Volatiles, 1, 3, 6}}
+		rules = []rule{{sim.Volatiles, 1, 1, 3, 6}}
 	case sim.KindAsteroidBelt:
 		mass = beltDeposit
-		rules = []rule{{sim.Metals, 1, 1, 2}, {sim.RareElements, 1, 1, 2}, {sim.Silicates, 0.7, 1, 2}}
+		rules = []rule{{sim.Metals, 1, 1, 1, 2}, {sim.RareElements, 1, 1, 1, 2}, {sim.Silicates, 0.7, 1, 1, 2}}
 	case sim.KindCometBelt:
 		mass = beltDeposit
-		rules = []rule{{sim.Volatiles, 1, 1, 2}}
+		rules = []rule{{sim.Volatiles, 1, 1, 1, 2}}
 	}
 	var ds []sim.Deposit
 	for _, ru := range rules {
@@ -55,7 +73,7 @@ func deposits(r *rand.Rand, b *sim.Body, mass float64) []sim.Deposit {
 		}
 		ds = append(ds, sim.Deposit{
 			Resource: ru.res,
-			Amount:   mass * depositBase[ru.res] * logUniform(r, 0.3, 3),
+			Amount:   mass * ru.size * depositBase[ru.res] * logUniform(r, 0.3, 3),
 			Access:   uniform(r, ru.accessLo, ru.accessHi),
 		})
 	}

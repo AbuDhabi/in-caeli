@@ -51,6 +51,23 @@ Generated per body (step 6 in [galaxy.md](galaxy.md#pipeline)):
   in metals and rare elements; icy moons in volatiles; gas giants in
   volatiles and helium-3 (needs the helium-3 skimming technology). Mines
   offer only resources the colony's body has a deposit of.
+- Solid worlds (rocky, super-Earth, dwarf planet) always have metals,
+  silicates, rare elements, fissiles and volatiles, as real rocky bodies
+  hold all of them; geology sets how concentrated and reachable they are.
+  Sizes are per Earth mass (`depositBase` in `internal/gen/deposits.go`)
+  times a draw from 0.3 to 3, times the factor below; access is drawn
+  from the range.
+
+  | World | Metals | Silicates | Rare elements, fissiles | Volatiles |
+  |-------|--------|-----------|-------------------------|-----------|
+  | Active: surface water, or 0.5 M⊕ or more | ×1, access 1 to 3 | ×1, 1 to 2 | ×1, 1 to 4 | water: ×1, 1 to 2; dry: ×0.05, 4 to 8 |
+  | Dead: dry and under 0.5 M⊕ | ×0.3, 2 to 4 | ×1, 1 to 3 | ×0.3, 3 to 6 | ×0.05, 4 to 8 (polar ice, bound water) |
+
+  Airless solid worlds also have helium-3 from the solar wind (access 4
+  to 8). Icy worlds have volatiles (access 1 to 2) and, under the ice,
+  silicates (×0.5, access 4 to 7) and metals (×0.3, access 5 to 8). The
+  home world has easy deposits of all five (access 1). Saves keep the
+  deposits they were generated with.
 - A body's deposits are unknown until surveyed (see
   [ships.md](ships.md#survey)).
 - Deposits deplete. Large bodies have deposits that last centuries; small
