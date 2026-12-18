@@ -5,7 +5,7 @@ import (
 	"math"
 )
 
-// Towing and scrapping. See docs/design/ships.md#towing-and-scrapping.
+// Towing, scrapping and scuttling. See docs/design/ships.md#towing-scrapping-and-scuttling.
 
 // scrapReturn is the share of a ship's build cost that scrapping returns.
 const scrapReturn = 0.5
@@ -162,14 +162,60 @@ func (w *World) scrap(s *Ship) {
 	if len(c.Pops) > 0 {
 		c.Pops[0].Size += int64(s.Crew) + s.Colonists
 	}
+	w.event(EventShipArrived, c.ID, false, "%s was scrapped at %s", s.Name, c.Name)
+	w.dropShip(s)
+}
+
+// dropShip removes s and lets go of any tow it is in.
+func (w *World) dropShip(s *Ship) {
 	if t := w.Towed(s); t != nil {
 		t.TowedBy = 0
 	}
 	if t := w.Tug(s); t != nil {
 		t.Towing = 0
 	}
-	w.event(EventShipArrived, c.ID, false, "%s was scrapped at %s", s.Name, c.Name)
 	w.removeShip(s.ID)
+}
+
+// Scuttling destroys a ship where it is. Nothing is salvaged. Killing the
+// people aboard angers labor and the military.
+const (
+	scuttlePerLoyalty = 10 // people aboard per point of loyalty lost
+	scuttleMinAnger   = 2  // loyalty lost, at least, if anyone was aboard
+	scuttleMaxAnger   = 20 // loyalty lost, at most
+)
+
+// ScuttleAnger returns the loyalty labor and the military each lose when a
+// ship with people aboard (crew and colonists) is scuttled.
+func ScuttleAnger(people int64) float64 {
+	if people <= 0 {
+		return 0
+	}
+	return min(max(float64(people)/scuttlePerLoyalty, scuttleMinAnger), scuttleMaxAnger)
+}
+
+// ScuttleShip destroys a ship with everything and everyone aboard.
+type ScuttleShip struct {
+	Ship ShipID
+}
+
+func (c ScuttleShip) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	people := int64(s.Crew) + s.Colonists
+	if d := ScuttleAnger(people); d > 0 && w.Politics.Active() {
+		w.Politics.Factions[Labor].loseLoyalty(d)
+		w.Politics.Factions[MilitaryFaction].loseLoyalty(d)
+	}
+	if people > 0 {
+		w.event(EventShipArrived, -1, false, "%s was scuttled with %d aboard", s.Name, people)
+	} else {
+		w.event(EventShipArrived, -1, false, "%s was scuttled", s.Name)
+	}
+	w.dropShip(s)
+	return nil
 }
 
 // scrapArrived scraps ships on a scrap task that reached their shipyard.

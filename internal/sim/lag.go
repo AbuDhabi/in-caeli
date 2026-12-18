@@ -52,6 +52,7 @@ var remoteTypes = map[string]func() remote{
 	"TowShip":                 func() remote { return &TowShip{} },
 	"ReleaseTow":              func() remote { return &ReleaseTow{} },
 	"ScrapShip":               func() remote { return &ScrapShip{} },
+	"ScuttleShip":             func() remote { return &ScuttleShip{} },
 }
 
 func typeName(c Command) string {
@@ -139,9 +140,10 @@ func (w *World) deliverOrders() {
 	w.Orders = w.Orders[:n]
 }
 
-func (c TowShip) destination(w *World) (Place, bool, bool)    { return w.shipDestination(c.Tug) }
-func (c ReleaseTow) destination(w *World) (Place, bool, bool) { return w.shipDestination(c.Tug) }
-func (c ScrapShip) destination(w *World) (Place, bool, bool)  { return w.shipDestination(c.Ship) }
+func (c TowShip) destination(w *World) (Place, bool, bool)     { return w.shipDestination(c.Tug) }
+func (c ReleaseTow) destination(w *World) (Place, bool, bool)  { return w.shipDestination(c.Tug) }
+func (c ScrapShip) destination(w *World) (Place, bool, bool)   { return w.shipDestination(c.Ship) }
+func (c ScuttleShip) destination(w *World) (Place, bool, bool) { return w.shipDestination(c.Ship) }
 
 func (w *World) shipDestination(id ShipID) (Place, bool, bool) {
 	s := w.Ship(id)

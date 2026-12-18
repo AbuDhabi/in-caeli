@@ -262,6 +262,9 @@ could ignore orders; M11 removed them (a misreading of the sketch).
   target faction (reform and leader changes to the government); at
   fatigue F the effect is divided by 1 + F and the loyalty losses are
   multiplied by 1 + F. Fatigue falls by 1/12 a month.
+- **Scuttling a ship** with people aboard costs labor and the military
+  1 loyalty per 10 people (2 to 20); see
+  [ships.md](ships.md#towing-scrapping-and-scuttling).
 - **Automation** (one action a month): with a colony below 40 stability,
   it pleases the least satisfied faction of at least 5% power; otherwise
   it courts the least loyal coalition faction below 40 loyalty. It skips

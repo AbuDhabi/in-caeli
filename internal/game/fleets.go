@@ -175,6 +175,16 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		} else {
 			label("  going to be scrapped")
 		}
+		id, name, people := sh.ID, sh.Name, int64(sh.Crew)+sh.Colonists
+		its = append(its, item{r: row(), text: "Scuttle", tip: scuttleTip(people), do: func() {
+			q := fmt.Sprintf("Scuttle %s with %d aboard?", name, people)
+			g.confirm(q, func() {
+				g.overlay = nil
+				if err := w.Apply(sim.ScuttleShip{Ship: id}); err != nil {
+					g.notify(err.Error())
+				}
+			})
+		}})
 	}
 
 	// Column 3: destinations for the selected ship.
@@ -388,4 +398,13 @@ func (s *fleetsScreen) Draw(dst *ebiten.Image) {
 	}
 	its, _ := s.items()
 	s.g.drawItems(dst, its)
+}
+
+// scuttleTip says what scuttling a ship with people aboard costs.
+func scuttleTip(people int64) string {
+	t := "Destroys the ship, cargo and everyone aboard. Nothing salvaged."
+	if d := sim.ScuttleAnger(people); d > 0 {
+		t += fmt.Sprintf("\n%d aboard: labor and military loyalty −%.0f (1 per 10, 2 to 20).", people, d)
+	}
+	return t
 }

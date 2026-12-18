@@ -128,10 +128,11 @@ After FTL communication, objects with a relay have no delay.
   Exodus colony ship. They can be built once the warp drive is known.
   Automatic logistics uses FTL freighters for colonies in other systems.
 
-## Towing and scrapping
+## Towing, scrapping and scuttling
 
 Decided (human): towing needs a tow rig component and works in warp too;
-ships are scrapped at a shipyard for half their build cost.
+ships are scrapped at a shipyard for half their build cost; scuttling a
+ship with people aboard costs labor and military loyalty.
 
 - **Tow rig**: no technology; 5 t, 1 crew, 5 t alloys and 2 t
   components. A ship with one can take another ship in orbit of the same
@@ -148,6 +149,12 @@ ships are scrapped at a shipyard for half their build cost.
   colony gets half the build cost, the cargo, propellant and warp fuel, and
   the crew and colonists join it. A ship in tow is scrapped only where the
   tug brings it.
+- **Scuttling** ("Scuttle", F7, after a confirmation): the ship is
+  destroyed where it is, with its cargo, fuel and everyone aboard. Nothing
+  is salvaged. If anyone was aboard (crew and colonists), labor and the
+  military each lose 1 loyalty per 10 people, at least 2 and at most 20
+  (decided, human). A ship towing or in tow lets go of its partner. The
+  order travels with light lag like other ship orders.
 - Code: `internal/sim/tow.go`.
 
 ## Survey
