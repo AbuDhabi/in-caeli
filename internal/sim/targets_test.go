@@ -191,3 +191,21 @@ func TestAutoTargetsHabitats(t *testing.T) {
 		})
 	}
 }
+
+func TestSurplus(t *testing.T) {
+	tests := []struct {
+		count, parts, target, want int
+	}{
+		{3, 0, 1, 200},
+		{0, 60, 0, 60}, // a partial left by a freighter goes too
+		{3, 50, 2, 150},
+		{2, 60, 3, 0},
+		{3, 0, 3, 0},
+	}
+	for _, tt := range tests {
+		f := Facility{Count: tt.count, Parts: tt.parts, Target: tt.target}
+		if got := f.surplus(); got != tt.want {
+			t.Errorf("surplus of %d.%02d with target %d = %d, want %d", tt.count, tt.parts, tt.target, got, tt.want)
+		}
+	}
+}

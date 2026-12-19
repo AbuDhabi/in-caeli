@@ -84,8 +84,10 @@ func (c *Colony) row(t FacilityType, p Resource) int {
 }
 
 // surplus returns the whole facilities of row f above its target, in
-// hundredths. A partial facility is never surplus.
-func (f Facility) surplus() int { return 100 * max(0, f.Count-f.Target) }
+// hundredths. A partial facility above the target counts too: freighters
+// that load less than a whole facility leave one behind, and it does not
+// work where it is.
+func (f Facility) surplus() int { return max(0, 100*(f.Count-f.Target)+f.Parts) }
 
 // shortfall returns how much colony c lacks of its target for row f, in
 // hundredths, counting kits freighters are bringing.

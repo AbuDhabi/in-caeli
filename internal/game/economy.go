@@ -316,7 +316,11 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 		if f.Type != sim.PowerPlant {
 			weight = strconv.FormatFloat(f.Weight, 'g', 3, 64)
 		}
-		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.FormatFloat(f.Amount(), 'f', -1, 64), formatPercent(f.Staffed), weight, strconv.Itoa(f.Target)})
+		staff := formatPercent(f.Staffed)
+		if f.Count == 0 {
+			staff = "" // a partial facility has no staff
+		}
+		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.FormatFloat(f.Amount(), 'f', -1, 64), staff, weight, strconv.Itoa(f.Target)})
 	}
 	for _, d := range deposits {
 		if !mined[d.Resource] && d.Amount > 0 {

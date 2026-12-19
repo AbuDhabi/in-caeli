@@ -233,7 +233,8 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   the capital is not left waiting while goods deliveries keep its own
   freighters busy). On arrival it loads the facilities before goods
   deliveries can claim it, and goes home with the colony's surplus goods
-  if the facilities are gone. Only whole facilities count as surplus, and
+  if the facilities are gone. Surplus counts whole facilities above the
+  target and a partial one left over (it does not work where it is), and
   administrative centers never move. Goods deliveries go first.
   Targets are automatic or manual per colony, like staffing weights.
   Automatic, set daily: a colony whose workers run out keeps, of each
