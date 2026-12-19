@@ -142,6 +142,9 @@ func TestAccidents(t *testing.T) {
 			if c.Population() != 1e7-accidentDeaths || c.countType(Factory) != factories-1 {
 				t.Errorf("minor: %d people, %d factories", c.Population(), c.countType(Factory))
 			}
+			if want := 0.5 * (1 - 2*accidentDeaths/1e7); math.Abs(c.Decadence-want) > 1e-12 {
+				t.Errorf("minor: decadence %g, want %g", c.Decadence, want)
+			}
 			outcomes["minor"]++
 		}
 	}

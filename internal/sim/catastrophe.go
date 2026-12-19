@@ -83,14 +83,13 @@ func (w *World) accidents(c *Colony) {
 		switch x := w.rand().Float64(); {
 		case x < accidentMinor:
 			c.removeFacilities(d.Facility, 1)
-			c.kill(accidentDeaths)
+			c.shock(accidentDeaths)
 			w.event(EventDisaster, c.ID, false, "%s: a %s accident destroyed a %v; %s dead", c.Name, cause, d.Facility, formatPeople(accidentDeaths))
 		case x < accidentDevastate:
-			c.kill(c.Population() / 2)
+			c.shock(c.Population() / 2)
 			for j := range c.Facilities {
 				c.Facilities[j].Count -= c.Facilities[j].Count / 2
 			}
-			c.Decadence = 0 // the survivors are shaken out of it
 			w.event(EventDisaster, c.ID, false, "%s: a %s disaster killed half the people and wrecked half the facilities", c.Name, cause)
 		default:
 			w.endWorld(c, cause)
@@ -153,6 +152,16 @@ func (w *World) redDwarf(id SystemID) bool {
 }
 
 // kill removes up to n people from c, from each pop in proportion.
+// shock kills n of colony c's people in an accident. Decadence falls in
+// proportion to the share killed: by twice that share, so losing half the
+// people shakes the survivors out of it entirely.
+func (c *Colony) shock(n int64) {
+	if total := c.Population(); total > 0 {
+		c.Decadence *= max(0, 1-2*float64(min(n, total))/float64(total))
+	}
+	c.kill(n)
+}
+
 func (c *Colony) kill(n int64) {
 	total := c.Population()
 	if total == 0 || n <= 0 {

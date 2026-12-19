@@ -168,10 +168,11 @@ difficulty (rare 0.5, normal 1, frequent 2).
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor
   95% of the time (one facility lost, 100 000 dead), devastating 4.5%
-  (half the people and half of each facility lost, and the colony's
-  decadence drops to 0) and world-ending 0.5%
+  (half the people and half of each facility lost) and world-ending 0.5%
   (everyone dies, the facilities and stock are gone, habitability drops to
-  0 and native life dies).
+  0 and native life dies). An accident cuts the colony's decadence by
+  twice the share of its people killed: a minor one barely, at a big
+  colony, a devastating one to 0.
 - **Prosperity**: years in a row with every need at least 95% met (a
   month with less takes two months off). Fertility is
   `1 / (1 + prosperity / 15)`, so births (3% a year at fertility 1) fall
