@@ -160,8 +160,8 @@ func componentTip(c *sim.Component) string {
 	add(c.HP > 0, "Hull %g points.", c.HP)
 	add(c.Troops > 0, "Troops %g.", c.Troops)
 	add(c.Tow, "Can tow another ship.")
-	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at access 1; with a cargo bay the ship skims on its own.", c.Skim)
-	add(c.Refine > 0, "Refines %g t of propellant a day from a giant's volatiles at access 1, into the ship's own tanks.", c.Refine)
+	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at access 1, into the warp fuel tanks first, then the hold; with a cargo bay the ship skims on its own.", c.Skim)
+	add(c.Refine > 0, "Refines %g t of propellant a day from a giant's volatiles at access 1, into the propellant tanks first, then the hold.", c.Refine)
 	return strings.Join(ls, "\n")
 }
 

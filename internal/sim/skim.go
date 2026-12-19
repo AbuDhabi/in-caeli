@@ -58,15 +58,13 @@ func (w *World) skimStep() {
 	}
 }
 
-// skim scoops a day's helium-3 into s at its giant, or sends it home when
-// the hold is full, the deposit is gone, or one more day's load or supplies
-// would keep it from getting home.
+// skim keeps s at its giant while the skimmers fill its hold (see
+// harvest), or sends it home when the hold is full, the deposit is gone, or
+// tomorrow's load or one more day's supplies would keep it from getting
+// home.
 func (w *World) skim(s *Ship) {
-	if d := giantDeposit(&w.Bodies[s.Body], Helium3); d != nil {
-		t := min(s.Stats.Skim/d.Access, s.Stats.Cargo/tonne-s.Load(), d.Amount)
-		if t >= 1 && w.canBringHome(s, t) {
-			d.Amount -= t
-			s.Cargo.Add(Helium3, t)
+	if giantDeposit(&w.Bodies[s.Body], Helium3) != nil && s.Stats.Cargo/tonne-s.Load() >= 1 {
+		if _, hold := w.harvest(s, true); w.canBringHome(s, hold) {
 			return
 		}
 	}
@@ -75,7 +73,7 @@ func (w *World) skim(s *Ship) {
 	}
 }
 
-// canBringHome reports whether s, with extra t more helium-3 aboard and one
+// canBringHome reports whether s, with extra t more cargo aboard and one
 // more day spent, can still reach the nearest spaceport with its supplies
 // (and supplyMargin to spare).
 func (w *World) canBringHome(s *Ship, extra float64) bool {
@@ -195,28 +193,52 @@ func (w *World) tripFrom(s *Ship, from BodyID, t0 Time, to BodyID) (Trip, error)
 // sooner than the flight to a spaceport, and its supplies still cover the
 // way home afterwards.
 
-// refine tops up s's propellant for a day from the giant it orbits.
-func (w *World) refine(s *Ship) {
-	if s.Stats.Refine == 0 || s.Trip != nil {
-		return
+// harvest runs s's refineries and skimmers for a day at the giant it
+// orbits. What they make fills its propellant and warp fuel tanks first,
+// then its hold, unless it is on another job (a freighter's delivery, say).
+// It returns the tonnes that go into the tanks and into the hold; with dry
+// true it only reports them.
+func (w *World) harvest(s *Ship, dry bool) (tanks, hold float64) {
+	if s.Trip != nil || s.Stats.Refine == 0 && s.Stats.Skim == 0 {
+		return 0, 0
 	}
-	d := giantDeposit(&w.Bodies[s.Body], Volatiles)
-	if d == nil {
-		return
+	b := &w.Bodies[s.Body]
+	room := 0.0
+	if s.Task.Kind == TaskNone || s.Task.Kind == TaskSkim {
+		room = s.Stats.Cargo/tonne - s.Load()
 	}
-	t := min(s.Stats.Refine/d.Access, (s.Stats.Propellant-s.Propellant)/tonne, d.Amount)
-	if t > 0 {
-		d.Amount -= t
-		s.Propellant += t * tonne
+	// from: the deposit; rate: t/day at access 1; tank, capacity and unit:
+	// what the ship holds and can hold, in units of unit t; to: the good
+	// that goes into the hold.
+	run := func(from Resource, rate float64, tank *float64, capacity, unit float64, to Resource) {
+		d := giantDeposit(b, from)
+		if d == nil || rate == 0 {
+			return
+		}
+		made := min(rate/d.Access, d.Amount)
+		inTank := min(made, max(0, capacity-*tank)*unit)
+		inHold := max(0, min(made-inTank, room-hold))
+		tanks += inTank
+		hold += inHold
+		if !dry {
+			d.Amount -= inTank + inHold
+			*tank += inTank / unit
+			s.Cargo.Add(to, inHold)
+		}
 	}
+	run(Volatiles, s.Stats.Refine, &s.Propellant, s.Stats.Propellant, 1.0/tonne, Propellant)
+	run(Helium3, s.Stats.Skim, &s.WarpFuel, s.Stats.WarpFuel, 1, Helium3)
+	return tanks, hold
 }
 
-// refuelling reports whether s should stay at its giant to refine more
-// propellant: its tanks are not full and its supplies, with supplyMargin,
+// refuelling reports whether s should stay at its giant to fill its tanks:
+// tomorrow's harvest still puts a tonne or more into them, and its supplies, with supplyMargin,
 // cover one more day and the trip home on full tanks.
 func (w *World) refuelling(s *Ship, home *Colony) bool {
-	if s.Stats.Refine == 0 || s.Trip != nil || home == nil || s.Body == home.Body ||
-		s.Propellant > s.Stats.Propellant-tonne || giantDeposit(&w.Bodies[s.Body], Volatiles) == nil {
+	if home == nil || s.Body == home.Body {
+		return false
+	}
+	if tanks, _ := w.harvest(s, true); tanks < 1 {
 		return false
 	}
 	t := *s

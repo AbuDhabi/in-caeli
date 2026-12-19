@@ -154,3 +154,28 @@ func TestSurveyRefuelsAtGiant(t *testing.T) {
 		t.Errorf("short of supplies, did not go home: %+v", s.Trip)
 	}
 }
+
+// TestHarvestTanksFirst checks that refineries and skimmers fill the
+// ship's tanks before its hold, and the hold only when it has no other job.
+func TestHarvestTanksFirst(t *testing.T) {
+	w, _ := refineWorld(t) // giant: volatiles at access 2, helium-3 at access 4
+	cl := ShipClass{Name: "both", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 1},
+		{CompRefinery, 1}, {CompSkimmer, 1}, {CompWarpTank, 1}, {CompCargo, 1}, {CompAutomationCore, 1}}}
+	st := cl.Stats()
+	s := Ship{Stats: st, Body: 2, Propellant: st.Propellant - 5*tonne, WarpFuel: st.WarpFuel - 2.5}
+	w.harvest(&s, false)
+	// Refinery 20/2 = 10 t: 5 t to the tanks, 5 t to the hold. Skimmer
+	// 50/4 = 12.5 t: 2.5 t to the tanks, 10 t to the hold.
+	if !near(s.Propellant, st.Propellant) || !near(s.WarpFuel, st.WarpFuel) {
+		t.Errorf("tanks %g/%g kg, %g/%g t", s.Propellant, st.Propellant, s.WarpFuel, st.WarpFuel)
+	}
+	if !near(s.Cargo[Propellant], 5) || !near(s.Cargo[Helium3], 10) {
+		t.Errorf("hold %v", s.Cargo)
+	}
+	// On a delivery the hold stays as it is.
+	s = Ship{Stats: st, Body: 2, Task: Task{Kind: TaskDeliver}}
+	w.harvest(&s, false)
+	if s.Load() != 0 || !near(s.Propellant, 10*tonne) || !near(s.WarpFuel, 12.5) {
+		t.Errorf("delivering: hold %v, propellant %g kg, warp fuel %g t", s.Cargo, s.Propellant, s.WarpFuel)
+	}
+}

@@ -163,6 +163,14 @@ Decided (human): the gas giant harvesting technology (named helium-3
 skimming before; saves keep it, as technologies are stored by number)
 unlocks two ship modules that work at gas and ice giants.
 
+- Every day a ship in orbit of a giant (automatic or not) runs its
+  refineries and skimmers. What they make goes into the ship's own tanks
+  first (propellant for refineries, warp fuel for skimmers), then into
+  its hold as propellant or helium-3 (decided, human). The hold fills
+  only while the ship has no job or is skimming, so a freighter on a
+  delivery keeps its cargo as it is. A ship with both modules and both
+  kinds of tank refuels both at a giant.
+
 ### Helium-3 skimming
 
 A skimmer module lets a ship with a cargo bay fill its hold with helium-3
@@ -172,7 +180,8 @@ at a giant and bring it to a spaceport, over and over.
   2 crew, 10 t alloys, 5 t components and 2 t electronics. Each scoops
   50 t of helium-3 a day at access 1, divided by the giant's helium-3
   access (3 to 6), from the giant's deposit. A 200 t hold with two
-  skimmers at access 4 fills in 8 days.
+  skimmers at access 4 fills in 8 days, once the warp fuel tanks, if
+  any, are full.
 - No separate order: every automatic ship with a skimmer and a cargo bay
   skims. "Automatic: off" on F7 stops it after the current round
   (decided, human). Logistics never uses skimmers as freighters.
@@ -196,23 +205,25 @@ at a giant and bring it to a spaceport, over and over.
 
 ### Propellant refining
 
-A refinery module makes propellant from a giant's volatiles straight into
-the ship's own tanks (decided, human).
+A refinery module makes propellant from a giant's volatiles, into the
+ship's own tanks and then its hold (decided, human).
 
 - **Propellant refinery**: 15 t, 2 crew, 10 t alloys, 5 t components and
   2 t electronics. Each makes 20 t of propellant a day at access 1,
   divided by the giant's volatiles access (2 to 4), from the giant's
-  deposit, while the ship is in orbit of a giant and its tanks are not
-  full, automatic or not.
+  deposit.
 - Survey automation: a survey ship low on propellant (see Survey
   automation below) flies to the surveyed giant in its system where it
   can refill its tanks soonest, instead of to the nearest spaceport, if
   it would be full before it could reach the spaceport, and its supplies
   (with the 20% margin) cover the trip there, the refining days and the
   trip on to the spaceport on full tanks. A survey ship at a giant with a
-  refinery, after a survey there too, stays until its tanks are full, as
+  refinery or skimmer, after a survey there too, stays until its tanks
+  are full (until a day's harvest would put less than 1 t into them), as
   long as its supplies cover one more day and the trip home.
-- Skimmers with a refinery refill while they scoop. Other automation
+- Skimmers with a refinery refill while they scoop; once the propellant
+  tanks are full, the refinery's propellant goes into the hold with the
+  helium-3 and is unloaded at the spaceport. Other automation
   (logistics, resettlement, defense) still refuels at spaceports only
   (decided, human).
 - Starting class: the Prospector survey ship (fusion drive, 4 tanks,

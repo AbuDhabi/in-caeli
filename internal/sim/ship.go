@@ -227,13 +227,13 @@ func (w *World) ColonyAt(b BodyID) *Colony {
 // supplyShips runs the daily supply step: ships at a colony with a
 // spaceport are serviced; crewed ships away from colonies use one crew-day
 // per crew member, and lose crew when supplies run out.
-// Ships at a spaceport are also repaired. Ships with a refinery at a giant
-// refine propellant.
+// Ships at a spaceport are also repaired. Ships with a refinery or skimmer
+// at a giant harvest it.
 // TODO(M12): supply ships also resupply.
 func (w *World) supplyShips() {
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		w.refine(s)
+		w.harvest(s, false)
 		if s.Trip == nil {
 			if c := w.ColonyAt(s.Body); c != nil {
 				if c.Count(Spaceport, 0) > 0 && !c.Blockaded {
