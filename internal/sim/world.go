@@ -66,7 +66,10 @@ func (w *World) Tick() {
 			w.produce(c)
 			w.construct(c)
 			w.buildShips(c)
-			w.automate(c)
+			w.autoTargets(c)
+		}
+		for i := range w.Colonies {
+			w.automate(&w.Colonies[i])
 		}
 		w.researchStep()
 		w.supplyShips()

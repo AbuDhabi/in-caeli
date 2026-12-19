@@ -218,6 +218,29 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   when the ship founds one or is scrapped, and are lost with the ship.
   Old saves need no migration. Code: `LoadFacility` in
   `internal/sim/logistics.go`.
+- Facility targets (decided, human): each facility row of a colony has a
+  target, the whole facilities the colony wants. In Automatic logistics,
+  every day, idle automatic freighters move facilities above a colony's
+  target to colonies below theirs, counting kits already on the way. A
+  freighter at a colony with a surplus dismantles what fits its hold
+  (halving the load until the trip works) and carries it over; if none is
+  there, one idle freighter at the capital flies there empty to fetch it,
+  and goes home with the colony's surplus goods if the facilities are gone
+  when it arrives. Only whole facilities count as surplus, and
+  administrative centers never move. Goods deliveries go first.
+  Targets are automatic or manual per colony, like staffing weights.
+  Automatic, set daily: a colony whose workers run out keeps, of each
+  farm, power plant, mine, refinery, factory, construction yard, research
+  lab, school and terraformer row, the facilities its staff uses (count ×
+  staffed share, rounded up), but keeps all of a row idle for lack of
+  inputs or a full stock; other types keep their count. A colony with at
+  least a million free workers keeps everything, wants a first
+  construction yard, and wants one more of what construction automation
+  would queue next when another colony can spare it. Manual: the player's
+  targets on F4; a facility the colony builds raises its target by one.
+  Switching to manual, or setting a target, starts from the automatic
+  targets. Old saves need no migration: automatic targets are set before
+  logistics runs. Code: `internal/sim/targets.go`.
 - Relay station (after the entanglement relay technology): 1 000 workers,
   5 MW, 50 components and 50 electronics. A colony with one gets orders and
   reports without light lag if the capital has one too.
@@ -273,6 +296,11 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   builds consumer goods factories, housing habitat modules, research labs,
   defense defenses. Default weights: industry 3, housing 0, research 1,
   defense 1. Advised mode shows the same choice as a proposal.
+- Ship first (decided, human): in Automatic mode, construction automation
+  does not queue a facility that a freighter is bringing, or that another
+  colony has a surplus of while automated logistics is Automatic and an
+  automatic freighter exists; it raises the colony's target instead (see
+  facility targets above).
 - Some facility types need a technology first (see
   [technology.md](technology.md#as-implemented)): habitat modules, shipyards
   and defenses. The policy skips a category whose facility is still

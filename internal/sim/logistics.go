@@ -38,6 +38,7 @@ const (
 	TaskReturn            // flying back to the capital
 	TaskResettle          // a liner carrying passengers to Colony
 	TaskScrap             // flying to Colony's shipyard to be scrapped
+	TaskFetch             // flying empty to Colony to load surplus facilities
 )
 
 // Task is an automated ship's current job.
@@ -66,6 +67,7 @@ func (w *World) logisticsStep() {
 	if capital == nil || capital.Blockaded {
 		return
 	}
+	var fetched []ShipID
 	for i := range w.Ships {
 		s := &w.Ships[i]
 		if s.Trip != nil {
@@ -78,6 +80,7 @@ func (w *World) logisticsStep() {
 				c.Stock.Add(Resource(r), t)
 			}
 			s.Cargo = Stockpile{}
+			unloadKits(s, c)
 			s.Task = Task{Kind: TaskReturn}
 			if err := w.returnWithSurplus(s, c, capital, w.wanted(c)); err != nil {
 				s.Task = Task{}
@@ -89,19 +92,35 @@ func (w *World) logisticsStep() {
 			}
 			s.Cargo = Stockpile{}
 			s.Task = Task{}
+		case s.Task.Kind == TaskFetch && s.Body == w.Colonies[s.Task.Colony].Body:
+			s.Task = Task{}
+			fetched = append(fetched, s.ID)
 		}
 	}
 	l := &w.Logistics
 	l.Proposals = l.Proposals[:0]
-	if l.Mode == Manual {
-		return
-	}
-	for _, d := range w.deliveriesNeeded() {
-		if l.Mode == Advised {
-			l.Proposals = append(l.Proposals, d)
-			continue
+	if l.Mode != Manual {
+		for _, d := range w.deliveriesNeeded() {
+			if l.Mode == Advised {
+				l.Proposals = append(l.Proposals, d)
+				continue
+			}
+			w.dispatch(d)
 		}
-		w.dispatch(d)
+	}
+	if l.Mode == Automatic {
+		w.shipFacilities()
+	}
+	// A freighter that came to fetch facilities no longer there goes home
+	// with the colony's surplus goods.
+	for _, id := range fetched {
+		if s := w.Ship(id); s != nil && s.Task.Kind == TaskNone && s.Trip == nil {
+			c := w.ColonyAt(s.Body)
+			s.Task = Task{Kind: TaskReturn}
+			if w.returnWithSurplus(s, c, capital, NumResources) != nil {
+				s.Task = Task{}
+			}
+		}
 	}
 }
 

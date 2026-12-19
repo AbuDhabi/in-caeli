@@ -398,6 +398,9 @@ func (w *World) construct(c *Colony) {
 		if it.Progress += rate; it.Progress >= Facilities[it.Type].Work {
 			done[i] = true
 			c.addFacilities(it.Type, it.Product, 1)
+			if c.TargetManual {
+				c.Facilities[c.row(it.Type, it.Product)].Target++ // what the player builds, it keeps
+			}
 			w.event(EventConstructionDone, c.ID, false, "%s: built %s", c.Name, ItemName(it.Type, it.Product))
 		}
 	}

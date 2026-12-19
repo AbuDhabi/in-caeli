@@ -58,7 +58,7 @@ func (w *World) automate(c *Colony) {
 		}
 		return
 	}
-	if !ok {
+	if !ok || w.shipInstead(c, it) {
 		return
 	}
 	c.Queue = append(c.Queue, it)
@@ -103,14 +103,11 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	if c.PowerSupply < c.PowerDemand*1.05 && busy(PowerPlant, 0) {
 		return fix(PowerPlant, 0)
 	}
-	free := float64(c.Population()) * w.workShare(c)
-	for _, f := range c.Facilities {
-		free -= float64(Facilities[f.Type].Workers*int64(f.Count)) * f.Staffed
-	}
+	free := w.freeWorkers(c)
 	for _, q := range c.Queue {
 		free -= float64(Facilities[q.Type].Workers) // workers the queue will need
 	}
-	if free < 1e6 {
+	if free < minFreeWorkers {
 		return BuildItem{}, 0, false // no workers for anything else
 	}
 	for r := range NumResources {

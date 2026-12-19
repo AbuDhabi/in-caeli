@@ -189,9 +189,9 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 // Mines show what is left of their deposit, and deposits without a mine
 // get a row with 0 mines after them.
 func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight"}, Widths: []float64{2.2, 3.5, 1.1, 1.2, 2.1},
+	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight", "Target"}, Widths: []float64{2.2, 3.5, 1.1, 1.2, 2.1, 2.1},
 		Tips: []string{"", "What it makes. Mines: deposit left.", "Facilities here; a fraction is a partial one, which works only once whole.",
-			"Share of full staff last day.", staffingTip}}
+			"Share of full staff last day.", staffingTip, targetTip}}
 	deposits := w.Bodies[c.Body].Deposits
 	left := func(r sim.Resource) string {
 		for _, d := range deposits {
@@ -214,11 +214,11 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 		if f.Type != sim.PowerPlant {
 			weight = strconv.FormatFloat(f.Weight, 'g', 3, 64)
 		}
-		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.FormatFloat(f.Amount(), 'f', -1, 64), formatPercent(f.Staffed), weight})
+		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.FormatFloat(f.Amount(), 'f', -1, 64), formatPercent(f.Staffed), weight, strconv.Itoa(f.Target)})
 	}
 	for _, d := range deposits {
 		if !mined[d.Resource] && d.Amount > 0 {
-			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", "", ""})
+			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", "", "", ""})
 		}
 	}
 	return t
@@ -249,6 +249,11 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		staffing = "Staffing: manual"
 	}
 	its = append(its, item{r: row(), text: staffing, cmd: sim.SetStaffMode{Colony: c.ID, Manual: !c.StaffManual}, tip: staffingTip})
+	targets := "Facility targets: automatic"
+	if c.TargetManual {
+		targets = "Facility targets: manual"
+	}
+	its = append(its, item{r: row(), text: targets, cmd: sim.SetTargetMode{Colony: c.ID, Manual: !c.TargetManual}, tip: targetTip})
 	// stepper adds a row: text, then - and + buttons running minus and plus.
 	stepper := func(text, tip string, minus, plus sim.Command) {
 		r := row()
@@ -422,16 +427,32 @@ const (
 // staffingTip explains staffing weights on the mode button.
 const staffingTip = "Workers go to facilities in proportion to their weight; a facility that cannot use more passes its share on. Weight 0: only leftover workers.\nAutomatic: farms 100, consumer goods 5, anything short 4, 90 days of output or use in stock 0.5, others 1; set daily.\nManual: your weights. Changing a weight switches to manual."
 
-// weightItems returns - and + buttons in the weight cells of the facility
-// table t in r, for the rows shown.
+// targetTip explains facility targets on the mode button and the column.
+const targetTip = "Facilities the colony wants. Automatic logistics moves whole facilities above the target to colonies below theirs, by freighter; construction automation waits for a shipment when one can come. Administrative centers stay.\nAutomatic: where workers run out, what the staff uses (facilities idle for lack of inputs or a full stock stay); with free workers, all, a first construction yard, and what construction would queue next if another colony can spare it. Set daily.\nManual: your targets; facilities the colony builds raise them. Changing a target switches to manual."
+
+// weightItems returns - and + buttons in the weight and target cells of
+// the facility table t in r, for the rows shown.
 func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item {
 	var its []item
 	idx, rows := s.g.p.Shown(r, t, &s.facilities)
 	for k, i := range idx {
-		if i >= len(c.Facilities) || c.Facilities[i].Type == sim.PowerPlant {
-			continue // a deposit without a mine, or power plants
+		if i >= len(c.Facilities) {
+			continue // a deposit without a mine
 		}
 		f := c.Facilities[i]
+		if f.Type != sim.AdminCenter {
+			cell := t.Cells(rows[k])[5]
+			bw := cell.H
+			set := func(n int) sim.Command {
+				return sim.SetFacilityTarget{Colony: c.ID, Type: f.Type, Product: f.Product, Target: max(0, n)}
+			}
+			its = append(its,
+				item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Target - 1), tip: "Target -1; switches targets to manual"},
+				item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(f.Target + 1), tip: "Target +1; switches targets to manual"})
+		}
+		if f.Type == sim.PowerPlant {
+			continue
+		}
 		cell := t.Cells(rows[k])[4]
 		bw := cell.H
 		set := func(wt float64) sim.Command {

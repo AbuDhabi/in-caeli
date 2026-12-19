@@ -27,6 +27,7 @@ type Facility struct {
 	Parts   int      // hundredths of one more facility, 0 to 99; moved by freighters, does not work
 	Staffed float64  // share of full staff at the last production step, 0 to 1
 	Weight  float64  // staffing weight against the colony's other facilities, 0 or more
+	Target  int      // whole facilities the colony wants; automated logistics moves those above it away and brings more up to it
 }
 
 // Needs of a pop, in the order they matter.
@@ -77,6 +78,7 @@ type Colony struct {
 
 	Construction  Automation
 	StaffManual   bool                         // staffing weights are the player's; otherwise set daily (autoWeights)
+	TargetManual  bool                         // facility targets are the player's; otherwise set daily (autoTargets)
 	Migration     MigrationRole                // for automated resettlement
 	Terraform     [NumTerraformOptions]float64 `json:"TerraformWeights"` // how its terraformers share out, by weight
 	AtmTarget     float64                      // atm, target of the atmosphere option; 0 means DefaultAtmTarget
