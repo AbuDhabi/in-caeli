@@ -252,14 +252,12 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	col := cols[2]
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
-	its = append(its, colonySwitcher(row(), c.Name, s.g.stepSelectedColony)...)
-	pop := item{r: row(), text: "Population " + formatPeople(c.Population()), dim: true}
+	its = append(its, colonySwitcher(row(), c.Name+", "+formatPeople(c.Population()), s.g.stepSelectedColony)...)
 	if len(c.Pops) > 0 {
 		needs := c.Pops[0].Needs
-		pop.tip = fmt.Sprintf("Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
+		its[len(its)-3].tip = fmt.Sprintf("Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
 			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods])
 	}
-	its = append(its, pop)
 	society := "Society: " + sim.SocietyHint(c)
 	if s.g.world.BirthsBelowDeaths(c) {
 		society += ", births below deaths"
