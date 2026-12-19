@@ -111,14 +111,14 @@ installation: it employs a million people.
 | mine | 1e6 | 20 | 1 000 / access of one raw resource | the body's deposit |
 | refinery | 1e6 | 100 | 500 alloys / 500 propellant | 1 000 metals / 1 000 volatiles |
 | factory | 1e6 | 80 | 400 components / 100 electronics / 400 consumer goods | 400 metals + 400 silicates + 10 rare / 200 silicates + 20 rare / 100 components |
-| construction yard | 1e6 | 50 | 100 construction points | |
+| construction yard | 1e6 | 50 | one construction project at a time | |
 | research lab, school | 1e6 | 50, 10 | 10, 1 research points per day | |
 | habitat module | 1e5 | 20 | housing for 1e6 people | |
 | shipyard, spaceport, defense, administrative center | 1e6 | 50 to 100 | (later milestones) | |
 
 Mines and factories choose a product when built; `mine (metals)` and
 `mine (silicates)` are different entries. Build costs (goods taken when
-construction starts) and construction points are in the code table.
+construction starts) are in the code table; build times are below.
 
 Production details:
 
@@ -229,10 +229,36 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 
 - Each colony has a construction queue. Each item costs goods and
   **construction capacity** (from construction yards and their workers).
-  Every colony also makes 10 construction points a day without a yard, so
-  a new colony can build its first yard (4 000 points, about 400 days).
-- Large structures (stations, ships) are built at shipyards or orbital
-  yards and take weeks to years.
+- Build times (decided, human: present-day pace). Each facility takes a
+  number of yard-days, the days one construction yard needs at full staff
+  and power. Real references: gas power plants take about 2.5 to 4 years
+  to build and nuclear ones about 7.5 (world median); a chip fab about 2
+  years from groundbreaking; large factories 1 to 3 years.
+
+  | Facility | Yard-days | About |
+  |----------|-----------|-------|
+  | relay station | 180 | 6 months |
+  | farm | 365 | 1 year |
+  | school | 545 | 1.5 years |
+  | factory, construction yard, research lab, habitat module, defense, administrative center | 730 | 2 years |
+  | mine, refinery, spaceport | 1 095 | 3 years |
+  | power plant, shipyard, terraformer | 1 460 | 4 years |
+
+- Parallel yards (decided, human): yards mainly add parallel projects. The
+  colony's yards (count times staffing and power) run one queue item per
+  whole yard, in queue order; an item whose goods are not in stock waits
+  and lets later ones go first, and pays its goods when it starts. When
+  there are fewer items than yards, the yards are shared evenly among
+  the items, and n yards on one item build it √n times as fast (more crews
+  on one site get in each other's way). Construction technologies
+  multiply the speed.
+- A colony without a yard builds one item at a time as if it had 0.1 of a
+  yard (a farm in 10 years), so new colonies should get a yard by freighter
+  (see [ships.md](ships.md)).
+- Construction automation keeps up to one item per yard queued (at least
+  two), and counts the workers queued facilities will need against the
+  free workers.
+- Saves from before these build times keep each queued item's share done.
 - Automation can fill the queue under a policy (see
   [interface.md](../interface.md#automation)).
 - The queue runs in order; an item waits until its goods are available,

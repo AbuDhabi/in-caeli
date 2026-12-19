@@ -61,7 +61,7 @@ type FacilityInfo struct {
 	Workers  int64      // people for full staff
 	Power    float64    // MW used; power plants produce PowerOutput instead
 	Cost     []Amount   // goods taken when construction starts
-	Work     float64    // construction points to build
+	Work     float64    // yard-days: days one construction yard takes to build one
 	Category Category   // for the automation policy
 	Products []Resource // allowed products; empty for facilities without one
 	// Recipes by product, for facilities that make goods. Mines have no
@@ -72,8 +72,7 @@ type FacilityInfo struct {
 const (
 	MineOutput       = 1000.0 // t per day per mine at access 1
 	PowerOutput      = 1000.0 // MW per power plant
-	YardCapacity     = 100.0  // construction points per day per yard
-	BaseConstruction = 10.0   // construction points per day any colony makes without a yard
+	BaseCrew         = 0.1    // construction yards a colony's own crews work as when it has less
 	HabitatCapacity  = 1e6    // people housed per habitat module
 	WorkforceShare   = 0.4    // share of population that works
 	FoodPerPerson    = 5e-4   // t per person per day
@@ -85,20 +84,20 @@ var rawProducts = []Resource{Metals, Silicates, Volatiles, RareElements, Fissile
 
 // Facilities is the facility table, indexed by FacilityType.
 var Facilities = [NumFacilityTypes]FacilityInfo{
-	Farm: {Name: "farm", Workers: 1e6, Power: 10, Work: 2000, Category: CatIndustry,
+	Farm: {Name: "farm", Workers: 1e6, Power: 10, Work: 365, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 100}, {Components, 200}}, Products: []Resource{Food},
 		Recipes: map[Resource]Recipe{Food: {Output: 4000}}},
-	PowerPlant: {Name: "power plant", Workers: 1e6, Work: 4000, Category: CatIndustry,
+	PowerPlant: {Name: "power plant", Workers: 1e6, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 1000}, {Components, 500}}},
-	Mine: {Name: "mine", Workers: 1e6, Power: 20, Work: 3000, Category: CatIndustry,
+	Mine: {Name: "mine", Workers: 1e6, Power: 20, Work: 1095, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 500}, {Components, 200}}, Products: rawProducts},
-	Refinery: {Name: "refinery", Workers: 1e6, Power: 100, Work: 4000, Category: CatIndustry,
+	Refinery: {Name: "refinery", Workers: 1e6, Power: 100, Work: 1095, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 1000}, {Components, 500}}, Products: []Resource{Alloys, Propellant},
 		Recipes: map[Resource]Recipe{
 			Alloys:     {Inputs: []Amount{{Metals, 1000}}, Output: 500},
 			Propellant: {Inputs: []Amount{{Volatiles, 1000}}, Output: 500},
 		}},
-	Factory: {Name: "factory", Workers: 1e6, Power: 80, Work: 5000, Category: CatIndustry,
+	Factory: {Name: "factory", Workers: 1e6, Power: 80, Work: 730, Category: CatIndustry,
 		Cost:     []Amount{{Alloys, 1000}, {Components, 1000}, {Electronics, 50}},
 		Products: []Resource{Components, Electronics, ConsumerGoods},
 		Recipes: map[Resource]Recipe{
@@ -106,25 +105,25 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 			Electronics:   {Inputs: []Amount{{Silicates, 200}, {RareElements, 20}}, Output: 100},
 			ConsumerGoods: {Inputs: []Amount{{Components, 100}}, Output: 400},
 		}},
-	ConstructionYard: {Name: "construction yard", Workers: 1e6, Power: 50, Work: 4000, Category: CatIndustry,
+	ConstructionYard: {Name: "construction yard", Workers: 1e6, Power: 50, Work: 730, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 1000}, {Components, 500}}},
-	ResearchLab: {Name: "research lab", Workers: 1e6, Power: 50, Work: 5000, Category: CatResearch,
+	ResearchLab: {Name: "research lab", Workers: 1e6, Power: 50, Work: 730, Category: CatResearch,
 		Cost: []Amount{{Components, 500}, {Electronics, 200}}},
-	School: {Name: "school", Workers: 1e6, Power: 10, Work: 2000, Category: CatResearch,
+	School: {Name: "school", Workers: 1e6, Power: 10, Work: 545, Category: CatResearch,
 		Cost: []Amount{{Components, 200}}},
-	HabitatModule: {Name: "habitat module", Workers: 1e5, Power: 20, Work: 6000, Category: CatHousing,
+	HabitatModule: {Name: "habitat module", Workers: 1e5, Power: 20, Work: 730, Category: CatHousing,
 		Cost: []Amount{{Alloys, 2000}, {Components, 500}}},
-	Shipyard: {Name: "shipyard", Workers: 1e6, Power: 100, Work: 8000, Category: CatIndustry,
+	Shipyard: {Name: "shipyard", Workers: 1e6, Power: 100, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
-	Spaceport: {Name: "spaceport", Workers: 1e6, Power: 50, Work: 6000, Category: CatIndustry,
+	Spaceport: {Name: "spaceport", Workers: 1e6, Power: 50, Work: 1095, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
-	Defense: {Name: "defense", Workers: 1e6, Power: 50, Work: 6000, Category: CatMilitary,
+	Defense: {Name: "defense", Workers: 1e6, Power: 50, Work: 730, Category: CatMilitary,
 		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
-	AdminCenter: {Name: "administrative center", Workers: 1e6, Power: 20, Work: 6000, Category: CatIndustry,
+	AdminCenter: {Name: "administrative center", Workers: 1e6, Power: 20, Work: 730, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 1000}, {Components, 1000}}},
-	RelayStation: {Name: "relay station", Workers: 1e3, Power: 5, Work: 500, Category: CatResearch,
+	RelayStation: {Name: "relay station", Workers: 1e3, Power: 5, Work: 180, Category: CatResearch,
 		Cost: []Amount{{Components, 50}, {Electronics, 50}}},
-	Terraformer: {Name: "terraformer", Workers: 1e5, Power: 200, Work: 6000, Category: CatIndustry,
+	Terraformer: {Name: "terraformer", Workers: 1e5, Power: 200, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
 }
 

@@ -32,8 +32,9 @@ func DefaultConstruction() Automation {
 // staffed when automation decides to build more of it.
 const fullStaff = 0.99
 
-// maxAutoQueue is the queue length up to which automation adds items.
-const maxAutoQueue = 2
+// minAutoQueue is the queue length up to which automation adds items even
+// with fewer yards; with more, it keeps one item per yard.
+const minAutoQueue = 2
 
 // categoryFacility is what the policy builds for each category.
 var categoryFacility = [NumCategories]BuildItem{
@@ -71,7 +72,7 @@ func (w *World) automate(c *Colony) {
 // shortages, then the policy category with the highest weight per item
 // already built. cat is NumCategories for fixes.
 func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
-	if len(c.Queue) >= maxAutoQueue {
+	if len(c.Queue) >= max(minAutoQueue, projects(c.constructionYards())) {
 		return BuildItem{}, 0, false
 	}
 	queued := func(t FacilityType, p Resource) bool {
@@ -105,6 +106,9 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	free := float64(c.Population()) * w.workShare(c)
 	for _, f := range c.Facilities {
 		free -= float64(Facilities[f.Type].Workers*int64(f.Count)) * f.Staffed
+	}
+	for _, q := range c.Queue {
+		free -= float64(Facilities[q.Type].Workers) // workers the queue will need
 	}
 	if free < 1e6 {
 		return BuildItem{}, 0, false // no workers for anything else

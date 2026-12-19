@@ -9,10 +9,6 @@ import (
 // ShipID identifies a ship. IDs are never reused.
 type ShipID int32
 
-// ShipyardCapacity is the work points one shipyard does per day at full
-// staff and power.
-const ShipyardCapacity = 200
-
 // Ship is a spacecraft.
 type Ship struct {
 	ID         ShipID
@@ -56,7 +52,7 @@ func (s *Ship) Load() float64 {
 type ShipOrder struct {
 	Class    int // index in World.Classes
 	Paid     bool
-	Progress float64 // work points done
+	Progress float64 // shipyard-days done
 }
 
 // Ship returns the ship with id, or nil.
@@ -68,23 +64,27 @@ func (w *World) Ship(id ShipID) *Ship {
 	return &w.Ships[i]
 }
 
-// buildShips runs the daily shipyard step for colony c.
+// buildShips runs colony c's shipyards for a day. Each shipyard takes one
+// order, in queue order; orders whose goods are not available yet wait and
+// let later ones go first. Spare shipyards join the orders, with
+// diminishing returns (yardSpeed).
 func (w *World) buildShips(c *Colony) {
 	i, ok := c.findFacility(Shipyard, 0)
 	if !ok || len(c.ShipQueue) == 0 {
 		return
 	}
 	f := c.Facilities[i]
-	capacity := ShipyardCapacity * float64(f.Count) * f.Staffed * c.powerFactor() * w.Modifier(ModConstruction)
-	for len(c.ShipQueue) > 0 && capacity > 0 {
-		o := &c.ShipQueue[0]
-		cl := &w.Classes[o.Class]
-		s := cl.Stats()
+	yards := float64(f.Count) * f.Staffed * c.powerFactor()
+	if yards <= 0 {
+		return
+	}
+	var active []int
+	for i := 0; i < len(c.ShipQueue) && len(active) < projects(yards); i++ {
+		o := &c.ShipQueue[i]
 		if !o.Paid {
-			for r, t := range s.Cost {
-				if c.Stock[r] < t {
-					return
-				}
+			s := w.Classes[o.Class].Stats()
+			if !c.canPayStock(s.Cost) {
+				continue
 			}
 			for r, t := range s.Cost {
 				t := c.Stock.Take(Resource(r), t)
@@ -93,15 +93,34 @@ func (w *World) buildShips(c *Colony) {
 			}
 			o.Paid = true
 		}
-		use := min(capacity, s.Work-o.Progress)
-		o.Progress += use
-		capacity -= use
-		if o.Progress < s.Work {
-			return
-		}
-		w.launch(c, cl, s)
-		c.ShipQueue = c.ShipQueue[1:]
+		active = append(active, i)
 	}
+	if len(active) == 0 {
+		return
+	}
+	rate := yardSpeed(yards/float64(len(active))) * w.Modifier(ModConstruction)
+	done := map[int]bool{}
+	for _, i := range active {
+		o := &c.ShipQueue[i]
+		cl := &w.Classes[o.Class]
+		s := cl.Stats()
+		if o.Progress += rate; o.Progress >= s.Work {
+			done[i] = true
+			w.launch(c, cl, s)
+		}
+	}
+	c.ShipQueue = deleteIndices(c.ShipQueue, done)
+}
+
+// canPayStock reports whether the colony's stock covers cost, in tonnes
+// per resource.
+func (c *Colony) canPayStock(cost [NumResources]float64) bool {
+	for r, t := range cost {
+		if c.Stock[r] < t {
+			return false
+		}
+	}
+	return true
 }
 
 // launch adds a new ship of class cl at colony c, crewed and supplied from

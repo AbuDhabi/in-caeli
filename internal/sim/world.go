@@ -26,6 +26,10 @@ type World struct {
 	SurveyAuto ShipAutomation
 	Orders     []Order // orders travelling at light speed, oldest first
 
+	// YardDays is set when construction and ship queue progress counts
+	// yard-days; older saves counted work points.
+	YardDays bool
+
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1
 	Fleets         []Fleet  // alien fleets

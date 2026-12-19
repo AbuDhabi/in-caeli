@@ -122,7 +122,7 @@ var classLineTips = map[string]string{
 	"Accel.":   "Acceleration with full tanks and an empty hold; sets trip times.",
 	"Supplies": "Days the crew can go before restocking at a spaceport.",
 	"Warp":     "Light-years a day between systems, burning helium-3 warp fuel.",
-	"Build":    "Shipyard work points; each shipyard does " + formatNumber(sim.ShipyardCapacity) + " a day.",
+	"Build":    "With one shipyard, before construction technologies. n shipyards on one ship build it √n times as fast.",
 }
 
 func retireTip(retired bool) string {
@@ -211,6 +211,6 @@ func classLines(c *sim.ShipClass) []string {
 			head = ""
 		}
 	}
-	ls = append(ls, fmt.Sprintf("Build work  %.0f points", st.Work))
+	ls = append(ls, "Build time  "+formatBuildTime(st.Work))
 	return ls
 }

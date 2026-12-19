@@ -125,8 +125,10 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 5}, {Components, 2}}},
 }
 
-// shipWorkPerTonne is the shipyard work to build one tonne of dry ship mass.
-const shipWorkPerTonne = 20
+// ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
+// mass: one shipyard builds a 100 t ship in a year, about what crewed
+// spacecraft and warships take today per tonne of complex hull.
+const ShipDaysPerTonne = 3.65
 
 // Part is a component and how many of it a class has.
 type Part struct {
@@ -162,7 +164,7 @@ type ClassStats struct {
 	Troops          float64 // soldiers carried
 	Tow             bool
 	Cost            [NumResources]float64 // t
-	Work            float64               // shipyard work points
+	Work            float64               // shipyard-days: days one shipyard takes
 }
 
 // Stats derives the class numbers.
@@ -199,7 +201,7 @@ func (c *ShipClass) Stats() ClassStats {
 	if s.Automated {
 		s.Crew = 0
 	}
-	s.Work = s.DryMass / tonne * shipWorkPerTonne
+	s.Work = s.DryMass / tonne * ShipDaysPerTonne
 	return s
 }
 

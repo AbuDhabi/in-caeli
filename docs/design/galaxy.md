@@ -283,7 +283,7 @@ Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
   on rocky planets, super-Earths, dwarf planets and rocky moons (not icy
   worlds, giants, belts or stars), and only for the player's colonies.
   One terraformer: 100 000 workers, 200 MW, 2 000 t alloys and 1 000 t
-  components, 6 000 construction points. Construction automation never
+  components, 1 460 yard-days (4 years with one yard). Construction automation never
   builds them.
 - Each day the colony's terraformer output (count times staffing and
   power) is split among its active options in proportion to their

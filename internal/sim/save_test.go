@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 )
@@ -106,5 +107,23 @@ func TestReadSaveHeader(t *testing.T) {
 	}
 	if _, err := ReadSaveHeader(strings.NewReader("not gzip")); err == nil {
 		t.Error("read garbage")
+	}
+}
+
+func TestConvertBuildProgress(t *testing.T) {
+	w := &World{Classes: StartingClasses(), Colonies: []Colony{{
+		Queue:     []BuildItem{{Type: Farm, Product: Food, Paid: true, Progress: 1000}}, // half of the old 2000 points
+		ShipQueue: []ShipOrder{{Class: 0, Paid: true, Progress: 20}},                    // one old tonne's work
+	}}}
+	w.convertBuildProgress()
+	c := &w.Colonies[0]
+	if got, want := c.Queue[0].Progress, Facilities[Farm].Work/2; math.Abs(got-want) > 1e-9*want {
+		t.Errorf("farm progress %g, want %g yard-days", got, want)
+	}
+	if got := c.ShipQueue[0].Progress; math.Abs(got-ShipDaysPerTonne) > 1e-9 {
+		t.Errorf("ship progress %g, want %g shipyard-days", got, ShipDaysPerTonne)
+	}
+	if !w.YardDays {
+		t.Error("world not marked as converted")
 	}
 }

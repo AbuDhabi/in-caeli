@@ -452,11 +452,11 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Farm:             fmt.Sprintf("Feeds %s people.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
 	sim.PowerPlant:       fmt.Sprintf("Supplies %s MW. Too little power slows every facility.", formatNumber(sim.PowerOutput)),
 	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day from the body's deposit; less where access is poor.", formatNumber(sim.MineOutput)),
-	sim.ConstructionYard: fmt.Sprintf("+%s construction points/day for the colony's queue.", formatNumber(sim.YardCapacity)),
+	sim.ConstructionYard: "Runs one more project of the queue at a time. Spare yards join projects: n yards on one build it √n times as fast.",
 	sim.ResearchLab:      fmt.Sprintf("%g research points/day.", sim.LabPoints),
 	sim.School:           fmt.Sprintf("%g research point/day.", sim.SchoolPoints),
 	sim.HabitatModule:    fmt.Sprintf("Houses %s people.", formatPeople(sim.HabitatCapacity)),
-	sim.Shipyard:         fmt.Sprintf("Builds ships, %s work points/day each; scraps ships for half their cost.", formatNumber(sim.ShipyardCapacity)),
+	sim.Shipyard:         "Builds one more ship at a time; spare shipyards join ships (n on one: √n times as fast). Scraps ships for half their cost.",
 	sim.Spaceport:        "Refuels, resupplies and repairs ships in orbit, from the colony's stock.",
 	sim.Defense:          "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
 	sim.AdminCenter:      "Seat of government. No other effect yet.",
@@ -494,8 +494,19 @@ func facilityTip(t sim.FacilityType, p sim.Resource) string {
 		run += fmt.Sprintf(", power %s MW", formatNumber(f.Power))
 	}
 	lines = append(lines, run+".")
-	lines = append(lines, fmt.Sprintf("Build: %s; %s points.", amounts(f.Cost), formatNumber(f.Work)))
+	lines = append(lines, fmt.Sprintf("Build: %s; %s with one yard.", amounts(f.Cost), formatBuildTime(f.Work)))
 	return strings.Join(lines, "\n")
+}
+
+// formatBuildTime formats a build time in days as months or years.
+func formatBuildTime(days float64) string {
+	switch {
+	case days < 60:
+		return fmt.Sprintf("%.0f days", days)
+	case days < 365*1.5:
+		return fmt.Sprintf("%.0f months", days/30.44)
+	}
+	return fmt.Sprintf("%.1f years", days/365.25)
 }
 
 func formatNumber(v float64) string {

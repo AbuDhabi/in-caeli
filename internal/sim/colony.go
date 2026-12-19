@@ -189,6 +189,7 @@ var homeFacilities = []Facility{
 // FoundHomeColony creates the home colony on body w.Home with the starting
 // population, facilities and stock.
 func (w *World) FoundHomeColony() ColonyID {
+	w.YardDays = true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,

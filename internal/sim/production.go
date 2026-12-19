@@ -364,20 +364,19 @@ func (c *Colony) queueReserve() Stockpile {
 	return reserve
 }
 
-// construct spends the colony's construction capacity on its queue, in order.
-// Items whose goods are not available yet wait and let later items go first.
+// construct runs the colony's construction yards on its queue for a day.
+// Each yard takes one project, in queue order; items whose goods are not
+// available yet wait and let later items go first. When there are fewer
+// projects than yards, the spare yards join them, with diminishing returns
+// (yardSpeed).
 func (w *World) construct(c *Colony) {
-	capacity := BaseConstruction * w.Modifier(ModConstruction)
-	if i, ok := c.findFacility(ConstructionYard, 0); ok {
-		f := c.Facilities[i]
-		capacity += YardCapacity * float64(f.Count) * f.Staffed * c.powerFactor() * w.Modifier(ModConstruction)
-	}
-	for i := 0; i < len(c.Queue) && capacity > 0; {
+	yards := c.constructionYards()
+	var active []int
+	for i := 0; i < len(c.Queue) && len(active) < projects(yards); i++ {
 		it := &c.Queue[i]
 		info := &Facilities[it.Type]
 		if !it.Paid {
 			if !c.canPay(info.Cost) {
-				i++
 				continue
 			}
 			for _, a := range info.Cost {
@@ -387,19 +386,69 @@ func (w *World) construct(c *Colony) {
 			}
 			it.Paid = true
 		}
-		use := min(capacity, info.Work-it.Progress)
-		it.Progress += use
-		capacity -= use
-		if it.Progress < info.Work {
-			i++
-			continue
-		}
-		c.addFacilities(it.Type, it.Product, 1)
-		w.event(EventConstructionDone, c.ID, false, "%s: built %s", c.Name, ItemName(it.Type, it.Product))
-		c.Queue = slices.Delete(c.Queue, i, i+1)
+		active = append(active, i)
 	}
+	if len(active) == 0 {
+		return
+	}
+	rate := yardSpeed(yards/float64(len(active))) * w.Modifier(ModConstruction)
+	done := map[int]bool{}
+	for _, i := range active {
+		it := &c.Queue[i]
+		if it.Progress += rate; it.Progress >= Facilities[it.Type].Work {
+			done[i] = true
+			c.addFacilities(it.Type, it.Product, 1)
+			w.event(EventConstructionDone, c.ID, false, "%s: built %s", c.Name, ItemName(it.Type, it.Product))
+		}
+	}
+	c.Queue = deleteIndices(c.Queue, done)
 }
 
+// constructionYards returns the construction yards colony c works with,
+// counting staffing and power. Without yards, its own crews work as
+// BaseCrew yards.
+func (c *Colony) constructionYards() float64 {
+	yards := 0.0
+	if i, ok := c.findFacility(ConstructionYard, 0); ok {
+		f := c.Facilities[i]
+		yards = float64(f.Count) * f.Staffed * c.powerFactor()
+	}
+	return max(yards, BaseCrew)
+}
+
+// projects returns how many projects yards (construction yards or
+// shipyards, counting staffing and power) run at once: one per whole yard,
+// and at least one.
+func projects(yards float64) int { return max(1, int(yards)) }
+
+// yardSpeed is how fast yards build one project, in yard-days per day: in
+// proportion up to one yard, then the square root, since more crews on one
+// site get in each other's way.
+func yardSpeed(yards float64) float64 {
+	if yards <= 1 {
+		return yards
+	}
+	return math.Sqrt(yards)
+}
+
+// BuildDays returns how many days a project of work yard-days (or
+// shipyard-days) takes with yards working on it alone.
+func (w *World) BuildDays(work, yards float64) float64 {
+	return work / (yardSpeed(yards) * w.Modifier(ModConstruction))
+}
+
+// deleteIndices returns s without the elements whose index is in del.
+func deleteIndices[T any](s []T, del map[int]bool) []T {
+	out := s[:0]
+	for i, v := range s {
+		if !del[i] {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// canPay reports whether the colony's stock covers cost.
 func (c *Colony) canPay(cost []Amount) bool {
 	for _, a := range cost {
 		if c.Stock[a.Resource] < a.Tonnes {

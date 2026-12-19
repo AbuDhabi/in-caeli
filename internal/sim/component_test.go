@@ -39,7 +39,7 @@ func TestClassStats(t *testing.T) {
 	if !near(s.DryMass, float64(wantDry)) || !near(s.Thrust, 6e5) || !near(s.Propellant, 200*tonne) || s.Crew != 4 || s.Berths != 10 {
 		t.Errorf("stats %+v", s)
 	}
-	if !near(s.Work, float64(wantDry)/tonne*shipWorkPerTonne) || !near(s.Cost[Alloys], 20+20+20+10+2+5) {
+	if !near(s.Work, float64(wantDry)/tonne*ShipDaysPerTonne) || !near(s.Cost[Alloys], 20+20+20+10+2+5) {
 		t.Errorf("work %g, alloys %g", s.Work, s.Cost[Alloys])
 	}
 	// Rocket equation: dv = ve ln(m0/m1).

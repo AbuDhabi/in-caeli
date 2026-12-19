@@ -35,7 +35,6 @@ var remoteTypes = map[string]func() remote{
 	"SendToSystem":            func() remote { return &SendToSystem{} },
 	"SetBioPolicy":            func() remote { return &SetBioPolicy{} },
 	"FoundColony":             func() remote { return &FoundColony{} },
-	"BuildFromShip":           func() remote { return &BuildFromShip{} },
 	"LoadCargo":               func() remote { return &LoadCargo{} },
 	"LoadFacility":            func() remote { return &LoadFacility{} },
 	"Settle":                  func() remote { return &Settle{} },
@@ -179,9 +178,6 @@ func (c MoveShip) destination(w *World) (Place, bool, bool) {
 	return w.shipDestination(c.Ship)
 }
 func (c FoundColony) destination(w *World) (Place, bool, bool) {
-	return w.shipDestination(c.Ship)
-}
-func (c BuildFromShip) destination(w *World) (Place, bool, bool) {
 	return w.shipDestination(c.Ship)
 }
 func (c LoadCargo) destination(w *World) (Place, bool, bool) {

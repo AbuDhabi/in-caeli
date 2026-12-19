@@ -122,8 +122,8 @@ func TestQueueSupplies(t *testing.T) {
 	// With the goods there, the colony builds without a yard.
 	mars.Stock[Components] = 500
 	w.construct(mars)
-	if it := mars.Queue[0]; !it.Paid || it.Progress != BaseConstruction {
-		t.Errorf("queue %+v, want paid with %g points", it, BaseConstruction)
+	if it := mars.Queue[0]; !it.Paid || it.Progress != BaseCrew {
+		t.Errorf("queue %+v, want paid with %g yard-days", it, BaseCrew)
 	}
 }
 

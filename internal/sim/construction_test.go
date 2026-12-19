@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"testing"
 )
 
@@ -56,33 +57,52 @@ func TestCommands(t *testing.T) {
 }
 
 func TestConstructionTime(t *testing.T) {
-	// 2 yards give 200 points a day; a farm takes 2000 points: 10 days.
-	w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: 2}, Facility{Type: PowerPlant, Count: 1})
-	c.Stock.Add(Alloys, 1000)
-	c.Stock.Add(Components, 1000)
-	c.Construction.Mode = Manual
-	if err := w.Apply(AddBuildItem{Type: Farm, Product: Food}); err != nil {
-		t.Fatal(err)
+	farm := Facilities[Farm].Work // yard-days
+	tests := []struct {
+		name  string
+		yards int
+		farms int
+		want  int // days until every farm is built
+	}{
+		{"one yard", 1, 1, int(math.Ceil(farm))},
+		{"four yards on one farm build twice as fast", 4, 1, int(math.Ceil(farm / 2))},
+		{"two yards build two farms side by side", 2, 2, int(math.Ceil(farm))},
+		{"two yards, three farms: the third waits, then gets both", 2, 3, int(math.Ceil(farm)) + int(math.Ceil(farm/math.Sqrt2))},
+		{"no yard: crews at a tenth", 0, 1, int(math.Ceil(farm / BaseCrew))},
 	}
-	for day := 1; day <= 10; day++ {
-		w.produce(c)
-		w.construct(c)
-		built := c.Count(Farm, Food) == 1
-		if built != (day == 10) {
-			t.Fatalf("day %d: built = %v", day, built)
+	for _, tt := range tests {
+		w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: tt.yards}, Facility{Type: PowerPlant, Count: 1})
+		c.Stock.Add(Alloys, 1000)
+		c.Stock.Add(Components, 1000)
+		c.Construction.Mode = Manual
+		for range tt.farms {
+			if err := w.Apply(AddBuildItem{Type: Farm, Product: Food}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		day := 0
+		for c.Count(Farm, Food) < tt.farms && day < 10*tt.want {
+			day++
+			w.produce(c)
+			w.construct(c)
+		}
+		if day != tt.want {
+			t.Errorf("%s: built after %d days, want %d", tt.name, day, tt.want)
+		}
+		if got := 1000 - 100*float64(tt.farms); c.Stock[Alloys] != got {
+			t.Errorf("%s: alloys left %g, want %g", tt.name, c.Stock[Alloys], got)
 		}
 	}
-	if c.Stock[Alloys] != 900 || c.Stock[Components] != 800 {
-		t.Errorf("stock after building: alloys %g, components %g", c.Stock[Alloys], c.Stock[Components])
+}
+
+func TestYardSpeed(t *testing.T) {
+	tests := []struct{ yards, want float64 }{
+		{0, 0}, {0.5, 0.5}, {1, 1}, {4, 2}, {9, 3},
 	}
-	done := 0
-	for _, e := range w.Events {
-		if e.Kind == EventConstructionDone {
-			done++
+	for _, tt := range tests {
+		if got := yardSpeed(tt.yards); math.Abs(got-tt.want) > 1e-12 {
+			t.Errorf("yardSpeed(%g) = %g, want %g", tt.yards, got, tt.want)
 		}
-	}
-	if done != 1 {
-		t.Errorf("%d construction events, want 1", done)
 	}
 }
 
@@ -91,10 +111,13 @@ func TestConstructionWaitsForGoods(t *testing.T) {
 	c.Stock.Add(Components, 200) // enough for a school, not a farm
 	w.Apply(AddBuildItem{Type: Farm, Product: Food})
 	w.Apply(AddBuildItem{Type: School})
-	w.produce(c)
-	w.construct(c)
-	if c.Count(School, 0) != 1 || c.Count(Farm, Food) != 0 || len(c.Queue) != 1 {
-		t.Errorf("school %d, farm %d, queue %d", c.Count(School, 0), c.Count(Farm, Food), len(c.Queue))
+	// All 100 yards join the school: ten times one yard's speed.
+	for range int(math.Ceil(Facilities[School].Work / 10)) {
+		w.produce(c)
+		w.construct(c)
+	}
+	if c.Count(School, 0) != 1 || c.Count(Farm, Food) != 0 || len(c.Queue) != 1 || c.Queue[0].Paid {
+		t.Errorf("school %d, farm %d, queue %+v", c.Count(School, 0), c.Count(Farm, Food), c.Queue)
 	}
 }
 
@@ -135,7 +158,7 @@ func TestAutomationPolicy(t *testing.T) {
 	}
 	w.Apply(SetConstructionPriority{Category: CatResearch, Weight: 3})
 	w.Apply(SetConstructionPriority{Category: CatMilitary, Weight: 1})
-	for range 360 * 24 {
+	for range 760 * 24 { // labs take two years
 		w.Tick()
 	}
 	b := c.Construction.Built

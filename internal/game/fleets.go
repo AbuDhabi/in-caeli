@@ -209,11 +209,6 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 					}
 				}
 			}
-			for _, it := range w.Assemblable(sh) {
-				its = append(its, item{r: row(), text: "Assemble " + sim.ItemName(it.Type, it.Product),
-					cmd: sim.BuildFromShip{Ship: sh.ID, Type: it.Type, Product: it.Product},
-					tip: "Builds it here at once from the cargo: " + costText(sim.Facilities[it.Type].Cost) + "."})
-			}
 			for r, t := range sh.Cargo {
 				if t > 0 {
 					its = append(its, item{r: row(), text: fmt.Sprintf("Unload %.0f t %v", t, sim.Resource(r)),
@@ -319,7 +314,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			continue
 		}
 		st := cl.Stats()
-		its = append(its, item{r: row(), text: fmt.Sprintf("+ %s (%.0f days)", cl.Name, st.Work/sim.ShipyardCapacity/float64(c.Count(sim.Shipyard, 0))),
+		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.BuildDays(st.Work, float64(c.Count(sim.Shipyard, 0)))) + ")",
 			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(&cl)})
 	}
 	for i, o := range c.ShipQueue {

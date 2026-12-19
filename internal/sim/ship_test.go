@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -17,14 +18,14 @@ func TestShipBuilt(t *testing.T) {
 	}
 	s := w.Classes[0].Stats()
 	days := 0
-	for len(w.Ships) == 0 && days < 100 {
+	for len(w.Ships) == 0 && days < 2000 {
 		for range 24 {
 			w.Tick()
 		}
 		days++
 	}
-	// One shipyard, power and staff permitting: work / capacity days.
-	if want := int(s.Work/ShipyardCapacity + 0.999); days != want {
+	// One shipyard, power and staff permitting: one shipyard-day a day.
+	if want := int(s.Work + 0.999); days != want {
 		t.Errorf("built after %d days, want %d", days, want)
 	}
 	sh := w.Ship(1)
@@ -57,7 +58,7 @@ func TestShipWaitsForGoods(t *testing.T) {
 	}
 	c.Stock.Add(Alloys, 1000)
 	c.Stock.Add(ConsumerGoods, 1000) // the people use goods too
-	for range 30 {
+	for range int(math.Ceil(w.Classes[0].Stats().Work)) + 1 {
 		day()
 	}
 	if len(w.Ships) != 1 {
@@ -159,5 +160,25 @@ func TestNoSpaceportNoService(t *testing.T) {
 	}
 	if s.Propellant != 0 {
 		t.Error("refuelled without a spaceport")
+	}
+}
+
+func TestShipyardsInParallel(t *testing.T) {
+	w, c := bareColony(1e8, Facility{Type: Shipyard, Count: 2}, Facility{Type: PowerPlant, Count: 1})
+	w.Classes = StartingClasses()
+	w.Apply(AddShipOrder{Colony: 0, Class: 0})
+	w.Apply(AddShipOrder{Colony: 0, Class: 0})
+	for r, t := range w.Classes[0].Stats().Cost {
+		c.Stock.Add(Resource(r), 2*t)
+	}
+	c.Stock.Add(ConsumerGoods, 1e6) // the people use goods too, 1000 t a day
+	// Each shipyard builds one ship: both launch after the class's work.
+	for range int(math.Ceil(w.Classes[0].Stats().Work)) + 1 {
+		for range 24 {
+			w.Tick()
+		}
+	}
+	if len(w.Ships) != 2 || len(c.ShipQueue) != 0 {
+		t.Errorf("%d ships, %d still queued; want 2 and 0", len(w.Ships), len(c.ShipQueue))
 	}
 }

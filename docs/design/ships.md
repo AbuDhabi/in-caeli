@@ -267,8 +267,12 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
 - Starting classes: Pathfinder survey ship, Mule freighter, Ark colony
   ship. The Pathfinder carries four supply stores (3 000 days for its crew
   of 4), enough for a round trip to Mars with a survey.
-- Build work: 20 shipyard points per tonne of dry mass; a shipyard does
-  200 points per day. Ships take crew and colonists from the colony's
+- Build time (decided, human: present-day pace): 3.65 shipyard-days per
+  tonne of dry mass, so one shipyard builds a 100 t ship in a year, about
+  what crewed spacecraft and warships take today. Shipyards work like
+  construction yards (see [economy.md](economy.md#construction)): one
+  ship per whole shipyard, in queue order, a ship whose goods are missing
+  waits, and n shipyards on one ship build it √n times as fast. Ships take crew and colonists from the colony's
   population, propellant and supplies (as food: one crew-day is one
   person's daily food) from its stock.
 - A trip uses at most half the ship's delta-v, so it can come back. The
@@ -330,12 +334,9 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   the crew outgrows the berths. Suggestions that match an existing class
   or cannot fly are left out. Advised shows them on the designer;
   Automatic adds them as classes monthly.
-- Construction ships: any ship at one of the player's colonies can
-  assemble a facility from prefabricated parts paid from its cargo, with
-  no construction time. Fleets (F7) offers an "Assemble" button for each
-  facility the cargo can pay for (mines only for resources the body can
-  supply). New colonies have no construction yard, so this is how they
-  get their first one.
+- Assembling facilities from a ship's cargo was removed (decided, human):
+  moving facilities by freighter does that job. New colonies get their
+  first construction yard that way.
 - Freighters: see [economy.md](economy.md#stockpiles-and-logistics) for
   automated logistics. Cargo mass lowers delta-v a lot with nuclear thermal
   rockets, so automated freighters halve their load until the trip fits
@@ -344,7 +345,7 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   also move facilities between colonies (see
   [economy.md](economy.md#stockpiles-and-logistics)); automation leaves
   ships with facilities aboard alone.
-- Light lag: orders to ships (move, found colony, assemble, load cargo) and
+- Light lag: orders to ships (move, found colony, load cargo) and
   to colonies other than the capital (construction and shipyard queues)
   wait in `World.Orders` until light from the capital reaches the target,
   rounded up to the next tick, and are checked when they arrive; a failed
