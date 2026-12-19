@@ -76,18 +76,19 @@ type Colony struct {
 	DefenseDamage float64 // points of damage taken by defense installations since the last one fell
 	GarrisonLoss  float64 // soldiers lost since the garrison last recovered
 
-	Construction  Automation
-	StaffManual   bool                         // staffing weights are the player's; otherwise set daily (autoWeights)
-	TargetManual  bool                         // facility targets are the player's; otherwise set daily (autoTargets)
-	Migration     MigrationRole                // for automated resettlement
-	Terraform     [NumTerraformOptions]float64 `json:"TerraformWeights"` // how its terraformers share out, by weight
-	AtmTarget     float64                      // atm, target of the atmosphere option; 0 means DefaultAtmTarget
-	OldTerraform  uint8                        `json:"Terraform,omitempty"` // the one option of saves before weights
-	HideTerraform bool                         // F4 shows the terraforming weights collapsed; a display choice kept with the save
-	Prosperity    float64                      // years of needs met; see demography.go
-	Decadence     float64                      // 0 to 1; see demography.go
-	FoodCutUntil  Time                         // a supervolcano halves farm output until then
-	Proposals     []BuildItem                  // Advised mode: items proposed for the queue
+	Construction     Automation
+	StaffManual      bool                         // staffing weights are the player's; otherwise set daily (autoWeights)
+	TargetManual     bool                         // facility targets are the player's; otherwise set daily (autoTargets)
+	Migration        MigrationRole                // for automated resettlement
+	Terraform        [NumTerraformOptions]float64 `json:"TerraformWeights"` // how its terraformers share out, by weight
+	AtmTarget        float64                      // atm, target of the atmosphere option; 0 means DefaultAtmTarget
+	OldTerraform     uint8                        `json:"Terraform,omitempty"` // the one option of saves before weights
+	HideConstruction bool                         // F4 shows the construction weights collapsed; a display choice kept with the save
+	HideTerraform    bool                         // F4 shows the terraforming weights collapsed; a display choice kept with the save
+	Prosperity       float64                      // years of needs met; see demography.go
+	Decadence        float64                      // 0 to 1; see demography.go
+	FoodCutUntil     Time                         // a supervolcano halves farm output until then
+	Proposals        []BuildItem                  // Advised mode: items proposed for the queue
 
 	// Results of the last daily step, for display and automation.
 	Produced                 Stockpile          // t made or mined

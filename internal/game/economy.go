@@ -260,7 +260,35 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	its = append(its, item{r: row(), text: society, dim: true, tip: societyTip})
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
-	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}, tip: constructionTip})
+	// toggled adds a row: a button running cmd, then a show/hide button.
+	toggled := func(text, tip string, cmd sim.Command, hidden bool, show sim.Command) {
+		r := row()
+		bw := r.H * 2.8
+		toggle := "hide"
+		if hidden {
+			toggle = "show"
+		}
+		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw, H: r.H}, text: text, cmd: cmd, tip: tip},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: toggle, cmd: show})
+	}
+	// stepper adds a row: text, then - and + buttons running minus and plus.
+	stepper := func(text, tip string, minus, plus sim.Command) {
+		r := row()
+		bw := r.H * 1.4
+		its = append(its,
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip},
+			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: minus},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: plus})
+	}
+	toggled("Construction: "+a.Mode.String(), constructionTip, sim.SetConstructionMode{Colony: c.ID, Mode: next},
+		c.HideConstruction, sim.ShowConstruction{Colony: c.ID, Show: c.HideConstruction})
+	if !c.HideConstruction {
+		for k := range sim.NumCategories {
+			stepper(fmt.Sprintf("  %v: %g", k, a.Priority[k]), "Weight of "+k.String()+" in automatic construction, against the other categories. 0: never.",
+				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)},
+				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1})
+		}
+	}
 	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}, tip: migrationTip})
 	staffing := "Staffing: automatic"
 	if c.StaffManual {
@@ -272,30 +300,9 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		targets = "Facility targets: manual"
 	}
 	its = append(its, item{r: row(), text: targets, cmd: sim.SetTargetMode{Colony: c.ID, Manual: !c.TargetManual}, tip: targetTip})
-	// stepper adds a row: text, then - and + buttons running minus and plus.
-	stepper := func(text, tip string, minus, plus sim.Command) {
-		r := row()
-		bw := r.H * 1.4
-		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip},
-			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: minus},
-			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: plus})
-	}
-	for k := range sim.NumCategories {
-		stepper(fmt.Sprintf("  %v: %g", k, a.Priority[k]), "Weight of "+k.String()+" in automatic construction, against the other categories. 0: never.",
-			sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)},
-			sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1})
-	}
 	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) {
-		r := row()
-		bw := r.H * 2.8
-		toggle := "hide"
-		if c.HideTerraform {
-			toggle = "show"
-		}
-		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw, H: r.H}, text: "Terraforming (weights)",
-			tip: "Terraformers share their work by these weights among the options that can work now."},
-			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: toggle, cmd: sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform}})
+		toggled("Terraforming (weights)", "Terraformers share their work by these weights among the options that can work now.",
+			nil, c.HideTerraform, sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform})
 	}
 	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) && !c.HideTerraform {
 		for o := range sim.NumTerraformOptions {

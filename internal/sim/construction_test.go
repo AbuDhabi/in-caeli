@@ -227,3 +227,16 @@ func TestMilestones(t *testing.T) {
 		}
 	}
 }
+
+func TestShowConstruction(t *testing.T) {
+	w, c := bareColony(1e6)
+	if err := applyNow(w, ShowConstruction{Colony: c.ID}); err != nil || !c.HideConstruction {
+		t.Fatalf("hide: %v, hidden %v", err, c.HideConstruction)
+	}
+	if err := applyNow(w, ShowConstruction{Colony: c.ID, Show: true}); err != nil || c.HideConstruction {
+		t.Errorf("show: %v, hidden %v", err, c.HideConstruction)
+	}
+	if applyNow(w, ShowConstruction{Colony: 5}) == nil {
+		t.Error("missing colony accepted")
+	}
+}

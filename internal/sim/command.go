@@ -131,6 +131,21 @@ func (c SetConstructionMode) apply(w *World) error {
 
 // SetConstructionPriority sets the weight of one category in a colony's
 // construction policy.
+// ShowConstruction shows or collapses colony Colony's construction weights
+// on F4.
+type ShowConstruction struct {
+	Colony ColonyID
+	Show   bool
+}
+
+func (c ShowConstruction) apply(w *World) error {
+	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) {
+		return fmt.Errorf("no colony %d", c.Colony)
+	}
+	w.Colonies[c.Colony].HideConstruction = !c.Show
+	return nil
+}
+
 type SetConstructionPriority struct {
 	Colony   ColonyID
 	Category Category
