@@ -129,9 +129,13 @@ Production details:
   others. Rows of weight 0 then take what is left, in table order. Each
   facility that uses power also takes the power plant workers that power
   it, so a small colony (10 000 colonists are 0.4% of a farm's workers)
-  still runs its farm with power; if the plants cannot power every
-  facility, each takes its share of their workers. Power plants take any
-  workers left over.
+  still runs its farm with power (counting power technologies). If the
+  plants cannot power every facility that gets staffed, each takes the
+  same share of the plant workers it needs; that share is set so the
+  plants power what is staffed, and the workers short for it leave whole
+  facilities idle instead of running all of them on too little power
+  (decision, human: power comes first). Power plants take any workers
+  left over.
 - Staffing is automatic or manual per colony (decision, human, after M13).
   Automatic sets the weights daily from the day before: farms 100,
   consumer goods factories 5, rows making something the colony ran short

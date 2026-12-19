@@ -279,14 +279,14 @@ func TestStaffWhereUseful(t *testing.T) {
 
 	// Little food in stock: the farm takes nearly everyone.
 	c.autoWeights(c.Short, c.Consumed, c.Produced)
-	c.staff(WorkforceShare)
+	c.staff(WorkforceShare, PowerOutput)
 	if yard().Staffed > farm().Staffed/50 {
 		t.Errorf("hungry colony staffed the yard %g, the farm %g", yard().Staffed, farm().Staffed)
 	}
 	// A year of food: the farm staffs for what people eat, the factory has
 	// no components and takes nobody, and the yard gets the rest.
 	c.Stock[Food] = 365 * FoodPerPerson * 10000
-	c.staff(WorkforceShare)
+	c.staff(WorkforceShare, PowerOutput)
 	want := useMargin * FoodPerPerson * 10000 / Facilities[Farm].Recipes[Food].Output
 	if !near(farm().Staffed, want) || factory().Staffed != 0 || yard().Staffed == 0 {
 		t.Errorf("farm %g (want %g), factory %g, yard %g", farm().Staffed, want, factory().Staffed, yard().Staffed)
@@ -306,7 +306,7 @@ func TestStaffWeights(t *testing.T) {
 	get := func(ft FacilityType) *Facility { i, _ := c.findFacility(ft, 0); return &c.Facilities[i] }
 	lab, school, yard := get(ResearchLab), get(School), get(ConstructionYard)
 	lab.Weight, school.Weight, yard.Weight = 3, 1, 0
-	c.staff(WorkforceShare)
+	c.staff(WorkforceShare, PowerOutput)
 	if !near(lab.Staffed, 3*school.Staffed) || yard.Staffed != 0 {
 		t.Errorf("weights 3:1:0 staffed %g, %g, %g", lab.Staffed, school.Staffed, yard.Staffed)
 	}
@@ -316,7 +316,7 @@ func TestStaffWeights(t *testing.T) {
 	}
 	// Plenty of workers: the weighted ones fill up, weight 0 gets the rest.
 	c.Pops[0].Size = 1e8
-	c.staff(WorkforceShare)
+	c.staff(WorkforceShare, PowerOutput)
 	if lab.Staffed != 1 || school.Staffed != 1 || yard.Staffed <= 0 {
 		t.Errorf("plenty: %g, %g, %g", lab.Staffed, school.Staffed, yard.Staffed)
 	}
@@ -447,5 +447,18 @@ func TestBuildSkipsIdleFacilities(t *testing.T) {
 				t.Errorf("%s: chooseBuild() returned %+v, want no %v item", tc.name, it, tc.avoidType)
 			}
 		})
+	}
+}
+
+func TestStaffPowersWhatItStaffs(t *testing.T) {
+	// 20 plants could power far more labs than the workers can staff:
+	// staffing must leave enough plant workers to power the labs it runs,
+	// not spread the plants' workers over every lab at full staff.
+	w, c := bareColony(2e7/WorkforceShare, Facility{Type: PowerPlant, Count: 20},
+		Facility{Type: ResearchLab, Count: 1000})
+	w.produce(c)
+	i, _ := c.findFacility(PowerPlant, 0)
+	if f := c.powerFactor(); f < 0.999 || c.Facilities[i].Staffed >= 1 {
+		t.Errorf("power factor %g with plants %g staffed; want 1 and spare plants", f, c.Facilities[i].Staffed)
 	}
 }

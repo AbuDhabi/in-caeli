@@ -21,17 +21,21 @@ const (
 // (usefulStaff), and what a capped facility cannot use goes to the others.
 // Facilities of weight 0 then take what is left, in table order, and power
 // plants take any workers left after that.
-func (c *Colony) staff(share float64) {
+//
+// If the plants cannot power everything staffed, each facility takes its
+// share rho of the plant workers it needs. rho is found by iteration from
+// the share at full staff: a larger share staffs fewer facilities, which
+// need less power, until the plants power what is staffed.
+func (c *Colony) staff(share, plantOutput float64) { // plantOutput: MW per plant
 	workers := float64(c.Population()) * share
 	plantWorkers := float64(Facilities[PowerPlant].Workers)
 	plantFree := float64(c.Count(PowerPlant, 0)) * plantWorkers
-	// Power plant workers each facility takes at full staff; if the plants
-	// cannot power everything, each takes its share of what they have.
+	// Power plant workers each facility takes at full staff.
 	pw := make([]float64, len(c.Facilities))
 	pwSum := 0.0
 	for i, f := range c.Facilities {
 		if f.Type != PowerPlant {
-			pw[i] = Facilities[f.Type].Power * float64(f.Count) / PowerOutput * plantWorkers
+			pw[i] = Facilities[f.Type].Power * float64(f.Count) / plantOutput * plantWorkers
 			pwSum += pw[i]
 		}
 	}
@@ -39,6 +43,26 @@ func (c *Colony) staff(share float64) {
 	if pwSum > plantFree {
 		rho = plantFree / pwSum
 	}
+	for range 30 {
+		c.staffShare(workers, rho, pw, plantFree)
+		need := 0.0
+		for i, f := range c.Facilities {
+			need += f.Staffed * pw[i]
+		}
+		next := 1.0
+		if need > plantFree {
+			next = plantFree / need
+		}
+		if next-rho < 1e-4 {
+			break
+		}
+		rho = next
+	}
+}
+
+// staffShare staffs c's facilities from workers, each taking share rho of
+// the power plant workers pw it needs at full staff.
+func (c *Colony) staffShare(workers, rho float64, pw []float64, plantFree float64) {
 	type row struct {
 		i       int
 		d, u, w float64 // workers at full staff, staffing cap, weight
@@ -187,7 +211,7 @@ func (w *World) produce(c *Colony) {
 	c.Short = [NumResources]bool{}
 	c.Produced, c.Consumed, c.Spent = Stockpile{}, Stockpile{}, Stockpile{}
 	c.ResearchPoints = 0
-	c.staff(w.workShare(c))
+	c.staff(w.workShare(c), PowerOutput*w.Modifier(ModPower))
 
 	c.PowerSupply, c.PowerDemand = 0, 0
 	for _, f := range c.Facilities {
