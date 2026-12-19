@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,18 +12,47 @@ import (
 // maxClassName is the longest class name, in characters.
 const maxClassName = 40
 
-// ValidateClass reports why class c cannot be added, or nil.
+// ValidateClass reports why class c cannot be saved, or nil. A class
+// with c's name (any case) is overwritten, which needs it to have no ships
+// built or queued (see ClassIndex).
 func (w *World) ValidateClass(c *ShipClass) error {
 	if n := len([]rune(c.Name)); n > maxClassName {
 		return fmt.Errorf("class name is longer than %d characters", maxClassName)
 	}
-	if slices.ContainsFunc(w.Classes, func(o ShipClass) bool { return strings.EqualFold(o.Name, c.Name) }) {
-		return fmt.Errorf("a class named %s exists", c.Name)
+	if i := w.ClassIndex(c.Name); i >= 0 && w.classInUse(i) {
+		return fmt.Errorf("a class named %s has ships built or queued", c.Name)
 	}
 	return c.validate(w)
 }
 
-// AddClass saves a new ship class design.
+// ClassIndex returns the index of the class named name, in any case, or -1.
+func (w *World) ClassIndex(name string) int {
+	return slices.IndexFunc(w.Classes, func(o ShipClass) bool { return strings.EqualFold(o.Name, name) })
+}
+
+// classInUse reports whether class i has ships, shipyard orders, or
+// shipyard orders in transit.
+func (w *World) classInUse(i int) bool {
+	name := w.Classes[i].Name
+	if slices.ContainsFunc(w.Ships, func(s Ship) bool { return s.Class == name }) {
+		return true
+	}
+	for _, c := range w.Colonies {
+		if slices.ContainsFunc(c.ShipQueue, func(o ShipOrder) bool { return o.Class == i }) {
+			return true
+		}
+	}
+	for _, o := range w.Orders {
+		var a AddShipOrder
+		if o.Type == typeName(a) && json.Unmarshal(o.Cmd, &a) == nil && a.Class == i {
+			return true
+		}
+	}
+	return false
+}
+
+// AddClass saves a ship class design, overwriting an unused class of the
+// same name in place, so shipyard queues keep their indices.
 type AddClass struct{ Class ShipClass }
 
 func (c AddClass) apply(w *World) error {
@@ -30,7 +60,11 @@ func (c AddClass) apply(w *World) error {
 	if err := w.ValidateClass(&cl); err != nil {
 		return err
 	}
-	w.Classes = append(w.Classes, cl)
+	if i := w.ClassIndex(cl.Name); i >= 0 {
+		w.Classes[i] = cl
+	} else {
+		w.Classes = append(w.Classes, cl)
+	}
 	return nil
 }
 

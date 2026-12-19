@@ -10,7 +10,6 @@ func TestAddClass(t *testing.T) {
 		t.Fatalf("add: %v", err)
 	}
 	for _, bad := range []ShipClass{
-		{Name: "probe", Parts: probe.Parts}, // name taken, any case
 		{Name: "No drive", Parts: []Part{{CompHull, 1}, {CompTank, 1}}},
 		{Name: "Laser boat", Parts: append([]Part{{CompLaser, 1}}, probe.Parts...)}, // no technology
 		{Name: "", Parts: probe.Parts},
@@ -19,6 +18,24 @@ func TestAddClass(t *testing.T) {
 			t.Errorf("accepted %q", bad.Name)
 		}
 	}
+	// An unused class is overwritten in place, matching the name in any case.
+	bigger := append([]Part{{CompTank, 5}}, probe.Parts...)
+	if err := applyNow(w, AddClass{Class: ShipClass{Name: "probe", Parts: bigger}}); err != nil || len(w.Classes) != n+1 || w.Classes[n].Name != "probe" {
+		t.Fatalf("overwrite unused: %v, %d classes", err, len(w.Classes))
+	}
+	// Queued or built, it is not.
+	if err := applyNow(w, AddShipOrder{Colony: 0, Class: n}); err != nil {
+		t.Fatal(err)
+	}
+	if applyNow(w, AddClass{Class: probe}) == nil {
+		t.Error("overwrote a queued class")
+	}
+	w.Colonies[0].ShipQueue = nil
+	w.Ships = append(w.Ships, Ship{ID: w.NextShip, Class: "probe"})
+	if applyNow(w, AddClass{Class: probe}) == nil {
+		t.Error("overwrote a built class")
+	}
+	w.Ships = w.Ships[:len(w.Ships)-1]
 	if err := applyNow(w, RetireClass{Class: n, Retired: true}); err != nil || applyNow(w, AddShipOrder{Colony: 0, Class: n}) == nil {
 		t.Error("ordered a retired class")
 	}

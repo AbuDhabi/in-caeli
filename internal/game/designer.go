@@ -101,6 +101,8 @@ func (s *fleetsScreen) designItems() []item {
 	}
 	if err := w.ValidateClass(d); err != nil {
 		text("Cannot save: " + err.Error())
+	} else if i := w.ClassIndex(d.Name); i >= 0 {
+		text("Saving overwrites " + w.Classes[i].Name)
 	}
 	its = append(its, item{r: row(), text: "Save class", tip: "Adds it to the classes shipyards can build.", do: func() {
 		if err := g.world.Apply(sim.AddClass{Class: *d}); err != nil {
