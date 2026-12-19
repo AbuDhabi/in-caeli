@@ -49,8 +49,6 @@ type systemMap struct {
 	g   *Game
 	cam Camera
 
-	follow bool // camera follows the selected body
-
 	dragging     bool
 	lastX, lastY int // cursor position at the previous Update while dragging
 
@@ -159,7 +157,6 @@ func (m *systemMap) Update() error {
 	drag = drag && (m.dragging || mouseIn)
 	if drag && m.dragging && (cx != m.lastX || cy != m.lastY) {
 		c.Pan(float64(cx-m.lastX)*g.dpr, float64(cy-m.lastY)*g.dpr)
-		m.follow = false
 	}
 	m.dragging, m.lastX, m.lastY = drag, cx, cy
 
@@ -173,7 +170,6 @@ func (m *systemMap) Update() error {
 		for i, v := range vs {
 			ts[i] = target{v.x, v.y, v.r}
 		}
-		m.follow = false
 		if id := m.shipAt(sx, sy, 8*g.scale); id != 0 {
 			g.setShips(pickShips(nil, g.selectedShips(), g.ship, id, ctrl, false))
 			g.selected = sim.NoBody
@@ -213,13 +209,18 @@ func (m *systemMap) Update() error {
 	if !ebiten.IsKeyPressed(ebiten.KeyControl) && !g.typing {
 		m.handleKeys()
 	}
-	if g.selected == sim.NoBody {
-		m.follow = false
-	}
-	if m.follow {
+	// The camera follows the selected body; panning only moves it while
+	// nothing in this system is selected.
+	if follows(w, g.system, g.selected) {
 		c.X, c.Y = m.focus(g.selected)
 	}
 	return nil
+}
+
+// follows reports whether the system map shown for system centers on
+// body sel: any selected body or belt of that system.
+func follows(w *sim.World, system sim.SystemID, sel sim.BodyID) bool {
+	return sel != sim.NoBody && w.Bodies[sel].System == system
 }
 
 // focus is where the camera centers on body id: its position, or for a belt,
@@ -244,9 +245,6 @@ func (m *systemMap) handleKeys() {
 			c.X, c.Y = m.focus(id)
 		}
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyF) && m.g.selected != sim.NoBody {
-		m.follow = !m.follow
-	}
 	step := panKeySpeed * m.g.scale * m.g.settings.Controls.PanSpeed
 	dx, dy := m.g.edgePan()
 	if ebiten.IsKeyPressed(ebiten.KeyA) || ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
@@ -263,7 +261,6 @@ func (m *systemMap) handleKeys() {
 	}
 	if dx != 0 || dy != 0 {
 		c.Pan(dx, dy)
-		m.follow = false
 	}
 }
 

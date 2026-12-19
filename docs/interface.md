@@ -128,9 +128,14 @@ observatories get closer.
   when they would overlap.
 - Asteroid and comet belts draw as faint rings. Clicking on or near a ring
   selects the belt (a body drawn over it wins) and outlines its edges;
-  centering on a belt (Home, F, the galaxy list) centers on its star.
+  centering on a belt (Home, the galaxy list) centers on its star.
+- The camera follows the selected body (a belt: its star) as it moves,
+  checked every update. Panning does nothing while a body of the shown
+  system is selected; to look at a fixed point, deselect it (click empty
+  space or Escape). A body selected on another screen (F3, F9, F10) is
+  followed when F1 shows its system; a body in another system is not.
 - Zoom spans from the whole system to a single moon system. Zoom follows the
-  cursor.
+  cursor, or the selected body while one is followed.
 - Orbit lines of moons fade out when zoomed far out.
 - Unsurveyed bodies show only what can be observed from afar (orbit, rough
   size, rough type).
@@ -196,7 +201,6 @@ text filter box and scrolls with the mouse wheel.
 | Mouse wheel, Page Up / Page Down | Zoom |
 | Home | Center on selected object, or on the home world |
 | Tab | Cycle through objects of the current kind |
-| F | Follow selected object (camera moves with it) |
 
 All keys are rebindable (see [settings.md](settings.md#controls)).
 

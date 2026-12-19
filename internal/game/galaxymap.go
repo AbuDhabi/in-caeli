@@ -145,7 +145,7 @@ func (g *Game) openSystem(id sim.SystemID) {
 	}
 	g.system, g.selected, g.current = id, sim.NoBody, navSystem
 	if m, ok := g.screens[navSystem].(*systemMap); ok {
-		m.cam.Zoom, m.cam.X, m.cam.Y, m.follow = 0, 0, 0, false
+		m.cam.Zoom, m.cam.X, m.cam.Y = 0, 0, 0
 	}
 }
 
