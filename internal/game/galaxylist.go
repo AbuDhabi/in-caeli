@@ -22,7 +22,9 @@ var (
 	// Deposit filters: any, any known deposit, then one raw resource each.
 	numDepositFilters = 2 + int(sim.Biomass) + 1
 	listColumns       = ui.Table{Columns: []string{"Name", "Kind", "Survey", "Hab.", "Deposits"},
-		Widths: []float64{3, 1.6, 1.4, 0.6, 3}}
+		Widths: []float64{3, 1.6, 1.4, 0.6, 3},
+		Tips: []string{"Click an arrow to collapse or expand a system.", "", "Observed: orbit and size. Orbital: deposits, life hints. Landed: deposit details, confirmed life.",
+			fmt.Sprintf("Habitability 0 to 100; settlements need %d.", sim.SettlementHabitability), "Known deposits."}}
 )
 
 // listFilter is the galaxy list's filter state.
@@ -228,6 +230,13 @@ func (m *galaxyMap) updateList(mouseIn bool) {
 		g.editText(&m.filter, bar[4], &m.filter.text, 100, nil)
 	}
 	m.rows = bodyTree(g.world, m.filter, m.collapsed)
+	if _, header, _ := m.listLayout(); header.Contains(g.in.X, g.in.Y) {
+		for i, c := range listColumns.Cells(header) {
+			if c.Contains(g.in.X, g.in.Y) {
+				g.itemTip = listColumns.Tips[i]
+			}
+		}
+	}
 	fit := len(ui.VList(body, len(m.rows), g.p.RowHeight()))
 	wheel := 0.0
 	if mouseIn && body.Contains(g.in.X, g.in.Y) {

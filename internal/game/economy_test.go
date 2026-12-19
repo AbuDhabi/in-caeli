@@ -146,3 +146,21 @@ func TestTechTip(t *testing.T) {
 		}
 	}
 }
+
+func TestComponentTip(t *testing.T) {
+	tests := []struct {
+		c    sim.ComponentType
+		want []string
+	}{
+		{sim.CompThermalRocket, []string{"Mass ", "Thrust ", "exhaust 9 km/s"}},
+		{sim.CompTank, []string{"Propellant "}},
+	}
+	for _, tt := range tests {
+		got := componentTip(&sim.ShipComponents[tt.c])
+		for _, w := range tt.want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%v: tip %q lacks %q", tt.c, got, w)
+			}
+		}
+	}
+}

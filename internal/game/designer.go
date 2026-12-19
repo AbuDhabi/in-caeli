@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
@@ -50,16 +51,16 @@ func (s *fleetsScreen) designItems() []item {
 		}
 		its = append(its,
 			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw - p.Pad()/2, H: r.H}, text: name, dim: cl.Retired,
-				do: func() { *d = sim.ShipClass{Name: name + " variant", Parts: parts} }},
+				do: func() { *d = sim.ShipClass{Name: name + " variant", Parts: parts} }, tip: "Start a new design from a copy of it."},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: retire,
-				cmd: sim.RetireClass{Class: i, Retired: !cl.Retired}})
+				cmd: sim.RetireClass{Class: i, Retired: !cl.Retired}, tip: retireTip(cl.Retired)})
 	}
 	next := (w.DesignAuto + 1) % 3
-	its = append(its, item{r: row(), text: "Design automation: " + w.DesignAuto.String(), cmd: sim.SetDesignMode{Mode: next}})
+	its = append(its, item{r: row(), text: "Design automation: " + w.DesignAuto.String(), cmd: sim.SetDesignMode{Mode: next}, tip: designAutoTip})
 	if sg := w.SuggestedClasses(); w.DesignAuto != sim.Manual && len(sg) > 0 {
 		label("Suggested upgrades")
 		for _, c := range sg {
-			its = append(its, item{r: row(), text: c.Name, do: func() { *d = c }})
+			its = append(its, item{r: row(), text: c.Name, do: func() { *d = c }, tip: "Start from this suggestion."})
 		}
 	}
 
@@ -77,7 +78,8 @@ func (s *fleetsScreen) designItems() []item {
 		r := row()
 		bw := r.H * 1.4
 		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: fmt.Sprintf("%d  %s", n, sim.ShipComponents[t].Name), dim: n == 0},
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: fmt.Sprintf("%d  %s", n, sim.ShipComponents[t].Name), dim: n == 0,
+				tip: componentTip(&sim.ShipComponents[t])},
 			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", do: func() { setPart(d, t, n-1) }},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", do: func() { setPart(d, t, n+1) }})
 	}
@@ -87,15 +89,20 @@ func (s *fleetsScreen) designItems() []item {
 	if s.naming {
 		its = append(its, item{r: row(), text: d.Name, box: &s.naming})
 	} else {
-		its = append(its, item{r: row(), text: "Name: " + d.Name, do: func() { s.naming = true }})
+		its = append(its, item{r: row(), text: "Name: " + d.Name, do: func() { s.naming = true }, tip: "Click to rename."})
 	}
 	for _, l := range classLines(d) {
 		text(l)
+		for prefix, tip := range classLineTips {
+			if strings.HasPrefix(l, prefix) {
+				its[len(its)-1].tip = tip
+			}
+		}
 	}
 	if err := w.ValidateClass(d); err != nil {
 		text("Cannot save: " + err.Error())
 	}
-	its = append(its, item{r: row(), text: "Save class", do: func() {
+	its = append(its, item{r: row(), text: "Save class", tip: "Adds it to the classes shipyards can build.", do: func() {
 		if err := g.world.Apply(sim.AddClass{Class: *d}); err != nil {
 			g.notify(err.Error())
 			return
@@ -104,6 +111,54 @@ func (s *fleetsScreen) designItems() []item {
 	}})
 	its = append(its, item{r: row(), text: "Close designer", do: func() { s.draft, s.naming = nil, false }})
 	return its
+}
+
+// Tooltips of the class designer.
+const designAutoTip = "Suggests a \"Mk N\" of each class with every component swapped for the best known one in its line.\nManual: none. Advised: listed here. Automatic: added as classes monthly."
+
+// classLineTips explains the designer's numbers, by line prefix.
+var classLineTips = map[string]string{
+	"Delta-v":  "Total speed change the propellant allows: full with an empty hold, loaded with a full one. A trip may use half of it.",
+	"Accel.":   "Acceleration with full tanks and an empty hold; sets trip times.",
+	"Supplies": "Days the crew can go before restocking at a spaceport.",
+	"Warp":     "Light-years a day between systems, burning helium-3 warp fuel.",
+	"Build":    "Shipyard work points; each shipyard does " + formatNumber(sim.ShipyardCapacity) + " a day.",
+}
+
+func retireTip(retired bool) string {
+	if retired {
+		return "Show it in build lists again."
+	}
+	return "Hide it from build lists. Ships of the class keep flying."
+}
+
+// componentTip lists what a ship component adds to a ship.
+func componentTip(c *sim.Component) string {
+	var ls []string
+	add := func(ok bool, format string, args ...any) {
+		if ok {
+			ls = append(ls, fmt.Sprintf(format, args...))
+		}
+	}
+	add(true, "Mass %g t. Cost %s.", c.Mass/1000, costText(c.Cost))
+	add(c.Thrust > 0, "Thrust %g kN, exhaust %g km/s.", c.Thrust/1000, c.ExhaustVelocity/1000)
+	add(c.Propellant > 0, "Propellant %g t.", c.Propellant/1000)
+	add(c.Crew > 0, "Crew %d.", c.Crew)
+	add(c.Berths > 0, "Berths %d.", c.Berths)
+	add(c.Supplies > 0, "Supplies %g crew-days.", c.Supplies)
+	add(c.Automation, "Ship needs no crew.")
+	add(c.Survey > 0, "Survey %g points a day.", c.Survey)
+	add(c.Cargo > 0, "Cargo %g t.", c.Cargo/1000)
+	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
+	add(c.Passengers > 0, "Passengers %d, between colonies only.", c.Passengers)
+	add(c.Relay, "FTL communication.")
+	add(c.WarpSpeed > 0, "Warp %g ly/day.", c.WarpSpeed)
+	add(c.WarpFuel > 0, "Warp fuel %g t.", c.WarpFuel)
+	add(c.Attack > 0, "Firepower %g.", c.Attack)
+	add(c.HP > 0, "Hull %g points.", c.HP)
+	add(c.Troops > 0, "Troops %g.", c.Troops)
+	add(c.Tow, "Can tow another ship.")
+	return strings.Join(ls, "\n")
 }
 
 // setPart sets the count of component t in class d, removing it at 0.

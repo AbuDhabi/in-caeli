@@ -16,6 +16,29 @@ type Table struct {
 	Columns []string
 	Widths  []float64 // relative column widths; nil for equal widths
 	Rows    [][]string
+	Tips    []string // tooltip of each column header, or nil; "" for none
+	RowTips []string // tooltip of each row, or nil; "" for none
+}
+
+// Tip returns the tooltip under (x, y) of t drawn in r as v shows it: a
+// column header's, else a row's, else "".
+func (p *Painter) Tip(r Rect, t *Table, v *TableView, x, y float64) string {
+	_, header, _ := p.tableLayout(r)
+	if header.Contains(x, y) {
+		for i, c := range t.columns(header) {
+			if i < len(t.Tips) && c.Contains(x, y) {
+				return t.Tips[i]
+			}
+		}
+		return ""
+	}
+	idx, shown := p.Shown(r, t, v)
+	for i, row := range shown {
+		if row.Contains(x, y) && idx[i] < len(t.RowTips) {
+			return t.RowTips[idx[i]]
+		}
+	}
+	return ""
 }
 
 // columns splits r into the table's columns.

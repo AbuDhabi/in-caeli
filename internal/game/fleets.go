@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -82,7 +83,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	// Column 1: ships. Ctrl+click adds or removes one, Shift+click a range.
 	sel := g.selectedShips()
 	setCol(0, shares)
-	label(fmt.Sprintf("Ships (%d)", len(w.Ships)))
+	its = append(its, item{r: row(), text: fmt.Sprintf("Ships (%d)", len(w.Ships)), tip: "Click selects a ship; Ctrl+click adds or removes one, Shift+click selects a range."})
 	from := len(its)
 	for i := range w.Ships {
 		sh := &w.Ships[i]
@@ -171,7 +172,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		if t := w.Tug(sh); t != nil {
 			label("  in tow by " + t.Name)
 		} else if sh.Task.Kind != sim.TaskScrap {
-			its = append(its, item{r: row(), text: "Scrap at the nearest shipyard", cmd: sim.ScrapShip{Ship: sh.ID}})
+			its = append(its, item{r: row(), text: "Scrap at the nearest shipyard", cmd: sim.ScrapShip{Ship: sh.ID}, tip: scrapTip})
 		} else {
 			label("  going to be scrapped")
 		}
@@ -190,13 +191,15 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			col := w.ColonyAt(sh.Body)
 			ours := col != nil && col.Owner == 0
 			if col == nil {
-				its = append(its, item{r: row(), text: "Found colony here", cmd: sim.FoundColony{Ship: sh.ID}})
+				its = append(its, item{r: row(), text: "Found colony here", cmd: sim.FoundColony{Ship: sh.ID}, tip: foundColonyTip})
 			}
 			if ours && sh.Colonists > 0 {
-				its = append(its, item{r: row(), text: fmt.Sprintf("Settle %d colonists here", sh.Colonists), cmd: sim.Settle{Ship: sh.ID}})
+				its = append(its, item{r: row(), text: fmt.Sprintf("Settle %d colonists here", sh.Colonists), cmd: sim.Settle{Ship: sh.ID},
+					tip: "Moves the colonists into this colony. The ship stays."})
 			}
 			if ours && sh.Colonists < sh.Stats.PeopleCapacity() {
-				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID}})
+				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID},
+					tip: "Takes people from this colony up to the free berths."})
 			}
 			if room := sh.Stats.Cargo/1000 - sh.Load(); ours && room >= 1 {
 				for r := range sim.NumResources {
@@ -208,7 +211,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			}
 			for _, it := range w.Assemblable(sh) {
 				its = append(its, item{r: row(), text: "Assemble " + sim.ItemName(it.Type, it.Product),
-					cmd: sim.BuildFromShip{Ship: sh.ID, Type: it.Type, Product: it.Product}})
+					cmd: sim.BuildFromShip{Ship: sh.ID, Type: it.Type, Product: it.Product},
+					tip: "Builds it here at once from the cargo: " + costText(sim.Facilities[it.Type].Cost) + "."})
 			}
 			for r, t := range sh.Cargo {
 				if t > 0 {
@@ -238,7 +242,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			} else if sh.Stats.Tow {
 				for i := range w.Ships {
 					if o := &w.Ships[i]; w.CanTow(sh, o) == nil {
-						its = append(its, item{r: row(), text: "Tow " + o.Name, cmd: sim.TowShip{Tug: sh.ID, Target: o.ID}})
+						its = append(its, item{r: row(), text: "Tow " + o.Name, cmd: sim.TowShip{Tug: sh.ID, Target: o.ID},
+							tip: "Couples it to this ship, whose drive then moves both."})
 					}
 				}
 			}
@@ -249,12 +254,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	// Column 3: destinations for the selected ship.
 	setCol(2, shares)
 	if sh != nil {
-		label("Send to")
+		its = append(its, item{r: row(), text: "Send to", tip: "Bodies in the ship's system. The trip is planned from its delta-v and supplies; a refusal says why."})
 		here := w.ShipPlace(sh, w.Time).System
 		if sh.Stats.WarpSpeed > 0 {
 			if g.star >= 0 && g.star != here {
 				its = append(its, item{r: row(), text: w.Systems[g.star].Name + " (galaxy map selection)",
-					cmd: sim.SendToSystem{Ship: sh.ID, System: g.star}})
+					cmd: sim.SendToSystem{Ship: sh.ID, System: g.star}, tip: "Warps to the system selected on F2."})
 			}
 			if here != w.HomeSystem() {
 				its = append(its, item{r: row(), text: "Home: " + w.Bodies[w.Home].Name, cmd: sim.MoveShip{Ship: sh.ID, Target: w.Home}})
@@ -265,11 +270,11 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			if b.Kind == sim.KindStar || b.ID == sh.Body || b.System != here {
 				continue
 			}
-			mark := ""
+			mark, tip := "", ""
 			if !w.DepositsKnown(b.ID) {
-				mark = " (unsurveyed)"
+				mark, tip = " (unsurveyed)", "Deposits unknown until an orbital survey."
 			}
-			its = append(its, item{r: row(), text: b.Name + mark, cmd: sim.MoveShip{Ship: sh.ID, Target: b.ID}})
+			its = append(its, item{r: row(), text: b.Name + mark, cmd: sim.MoveShip{Ship: sh.ID, Target: b.ID}, tip: tip})
 		}
 		scroll(2, from)
 	}
@@ -277,19 +282,23 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	// Column 4: automation, shipyard.
 	setCol(3, shares)
 	next := func(m sim.AutoMode) sim.AutoMode { return (m + 1) % 3 }
-	its = append(its, item{r: row(), text: "Survey ships: " + w.SurveyAuto.Mode.String(), cmd: sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)}})
+	its = append(its, item{r: row(), text: "Survey ships: " + w.SurveyAuto.Mode.String(), cmd: sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)},
+		tip: surveyAutoTip})
 	if len(w.SurveyAuto.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d survey trips", len(w.SurveyAuto.Proposals)), cmd: sim.AcceptSurveyProposals{}})
 	}
-	its = append(its, item{r: row(), text: "Logistics: " + w.Logistics.Mode.String(), cmd: sim.SetLogisticsMode{Mode: next(w.Logistics.Mode)}})
+	its = append(its, item{r: row(), text: "Logistics: " + w.Logistics.Mode.String(), cmd: sim.SetLogisticsMode{Mode: next(w.Logistics.Mode)},
+		tip: logisticsAutoTip})
 	if len(w.Logistics.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d deliveries", len(w.Logistics.Proposals)), cmd: sim.AcceptDeliveries{}})
 	}
-	its = append(its, item{r: row(), text: "Defense: " + w.DefenseAuto.Mode.String(), cmd: sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)}})
+	its = append(its, item{r: row(), text: "Defense: " + w.DefenseAuto.Mode.String(), cmd: sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)},
+		tip: defenseAutoTip})
 	if len(w.DefenseAuto.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d defense trips", len(w.DefenseAuto.Proposals)), cmd: sim.AcceptDefenseProposals{}})
 	}
-	its = append(its, item{r: row(), text: "Resettlement: " + w.Resettlement.Mode.String(), cmd: sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)}})
+	its = append(its, item{r: row(), text: "Resettlement: " + w.Resettlement.Mode.String(), cmd: sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)},
+		tip: resettleAutoTip})
 	if len(w.Resettlement.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d resettlement trips", len(w.Resettlement.Proposals)), cmd: sim.AcceptResettlement{}})
 	}
@@ -297,7 +306,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if c == nil {
 		return its, top
 	}
-	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.draft = &sim.ShipClass{Name: "New class"} }})
+	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.draft = &sim.ShipClass{Name: "New class"} },
+		tip: "Opens the class designer."})
 	its = append(its, g.colonySwitcher(row(), "Build at "+c.Name)...)
 	if c.Count(sim.Shipyard, 0) == 0 {
 		label("  No shipyard here")
@@ -310,7 +320,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		st := cl.Stats()
 		its = append(its, item{r: row(), text: fmt.Sprintf("+ %s (%.0f days)", cl.Name, st.Work/sim.ShipyardCapacity/float64(c.Count(sim.Shipyard, 0))),
-			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}})
+			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(&cl)})
 	}
 	for i, o := range c.ShipQueue {
 		st := w.Classes[o.Class].Stats()
@@ -318,12 +328,59 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		if !o.Paid {
 			text += " (waiting)"
 		}
-		its = append(its, item{r: row(), text: text, cmd: sim.RemoveShipOrder{Colony: c.ID, Index: i}})
+		tip := "Remove from the queue"
+		if o.Paid {
+			tip += "; paid goods are lost"
+		}
+		its = append(its, item{r: row(), text: text, cmd: sim.RemoveShipOrder{Colony: c.ID, Index: i}, tip: tip})
 	}
 	for _, o := range w.OrdersTo(c.ID, true) {
 		its = append(its, item{r: row(), text: inTransit(w, o), dim: true})
 	}
 	return its, top
+}
+
+// Tooltips of the fleets screen.
+const (
+	autoModesTip     = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
+	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists (or else its crew) the people. With colonists: a settlement at habitability 50 or more, else a habitat. Crew only: an outpost."
+	surveyAutoTip    = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a spaceport when low.\n" + autoModesTip
+	logisticsAutoTip = "Idle freighters at the capital carry goods to colonies that will run short by the time they arrive.\n" + autoModesTip
+	defenseAutoTip   = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
+	resettleAutoTip  = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
+	scrapTip         = "Flies to the nearest shipyard it can reach and is taken apart there for half its cost."
+)
+
+// classTip is the tooltip of a ship class's build button: its cost and
+// main numbers.
+func classTip(cl *sim.ShipClass) string {
+	st := cl.Stats()
+	var cost []sim.Amount
+	for r, t := range st.Cost {
+		if t > 0 {
+			cost = append(cost, sim.Amount{Resource: sim.Resource(r), Tonnes: t})
+		}
+	}
+	lines := []string{"Build: " + costText(cost) + ".", fmt.Sprintf("Delta-v %.1f km/s.", st.DeltaV(st.Propellant, 0)/1e3)}
+	if !st.Automated {
+		lines = append(lines, fmt.Sprintf("Crew %d.", st.Crew))
+	}
+	if st.Survey > 0 {
+		lines = append(lines, fmt.Sprintf("Survey %g points a day.", st.Survey))
+	}
+	if st.Attack > 0 {
+		lines = append(lines, fmt.Sprintf("Firepower %.0f.", st.Attack))
+	}
+	if st.Cargo > 0 {
+		lines = append(lines, fmt.Sprintf("Cargo %s t.", formatNumber(st.Cargo/1000)))
+	}
+	if n := st.PeopleCapacity(); n > 0 {
+		lines = append(lines, fmt.Sprintf("Berths %s.", formatNumber(float64(n))))
+	}
+	if st.WarpSpeed > 0 {
+		lines = append(lines, "Warp drive.")
+	}
+	return strings.Join(lines, " ")
 }
 
 // orderAll applies mk's command to each ship in ids and returns a notice

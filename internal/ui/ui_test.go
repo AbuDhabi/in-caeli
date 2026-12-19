@@ -124,3 +124,30 @@ func TestScrollStart(t *testing.T) {
 		}
 	}
 }
+
+func TestTableTip(t *testing.T) {
+	p := &Painter{Scale: 1}
+	r := Rect{W: 300, H: 300}
+	tb := &Table{Columns: []string{"A", "B"}, Rows: [][]string{{"x", "2"}, {"y", "1"}},
+		Tips: []string{"", "column B"}, RowTips: []string{"row x", "row y"}}
+	_, header, body := p.tableLayout(r)
+	rowY := func(i int) float64 { return body.Y + (float64(i)+0.5)*p.RowHeight() }
+	tests := []struct {
+		name string
+		v    TableView
+		x, y float64
+		want string
+	}{
+		{"header without tip", TableView{}, 10, header.Y + 1, ""},
+		{"header with tip", TableView{}, 200, header.Y + 1, "column B"},
+		{"first row", TableView{}, 10, rowY(0), "row x"},
+		{"sorted by B: y first", TableView{SortCol: 1}, 10, rowY(0), "row y"},
+		{"filtered to y", TableView{Filter: "y"}, 10, rowY(0), "row y"},
+		{"below the rows", TableView{}, 10, rowY(5), ""},
+	}
+	for _, tt := range tests {
+		if got := p.Tip(r, tb, &tt.v, tt.x, tt.y); got != tt.want {
+			t.Errorf("%s: Tip = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}

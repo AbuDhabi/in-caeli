@@ -449,6 +449,9 @@ func (g *Game) Draw(dst *ebiten.Image) {
 			vector.FillRect(dst, 0, 0, float32(g.w), float32(g.h), color.RGBA{0, 0, 0, 0xa0}, false)
 		}
 		g.overlay.Draw(dst)
+		if g.itemTip != "" && g.tooltipShown() {
+			g.p.Tooltip(dst, g.itemTip, g.in.X, g.in.Y, ui.Rect{W: float64(g.w), H: float64(g.h)})
+		}
 	}
 	if g.updates < g.noticeUntil {
 		w, h := g.p.Measure(g.notice)

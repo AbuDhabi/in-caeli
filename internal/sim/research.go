@@ -11,7 +11,7 @@ const (
 	LabPoints         = 10.0   // research points per lab per day at full staff and power
 	SchoolPoints      = 1.0    // research points per school per day
 	BaseThreshold     = 200000 // points for a field's first breakthrough
-	thresholdGrowth   = 1.15   // each breakthrough raises the field's threshold by this factor
+	ThresholdGrowth   = 1.15   // each breakthrough raises the field's threshold by this factor
 	MaxFocus          = 10     // focus weights run from 0 to MaxFocus
 	automationBoost   = 2      // focus added to a field that fixes a shortage
 	kindSubAreaFactor = 2      // tech luck kind: weight factor for the least known sub-area
@@ -51,7 +51,7 @@ type ResearchAutomation struct {
 
 // Threshold returns the points needed for the next breakthrough in f.
 func (r *Research) Threshold(f Field) float64 {
-	return BaseThreshold * math.Pow(thresholdGrowth, float64(r.Breakthroughs[f]))
+	return BaseThreshold * math.Pow(ThresholdGrowth, float64(r.Breakthroughs[f]))
 }
 
 // Modifier returns the multiplier for m from known technologies, 1 + bonuses.

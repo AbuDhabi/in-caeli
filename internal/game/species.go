@@ -33,7 +33,8 @@ func (s *speciesScreen) items() []item {
 		if sv.Policy != sim.BioNone {
 			text += fmt.Sprintf("  [%v]", sv.Policy)
 		}
-		its = append(its, item{r: row(), text: text, dim: true, do: func() { g.selected, g.ship, g.ships = id, 0, nil }})
+		its = append(its, item{r: row(), text: text, dim: true, do: func() { g.selected, g.ship, g.ships = id, 0, nil },
+			tip: "Click to show the body in the details panel."})
 		if sv.Life < sim.LifeConfirmed || w.Bodies[i].Biosphere < sim.Microbial || sv.Policy == sim.BioSterilize {
 			continue
 		}
@@ -45,7 +46,7 @@ func (s *speciesScreen) items() []item {
 				label = title(pol.String())
 			}
 			its = append(its, item{r: ui.Rect{X: r.X + float64(k)*bw, Y: r.Y, W: bw - p.Pad()/2, H: r.H},
-				text: label, on: sv.Policy == pol, cmd: sim.SetBioPolicy{Body: id, Policy: pol}})
+				text: label, on: sv.Policy == pol, cmd: sim.SetBioPolicy{Body: id, Policy: pol}, tip: bioPolicyTips[pol]})
 		}
 	}
 	if n == 0 {
@@ -68,9 +69,9 @@ func (s *speciesScreen) items() []item {
 			r := row()
 			r.W = area.W / 4
 			if pol.War {
-				its = append(its, item{r: r, text: "Offer peace", cmd: sim.OfferPeace{Polity: pol.ID}})
+				its = append(its, item{r: r, text: "Offer peace", cmd: sim.OfferPeace{Polity: pol.ID}, tip: "Accepted if their relation with us, plus how the war goes for them, is good enough."})
 			} else {
-				its = append(its, item{r: r, text: "Declare war", cmd: sim.DeclareWar{Polity: pol.ID}})
+				its = append(its, item{r: r, text: "Declare war", cmd: sim.DeclareWar{Polity: pol.ID}, tip: fmt.Sprintf("Relation -%d. If they have starships, their fleets may attack our colonies.", sim.WarRelationCost)})
 			}
 		}
 	}
@@ -86,6 +87,15 @@ func (s *speciesScreen) Update() error {
 }
 
 func (s *speciesScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) }
+
+// bioPolicyTips explains the policies for confirmed life.
+var bioPolicyTips = [sim.NumBioPolicies]string{
+	sim.BioNone:      "No policy.",
+	sim.BioStudy:     "Needs xenobiology and a colony there. 20 research points a day per biosphere level; studied after 12 months.",
+	sim.BioProtect:   "Scientists and the clergy +4 satisfaction (at most +12 for all protected life).",
+	sim.BioExploit:   "Needs a colony there. 20 t of biomass a day per level, doubled for studied life with useful compounds. Industrialists +4, scientists and the clergy -4.",
+	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Scientists -20 satisfaction, the clergy -15.",
+}
 
 // polityLines describes what the player knows about a polity.
 func polityLines(w *sim.World, p *sim.Polity) []string {

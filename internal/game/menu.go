@@ -187,6 +187,7 @@ func (s *newGame) rows() []ui.Rect {
 type option struct {
 	label string
 	next  func()
+	tip   string
 }
 
 // cycle returns a function that steps v to the next of n values.
@@ -197,23 +198,23 @@ func (s *newGame) options() []option {
 	return []option{
 		{"Star systems: " + strconv.Itoa(o.Systems), func() {
 			o.Systems = systemCounts[(slices.Index(systemCounts, o.Systems)+1)%len(systemCounts)]
-		}},
-		{"Home world: " + o.Home.String(), cycle(&o.Home, gen.NumHomeQualities)},
-		{"Galaxy shape: " + o.Shape.String(), cycle(&o.Shape, sim.NumShapes)},
-		{"Start system: " + map[bool]string{false: "generated", true: "Sol"}[o.Sol], func() { o.Sol = !o.Sol }},
-		{"Galaxy density: " + o.Density.String(), cycle(&o.Density, sim.NumDensities)},
-		{"Government: " + st.Form.String(), cycle(&st.Form, sim.NumGovForms)},
-		{"Galaxy age: " + o.Era.Age.String(), cycle(&o.Era.Age, sim.NumGalaxyAges)},
-		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames)))},
-		{"Metallicity: " + o.Era.Metal.String(), cycle(&o.Era.Metal, sim.NumMetallicities)},
-		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties)},
-		{"Alien life: " + o.Abundance.String(), cycle(&o.Abundance, sim.NumAbundances)},
-		{"Aliens: " + sim.AlienNames[st.Aliens], cycle(&st.Aliens, sim.NumDifficulties)},
+		}, "Notable stars on the galaxy map."},
+		{"Home world: " + o.Home.String(), cycle(&o.Home, gen.NumHomeQualities), "Earthlike: habitability 85+, oceans 50 to 80%. Marginal: 70 to 84, near a habitable zone edge. Harsh: 70 to 75, high gravity or strong seasons, little ocean. All breathable."},
+		{"Galaxy shape: " + o.Shape.String(), cycle(&o.Shape, sim.NumShapes), "Layout of the systems on the galaxy map."},
+		{"Start system: " + map[bool]string{false: "generated", true: "Sol"}[o.Sol], func() { o.Sol = !o.Sol }, "Sol: the real Solar System, with Earth as the home world."},
+		{"Galaxy density: " + o.Density.String(), cycle(&o.Density, sim.NumDensities), "Typical distance to the nearest system: 10 (sparse), 6 or 4 (dense) light-years."},
+		{"Government: " + st.Form.String(), cycle(&st.Form, sim.NumGovForms), "Starting form of government; it can change by reform, coup or revolution."},
+		{"Galaxy age: " + o.Era.Age.String(), cycle(&o.Era.Age, sim.NumGalaxyAges), "Young: more massive stars, fewer white dwarfs. Old: the reverse."},
+		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames))), "Harsh: breakthroughs purely random. Normal: long-eligible techs gain weight. Kind: also favors sub-areas you know least."},
+		{"Metallicity: " + o.Era.Metal.String(), cycle(&o.Era.Metal, sim.NumMetallicities), "Heavy elements: more and larger planets, and more giants, when high."},
+		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties), "Scales every negative stability part: x0.5, x1 or x1.5."},
+		{"Alien life: " + o.Abundance.String(), cycle(&o.Abundance, sim.NumAbundances), "Chance that a suitable body has life."},
+		{"Aliens: " + sim.AlienNames[st.Aliens], cycle(&st.Aliens, sim.NumDifficulties), "Passive: never declare war. Aggressive: twice the chance of war and 1.5 times the fleets."},
 		{"Alien civilizations: " + strconv.Itoa(o.Civilizations), func() {
 			o.Civilizations = civCounts[(slices.Index(civCounts, o.Civilizations)+1)%len(civCounts)]
-		}},
-		{"Disasters: " + st.Disasters.String(), cycle(&st.Disasters, sim.NumDisasters)},
-		{"Most advanced aliens: " + sim.LevelName(o.MaxLevel), func() { o.MaxLevel = 4 + (o.MaxLevel-3)%4 }},
+		}, "Target number of alien civilizations; fewer if host stars are lacking."},
+		{"Disasters: " + st.Disasters.String(), cycle(&st.Disasters, sim.NumDisasters), "Chance of accidents and natural disasters: x0.5, x1 or x2."},
+		{"Most advanced aliens: " + sim.LevelName(o.MaxLevel), func() { o.MaxLevel = 4 + (o.MaxLevel-3)%4 }, "Highest level an alien civilization may start at. Interstellar ones may be far ahead of you."},
 	}
 }
 
@@ -249,7 +250,11 @@ func (s *newGame) Update() error {
 		g.editText(&s.empire, rs[4], &s.empire, 40, nil)
 	}
 	for i, o := range s.options() {
-		if g.in.Clicked(s.optionRect(rs, i)) {
+		r := s.optionRect(rs, i)
+		if r.Contains(g.in.X, g.in.Y) {
+			g.itemTip = o.tip
+		}
+		if g.in.Clicked(r) {
 			o.next()
 		}
 	}

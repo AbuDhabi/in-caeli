@@ -88,8 +88,8 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods]))
 		need := float64(pop) * sim.FoodPerPerson
 		item(fmt.Sprintf("Food %.0f days", c.Stock[sim.Food]/need), "Food in stock, in days of consumption")
-		item("Alloys "+formatTonnes(c.Stock[sim.Alloys]), "")
-		item("Components "+formatTonnes(c.Stock[sim.Components]), "")
+		item("Alloys "+formatTonnes(c.Stock[sim.Alloys]), "Alloys in stock here, for building facilities and ships")
+		item("Components "+formatTonnes(c.Stock[sim.Components]), "Components in stock here, for building facilities and ships")
 	}
 
 	// Nav bar.
@@ -145,12 +145,15 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 			text += " (auto)"
 		}
 		p.Mono(dst, fmt.Sprintf("%s %s %s", e.Time, mark, text), r.X, r.Y, clr)
+		if r.Contains(in.X, in.Y) {
+			tip = eventLogTip
+		}
 	}
 
 	if tip == "" {
 		tip = g.itemTip
 	}
-	if tip != "" && g.tooltipShown() {
+	if tip != "" && g.tooltipShown() && g.overlay == nil {
 		p.Tooltip(dst, tip, in.X, in.Y, ui.Rect{W: float64(g.w), H: float64(g.h)})
 	}
 
@@ -170,6 +173,9 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 		p.Mono(dst, s, r.X+pad, r.Y+pad, colorText)
 	}
 }
+
+// eventLogTip explains the marks in the event log.
+const eventLogTip = "[!] urgent, [*] notable. (auto): done by automation. F10 lists all events."
 
 // selectedColony returns the colony F4 shows and F7 builds ships at.
 func (g *Game) selectedColony() *sim.Colony {

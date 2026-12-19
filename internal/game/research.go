@@ -63,10 +63,27 @@ func (s *researchScreen) Update() error {
 			g.itemTip = techTip(ids[first+i])
 		}
 	}
-	_, _, _, _, _, hint, _ := s.layout()
+	_, _, label, _, bar, hint, _ := s.layout()
+	switch {
+	case mode.Contains(g.in.X, g.in.Y):
+		g.itemTip = researchModeTip
+	case accept.Contains(g.in.X, g.in.Y):
+		g.itemTip = "From research labs and schools, split among fields by focus."
+		if r.Auto.Mode == sim.Advised {
+			g.itemTip = "Set the focus to the proposed one."
+		}
+	}
 	for f := range sim.NumFields {
-		if hint[f].Contains(g.in.X, g.in.Y) {
+		switch {
+		case hint[f].Contains(g.in.X, g.in.Y):
 			g.itemTip = knownTip(g.world, f)
+		case label[f].Contains(g.in.X, g.in.Y) || slider[f].Contains(g.in.X, g.in.Y):
+			g.itemTip = fmt.Sprintf("Weight 0 to %d of this field's share of research points. All 0: even split.", sim.MaxFocus)
+			if r.Auto.Mode != sim.Manual {
+				g.itemTip += "\nThis sets the policy; automation sets the focus from it."
+			}
+		case bar[f].Contains(g.in.X, g.in.Y):
+			g.itemTip = fmt.Sprintf("Points to the next breakthrough, which learns a technology of this field. Each one raises the next by %.0f%%.", 100*(sim.ThresholdGrowth-1))
 		}
 	}
 	if !g.in.Held {
@@ -166,6 +183,9 @@ func (s *researchScreen) knownRows() (int, []ui.Rect) {
 	first := ui.ScrollStart(float64(s.scroll), n, fit)
 	return first, ui.VList(list, n-first, s.g.p.RowHeight())
 }
+
+// researchModeTip explains the research automation modes.
+const researchModeTip = "Manual: the sliders set the focus.\nAdvised: the sliders set the policy; the game proposes a focus to accept.\nAutomatic: the focus follows the policy, raised for fields that would fix a shortage."
 
 // knownTip is the tooltip of a field's known-technology counts: the known
 // technologies of each sub-area.

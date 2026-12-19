@@ -8,7 +8,7 @@ import (
 // War rules. See docs/design/ships.md#conflict.
 const (
 	declareChance    = 0.05  // monthly chance a hostile spacefaring polity declares war, at risk 0
-	warRelationCost  = 30    // relation lost by declaring war
+	WarRelationCost  = 30    // relation lost by declaring war
 	peaceRelation    = -10   // an AI polity makes peace once its relation reaches this
 	peaceThreshold   = -40   // a peace offer is accepted when relation + peaceScoreWeight x score reaches this
 	peaceScoreWeight = 50    //
@@ -100,7 +100,7 @@ func (c DeclareWar) apply(w *World) error {
 		return fmt.Errorf("already at war with the %s", p.Name)
 	}
 	w.startWar(p)
-	p.Relation = max(-100, p.Relation-warRelationCost)
+	p.Relation = max(-100, p.Relation-WarRelationCost)
 	p.Attitude = attitudeFor(p.Relation)
 	w.event(EventWar, -1, false, "We declared war on the %s", p.Name)
 	return nil

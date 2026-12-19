@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -28,7 +29,9 @@ func (s *automationScreen) items() (its []item, top float64) {
 		return r
 	}
 	label := func(t string) { its = append(its, item{r: row(), text: t}) }
-	button := func(t string, c sim.Command) { its = append(its, item{r: row(), text: t, cmd: c}) }
+	button := func(t string, c sim.Command, tip ...string) {
+		its = append(its, item{r: row(), text: t, cmd: c, tip: strings.Join(tip, "")})
+	}
 	next := func(m sim.AutoMode) sim.AutoMode { return (m + 1) % 3 }
 	accept := func(n int, what string, c sim.Command) {
 		if n > 0 {
@@ -38,25 +41,25 @@ func (s *automationScreen) items() (its []item, top float64) {
 
 	label("Empire-wide (click to change the mode)")
 	r := &w.Research.Auto
-	button("Research focus (F5): "+r.Mode.String(), sim.SetResearchMode{Mode: next(r.Mode)})
+	button("Research focus (F5): "+r.Mode.String(), sim.SetResearchMode{Mode: next(r.Mode)}, researchModeTip)
 	if r.Mode == sim.Advised {
 		button("  Accept the proposed focus", sim.AcceptResearchProposal{})
 	}
 	if w.Politics.Active() {
 		pa := &w.Politics.Auto
-		button("Politics (F6): "+pa.Mode.String(), sim.SetPoliticsMode{Mode: next(pa.Mode)})
+		button("Politics (F6): "+pa.Mode.String(), sim.SetPoliticsMode{Mode: next(pa.Mode)}, politicsAutoTip)
 		if pa.Proposal != nil {
 			button("  Accept: "+pa.Proposal.String(), sim.AcceptPoliticsProposal{})
 		}
 	}
-	button("Ship design (F7 designer): "+w.DesignAuto.String(), sim.SetDesignMode{Mode: next(w.DesignAuto)})
-	button("Survey ships (F7): "+w.SurveyAuto.Mode.String(), sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)})
+	button("Ship design (F7 designer): "+w.DesignAuto.String(), sim.SetDesignMode{Mode: next(w.DesignAuto)}, designAutoTip)
+	button("Survey ships (F7): "+w.SurveyAuto.Mode.String(), sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)}, surveyAutoTip)
 	accept(len(w.SurveyAuto.Proposals), "survey trips", sim.AcceptSurveyProposals{})
-	button("Logistics (F7): "+w.Logistics.Mode.String(), sim.SetLogisticsMode{Mode: next(w.Logistics.Mode)})
+	button("Logistics (F7): "+w.Logistics.Mode.String(), sim.SetLogisticsMode{Mode: next(w.Logistics.Mode)}, logisticsAutoTip)
 	accept(len(w.Logistics.Proposals), "deliveries", sim.AcceptDeliveries{})
-	button("Defense (F7): "+w.DefenseAuto.Mode.String(), sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)})
+	button("Defense (F7): "+w.DefenseAuto.Mode.String(), sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)}, defenseAutoTip)
 	accept(len(w.DefenseAuto.Proposals), "defense trips", sim.AcceptDefenseProposals{})
-	button("Resettlement (F7): "+w.Resettlement.Mode.String(), sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)})
+	button("Resettlement (F7): "+w.Resettlement.Mode.String(), sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)}, resettleAutoTip)
 	accept(len(w.Resettlement.Proposals), "resettlement trips", sim.AcceptResettlement{})
 
 	col, y = cols[1], area.Y
@@ -78,7 +81,7 @@ func (s *automationScreen) items() (its []item, top float64) {
 	}})
 	from := len(its)
 	for _, c := range own {
-		button(c.Name+": "+c.Construction.Mode.String(), sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction.Mode)})
+		button(c.Name+": "+c.Construction.Mode.String(), sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction.Mode)}, constructionTip)
 		for i, q := range c.Proposals {
 			button("  Accept "+sim.ItemName(q.Type, q.Product), sim.AcceptProposal{Colony: c.ID, Index: i})
 		}
@@ -111,7 +114,8 @@ type eventsScreen struct {
 
 // eventTable returns the events as table rows, newest first.
 func eventTable(evs []sim.Event) ui.Table {
-	t := ui.Table{Columns: []string{"Date", "Level", "Event"}, Widths: []float64{1.4, 0.8, 7}}
+	t := ui.Table{Columns: []string{"Date", "Level", "Event"}, Widths: []float64{1.4, 0.8, 7},
+		Tips: []string{"", "urgent, notable or routine; the filter matches it too.", "(auto): done by automation."}}
 	for i := len(evs) - 1; i >= 0; i-- {
 		e := evs[i]
 		d := e.Time.Date()
@@ -133,6 +137,9 @@ func (s *eventsScreen) Update() error {
 	}
 	s.table.Update(&g.p, s.area(), &s.rows, g.in, g.keys)
 	g.typing = g.typing || s.table.Focused
+	if tip := g.p.Tip(s.area(), &s.rows, &s.table, g.in.X, g.in.Y); tip != "" {
+		g.itemTip = tip
+	}
 	return nil
 }
 

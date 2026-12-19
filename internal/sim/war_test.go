@@ -52,7 +52,7 @@ func TestWarAndPeace(t *testing.T) {
 		t.Error("declared war on a polity never met")
 	}
 	p.Contact, p.Relation = Contacted, 0
-	if err := applyNow(w, DeclareWar{Polity: 1}); err != nil || !p.War || p.Relation != -warRelationCost {
+	if err := applyNow(w, DeclareWar{Polity: 1}); err != nil || !p.War || p.Relation != -WarRelationCost {
 		t.Fatalf("declare: %v, war %v, relation %g", err, p.War, p.Relation)
 	}
 	w.Fleets = []Fleet{{Polity: 1, HP: 1}}

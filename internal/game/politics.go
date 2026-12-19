@@ -37,6 +37,7 @@ func (s *politicsScreen) items() []item {
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	head := func(t string) { its = append(its, item{r: row(), text: t}) }
 	text := func(t string) { its = append(its, item{r: row(), text: t, dim: true}) }
+	note := func(t, tip string) { its = append(its, item{r: row(), text: t, dim: true, tip: tip}) }
 	button := func(t string, cmd sim.Command, tip string) {
 		its = append(its, item{r: row(), text: t, cmd: cmd, tip: tip})
 	}
@@ -51,15 +52,15 @@ func (s *politicsScreen) items() []item {
 		traits = append(traits, t.String())
 	}
 	text("Traits: " + strings.Join(traits, ", "))
-	text(fmt.Sprintf("Coalition loyalty %.0f", gov.Support))
+	note(fmt.Sprintf("Coalition loyalty %.0f", gov.Support), "The coalition factions' loyalty, weighted by power. Below 25, most forms replace the leader.")
 	if c := w.CoupChance(); c > 0 {
-		text(fmt.Sprintf("Coup risk %.1f%% a month", 100*c))
+		note(fmt.Sprintf("Coup risk %.1f%% a month", 100*c), "Military loyalty below 35, scaled by its power; up to double while a reform runs.")
 	}
 	if gov.Progress > 0 {
-		text(fmt.Sprintf("Reform toward %v: %.0f%%", gov.Reform, gov.Progress))
+		note(fmt.Sprintf("Reform toward %v: %.0f%%", gov.Reform, gov.Progress), "At 100% the government changes form.")
 	}
 	if gov.Fatigue > 0 {
-		text(fmt.Sprintf("Recent changes: next one %.0f%% as effective", 100/(1+gov.Fatigue)))
+		note(fmt.Sprintf("Recent changes: next one %.0f%% as effective", 100/(1+gov.Fatigue)), "Reforms and leader changes tire the government; it recovers over months.")
 	}
 	head("Appoint a leader (coalition loses loyalty)")
 	for i, l := range pol.Candidates {
@@ -95,7 +96,7 @@ func (s *politicsScreen) items() []item {
 
 	// Column 2: factions.
 	setCol(1)
-	head("Factions (size, power, satisfaction, loyalty)")
+	its = append(its, item{r: row(), text: "Factions (size, power, satisfaction, loyalty)", tip: factionsTip})
 	for _, f := range pol.Factions {
 		mark := ""
 		if pol.InCoalition(f.Kind) {
@@ -107,8 +108,8 @@ func (s *politicsScreen) items() []item {
 		if f.Fatigue > 0 {
 			mark += fmt.Sprintf("  [tired: %.0f%%]", 100/(1+f.Fatigue))
 		}
-		text(fmt.Sprintf("%s  %.0f%%  %.0f%%  sat %.0f  loyal %.0f%s", title(f.Kind.String()),
-			100*f.Size, 100*f.Power, f.Satisfaction, f.Loyalty, mark))
+		note(fmt.Sprintf("%s  %.0f%%  %.0f%%  sat %.0f  loyal %.0f%s", title(f.Kind.String()),
+			100*f.Size, 100*f.Power, f.Satisfaction, f.Loyalty, mark), factionsTip)
 		r := row()
 		bw := r.W / 3
 		k := f.Kind
@@ -127,14 +128,14 @@ func (s *politicsScreen) items() []item {
 
 	// Column 3: colony stability.
 	setCol(2)
-	head("Stability")
+	its = append(its, item{r: row(), text: "Stability", tip: stabilityTip})
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != 0 {
 			text(c.Name + ": seceded")
 			continue
 		}
-		its = append(its, item{r: row(), text: fmt.Sprintf("%s: %.0f, %v", c.Name, c.Stability, c.Unrest)})
+		its = append(its, item{r: row(), text: fmt.Sprintf("%s: %.0f, %v", c.Name, c.Stability, c.Unrest), tip: stabilityTip})
 		for _, part := range w.StabilityBreakdown(c) {
 			text(fmt.Sprintf("  %+.0f %s", part.Value, part.Name))
 		}
@@ -180,6 +181,13 @@ func reformTip(losers []sim.FactionKind, fatigue float64) string {
 	return "Progress +25% ÷ (1 + fatigue); form changes at 100%. New target resets progress. Raises coup risk.\n" +
 		"Lose power, loyalty −5 × (1 + fatigue): " + names + ".\n" + fatigueNote(fatigue)
 }
+
+// Tooltips of the politics screen.
+const (
+	factionsTip = "Size: share of the people. Power: share of political weight. Satisfaction: how well its wants are met. Loyalty follows satisfaction; below 50 its facilities lose output.\n" +
+		"[tired]: actions on it work at that share."
+	stabilityTip = "0 to 100, moving toward the sum below. Strikes below 50, riots below 35, insurgency below 20, secession below 10; output 90%, 75%, 50%, 30%."
+)
 
 const politicsAutoTip = "Manual: no actions. Advised: proposes one, accept below. Automatic: acts.\n" +
 	"Any colony below 40 stability: pleases least satisfied faction. Else: pleases least loyal coalition faction below 40 loyalty.\n" +

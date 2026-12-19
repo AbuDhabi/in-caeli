@@ -22,7 +22,8 @@ func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad(
 
 func (s *coloniesScreen) tableData() ui.Table {
 	w := s.g.world
-	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Food met", "Facilities"}}
+	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Food met", "Facilities"},
+		Tips: []string{"", "", "", "", "Share of the food need met last month.", "Whole facilities of all types."}}
 	for _, c := range w.Colonies {
 		n := 0
 		for _, f := range c.Facilities {
@@ -42,6 +43,9 @@ func (s *coloniesScreen) Update() error {
 	g := s.g
 	t := s.tableData()
 	s.table.Update(&g.p, s.area(), &t, g.in, g.keys)
+	if tip := g.p.Tip(s.area(), &t, &s.table, g.in.X, g.in.Y); tip != "" {
+		g.itemTip = tip
+	}
 	g.typing = g.typing || s.table.Focused
 	return nil
 }
@@ -161,7 +165,8 @@ func (s *economyScreen) columns() []ui.Rect {
 }
 
 func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Resource", "Stock t", "Made/d", "Used/d"}, Widths: []float64{3.4, 1.8, 1.6, 1.6}}
+	t := ui.Table{Columns: []string{"Resource", "Stock t", "Made/d", "Used/d"}, Widths: []float64{3.4, 1.8, 1.6, 1.6},
+		Tips: []string{"! marks a good that ran short last day.", "Tonnes in stock.", "Tonnes made last day.", "Tonnes used last day, construction included."}}
 	for r := range sim.NumResources {
 		if c.Stock[r] == 0 && c.Produced[r] == 0 && c.Consumed[r] == 0 {
 			continue
@@ -171,6 +176,11 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 			name += " !"
 		}
 		t.Rows = append(t.Rows, []string{name, ui.Compact(c.Stock[r]), ui.Compact(c.Produced[r]), ui.Compact(c.Consumed[r])})
+		tip := ""
+		if c.Short[r] {
+			tip = "Short last day: a facility input or a need lacked it."
+		}
+		t.RowTips = append(t.RowTips, tip)
 	}
 	return t
 }
@@ -179,7 +189,9 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 // Mines show what is left of their deposit, and deposits without a mine
 // get a row with 0 mines after them.
 func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight"}, Widths: []float64{2.2, 3.5, 1.1, 1.2, 2.1}}
+	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight"}, Widths: []float64{2.2, 3.5, 1.1, 1.2, 2.1},
+		Tips: []string{"", "What it makes. Mines: deposit left.", "Facilities here; a fraction is a partial one, which works only once whole.",
+			"Share of full staff last day.", staffingTip}}
 	deposits := w.Bodies[c.Body].Deposits
 	left := func(r sim.Resource) string {
 		for _, d := range deposits {
@@ -227,11 +239,11 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	if s.g.world.BirthsBelowDeaths(c) {
 		society += ", births below deaths"
 	}
-	its = append(its, item{r: row(), text: society, dim: true})
+	its = append(its, item{r: row(), text: society, dim: true, tip: societyTip})
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
-	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}})
-	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}})
+	its = append(its, item{r: row(), text: "Construction: " + a.Mode.String(), cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next}, tip: constructionTip})
+	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}, tip: migrationTip})
 	staffing := "Staffing: automatic"
 	if c.StaffManual {
 		staffing = "Staffing: manual"
@@ -247,7 +259,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: plus})
 	}
 	for k := range sim.NumCategories {
-		stepper(fmt.Sprintf("  %v: %g", k, a.Priority[k]), "",
+		stepper(fmt.Sprintf("  %v: %g", k, a.Priority[k]), "Weight of "+k.String()+" in automatic construction, against the other categories. 0: never.",
 			sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)},
 			sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1})
 	}
@@ -258,7 +270,8 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		if c.HideTerraform {
 			toggle = "show"
 		}
-		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw, H: r.H}, text: "Terraforming (weights)"},
+		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw, H: r.H}, text: "Terraforming (weights)",
+			tip: "Terraformers share their work by these weights among the options that can work now."},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: toggle, cmd: sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform}})
 	}
 	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) && !c.HideTerraform {
@@ -277,7 +290,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	}
 	// Build buttons in the upper half of what is left, then the queue.
 	bottom := col.Y + col.H
-	its = append(its, item{r: row(), text: "Build"})
+	its = append(its, item{r: row(), text: "Build", tip: "Click to add to the end of the queue."})
 	from := len(its)
 	listTop := y
 	for t := range sim.NumFacilityTypes {
@@ -303,7 +316,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	lists[0] = ui.Rect{X: col.X, Y: listTop, W: col.W, H: mid - listTop}
 	y = its[len(its)-1].r.Y + rowH*1.5
 
-	its = append(its, item{r: row(), text: "Queue"})
+	its = append(its, item{r: row(), text: "Queue", tip: queueTip})
 	from = len(its)
 	listTop = y
 	for i, q := range c.Queue {
@@ -314,17 +327,26 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		if !q.Paid {
 			text += " (waiting)"
 		}
-		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text})
-		if i > 0 {
-			its = append(its, item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "^", cmd: sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
+		tip := ""
+		if !q.Paid {
+			tip = "Waiting for its goods: " + costText(sim.Facilities[q.Type].Cost) + "."
 		}
-		its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
+		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip})
+		if i > 0 {
+			its = append(its, item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "^", tip: "Move up",
+				cmd: sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
+		}
+		remove := "Remove"
+		if q.Paid {
+			remove = "Remove; paid goods are lost"
+		}
+		its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", tip: remove, cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
 	}
 	for _, o := range s.g.world.OrdersTo(c.ID, false) {
 		its = append(its, item{r: row(), text: inTransit(s.g.world, o), dim: true})
 	}
 	if len(c.Proposals) > 0 {
-		its = append(its, item{r: row(), text: "Proposed"})
+		its = append(its, item{r: row(), text: "Proposed", tip: "Advised construction proposes; Accept adds to the queue."})
 		for i, q := range c.Proposals {
 			its = append(its, item{r: row(), text: "Accept " + sim.ItemName(q.Type, q.Product), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
 		}
@@ -347,6 +369,12 @@ func (s *economyScreen) Update() error {
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.keys)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.keys)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
+	for i, t := range []*ui.Table{&st, &ft} {
+		v := []*ui.TableView{&s.stock, &s.facilities}[i]
+		if tip := g.p.Tip(cols[i], t, v, g.in.X, g.in.Y); tip != "" {
+			g.itemTip = tip
+		}
+	}
 	its, top, lists := s.items(c)
 	for i, r := range lists {
 		s.scroll[i] = top[i]
@@ -383,6 +411,14 @@ func formatPercent(v float64) string {
 }
 
 // formatNumber formats v rounded to an integer with thousands separators.
+// Tooltips of the construction column.
+const (
+	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war. Higher: fewer workers, weaker defense."
+	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues by the category weights below."
+	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have housing, food and stability."
+	queueTip        = "Built in order with the colony's construction points. An item takes its goods when it starts; one whose goods are missing waits and lets later items go first."
+)
+
 // staffingTip explains staffing weights on the mode button.
 const staffingTip = "Workers go to facilities in proportion to their weight; a facility that cannot use more passes its share on. Weight 0: only leftover workers.\nAutomatic: farms 100, consumer goods 5, anything short 4, 90 days of output or use in stock 0.5, others 1; set daily.\nManual: your weights. Changing a weight switches to manual."
 
@@ -402,8 +438,8 @@ func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, r ui.Rect) []ite
 			return sim.SetStaffWeight{Colony: c.ID, Type: f.Type, Product: f.Product, Weight: max(0, wt)}
 		}
 		its = append(its,
-			item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Weight - 1)},
-			item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(math.Floor(f.Weight) + 1)})
+			item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Weight - 1), tip: "Staffing weight -1; switches staffing to manual"},
+			item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(math.Floor(f.Weight) + 1), tip: "Staffing weight +1; switches staffing to manual"})
 	}
 	return its
 }
@@ -428,17 +464,20 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Terraformer:      "Works the terraforming option chosen on F4, using its inputs.",
 }
 
+// costText lists amounts of goods, such as "200 alloys, 50 components".
+func costText(as []sim.Amount) string {
+	var s []string
+	for _, a := range as {
+		s = append(s, formatNumber(a.Tonnes)+" "+a.Resource.String())
+	}
+	return strings.Join(s, ", ")
+}
+
 // facilityTip is the tooltip of a build button: what the facility does,
 // what it needs to run and what it costs to build.
 func facilityTip(t sim.FacilityType, p sim.Resource) string {
 	f := &sim.Facilities[t]
-	amounts := func(as []sim.Amount) string {
-		var s []string
-		for _, a := range as {
-			s = append(s, formatNumber(a.Tonnes)+" "+a.Resource.String())
-		}
-		return strings.Join(s, ", ")
-	}
+	amounts := costText
 	var lines []string
 	if r, ok := f.Recipes[p]; ok {
 		line := fmt.Sprintf("Makes %s t/day %v", formatNumber(r.Output), p)

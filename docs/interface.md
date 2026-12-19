@@ -18,6 +18,13 @@ Status: specification. Nothing below is built yet unless the
 4. **Nothing important is hidden.** Every number the simulation uses for a
    decision the player cares about can be inspected in a tooltip that shows
    how it was computed ("Stability 54 = base 50 + policing 12 - famine 8").
+   As implemented: tooltips are terse references, not tutorials. Every
+   button, automation mode, policy, setting on the new game screen and
+   table column whose meaning is not obvious has one: mode buttons say what
+   each mode does, build buttons give costs and output, ship classes and
+   components their numbers, and colony, stock, facility, event and galaxy
+   list tables tip their headers (and the stock table its short goods).
+   Tooltips also show over menu screens.
 5. **The player is uncertain.** Where the simulation hides information
    (unknown technologies, unidentified life, unsurveyed bodies) the UI shows
    it as unknown, not as zero.
