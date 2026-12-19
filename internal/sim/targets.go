@@ -208,18 +208,22 @@ func (w *World) moveFacilities(from, to *Colony, t FacilityType, p Resource, wan
 	if w.fetcherBound(from.ID) {
 		return want
 	}
+	// No freighter there: one idle elsewhere, at the capital first, flies
+	// over empty to fetch them.
 	capital := w.capital()
-	for k := range w.Ships {
-		s := &w.Ships[k]
-		if from == capital || !s.idleFreighter(capital.Body) {
-			continue
+	for _, atCapital := range []bool{true, false} {
+		for k := range w.Ships {
+			s := &w.Ships[k]
+			if s.Body == from.Body || (s.Body == capital.Body) != atCapital || !s.idleFreighter(s.Body) {
+				continue
+			}
+			if (MoveShip{Ship: s.ID, Target: from.Body}).apply(w) != nil {
+				continue
+			}
+			s.Task = Task{Kind: TaskFetch, Colony: from.ID}
+			w.event(EventLogistics, to.ID, true, "%s: %s goes to fetch %s from %s", to.Name, s.Name, ItemName(t, p), from.Name)
+			return want
 		}
-		if (MoveShip{Ship: s.ID, Target: from.Body}).apply(w) != nil {
-			continue
-		}
-		s.Task = Task{Kind: TaskFetch, Colony: from.ID}
-		w.event(EventLogistics, to.ID, true, "%s: %s goes to fetch %s from %s", to.Name, s.Name, ItemName(t, p), from.Name)
-		return want
 	}
 	return 0
 }

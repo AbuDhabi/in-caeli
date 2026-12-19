@@ -101,6 +101,25 @@ func TestFetchFacilities(t *testing.T) {
 	}
 }
 
+func TestFetchFromCapital(t *testing.T) {
+	w, home, mars := targetWorld(t)
+	f := &w.Ships[0]
+	f.Body = mars.Body // idle at Mars, none at the capital
+	applyNow(w, SetFacilityTarget{Colony: home.ID, Type: ConstructionYard, Target: home.Count(ConstructionYard, 0) - 1})
+	applyNow(w, SetFacilityTarget{Colony: mars.ID, Type: ConstructionYard, Target: 1})
+	mars.Stock = Stockpile{} // Mars wants goods too: they must not take the fetcher
+	w.shipFacilities()
+	if f.Task != (Task{Kind: TaskFetch, Colony: home.ID}) || f.Trip == nil {
+		t.Fatalf("freighter task %+v, trip %v; want fetching from the capital", f.Task, f.Trip)
+	}
+	for arrive := f.Trip.Arrive; w.Time < arrive+Day; {
+		w.Tick()
+	}
+	if f.Task != (Task{Kind: TaskDeliver, Colony: mars.ID}) || len(f.Kits) != 1 || f.Kits[0].Type != ConstructionYard {
+		t.Errorf("after fetching: task %+v, kits %v; want a yard for Mars", f.Task, f.Kits)
+	}
+}
+
 func TestShipInstead(t *testing.T) {
 	school := BuildItem{Type: School}
 	tests := []struct {

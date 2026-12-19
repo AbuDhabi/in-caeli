@@ -93,8 +93,8 @@ func (w *World) logisticsStep() {
 			s.Cargo = Stockpile{}
 			s.Task = Task{}
 		case s.Task.Kind == TaskFetch && s.Body == w.Colonies[s.Task.Colony].Body:
-			s.Task = Task{}
-			fetched = append(fetched, s.ID)
+			fetched = append(fetched, s.ID) // kept from goods deliveries until facilities load
+
 		}
 	}
 	l := &w.Logistics
@@ -108,6 +108,9 @@ func (w *World) logisticsStep() {
 			w.dispatch(d)
 		}
 	}
+	for _, id := range fetched {
+		w.Ship(id).Task = Task{}
+	}
 	if l.Mode == Automatic {
 		w.shipFacilities()
 	}
@@ -116,6 +119,9 @@ func (w *World) logisticsStep() {
 	for _, id := range fetched {
 		if s := w.Ship(id); s != nil && s.Task.Kind == TaskNone && s.Trip == nil {
 			c := w.ColonyAt(s.Body)
+			if c == capital {
+				continue
+			}
 			s.Task = Task{Kind: TaskReturn}
 			if w.returnWithSurplus(s, c, capital, NumResources) != nil {
 				s.Task = Task{}
