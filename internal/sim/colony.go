@@ -225,3 +225,21 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.Politics.Auto.Mode = Automatic
 	return c.ID
 }
+
+// Thresholds and values the economy screen shows.
+const (
+	HardshipNeeds   = hardshipNeeds   // a need met below this share is hardship
+	ProsperousNeeds = prosperousNeeds // every need met at least this much is prosperity
+	MinFreeWorkers  = minFreeWorkers  // people; fewer free workers stop automatic growth
+)
+
+// PowerMet returns the share of colony c's power demand that its supply
+// covered at the last production step, 0 to 1.
+func (c *Colony) PowerMet() float64 { return c.powerFactor() }
+
+// Housing returns how many people colony c houses.
+func (w *World) Housing(c *Colony) float64 { return c.capacity(w) }
+
+// FreeWorkers returns the workers of colony c that its facilities did not
+// take at the last production step.
+func (w *World) FreeWorkers(c *Colony) float64 { return w.freeWorkers(c) }

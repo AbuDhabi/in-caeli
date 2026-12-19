@@ -164,3 +164,21 @@ func TestComponentTip(t *testing.T) {
 		}
 	}
 }
+
+func TestNeedColor(t *testing.T) {
+	for _, tc := range []struct {
+		v    float64
+		want any
+	}{
+		{0, colorHardship},
+		{0.79, colorHardship},
+		{0.8, colorText},
+		{0.94, colorText},
+		{0.95, colorProsperous},
+		{1, colorProsperous},
+	} {
+		if got := needColor(tc.v); got != tc.want {
+			t.Errorf("needColor(%g) = %v, want %v", tc.v, got, tc.want)
+		}
+	}
+}

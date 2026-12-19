@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"strconv"
 	"strings"
@@ -66,11 +67,12 @@ type item struct {
 	r    ui.Rect
 	text string
 	cmd  sim.Command
-	do   func() // a client action instead of a command
-	tip  string // tooltip shown while hovering, after the tooltip delay
-	on   bool   // drawn as selected
-	dim  bool   // a plain text line, not a heading
-	box  any    // the editing key of a text box showing text, or nil
+	do   func()      // a client action instead of a command
+	tip  string      // tooltip shown while hovering, after the tooltip delay
+	on   bool        // drawn as selected
+	dim  bool        // a plain text line, not a heading
+	box  any         // the editing key of a text box showing text, or nil
+	clr  color.Color // a label's color in place of the default, or nil
 }
 
 // updateItems runs the first clicked item's command or action.
@@ -156,9 +158,12 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 		if it.box != nil {
 			g.p.TextBox(dst, it.r, it.text, "", g.editing(it.box))
 		} else if it.cmd == nil && it.do == nil {
-			clr := ui.ColorAccent
+			var clr color.Color = ui.ColorAccent
 			if it.dim {
 				clr = colorText
+			}
+			if it.clr != nil {
+				clr = it.clr
 			}
 			x, y := g.itemText(it)
 			g.p.Label(dst, it.text, x, y, clr)
@@ -201,6 +206,85 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 		t.RowTips = append(t.RowTips, tip)
 	}
 	return t
+}
+
+// needLines is how many rows the needs summary under the stock table takes:
+// a gap, its heading and one line each for power, the four needs and free
+// workers.
+const needLines = 8
+
+// splitStock splits column r into the stock table, sized for rows rows,
+// and the needs summary under it. The table keeps at least half of r and
+// scrolls when its rows do not fit.
+func (s *economyScreen) splitStock(r ui.Rect, rows int) (table, needs ui.Rect) {
+	p := &s.g.p
+	rowH := p.RowHeight() + 2*s.g.scale
+	h := p.RowHeight() + p.Pad() + float64(1+rows)*p.RowHeight()
+	h = max(min(h, r.H-needLines*rowH), r.H/2)
+	return r.SplitTop(h)
+}
+
+// Colors of the needs summary.
+var (
+	colorHardship   = ui.ColorUrgent
+	colorProsperous = color.RGBA{0x5c, 0xc8, 0x7a, 0xff}
+)
+
+// needColor returns the color of a need met by share v: hardship below
+// sim.HardshipNeeds, prosperous from sim.ProsperousNeeds, else plain text.
+func needColor(v float64) color.Color {
+	switch {
+	case v < sim.HardshipNeeds:
+		return colorHardship
+	case v >= sim.ProsperousNeeds:
+		return colorProsperous
+	}
+	return colorText
+}
+
+// needItems lays out the needs summary of colony c in r: power now, the
+// needs met last month and the free workers.
+func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
+	w := s.g.world
+	rowH := s.g.p.RowHeight() + 2*s.g.scale
+	y := r.Y + rowH/2
+	var its []item
+	line := func(text, tip string, clr color.Color) {
+		its = append(its, item{r: ui.Rect{X: r.X, Y: y, W: r.W, H: s.g.p.RowHeight()}, text: text, tip: tip, dim: true, clr: clr})
+		y += rowH
+	}
+	thresholds := fmt.Sprintf("Red below %.0f%% (hardship), green from %.0f%% (prosperity: every need at least this).",
+		100*sim.HardshipNeeds, 100*sim.ProsperousNeeds)
+	its = append(its, item{r: ui.Rect{X: r.X, Y: y, W: r.W, H: s.g.p.RowHeight()}, text: "Needs met",
+		tip: "Power is the last day's; the needs are last month's, which drive growth, prosperity and decadence.\n" + thresholds})
+	y += rowH
+	pm := c.PowerMet()
+	line("Power: "+formatPercent(pm), fmt.Sprintf("Plants supplied %s of %s MW the staffed facilities wanted. Every facility works at this share.",
+		formatNumber(c.PowerSupply), formatNumber(c.PowerDemand)), needColor(pm))
+	needs := [sim.NumNeeds]float64{1, 1, 1, 1}
+	if len(c.Pops) > 0 {
+		needs = c.Pops[0].Needs
+	}
+	for _, n := range []struct {
+		i         int
+		name, tip string
+	}{
+		{sim.NeedFood, "Food", "Food eaten against what people need. Hunger kills."},
+		{sim.NeedShelter, "Housing", fmt.Sprintf("Homes against people; now %s homes for %s people. Crowding stops births.",
+			formatPeople(int64(w.Housing(c))), formatPeople(c.Population()))},
+		{sim.NeedSafety, "Safety", "Comes from stability."},
+		{sim.NeedGoods, "Consumer goods", "Consumer goods used against what people want."},
+	} {
+		line(n.name+": "+formatPercent(needs[n.i]), n.tip, needColor(needs[n.i]))
+	}
+	free := w.FreeWorkers(c)
+	clr := colorText
+	if free < sim.MinFreeWorkers {
+		clr = colorHardship
+	}
+	line("Free workers: "+formatPeople(int64(max(0, free))), fmt.Sprintf("Workers no facility took on the last day. Below %s, automation builds only to fix food and power.",
+		formatPeople(sim.MinFreeWorkers)), clr)
+	return its
 }
 
 // facilityTable lists colony c's facilities, row i for c.Facilities[i].
@@ -431,6 +515,8 @@ func (s *economyScreen) Update() error {
 	}
 	cols := s.columns()
 	st, ft := s.stockTable(c), facilityTable(g.world, c)
+	var needs ui.Rect
+	cols[0], needs = s.splitStock(cols[0], len(st.Rows))
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.keys)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.keys)
 	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
@@ -447,6 +533,7 @@ func (s *economyScreen) Update() error {
 			s.scroll[i] = max(0, top[i]-g.in.Wheel)
 		}
 	}
+	its = append(its, s.needItems(c, needs)...)
 	g.updateItems(append(its, s.weightItems(c, &ft, cols[1])...))
 	return nil
 }
@@ -460,10 +547,14 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 		return
 	}
 	cols := s.columns()
-	g.p.Table(dst, cols[0], s.stockTable(c), &s.stock)
+	st := s.stockTable(c)
+	var needs ui.Rect
+	cols[0], needs = s.splitStock(cols[0], len(st.Rows))
+	g.p.Table(dst, cols[0], st, &s.stock)
 	ft := facilityTable(g.world, c)
 	g.p.Table(dst, cols[1], ft, &s.facilities)
 	its, _, _ := s.items(c)
+	its = append(its, s.needItems(c, needs)...)
 	g.drawItems(dst, append(its, s.weightItems(c, &ft, cols[1])...))
 }
 
