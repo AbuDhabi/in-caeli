@@ -38,7 +38,9 @@ func movable(t FacilityType) bool { return t != AdminCenter }
 // them: a colony without free workers keeps the facilities of each
 // staff-bound row that its staff uses, rounded up; one idle for lack of
 // inputs or a full stock stays. A colony with free workers keeps all and
-// wants a first construction yard. See
+// wants a first construction yard. Either way, habitat modules beyond
+// what its people need with headroom are spare, except at a resettlement
+// destination, which keeps them for newcomers. See
 // docs/design/economy.md#stockpiles-and-logistics.
 func (w *World) autoTargets(c *Colony) {
 	if c.TargetManual {
@@ -51,10 +53,26 @@ func (w *World) autoTargets(c *Colony) {
 		if !free && staffBound(f.Type) && c.usefulStaff(f) == 1 {
 			f.Target = int(math.Ceil(float64(f.Count)*f.Staffed - 1e-6)) // any staff keeps a facility
 		}
+		if f.Type == HabitatModule && c.Migration != MigrationDestination {
+			f.Target = min(f.Count, w.habitatsNeeded(c))
+		}
 	}
 	if free && c.Count(ConstructionYard, 0) == 0 {
 		c.Facilities[c.row(ConstructionYard, 0)].Target = 1
 	}
+}
+
+// housingHeadroom is how much more housing than people a colony keeps
+// habitat modules for; the rest are free to move.
+const housingHeadroom = 1.25
+
+// habitatsNeeded returns the habitat modules colony c needs to house its
+// people with headroom, beyond what its world supports.
+func (w *World) habitatsNeeded(c *Colony) int {
+	modules := float64(c.Count(HabitatModule, 0)) * HabitatCapacity
+	natural := c.capacity(w) - modules
+	need := float64(c.Population())*housingHeadroom - natural
+	return max(0, int(math.Ceil(need/HabitatCapacity)))
 }
 
 // row returns the index of c's facility row for t and p, adding an empty

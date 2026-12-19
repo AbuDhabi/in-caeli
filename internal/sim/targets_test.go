@@ -21,6 +21,7 @@ func TestAutoTargets(t *testing.T) {
 			c := &w.Colonies[0]
 			c.Pops[0].Size = tt.pop
 			c.TargetManual = tt.manual
+			w.Bodies[c.Body].Habitability = 0 // housing comes from the habitat modules
 			c.Stock = Stockpile{}
 			c.Stock[Components] = 1000
 			c.Facilities = []Facility{ // sorted by type
@@ -156,6 +157,36 @@ func TestShipInstead(t *testing.T) {
 			}
 			if got != tt.want || goal != tt.wantGoal {
 				t.Errorf("shipInstead %v, Mars target %d; want %v, %d", got, goal, tt.want, tt.wantGoal)
+			}
+		})
+	}
+}
+
+func TestAutoTargetsHabitats(t *testing.T) {
+	tests := []struct {
+		name         string
+		habitability int
+		pop          int64
+		role         MigrationRole
+		want         int // target of 10 habitat modules
+	}{
+		{"habitable world needs none", 95, 6.5e9, MigrationSource, 0},
+		{"habitat colony keeps people with headroom", 0, 4e6, NoMigration, 5},
+		{"crowded habitat keeps all", 0, 9.5e6, NoMigration, 10},
+		{"destination keeps all", 95, 6.5e9, MigrationDestination, 10},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := solarWorld()
+			c := &w.Colonies[0]
+			w.Bodies[c.Body].Habitability = tt.habitability
+			c.Pops[0].Size = tt.pop
+			c.Migration = tt.role
+			c.Facilities = []Facility{{Type: HabitatModule, Count: 10}}
+			w.autoTargets(c)
+			i, _ := c.findFacility(HabitatModule, 0)
+			if got := c.Facilities[i].Target; got != tt.want {
+				t.Errorf("habitat target %d, want %d", got, tt.want)
 			}
 		})
 	}

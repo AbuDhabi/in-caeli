@@ -240,10 +240,15 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   farm, power plant, mine, refinery, factory, construction yard, research
   lab, school and terraformer row, the facilities its staff uses (count ×
   staffed share, rounded up), but keeps all of a row idle for lack of
-  inputs or a full stock; other types keep their count. A colony with at
+  inputs or a full stock; other types keep their count, except habitat
+  modules (see below). A colony with at
   least a million free workers keeps everything, wants a first
   construction yard, and wants one more of what construction automation
-  would queue next when another colony can spare it. Manual: the player's
+  would queue next when another colony can spare it. Either way, a colony
+  keeps only the habitat modules it needs to house its people with 25%
+  headroom beyond what its world supports (none on a world habitable
+  enough), so freighters can move the rest; a resettlement destination
+  keeps all of them for newcomers. Manual: the player's
   targets on F4; a facility the colony builds raises its target by one.
   Switching to manual, or setting a target, starts from the automatic
   targets. Old saves need no migration: automatic targets are set before
