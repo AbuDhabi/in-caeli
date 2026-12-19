@@ -41,3 +41,6 @@ go.work.sum
 
 # Release archives from scripts/release.sh
 /dist
+
+# go cache
+.gocache

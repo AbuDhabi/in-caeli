@@ -345,4 +345,22 @@ func TestTerraformStatus(t *testing.T) {
 	if got := w.TerraformStatus(c, TerraformAtmosphere); got != "too thick" {
 		t.Errorf("1.1 atm for a 1 atm target: %q", got)
 	}
+	// Within 1% of the target is at the target: Kahalsa sat at
+	// 0.9999983 atm (the slow air leak since its terraformers stopped)
+	// and was still listed as "too thin".
+	for _, tt := range []struct {
+		atm  float64
+		want string
+	}{
+		{1 - 1.68e-6, "ok"},
+		{0.995, "ok"},
+		{1.005, "ok"},
+		{0.98, "too thin"},
+		{1.02, "too thick"},
+	} {
+		b.Pressure = tt.atm * StandardAtmosphere
+		if got := w.TerraformStatus(c, TerraformAtmosphere); got != tt.want {
+			t.Errorf("%g atm for a 1 atm target: %q, want %q", tt.atm, got, tt.want)
+		}
+	}
 }

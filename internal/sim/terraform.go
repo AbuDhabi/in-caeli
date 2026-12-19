@@ -180,6 +180,8 @@ func (w *World) CanTerraform(c *Colony, o TerraformOption) error {
 		if target > b.atm() && !b.HoldsAir() {
 			return fmt.Errorf("%s is too small or hot to hold air", b.Name)
 		}
+		// Tighter than the display tolerance in TerraformStatus: work
+		// runs until the pressure is clamped exactly on the target.
 		if math.Abs(target-b.atm()) < 1e-6 {
 			return fmt.Errorf("the air of %s is at the target", b.Name)
 		}
@@ -239,13 +241,13 @@ func (w *World) TerraformStatus(c *Colony, o TerraformOption) string {
 			s = upkeep(warms && t.Warming >= 0.5 || !warms && t.Warming <= -0.5)
 		}
 	case TerraformAtmosphere:
-		switch d := c.atmTarget() - b.atm(); {
-		case d >= 1e-6:
-			s = "too thin"
-		case d <= -1e-6:
-			s = "too thick"
-		default:
+		switch {
+		case atTarget(c.atmTarget(), b.atm()):
 			s = upkeep(b.atm() > 0 && b.airLeak() > 1e-4)
+		case c.atmTarget() > b.atm():
+			s = "too thin"
+		default:
+			s = "too thick"
 		}
 	case TerraformOxygenate:
 		if b.Composition == oxygenComp {
@@ -291,6 +293,15 @@ func (c *Colony) atmTarget() float64 {
 
 // TargetPressure returns colony c's target pressure for the atmosphere option, atm.
 func (c *Colony) TargetPressure() float64 { return c.atmTarget() }
+
+// atTarget reports whether atm is close enough to target to count as
+// reached: within 1%. Habitability depends on log2(atm), so a 1% error
+// costs 0.14 points, and the details panel shows only three significant
+// figures, so a tighter cutoff only flags the slow air leak of a world
+// that has long since arrived.
+func atTarget(target, atm float64) bool {
+	return math.Abs(target-atm) <= 0.01*max(target, atm)
+}
 
 // shieldNeed returns the terraformers a magnetic shield for b needs at
 // full staff and power: one for an Earth-sized world, scaled by area.
