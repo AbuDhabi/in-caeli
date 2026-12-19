@@ -168,7 +168,8 @@ difficulty (rare 0.5, normal 1, frequent 2).
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor
   95% of the time (one facility lost, 100 000 dead), devastating 4.5%
-  (half the people and half of each facility lost) and world-ending 0.5%
+  (half the people and half of each facility lost, and the colony's
+  decadence drops to 0) and world-ending 0.5%
   (everyone dies, the facilities and stock are gone, habitability drops to
   0 and native life dies).
 - **Prosperity**: years in a row with every need at least 95% met (a

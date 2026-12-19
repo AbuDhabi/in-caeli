@@ -119,6 +119,7 @@ func TestAccidents(t *testing.T) {
 		w.learn(TechSelfReplicators)
 		w.Disasters = DisastersFrequent
 		c.Stability = 10
+		c.Decadence = 0.5
 		plants := c.Count(PowerPlant, 0)
 		if !strike(c, 100000, func() { w.accidents(c) }) {
 			t.Fatal("no accident in 100 000 months")
@@ -132,6 +133,9 @@ func TestAccidents(t *testing.T) {
 		case c.Population() == 1e7/2:
 			if got := c.Count(PowerPlant, 0); got != plants-plants/2 {
 				t.Errorf("devastated: %d power plants of %d", got, plants)
+			}
+			if c.Decadence != 0 {
+				t.Errorf("devastated: decadence %g, want 0", c.Decadence)
 			}
 			outcomes["devastated"]++
 		default:

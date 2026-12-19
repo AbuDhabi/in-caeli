@@ -90,6 +90,7 @@ func (w *World) accidents(c *Colony) {
 			for j := range c.Facilities {
 				c.Facilities[j].Count -= c.Facilities[j].Count / 2
 			}
+			c.Decadence = 0 // the survivors are shaken out of it
 			w.event(EventDisaster, c.ID, false, "%s: a %s disaster killed half the people and wrecked half the facilities", c.Name, cause)
 		default:
 			w.endWorld(c, cause)
