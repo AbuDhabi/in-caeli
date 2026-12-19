@@ -208,10 +208,11 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 	return t
 }
 
-// needLines is how many rows the needs summary under the stock table takes:
-// a gap, its heading and one line each for power, the four needs and free
-// workers.
-const needLines = 8
+// needLines is how many rows the summary under the stock table takes: a
+// gap, the needs heading and one line each for power and the four needs,
+// then a gap, the local effects heading and one line each for free
+// workers, society and gravity strain.
+const needLines = 12
 
 // splitStock splits column r into the stock table, sized for rows rows,
 // and the needs summary under it. The table keeps at least half of r and
@@ -242,8 +243,8 @@ func needColor(v float64) color.Color {
 	return colorText
 }
 
-// needItems lays out the needs summary of colony c in r: power now, the
-// needs met last month and the free workers.
+// needItems lays out the summary of colony c in r: power now and the needs
+// met last month, then the local effects on the workforce.
 func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
 	w := s.g.world
 	rowH := s.g.p.RowHeight() + 2*s.g.scale
@@ -255,9 +256,11 @@ func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
 	}
 	thresholds := fmt.Sprintf("Red below %.0f%% (hardship), green from %.0f%% (prosperity: every need at least this).",
 		100*sim.HardshipNeeds, 100*sim.ProsperousNeeds)
-	its = append(its, item{r: ui.Rect{X: r.X, Y: y, W: r.W, H: s.g.p.RowHeight()}, text: "Needs met",
-		tip: "Power is the last day's; the needs are last month's, which drive growth, prosperity and decadence.\n" + thresholds})
-	y += rowH
+	heading := func(text, tip string) {
+		its = append(its, item{r: ui.Rect{X: r.X, Y: y, W: r.W, H: s.g.p.RowHeight()}, text: text, tip: tip})
+		y += rowH
+	}
+	heading("Needs met", "Power is the last day's; the needs are last month's, which drive growth, prosperity and decadence.\n"+thresholds)
 	pm := c.PowerMet()
 	line("Power: "+formatPercent(pm), fmt.Sprintf("Plants supplied %s of %s MW the staffed facilities wanted. Every facility works at this share.",
 		formatNumber(c.PowerSupply), formatNumber(c.PowerDemand)), needColor(pm))
@@ -277,6 +280,8 @@ func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
 	} {
 		line(n.name+": "+formatPercent(needs[n.i]), n.tip, needColor(needs[n.i]))
 	}
+	y += rowH / 2
+	heading("Local effects", "What acts on this colony's people and workforce.")
 	free := w.FreeWorkers(c)
 	clr := colorText
 	if free < sim.MinFreeWorkers {
@@ -284,6 +289,12 @@ func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
 	}
 	line("Free workers: "+formatPeople(int64(max(0, free))), fmt.Sprintf("Workers no facility took on the last day. Below %s, automation builds only to fix food and power.",
 		formatPeople(sim.MinFreeWorkers)), clr)
+	society := "Society: " + sim.SocietyHint(c)
+	if w.BirthsBelowDeaths(c) {
+		society += ", births below deaths"
+	}
+	line(society, societyTip, colorText)
+	line(fmt.Sprintf("Gravity strain: ×%.2f", w.GravityStrain(c)), gravityTip, colorText)
 	return its
 }
 
@@ -346,14 +357,6 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		its[len(its)-3].tip = fmt.Sprintf("Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
 			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods])
 	}
-	society := "Society: " + sim.SocietyHint(c)
-	if s.g.world.BirthsBelowDeaths(c) {
-		society += ", births below deaths"
-	}
-	if st := s.g.world.GravityStrain(c); st > 1.005 {
-		society += fmt.Sprintf(", gravity strain ×%.2f", st)
-	}
-	its = append(its, item{r: row(), text: society, dim: true, tip: societyTip})
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	// toggled adds a row: a button running cmd, then a show/hide button.
@@ -578,7 +581,8 @@ func formatPercent(v float64) string {
 // formatNumber formats v rounded to an integer with thousands separators.
 // Tooltips of the construction column.
 const (
-	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war. Higher: fewer workers, weaker defense. Gravity strain: surface gravity away from 1 g divides births and multiplies deaths by this."
+	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war. Higher: fewer workers, weaker defense."
+	gravityTip      = "Surface gravity away from 1 g divides births and multiplies deaths by this."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues by the category weights below."
 	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have housing, food and stability."
 	queueTip        = "Built in order with the colony's construction points. An item takes its goods when it starts; one whose goods are missing waits and lets later items go first."
