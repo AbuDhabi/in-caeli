@@ -132,7 +132,8 @@ testing possible.
   [design/ships.md](design/ships.md#light-lag)). `World.Apply` puts such a
   command in `World.Orders` with a delivery time (`DeliverAt`); it applies
   at the first tick at or after that time. Delays shorter than one tick
-  round up to the next tick. Queued commands are stored as JSON with their
+  round up to the next tick. Player relays retransmit, so `DeliverAt` can
+  move earlier while the order waits. Queued commands are stored as JSON with their
   type name so saves can hold them (`sim/lag.go`).
 - Replays record each command with the game time at which it was given.
 

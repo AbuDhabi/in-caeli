@@ -77,7 +77,13 @@ Before FTL communication:
 - Automation on the ship or colony itself acts without delay, which makes
   automation valuable early.
 
-After FTL communication, objects with a relay have no delay.
+After FTL communication, objects with a relay have no delay. Every other
+relay retransmits: once the capital has a relay station, an order reaches
+all of the player's ships with a relay and colonies with a relay station
+at once, and light carries it from the one nearest the target. The
+arrival time is checked again every tick, so a relay ship that comes
+closer while the order is on its way makes it arrive sooner, never later.
+Reports come back the same way. Relays of other polities never count.
 
 ## FTL travel
 
@@ -433,7 +439,11 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   The map draws ships where they were when the light now arriving left
   them; the details panel shows the age.
 - Relays: a ship with a relay component, or a colony with a relay station,
-  has no light lag if the capital has a relay station.
+  has no light lag if the capital has a relay station. Then every such
+  ship and colony also retransmits: lag and report age are the light time
+  from the nearest of them or the capital (`World.ReportAge`), and
+  `deliverOrders` moves a pending order's `DeliverAt` earlier every tick
+  if a relay is now nearer its target.
 - Survey automation (Automatic by default): an idle survey ship at a
   surveyed body flies to the nearest reachable unsurveyed body that no
   other survey ship is heading for. Advised mode proposes the trips. A

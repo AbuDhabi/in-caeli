@@ -148,3 +148,61 @@ func TestOrdersInTransit(t *testing.T) {
 		t.Errorf("%d orders still in transit after they arrived", n)
 	}
 }
+
+// TestRelayRetransmit checks that a player relay nearer the target than
+// the capital shortens an order's light lag, also when it gets near
+// while the order is on its way.
+func TestRelayRetransmit(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		capitalRelay bool
+		relay        float64 // m beyond Earth of the relay ship, 0 for none
+		late         bool    // the relay ship gets its relay after one tick
+		ticks        int     // ticks until the order applies
+	}{
+		{"no relay", true, 0, false, 5},
+		{"no capital relay", false, 25 * AU, false, 5},
+		{"relay 5 AU away", true, 25 * AU, false, 1},
+		{"relay arrives on the way", true, 25 * AU, true, 3},
+	} {
+		w := solarWorld()
+		if tt.capitalRelay {
+			w.Colonies[0].addFacilities(RelayStation, 0, 1)
+		}
+		relay := -1
+		if tt.relay > 0 {
+			farShip(w, tt.relay)
+			relay = len(w.Ships) - 1
+			w.Ships[relay].Stats.Relay = !tt.late
+		}
+		s := farShip(w, 30*AU)
+		s.Stats.Relay = false
+		id := s.ID
+		if err := w.Apply(MoveShip{Ship: id, Target: 2}); err != nil {
+			t.Fatal(err)
+		}
+		for i := 1; i <= tt.ticks; i++ {
+			if len(w.Orders) == 0 {
+				t.Fatalf("%s: order applied after %d ticks, want %d", tt.name, i-1, tt.ticks)
+			}
+			w.Tick()
+			if tt.late {
+				w.Ships[relay].Stats.Relay = true
+			}
+		}
+		if len(w.Orders) != 0 {
+			t.Errorf("%s: order not applied after %d ticks", tt.name, tt.ticks)
+		}
+	}
+}
+
+func TestRelayReportAge(t *testing.T) {
+	w := solarWorld()
+	w.Colonies[0].addFacilities(RelayStation, 0, 1)
+	farShip(w, 25*AU).Stats.Relay = true
+	s := farShip(w, 30*AU)
+	s.Stats.Relay = false
+	if got, want := w.ShipReportAge(s), lightTime(5*AU); got-want > 1 || want-got > 1 {
+		t.Errorf("report age %d s, want about %d (light time from the relay)", got, want)
+	}
+}

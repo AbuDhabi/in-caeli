@@ -11,7 +11,9 @@ import (
 const LightSecondsPerAU = AU / SpeedOfLight
 
 // remote is a command that goes to a ship or colony away from the capital.
-// It travels at light speed unless both ends have an FTL relay.
+// It travels at light speed unless both ends have an FTL relay. If the
+// capital has a relay station, every player relay retransmits it, so it
+// travels at light speed only from the relay nearest the target.
 type remote interface {
 	Command
 	// destination returns where the order goes and whether that place has
@@ -86,8 +88,8 @@ func (w *World) Apply(cmd Command) error {
 	return nil
 }
 
-// orderLag returns the light travel time (s) from the capital to r's
-// destination; 0 with a relay at both ends.
+// orderLag returns the light travel time (s) to r's destination from the
+// capital or the nearest relay; 0 with a relay at both ends.
 func (w *World) orderLag(r remote) Time {
 	p, relay, ok := r.destination(w)
 	if !ok {
@@ -103,13 +105,33 @@ func lightTime(d float64) Time { return Time(math.Ceil(d / SpeedOfLight)) }
 func nextTick(t Time) Time { return (t + Hour - 1) / Hour * Hour }
 
 // ReportAge returns how old the player's information about place p is:
-// the light time back to the capital, or 0 with relays at both ends.
+// the light time back to the capital or, if the capital has a relay
+// station, to the nearest player relay; 0 with relays at both ends.
 func (w *World) ReportAge(p Place, relay bool) Time {
 	c := w.capital()
-	if c == nil || (relay && c.Count(RelayStation, 0) > 0) {
+	if c == nil {
 		return 0
 	}
-	return lightTime(distance(p, w.bodyPlace(c.Body, w.Time)))
+	if c.Count(RelayStation, 0) == 0 {
+		return lightTime(distance(p, w.bodyPlace(c.Body, w.Time)))
+	}
+	if relay {
+		return 0
+	}
+	// ponytail: scans every ship and colony per call, a relay index if
+	// many ships make the map slow.
+	d := distance(p, w.bodyPlace(c.Body, w.Time))
+	for i := range w.Ships { // all the player's
+		if s := &w.Ships[i]; s.Stats.Relay {
+			d = min(d, distance(p, w.ShipPlace(s, w.Time)))
+		}
+	}
+	for i := range w.Colonies {
+		if o := &w.Colonies[i]; o.Owner == 0 && o.Count(RelayStation, 0) > 0 {
+			d = min(d, distance(p, w.bodyPlace(o.Body, w.Time)))
+		}
+	}
+	return lightTime(d)
 }
 
 // ShipReportAge returns how old the player's information about ship s is.
@@ -118,14 +140,11 @@ func (w *World) ShipReportAge(s *Ship) Time {
 }
 
 // deliverOrders applies orders that have arrived. It runs every tick.
+// An order still on its way arrives sooner if a relay is now closer to
+// its target: the relay already holds it and retransmits it from there.
 func (w *World) deliverOrders() {
 	n := 0
 	for _, o := range w.Orders {
-		if o.DeliverAt > w.Time {
-			w.Orders[n] = o
-			n++
-			continue
-		}
 		mk, ok := remoteTypes[o.Type]
 		if !ok {
 			w.event(EventOrderFailed, -1, false, "Order %s lost: unknown order type", o.Text)
@@ -134,6 +153,16 @@ func (w *World) deliverOrders() {
 		cmd := mk()
 		if err := json.Unmarshal(o.Cmd, cmd); err != nil {
 			w.event(EventOrderFailed, -1, false, "Order %s lost: %v", o.Text, err)
+			continue
+		}
+		if o.DeliverAt > w.Time {
+			if _, _, ok := cmd.destination(w); ok {
+				o.DeliverAt = min(o.DeliverAt, nextTick(w.Time+w.orderLag(cmd)))
+			}
+		}
+		if o.DeliverAt > w.Time {
+			w.Orders[n] = o
+			n++
 			continue
 		}
 		if err := cmd.apply(w); err != nil {

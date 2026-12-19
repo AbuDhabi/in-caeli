@@ -122,7 +122,9 @@ start of its chain. Two core chains matter most:
   [ships.md](ships.md#light-lag)). That is annoying but playable.
 - After it: relay stations give instant communication. Each relay pair must
   be built at both ends, so new colonies and ships need relays (cheap,
-  but not free).
+  but not free). Every relay also retransmits: an order to a place without
+  a relay goes instantly to the player relay nearest it and on at light
+  speed from there (see [ships.md](ships.md#light-lag)).
 - Upgrades (non-core, random): more bandwidth (more ships/colonies per
   relay), smaller relays (fit on small ships), longer coherence (lower
   upkeep).
