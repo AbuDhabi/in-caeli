@@ -38,6 +38,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	}
 	line("Mass        %.3g M⊕", b.Mass/sim.EarthMass)
 	line("Radius      %.0f km", b.Radius/1e3)
+	line("Gravity     %.2f g", b.Gravity())
 	o := b.Orbit
 	if w.Bodies[b.Parent].Kind == sim.KindStar {
 		line("Orbit       %.3f AU, e %.3f", o.A/sim.AU, o.E)

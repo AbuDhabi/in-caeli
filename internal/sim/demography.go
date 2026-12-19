@@ -31,7 +31,8 @@ func (w *World) Fertility(c *Colony) float64 {
 // BirthsBelowDeaths reports whether colony c's births, without crowding,
 // no longer make up for its deaths.
 func (w *World) BirthsBelowDeaths(c *Colony) bool {
-	return birthRate*w.Fertility(c) < deathRate
+	st := w.GravityStrain(c)
+	return birthRate*w.Fertility(c)/st < deathRate*st
 }
 
 // workShare returns the share of colony c's people who work.

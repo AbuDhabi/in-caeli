@@ -269,13 +269,22 @@ func TestHabitabilityProblems(t *testing.T) {
 	for _, p := range HabitabilityProblems(&mars) {
 		got[p.Text[:4]] = p
 	}
-	for _, k := range []string{"cold", "thin", "grav", "wate", "radi"} {
+	for _, k := range []string{"cold", "thin", "wate", "radi"} {
 		if got[k].Penalty <= 0 {
 			t.Errorf("%s: %+v", k, got[k])
 		}
 	}
-	if got["pres"].Cap != 29 || got["no b"].Cap != 69 {
-		t.Errorf("caps: %+v %+v", got["pres"], got["no b"])
+	if got["pres"].Cap != 29 || got["no b"].Cap != 69 || got["grav"] != (HabitabilityProblem{}) {
+		t.Errorf("caps: %+v %+v %+v", got["pres"], got["no b"], got["grav"])
+	}
+	ceres := mars
+	ceres.Mass, ceres.Radius = 1.6e-4*EarthMass, 0.074*EarthRadius
+	got = map[string]HabitabilityProblem{}
+	for _, p := range HabitabilityProblems(&ceres) {
+		got[p.Text[:4]] = p
+	}
+	if got["grav"].Cap != 29 {
+		t.Errorf("Ceres gravity: %+v", got["grav"])
 	}
 
 	earth := Body{Kind: KindRocky, Mass: EarthMass, Radius: EarthRadius, Temperature: 288, Pressure: StandardAtmosphere,

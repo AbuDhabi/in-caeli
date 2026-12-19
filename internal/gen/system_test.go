@@ -158,6 +158,10 @@ func TestHabitability(t *testing.T) {
 		{"vacuum", func(p *planet) { p.pressure, p.comp = 0, "" }, 0, 29},
 		{"hot", func(p *planet) { p.temperature = 400 }, 0, 29},
 		{"gas giant", func(p *planet) { p.kind = sim.KindGasGiant }, 0, 0},
+		{"0.1 g", func(p *planet) { p.mass = 0.1 }, 100, 100},
+		{"2.4 g", func(p *planet) { p.mass = 2.4 }, 100, 100},
+		{"0.04 g", func(p *planet) { p.mass = 0.04 }, 0, 29},
+		{"2.6 g", func(p *planet) { p.mass = 2.6 }, 0, 29},
 	}
 	for _, tt := range tests {
 		p := earth

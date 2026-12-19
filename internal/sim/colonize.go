@@ -2,12 +2,13 @@ package sim
 
 import (
 	"fmt"
+	"math"
 	"slices"
 )
 
 // SettlementHabitability is the lowest habitability where colonists live
 // outside habitats and the colony grows on its own.
-const SettlementHabitability = 50
+const SettlementHabitability = 30
 
 // colonyKits are the facilities a new colony starts with, by type: what the
 // colony module unpacks.
@@ -144,4 +145,44 @@ func (c LoadColonists) apply(w *World) error {
 	}
 	s.Colonists += col.takePeople(room)
 	return nil
+}
+
+// gravityHealth is how much each doubling of surface gravity away from 1 g
+// divides births and multiplies deaths in a settlement.
+const gravityHealth = 0.15
+
+// GravityStrain returns what colony c's surface gravity divides births and
+// multiplies deaths by: 1 at 1 g. Only settlements feel it; habitats and
+// outposts are built to cope.
+func (w *World) GravityStrain(c *Colony) float64 {
+	g := w.Bodies[c.Body].Gravity()
+	if c.Type != Settlement || !(g >= MinGravity && g <= MaxGravity) {
+		return 1
+	}
+	return 1 + gravityHealth*math.Abs(math.Log2(g))*max(0, w.Modifier(ModGravityStrain))
+}
+
+// settle makes colony c a settlement when its world's habitability reaches
+// SettlementHabitability, and a habitat when it falls below. Other types
+// stay as they are.
+func (w *World) settle(c *Colony) {
+	if c.Type != Settlement && c.Type != Habitat {
+		return
+	}
+	typ := Habitat
+	if w.Bodies[c.Body].Habitability >= SettlementHabitability {
+		typ = Settlement
+	}
+	if typ == c.Type {
+		return
+	}
+	c.Type = typ
+	if c.Owner != 0 {
+		return
+	}
+	if typ == Settlement {
+		w.event(EventColonyFounded, c.ID, false, "%s: people can now live outside the habitats; it is a settlement", c.Name)
+	} else {
+		w.event(EventColonyFounded, c.ID, false, "%s: the world can no longer support people outside habitats; it is a habitat colony", c.Name)
+	}
 }

@@ -350,6 +350,9 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	if s.g.world.BirthsBelowDeaths(c) {
 		society += ", births below deaths"
 	}
+	if st := s.g.world.GravityStrain(c); st > 1.005 {
+		society += fmt.Sprintf(", gravity strain ×%.2f", st)
+	}
 	its = append(its, item{r: row(), text: society, dim: true, tip: societyTip})
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)
@@ -575,7 +578,7 @@ func formatPercent(v float64) string {
 // formatNumber formats v rounded to an integer with thousands separators.
 // Tooltips of the construction column.
 const (
-	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war. Higher: fewer workers, weaker defense."
+	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war. Higher: fewer workers, weaker defense. Gravity strain: surface gravity away from 1 g divides births and multiplies deaths by this."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues by the category weights below."
 	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have housing, food and stability."
 	queueTip        = "Built in order with the colony's construction points. An item takes its goods when it starts; one whose goods are missing waits and lets later items go first."

@@ -258,7 +258,7 @@ var homeNames = [NumHomeQualities]string{"earthlike", "marginal", "harsh"}
 func (q HomeQuality) String() string { return homeNames[q] }
 
 // homeHab is the habitability range of each home quality.
-var homeHab = [NumHomeQualities][2]int{{85, 100}, {70, 84}, {70, 75}}
+var homeHab = [NumHomeQualities][2]int{{85, 100}, {70, 84}, {75, 84}}
 
 // forceHome places the home world in the habitable zone with the
 // start.home properties of quality q (docs/settings.md#player-start),

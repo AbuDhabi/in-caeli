@@ -332,8 +332,17 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   on food, health care, environment and violence.
 - Habitability (from [galaxy.md](galaxy.md#planet-properties)) limits how
   many people a body supports without habitats: 2e8 people per point.
+  A colony is a settlement while its world's habitability is 30 or more
+  and a habitat below that; it changes type at the monthly step when
+  habitability crosses 30 (outposts and automated sites keep their type).
 - First-pass rates per year: births 3% × (1 − population / capacity),
   deaths 0.8% plus 50% × the share of food missing over the month.
+- Gravity strain: in a settlement, surface gravity away from 1 g divides
+  births and multiplies the 0.8% deaths by `1 + 0.15 × |log2 g|`: ×1.21
+  on Mars (0.38 g), ×1.39 on the Moon (0.17 g), ×1.15 at 2 g. The gravity
+  adaptation technology halves the strain's excess. Habitats and outposts
+  are built to cope and feel none. F4 shows the strain on the society
+  line.
 - Pops have **needs** in order: food, shelter, safety, consumer goods.
   Unmet needs lower stability (see [politics.md](politics.md#stability-and-unrest)).
 - Pops supply workers; some workers become scientists, soldiers, crew,

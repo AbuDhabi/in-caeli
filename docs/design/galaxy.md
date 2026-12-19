@@ -222,10 +222,16 @@ Mass ranges do not overlap except where step 4 above decides by a draw.
   ocean (icy moons with tidal heating).
 - **Tidal locking**: bodies close to M dwarfs (inside about 0.3 AU) are
   tidally locked.
-- **Habitability** for humans: a score from 0 to 100 from surface gravity,
-  temperature, pressure, oxygen, water and radiation. 70 or more: humans live outdoors.
-  30 to 69: outdoors with breathing gear or in sealed towns. Below 30:
-  habitats only.
+- **Habitability** for humans: a score from 0 to 100 from temperature,
+  pressure, oxygen, water and radiation. 70 or more: humans live outdoors.
+  30 to 69: outdoors with breathing gear. Below 30: habitats only.
+  Gravity does not lower the score: no one knows how much gravity people
+  need for life-long health, so between 0.05 and 2.5 g it strains health
+  instead (see [economy.md](economy.md#population)), and outside that band
+  a world is for habitats only. Research behind the choice: ISS crews lose
+  1 to 2% of hip and spine bone a month despite exercise; mice on the ISS
+  kept their muscles at 0.67 g but not below; a review cited by NASA finds
+  under about 0.4 g likely too little to keep muscle, bone and heart.
 
 ### Terraforming
 
@@ -349,12 +355,11 @@ play-testing.
 - Water: icy worlds are ice. Other solid bodies with at least a thin
   atmosphere and a surface between 273 and 373 K have oceans on 5 to 100%
   of the surface; colder ones have ice half of the time.
-- Habitability starts at 100 and loses `20 × |log2 g|` (g in Earth
-  gravities), `1.5` per kelvin beyond 288 ± 15 K, `10 × |log2 P|` (P in
+- Habitability starts at 100 and loses `1.5` per kelvin beyond 288 ± 15 K, `10 × |log2 P|` (P in
   atm; 60 with no air), 25 without oceans, and up to 20 for ocean cover
   outside 50 to 80%, and 15 for radiation with no magnetic field under
   0.5 atm. Without `N₂-O₂` the score is at most 69; below 0.1 or above 5
-  atm, at most 29.
+  atm, or surface gravity below 0.05 or above 2.5 g, at most 29.
 - Magnetic field: giants, and rocky planets and super-Earths of 0.5 M⊕ or
   more that are not tidally locked (moons never have one).
 - Moons: giants' moons 1e-6 to 0.03 M⊕, other moons 1e-6 to 0.02 M⊕,

@@ -46,18 +46,19 @@ const (
 type Modifier uint8
 
 const (
-	ModMining       Modifier = iota // mine output
-	ModFarming                      // farm output
-	ModIndustry                     // refinery and factory output
-	ModPower                        // power plant output
-	ModConstruction                 // construction yard capacity
-	ModResearch                     // research points
+	ModMining        Modifier = iota // mine output
+	ModFarming                       // farm output
+	ModIndustry                      // refinery and factory output
+	ModPower                         // power plant output
+	ModConstruction                  // construction yard capacity
+	ModResearch                      // research points
+	ModGravityStrain                 // how much gravity away from 1 g strains health
 
 	NumModifiers
 )
 
 var modifierNames = [NumModifiers]string{"mining output", "farm output", "industry output",
-	"power output", "construction capacity", "research"}
+	"power output", "construction capacity", "research", "gravity strain"}
 
 func (m Modifier) String() string { return modifierNames[m] }
 
@@ -156,6 +157,8 @@ const (
 	TechShapedCharges
 	TechElectronicWarfare
 	TechMarineCorps
+
+	TechGravityAdaptation
 
 	NumTechs
 )
@@ -348,4 +351,8 @@ var Techs = [NumTechs]Tech{
 	{ID: TechMarineCorps, Name: "boarding doctrine", Field: Military, SubArea: "doctrine",
 		Requires: []TechID{TechMilitaryDoctrine}, Effects: []Effect{policy("marine corps")},
 		Text: "Troops trained to seize stations and ships."},
+
+	{ID: TechGravityAdaptation, Name: "gravity adaptation", Field: Biology, SubArea: "medicine",
+		Requires: []TechID{TechGeneTherapy}, Effects: []Effect{modify(ModGravityStrain, -0.5)},
+		Text: "Loading exercise, bone drugs and gene therapy keep bodies sound in low and high gravity. Gravity strain -50%."},
 }

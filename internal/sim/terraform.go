@@ -495,18 +495,24 @@ func PressureClass(atm float64) Atmosphere {
 	return AtmCrushing
 }
 
+// Surface gravity people can live in for good, in Earth gravities. Outside
+// it a world is for habitats only; inside it gravity strains health instead
+// of lowering habitability (see gravityStrain).
+const (
+	MinGravity = 0.05 // g
+	MaxGravity = 2.5  // g
+)
+
 // Habitability scores a body for humans, 0 to 100, from its kind, surface
 // gravity (Earth gravities), temperature (K), pressure (atm), water, ocean
 // cover (0 to 1), air and whether a magnetic field shields it. 70 or more:
-// outdoors. 30 to 69: breathing gear or sealed towns. Below 30: habitats
-// only.
+// outdoors. 30 to 69: outdoors with breathing gear. Below 30: habitats only.
 func Habitability(k BodyKind, g, temp, atm float64, hydro Hydrosphere, ocean float64, comp string, shielded bool) int {
 	switch k {
 	case KindSubNeptune, KindIceGiant, KindGasGiant:
 		return 0
 	}
 	s := 100.0
-	s -= 20 * math.Abs(math.Log2(g))
 	s -= 1.5 * math.Max(0, math.Abs(temp-288)-15)
 	if atm > 0 {
 		s -= 10 * math.Abs(math.Log2(atm))
@@ -524,7 +530,7 @@ func Habitability(k BodyKind, g, temp, atm float64, hydro Hydrosphere, ocean flo
 	if comp != oxygenComp {
 		s = math.Min(s, 69)
 	}
-	if atm < 0.1 || atm > 5 {
+	if atm < 0.1 || atm > 5 || !(g >= MinGravity && g <= MaxGravity) {
 		s = math.Min(s, 29)
 	}
 	return int(math.Round(math.Max(0, math.Min(s, 100))))
@@ -593,7 +599,6 @@ func HabitabilityProblems(b *Body) []HabitabilityProblem {
 		}
 	}
 	g, t, atm := b.Gravity(), b.Temperature, b.atm()
-	add(20*math.Abs(math.Log2(g)), fmt.Sprintf("gravity %.2f g", g))
 	if tp := 1.5 * math.Max(0, math.Abs(t-288)-15); t < 288 {
 		add(tp, fmt.Sprintf("cold, %.0f K", t))
 	} else {
@@ -628,6 +633,9 @@ func HabitabilityProblems(b *Body) []HabitabilityProblem {
 	// Caps go last: they bound the score whatever the penalties.
 	if atm < 0.1 || atm > 5 {
 		ps = append(ps, HabitabilityProblem{Text: "pressure not 0.1-5 atm", Cap: 29})
+	}
+	if !(g >= MinGravity && g <= MaxGravity) {
+		ps = append(ps, HabitabilityProblem{Text: fmt.Sprintf("gravity %.2f g, not %g-%g g", g, MinGravity, MaxGravity), Cap: 29})
 	}
 	if b.Composition != oxygenComp {
 		ps = append(ps, HabitabilityProblem{Text: "no breathable oxygen", Cap: 69})

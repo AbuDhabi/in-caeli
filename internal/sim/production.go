@@ -501,6 +501,7 @@ func (w *World) grow(c *Colony) {
 		}
 		return got / need
 	}
+	w.settle(c)
 	food, goods := ratio(c.FoodGot, c.FoodNeed), ratio(c.GoodsGot, c.GoodsNeed)
 	c.FoodNeed, c.FoodGot, c.GoodsNeed, c.GoodsGot = 0, 0, 0, 0
 
@@ -511,11 +512,12 @@ func (w *World) grow(c *Colony) {
 		crowding = total / capacity
 		shelter = min(1, capacity/max(total, 1))
 	}
+	strain := w.GravityStrain(c)
 	for i := range c.Pops {
 		p := &c.Pops[i]
 		size := float64(p.Size)
-		births := size * birthRate * w.Fertility(c) / 12 * max(0, 1-crowding)
-		deaths := size * (deathRate + famineDeath*(1-food)) / 12
+		births := size * birthRate * w.Fertility(c) / strain / 12 * max(0, 1-crowding)
+		deaths := size * (deathRate*strain + famineDeath*(1-food)) / 12
 		p.Size = max(0, p.Size+int64(math.Round(births-deaths)))
 		p.Needs = [NumNeeds]float64{food, shelter, c.safety(), goods}
 	}

@@ -132,8 +132,10 @@ func TestPopulationCentury(t *testing.T) {
 	for range 100 * 360 * 24 {
 		w.Tick()
 	}
-	if r := float64(w.Colonies[0].Population()) / float64(start); r < 0.5 || r > 3 {
-		t.Errorf("after 100 years population is %.2f times the start, want 0.5..3", r)
+	// 0.25, not 0.5: a dangerous-technology disaster can kill half the
+	// people, and whether one strikes depends on the research draws.
+	if r := float64(w.Colonies[0].Population()) / float64(start); r < 0.25 || r > 3 {
+		t.Errorf("after 100 years population is %.2f times the start, want 0.25..3", r)
 	}
 }
 

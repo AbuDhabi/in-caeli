@@ -288,7 +288,7 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   its survey points per day; 30 points complete an orbital survey, which
   shows the body's deposits. Landed surveys come with life (M8).
 - Colonization: a ship with colonists in orbit founds a settlement if the
-  body's habitability is 50 or more, else a habitat. A ship without
+  body's habitability is 30 or more, else a habitat. A ship without
   colonists leaves its crew as an outpost. The ship's cargo becomes the
   colony's stock; the colony module unpacks a farm and a power plant (and a
   habitat module for a habitat; an outpost gets only a power plant). The

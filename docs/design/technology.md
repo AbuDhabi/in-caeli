@@ -185,6 +185,9 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
   industry, power, construction, research; values add up, so two +10%
   technologies give +20%). Components, policies and actions are names only
   until the milestones that use them (M5, M6).
+- Gravity adaptation (Biology, medicine; requires gene therapy) lowers
+  the gravity strain modifier by 50% (see
+  [economy.md](economy.md#population)).
 - Locked facilities: habitat modules (closed-loop life support), shipyards
   (orbital assembly), defenses (kinetic interceptors), relay stations
   (entanglement relay).

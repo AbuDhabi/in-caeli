@@ -199,7 +199,7 @@ func (s *newGame) options() []option {
 		{"Star systems: " + strconv.Itoa(o.Systems), func() {
 			o.Systems = systemCounts[(slices.Index(systemCounts, o.Systems)+1)%len(systemCounts)]
 		}, "Notable stars on the galaxy map."},
-		{"Home world: " + o.Home.String(), cycle(&o.Home, gen.NumHomeQualities), "Earthlike: habitability 85+, oceans 50 to 80%. Marginal: 70 to 84, near a habitable zone edge. Harsh: 70 to 75, high gravity or strong seasons, little ocean. All breathable."},
+		{"Home world: " + o.Home.String(), cycle(&o.Home, gen.NumHomeQualities), "Earthlike: habitability 85+, oceans 50 to 80%. Marginal: 70 to 84, near a habitable zone edge. Harsh: 75 to 84, high gravity or strong seasons, little ocean. All breathable."},
 		{"Galaxy shape: " + o.Shape.String(), cycle(&o.Shape, sim.NumShapes), "Layout of the systems on the galaxy map."},
 		{"Start system: " + map[bool]string{false: "generated", true: "Sol"}[o.Sol], func() { o.Sol = !o.Sol }, "Sol: the real Solar System, with Earth as the home world."},
 		{"Galaxy density: " + o.Density.String(), cycle(&o.Density, sim.NumDensities), "Typical distance to the nearest system: 10 (sparse), 6 or 4 (dense) light-years."},
