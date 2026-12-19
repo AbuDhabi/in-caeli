@@ -14,8 +14,9 @@ import (
 
 // coloniesScreen (F3) lists all colonies.
 type coloniesScreen struct {
-	g     *Game
-	table ui.TableView
+	g      *Game
+	table  ui.TableView
+	clicks clicks
 }
 
 func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad()) }
@@ -25,16 +26,12 @@ func (s *coloniesScreen) tableData() ui.Table {
 	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Food met", "Facilities"},
 		Tips: []string{"", "", "", "", "Share of the food need met last month.", "Whole facilities of all types."}}
 	for _, c := range w.Colonies {
-		n := 0
-		for _, f := range c.Facilities {
-			n += f.Count
-		}
 		food := 1.0
 		if len(c.Pops) > 0 {
 			food = c.Pops[0].Needs[sim.NeedFood]
 		}
 		t.Rows = append(t.Rows, []string{c.Name, w.Bodies[c.Body].Name, c.Type.String(),
-			formatNumber(float64(c.Population())), fmt.Sprintf("%.0f%%", 100*food), strconv.Itoa(n)})
+			formatNumber(float64(c.Population())), fmt.Sprintf("%.0f%%", 100*food), strconv.Itoa(facilityCount(&c))})
 	}
 	return t
 }
@@ -47,6 +44,9 @@ func (s *coloniesScreen) Update() error {
 		g.itemTip = tip
 	}
 	g.typing = g.typing || s.table.Focused
+	if i := g.clickedRow(s.area(), &t, &s.table); i >= 0 {
+		g.pickColony(&s.clicks, sim.ColonyID(i))
+	}
 	return nil
 }
 
@@ -252,7 +252,14 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	col := cols[2]
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
-	its = append(its, s.g.colonySwitcher(row(), c.Name)...)
+	its = append(its, colonySwitcher(row(), c.Name, s.g.stepSelectedColony)...)
+	pop := item{r: row(), text: "Population " + formatPeople(c.Population()), dim: true}
+	if len(c.Pops) > 0 {
+		needs := c.Pops[0].Needs
+		pop.tip = fmt.Sprintf("Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
+			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods])
+	}
+	its = append(its, pop)
 	society := "Society: " + sim.SocietyHint(c)
 	if s.g.world.BirthsBelowDeaths(c) {
 		society += ", births below deaths"
@@ -388,10 +395,25 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	return its, top, lists
 }
 
+// noColony lays out the message and the < and > buttons F4 shows when
+// the selected body has no colony of the player's.
+func (s *economyScreen) noColony() []item {
+	g := s.g
+	a := g.frame.main.Inset(g.p.Pad())
+	text := "No body selected"
+	if g.selected != sim.NoBody {
+		text = "No colony of yours on " + g.world.Bodies[g.selected].Name
+	}
+	w, _ := g.p.Measure(text)
+	r := ui.Rect{X: a.X, Y: a.Y, W: min(a.W, w+2*g.p.Pad()+2.8*g.p.RowHeight()), H: g.p.RowHeight()}
+	return colonySwitcher(r, text, g.stepSelectedColony)
+}
+
 func (s *economyScreen) Update() error {
 	g := s.g
-	c := g.selectedColony()
+	c := g.bodyColony(g.selected)
 	if c == nil {
+		g.updateItems(s.noColony())
 		return nil
 	}
 	cols := s.columns()
@@ -418,8 +440,9 @@ func (s *economyScreen) Update() error {
 
 func (s *economyScreen) Draw(dst *ebiten.Image) {
 	g := s.g
-	c := g.selectedColony()
+	c := g.bodyColony(g.selected)
 	if c == nil {
+		g.drawItems(dst, s.noColony())
 		return
 	}
 	cols := s.columns()

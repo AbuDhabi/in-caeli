@@ -81,7 +81,16 @@ func (s *automationScreen) items() (its []item, top float64) {
 	}})
 	from := len(its)
 	for _, c := range own {
-		button(c.Name+": "+c.Construction.Mode.String(), sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction.Mode)}, constructionTip)
+		r := row()
+		bw := r.H * 3.2
+		id := c.ID
+		its = append(its,
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw - p.Pad(), H: r.H}, text: c.Name + ": " + c.Construction.Mode.String(),
+				cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction.Mode)}, tip: constructionTip},
+			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "Body", tip: "Select the colony's body",
+				do: func() { g.selectColony(id) }},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "Economy", tip: "Open the colony on F4",
+				do: func() { g.selectColony(id); g.current = navEconomy }})
 		for i, q := range c.Proposals {
 			button("  Accept "+itemName(q.Type, q.Product), sim.AcceptProposal{Colony: c.ID, Index: i})
 		}
@@ -106,10 +115,11 @@ func (s *automationScreen) Draw(dst *ebiten.Image) {
 // eventsScreen (F10) is the full event history as a table: newest first,
 // sortable, filtered by any text (a kind's severity, "auto", a colony's name).
 type eventsScreen struct {
-	g     *Game
-	table ui.TableView
-	rows  ui.Table // built in Update when events were added
-	n     int      // events in rows
+	g      *Game
+	table  ui.TableView
+	rows   ui.Table // built in Update when events were added
+	n      int      // events in rows
+	clicks clicks
 }
 
 // eventTable returns the events as table rows, newest first.
@@ -139,6 +149,11 @@ func (s *eventsScreen) Update() error {
 	g.typing = g.typing || s.table.Focused
 	if tip := g.p.Tip(s.area(), &s.rows, &s.table, g.in.X, g.in.Y); tip != "" {
 		g.itemTip = tip
+	}
+	if i := g.clickedRow(s.area(), &s.rows, &s.table); i >= 0 {
+		if c := g.world.Events[s.n-1-i].Colony; c >= 0 && int(c) < len(g.world.Colonies) {
+			g.pickColony(&s.clicks, c)
+		}
 	}
 	return nil
 }

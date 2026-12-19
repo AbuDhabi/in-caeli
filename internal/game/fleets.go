@@ -303,7 +303,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	}
 	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.draft = &sim.ShipClass{Name: "New class"} },
 		tip: "Opens the class designer."})
-	its = append(its, g.colonySwitcher(row(), "Build at "+c.Name)...)
+	its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
 	if c.Count(sim.Shipyard, 0) == 0 {
 		label("  No shipyard here")
 		label("  (needs orbital assembly)")

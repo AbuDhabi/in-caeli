@@ -58,7 +58,8 @@ type Game struct {
 	selected  sim.BodyID   // selected body, or sim.NoBody
 	ship      sim.ShipID   // selected ship, or 0; the anchor of a multi-selection
 	ships     []sim.ShipID // all selected ships when more than one, else nil
-	colony    sim.ColonyID // colony shown on colony screens
+	colony    sim.ColonyID // colony F7 builds ships at
+	colonyOf  sim.BodyID   // the selection syncColony last saw
 	system    sim.SystemID // system shown on the system map
 	star      sim.SystemID // system selected on the galaxy map, or -1
 	renaming  any          // ID of the body or colony whose new name is being typed, or nil
@@ -272,6 +273,7 @@ func (g *Game) notify(msg string) {
 func (g *Game) startGame(w *sim.World) {
 	g.world, g.overlay = w, nil
 	g.selected, g.ship, g.ships, g.colony, g.current = sim.NoBody, 0, nil, 0, navSystem
+	g.colonyOf = sim.NoBody
 	g.renaming = nil
 	g.system, g.star = w.HomeSystem(), -1
 	g.speed, g.resumeSpeed = 0, 1
@@ -356,6 +358,7 @@ func (g *Game) Update() error {
 			g.current = i
 		}
 	}
+	g.relayout()
 	if inpututil.IsKeyJustPressed(ebiten.KeyF12) {
 		g.debug = !g.debug
 	}
@@ -396,6 +399,8 @@ func (g *Game) Update() error {
 	g.updateDetails()
 	g.updateRename()
 	err := g.screens[g.current].Update()
+	g.syncColony()
+	g.relayout()
 	if !g.nameShown {
 		g.renaming = nil // what was being renamed is no longer shown
 	}
@@ -481,7 +486,7 @@ func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
 	g.p.Scale = g.scale
 	g.w = int(float64(outsideWidth) * g.dpr)
 	g.h = int(float64(outsideHeight) * g.dpr)
-	g.frame = layoutFrame(float64(g.w), float64(g.h), g.scale)
+	g.relayout()
 	return g.w, g.h
 }
 

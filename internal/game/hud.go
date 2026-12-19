@@ -80,17 +80,7 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	}
 	item(g.world.Time.String(), "")
 	item(speed, "Space pauses; 1 to 4 set the speed")
-	if c := g.selectedColony(); c != nil {
-		pop := c.Population()
-		needs := c.Pops[0].Needs
-		item("Population "+formatPeople(pop), fmt.Sprintf(
-			"Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
-			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods]))
-		need := float64(pop) * sim.FoodPerPerson
-		item(fmt.Sprintf("%s %.0f days", icon(sim.Food), c.Stock[sim.Food]/need), "Food in stock, in days of consumption")
-		item(icon(sim.Alloys)+" "+formatTonnes(c.Stock[sim.Alloys]), "Alloys in stock here, for building facilities and ships")
-		item(icon(sim.Components)+" "+formatTonnes(c.Stock[sim.Components]), "Components in stock here, for building facilities and ships")
-	}
+	item("Population "+formatPeople(g.world.PlayerPopulation()), "People in all your colonies")
 
 	// Nav bar.
 	p.Panel(dst, f.nav)
@@ -105,7 +95,7 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	}
 
 	// Details panel: shown when something is selected, or always when there is room.
-	if v := g.details(); v.key != nil || !f.overlay {
+	if v := g.details(); f.details.W > 0 && (v.key != nil || !f.overlay) {
 		p.Panel(dst, f.details)
 		d := f.details.Inset(pad)
 		if v.key == nil {
@@ -177,7 +167,8 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 // eventLogTip explains the marks in the event log.
 const eventLogTip = "[!] urgent, [*] notable. (auto): done by automation. F10 lists all events."
 
-// selectedColony returns the colony F4 shows and F7 builds ships at.
+// selectedColony returns the colony F7 builds ships at: the player colony
+// selected last, by selecting its body or with F7's < and >.
 func (g *Game) selectedColony() *sim.Colony {
 	if int(g.colony) < len(g.world.Colonies) {
 		return &g.world.Colonies[g.colony]
@@ -185,26 +176,136 @@ func (g *Game) selectedColony() *sim.Colony {
 	return nil
 }
 
-// colonySwitcher lays out a colony name with < and > buttons in r. F4 and F7
-// share the selection.
-func (g *Game) colonySwitcher(r ui.Rect, name string) []item {
-	bw := r.H * 1.4
-	return []item{
-		{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: name},
-		{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "<", do: func() { g.cycleColony(-1) }},
-		{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: ">", do: func() { g.cycleColony(1) }},
+// bodyColony returns the player's colony on body id, or nil.
+func (g *Game) bodyColony(id sim.BodyID) *sim.Colony {
+	if c := g.world.ColonyAt(id); c != nil && c.Owner == 0 {
+		return c
+	}
+	return nil
+}
+
+// syncColony makes a newly selected body's colony the one F7 builds at.
+func (g *Game) syncColony() {
+	if g.selected == g.colonyOf {
+		return
+	}
+	g.colonyOf = g.selected
+	if c := g.bodyColony(g.selected); c != nil {
+		g.colony = c.ID
 	}
 }
 
-// cycleColony selects the next (step 1) or previous (step -1) player colony.
-func (g *Game) cycleColony(step int) {
-	n := len(g.world.Colonies)
-	for i := 1; i <= n; i++ {
-		id := ((int(g.colony)+step*i)%n + n) % n
-		if g.world.Colonies[id].Owner == 0 {
-			g.colony = sim.ColonyID(id)
-			return
+// selectColony selects colony id's body, as a click on it would.
+func (g *Game) selectColony(id sim.ColonyID) {
+	g.showBody(g.world.Colonies[id].Body, false)
+}
+
+// ownColonies returns the IDs of the player's colonies in order.
+func (g *Game) ownColonies() []sim.ColonyID {
+	var own []sim.ColonyID
+	for i := range g.world.Colonies {
+		if g.world.Colonies[i].Owner == 0 {
+			own = append(own, sim.ColonyID(i))
 		}
+	}
+	return own
+}
+
+// stepColony returns the colony step (1 or -1) after cur in own, wrapping
+// around. When cur is not in own (a body without a colony of the
+// player's), 1 gives the first colony and -1 the last. ok is false when
+// own is empty.
+func stepColony(own []sim.ColonyID, cur sim.ColonyID, step int) (id sim.ColonyID, ok bool) {
+	n := len(own)
+	if n == 0 {
+		return 0, false
+	}
+	i := slices.Index(own, cur)
+	if i < 0 && step < 0 {
+		i = n
+	}
+	return own[((i+step)%n+n)%n], true
+}
+
+// colonySwitcher lays out a colony name with < and > buttons in r, which
+// call step with -1 and 1.
+func colonySwitcher(r ui.Rect, name string, step func(int)) []item {
+	bw := r.H * 1.4
+	return []item{
+		{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: name},
+		{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "<", tip: "Previous colony", do: func() { step(-1) }},
+		{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: ">", tip: "Next colony", do: func() { step(1) }},
+	}
+}
+
+// stepSelectedColony selects the body of the colony step after the
+// selected body's, or the first or last colony from a body without one.
+func (g *Game) stepSelectedColony(step int) {
+	cur := sim.ColonyID(-1)
+	if c := g.bodyColony(g.selected); c != nil {
+		cur = c.ID
+	}
+	if id, ok := stepColony(g.ownColonies(), cur, step); ok {
+		g.selectColony(id)
+	}
+}
+
+// stepBuildColony picks the colony F7 builds ships at.
+func (g *Game) stepBuildColony(step int) {
+	if id, ok := stepColony(g.ownColonies(), g.colony, step); ok {
+		g.colony = id
+	}
+}
+
+// clicks detects double clicks: a second click on the same key within
+// doubleClickUpdates Updates.
+type clicks struct {
+	key any
+	at  uint64
+}
+
+// click records a click on key at Update now and reports whether it
+// completes a double click. A double click does not start another.
+func (c *clicks) click(key any, now uint64) bool {
+	if c.key != nil && c.key == key && now-c.at <= doubleClickUpdates {
+		c.key = nil
+		return true
+	}
+	c.key, c.at = key, now
+	return false
+}
+
+// clickedRow returns the index into t.Rows of the row of table t in r
+// clicked this Update, or -1.
+func (g *Game) clickedRow(r ui.Rect, t *ui.Table, v *ui.TableView) int {
+	idx, rows := g.p.Shown(r, t, v)
+	for k, row := range rows {
+		if g.in.Clicked(row) {
+			return idx[k]
+		}
+	}
+	return -1
+}
+
+// pickColony selects colony id's body; a double click also opens F4.
+func (g *Game) pickColony(c *clicks, id sim.ColonyID) {
+	g.selectColony(id)
+	if c.click(id, g.updates) {
+		g.current = navEconomy
+	}
+}
+
+// detailsShown reports whether screen i has a details panel.
+func detailsShown(i int) bool { return i != navResearch && i != navPolitics }
+
+// relayout lays out the frame for the window and the current screen.
+func (g *Game) relayout() {
+	g.frame = layoutFrame(float64(g.w), float64(g.h), g.scale)
+	if g.world != nil && !detailsShown(g.current) {
+		if !g.frame.overlay {
+			g.frame.main.W += g.frame.details.W
+		}
+		g.frame.details = ui.Rect{}
 	}
 }
 
@@ -261,9 +362,11 @@ func (g *Game) details() detailsView {
 		if sys := &w.Systems[g.star]; sys.Generated {
 			v.renames = sys.FirstBody
 		}
-	case g.selected != sim.NoBody:
+	case !detailsShown(g.current):
+		return v
+	case g.selected != sim.NoBody && g.current != navFleets:
 		v.key, s, v.renames = g.selected, bodyDetails(w, g.selected), g.selected
-	case ship != nil:
+	case ship != nil && g.current != navEconomy:
 		v.key, s = g.ship, shipDetails(w, ship)
 		if n := len(g.selectedShips()); n > 1 {
 			s = fmt.Sprintf("%d ships selected\n\n", n) + s

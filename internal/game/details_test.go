@@ -1,7 +1,9 @@
 package game
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -69,5 +71,19 @@ func TestWrapDetails(t *testing.T) {
 				t.Errorf("wrapDetails(%q, %d) = %q, want %q", tt.s, tt.cols, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestBodyDetailsColony(t *testing.T) {
+	w := setup{Seed: 7, Empire: "Test"}.newWorld()
+	c := &w.Colonies[0]
+	s := bodyDetails(w, c.Body)
+	for _, want := range []string{"Colony      yours", "Population  " + formatPeople(c.Population()), fmt.Sprintf("Facilities  %d", facilityCount(c))} {
+		if !strings.Contains(s, want) {
+			t.Errorf("home body details lack %q:\n%s", want, s)
+		}
+	}
+	if s := bodyDetails(w, w.Bodies[c.Body].Parent); strings.Contains(s, "Colony") {
+		t.Errorf("parent body has colony lines:\n%s", s)
 	}
 }

@@ -15,6 +15,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	var sb strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&sb, format+"\n", args...) }
 	line("%s", b.Name)
+	colonyLines(w, id, line)
 	switch {
 	case b.Star != nil:
 		s := b.Star
@@ -93,6 +94,30 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	lifeLines(w, id, line)
 	deposits(w, id, line)
 	return sb.String()
+}
+
+// colonyLines adds what is known of a colony on body id: the player's
+// colonies with population and facilities, others with their owner.
+func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
+	c := w.ColonyAt(id)
+	switch {
+	case c == nil:
+	case c.Owner == 0:
+		line("Colony      yours, %v", c.Type)
+		line("Population  %s", formatPeople(c.Population()))
+		line("Facilities  %d", facilityCount(c))
+	default:
+		line("Colony      of %s", w.Polities[c.Owner-1].Name)
+	}
+}
+
+// facilityCount returns the whole facilities of all types at colony c.
+func facilityCount(c *sim.Colony) int {
+	n := 0
+	for _, f := range c.Facilities {
+		n += f.Count
+	}
+	return n
 }
 
 // deposits adds the survey level and, once surveyed, the deposits.
