@@ -75,6 +75,7 @@ func (w *World) Tick() {
 		w.supplyShips()
 		w.surveyStep()
 		w.logisticsStep()
+		w.skimStep()
 		w.surveyAutomation()
 		w.groundStep()
 		w.defenseAutomation()

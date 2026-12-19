@@ -11,7 +11,7 @@ Code: `internal/sim`. Movement runs every hourly tick.
 - Ships are built from **components**: hull, sublight drive, power plant,
   propellant tanks, supplies storage, crew quarters or automation core,
   sensors, cargo bays, colony modules, weapons, armor, FTL relay, FTL drive,
-  warp fuel tanks.
+  warp fuel tanks, helium-3 skimmers.
 - Components come from technologies. Each component has mass, cost, power
   use, crew need, and its own numbers (thrust, capacity).
 - A **ship class** is a saved design. Ships are built from classes.
@@ -156,6 +156,37 @@ ship with people aboard costs labor and military loyalty.
   (decided, human). A ship towing or in tow lets go of its partner. The
   order travels with light lag like other ship orders.
 - Code: `internal/sim/tow.go`.
+
+## Helium-3 skimming
+
+Decided (human): a skimmer module lets a ship with a cargo bay fill its
+hold with helium-3 at a giant and bring it to a spaceport, over and over.
+
+- **Helium-3 skimmer**: from the helium-3 skimming technology; 15 t,
+  2 crew, 10 t alloys, 5 t components and 2 t electronics. Each scoops
+  50 t of helium-3 a day at access 1, divided by the giant's helium-3
+  access (3 to 6), from the giant's deposit. A 200 t hold with two
+  skimmers at access 4 fills in 8 days.
+- No separate order: every automatic ship with a skimmer and a cargo bay
+  skims. "Automatic: off" on F7 stops it after the current round
+  (decided, human). Logistics never uses skimmers as freighters.
+- A round: from the nearest player spaceport in its system, the ship flies
+  to the surveyed gas or ice giant in that system with helium-3 left that
+  brings the most helium-3 per day of round trip (there, fill, back).
+  If the trip back or the crew's supplies (with the survey margin, 20%)
+  cannot carry a full hold, the planned load halves until it fits. At the
+  giant it scoops daily until the hold is full, the deposit is empty, or
+  one more day's load or supplies would keep it from getting home; then
+  it flies to the nearest spaceport, unloads everything into the colony's
+  stock, refuels and resupplies there, and leaves again.
+- An idle skimmer at a giant it can scoop at (and still get home from)
+  skims there; anywhere else it first returns to the nearest spaceport.
+  Without a spaceport in its system it waits.
+- Starting class: the Scoop helium-3 skimmer (fusion drive, 12 tanks, two
+  skimmers, one cargo bay, crew 8, 750 days of supplies), shown once the
+  fusion drive and helium-3 skimming are known. A nuclear thermal rocket
+  takes years each way to a giant at 5 AU.
+- Code: `internal/sim/skim.go`.
 
 ## Survey
 

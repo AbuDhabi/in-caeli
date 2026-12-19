@@ -168,6 +168,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		its = append(its, item{r: row(), text: auto, cmd: sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual},
 			tip: "Off: automation gives this ship no new jobs. It finishes its current one."})
+		switch sh.Task.Kind {
+		case sim.TaskSkim:
+			label("  skimming helium-3")
+		case sim.TaskSkimReturn:
+			label("  bringing helium-3 to " + w.Colonies[sh.Task.Colony].Name)
+		}
 		// Before the docked orders, whose list can scroll out of view.
 		if t := w.Tug(sh); t != nil {
 			label("  in tow by " + t.Name)
@@ -371,6 +377,9 @@ func classTip(cl *sim.ShipClass) string {
 	}
 	if n := st.PeopleCapacity(); n > 0 {
 		lines = append(lines, fmt.Sprintf("Berths %s.", formatNumber(float64(n))))
+	}
+	if st.Skim > 0 && st.Cargo > 0 {
+		lines = append(lines, "Skims helium-3.")
 	}
 	if st.WarpSpeed > 0 {
 		lines = append(lines, "Warp drive.")

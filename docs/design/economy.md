@@ -50,7 +50,9 @@ Generated per body (step 6 in [galaxy.md](galaxy.md#pipeline)):
 - Deposit sizes and kinds follow the body type: metallic asteroids are rich
   in metals and rare elements; icy moons in volatiles; gas giants in
   volatiles and helium-3 (needs the helium-3 skimming technology). Mines
-  offer only resources the colony's body has a deposit of.
+  offer only resources the colony's body has a deposit of. Skimmer ships
+  also take helium-3 from giants' deposits (see
+  [ships.md](ships.md#helium-3-skimming)).
 - Solid worlds (rocky, super-Earth, dwarf planet) always have metals,
   silicates, rare elements, fissiles and volatiles, as real rocky bodies
   hold all of them; geology sets how concentrated and reachable they are.

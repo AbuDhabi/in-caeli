@@ -136,12 +136,7 @@ func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 	}
 	end := out.Arrive + Time(math.Ceil(work/s.Stats.Survey))*Day
 	if target != home.Body {
-		frame := w.commonFrame(target, home.Body)
-		x, y := w.BodyPosition(target, end)
-		fx, fy := w.framePos(frame, end)
-		cargo := s.Load() * tonne
-		back, _, err := w.sublight(&t, x-fx, y-fy, end, home.Body, frame,
-			s.Stats.Acceleration(s.Propellant, cargo), tripDeltaVShare*s.Stats.DeltaV(s.Propellant, cargo))
+		back, err := w.tripFrom(&t, target, end, home.Body)
 		if err != nil {
 			return false
 		}

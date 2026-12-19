@@ -158,6 +158,7 @@ func componentTip(c *sim.Component) string {
 	add(c.HP > 0, "Hull %g points.", c.HP)
 	add(c.Troops > 0, "Troops %g.", c.Troops)
 	add(c.Tow, "Can tow another ship.")
+	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at access 1; with a cargo bay the ship skims on its own.", c.Skim)
 	return strings.Join(ls, "\n")
 }
 
@@ -202,6 +203,7 @@ func classLines(c *sim.ShipClass) []string {
 	add(st.Attack > 0, "Firepower   %.0f", st.Attack)
 	add(st.HP > 0, "Hull        %.0f points", st.HP)
 	add(st.Troops > 0, "Troops      %.0f", st.Troops)
+	add(st.Skim > 0, "Skimming    %g t/day at access 1", st.Skim)
 	add(st.WarpSpeed > 0, "Warp        %.2f ly/day", st.WarpSpeed)
 	add(st.WarpFuel > 0, "Warp fuel   %.0f t", st.WarpFuel)
 	head := "Cost"

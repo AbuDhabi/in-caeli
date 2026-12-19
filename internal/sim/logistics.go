@@ -33,12 +33,14 @@ type Delivery struct {
 type TaskKind uint8
 
 const (
-	TaskNone     TaskKind = iota
-	TaskDeliver           // carrying goods to Colony
-	TaskReturn            // flying back to the capital
-	TaskResettle          // a liner carrying passengers to Colony
-	TaskScrap             // flying to Colony's shipyard to be scrapped
-	TaskFetch             // flying empty to Colony to load surplus facilities
+	TaskNone       TaskKind = iota
+	TaskDeliver             // carrying goods to Colony
+	TaskReturn              // flying back to the capital
+	TaskResettle            // a liner carrying passengers to Colony
+	TaskScrap               // flying to Colony's shipyard to be scrapped
+	TaskFetch               // flying empty to Colony to load surplus facilities
+	TaskSkim                // a skimmer flying to or scooping helium-3 at a giant
+	TaskSkimReturn          // a skimmer bringing helium-3 to Colony's spaceport
 )
 
 // Task is an automated ship's current job.
@@ -266,7 +268,7 @@ func (w *World) freightTrip(c *Colony) (days, hold float64) {
 	seen := map[string]bool{}
 	for i := range w.Ships {
 		s := w.Ships[i]
-		if s.Stats.Cargo == 0 || s.Stats.Colonists > 0 || seen[s.Class] {
+		if s.Stats.Cargo == 0 || s.Stats.Colonists > 0 || s.Stats.Skim > 0 || seen[s.Class] {
 			continue
 		}
 		seen[s.Class] = true
@@ -373,7 +375,7 @@ func (w *World) dispatch(d Delivery) {
 // idleFreighter reports whether s is an empty automatic freighter with no
 // task at body at.
 func (s *Ship) idleFreighter(at BodyID) bool {
-	return !s.Manual && s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Load() == 0
+	return !s.Manual && s.Task.Kind == TaskNone && s.Trip == nil && s.Body == at && s.Stats.Cargo > 0 && s.Stats.Colonists == 0 && s.Stats.Skim == 0 && s.Load() == 0
 }
 
 // pickup fetches d's surplus for the capital. An idle freighter at the

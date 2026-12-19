@@ -148,6 +148,8 @@ start of its chain. Two core chains matter most:
 - Warp fuel is helium-3. Helium-3 skimming (gas and ice giants) is also
   core, right after the warp drive, so a home system without helium-3 on
   a rocky body still gets warp fuel.
+  It also unlocks the helium-3 skimmer ship module (see
+  [ships.md](ships.md#helium-3-skimming)).
 
 No other FTL method exists. Do not add wormholes, jump gates or hyperspace
 lanes.
