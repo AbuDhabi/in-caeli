@@ -395,9 +395,10 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	return its, top, lists
 }
 
-// noColony lays out the message and the < and > buttons F4 shows when
-// the selected body has no colony of the player's.
-func (s *economyScreen) noColony() []item {
+// noColony lays out what F4 shows when the selected body has no colony of
+// the player's: a message with < and > buttons, then a button per colony
+// that selects it. top returns the list's scroll clamped.
+func (s *economyScreen) noColony() (its []item, top float64) {
 	g := s.g
 	a := g.frame.main.Inset(g.p.Pad())
 	text := "No body selected"
@@ -405,15 +406,29 @@ func (s *economyScreen) noColony() []item {
 		text = "No colony of yours on " + g.world.Bodies[g.selected].Name
 	}
 	w, _ := g.p.Measure(text)
+	rowH := g.p.RowHeight() + 2*g.scale
 	r := ui.Rect{X: a.X, Y: a.Y, W: min(a.W, w+2*g.p.Pad()+2.8*g.p.RowHeight()), H: g.p.RowHeight()}
-	return colonySwitcher(r, text, g.stepSelectedColony)
+	its = colonySwitcher(r, text, g.stepSelectedColony)
+	from := len(its)
+	r = ui.Rect{X: a.X, Y: a.Y + 1.5*rowH, W: min(a.W, 400*g.scale), H: g.p.RowHeight()}
+	for _, id := range g.ownColonies() {
+		c := &g.world.Colonies[id]
+		its = append(its, item{r: r, text: c.Name + ", " + formatPeople(c.Population()), tip: "Show this colony",
+			do: func() { g.selectColony(id) }})
+		r.Y += rowH
+	}
+	var rows []item
+	rows, top = scrollRows(its[from:], s.scroll[0], a.Y+a.H, rowH)
+	return append(its[:from], rows...), top
 }
 
 func (s *economyScreen) Update() error {
 	g := s.g
 	c := g.bodyColony(g.selected)
 	if c == nil {
-		g.updateItems(s.noColony())
+		its, top := s.noColony()
+		s.scroll[0] = max(0, top-g.in.Wheel)
+		g.updateItems(its)
 		return nil
 	}
 	cols := s.columns()
@@ -442,7 +457,8 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	g := s.g
 	c := g.bodyColony(g.selected)
 	if c == nil {
-		g.drawItems(dst, s.noColony())
+		its, _ := s.noColony()
+		g.drawItems(dst, its)
 		return
 	}
 	cols := s.columns()
