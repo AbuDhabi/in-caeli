@@ -83,7 +83,7 @@ func (s *automationScreen) items() (its []item, top float64) {
 	for _, c := range own {
 		button(c.Name+": "+c.Construction.Mode.String(), sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction.Mode)}, constructionTip)
 		for i, q := range c.Proposals {
-			button("  Accept "+sim.ItemName(q.Type, q.Product), sim.AcceptProposal{Colony: c.ID, Index: i})
+			button("  Accept "+itemName(q.Type, q.Product), sim.AcceptProposal{Colony: c.ID, Index: i})
 		}
 	}
 	var rows []item

@@ -204,14 +204,14 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			if room := sh.Stats.Cargo/1000 - sh.Load(); ours && room >= 1 {
 				for r := range sim.NumResources {
 					if t := math.Floor(min(cargoStep, room, col.Stock[r])); t >= 1 {
-						its = append(its, item{r: row(), text: fmt.Sprintf("Load %.0f t %v", t, r),
+						its = append(its, item{r: row(), text: fmt.Sprintf("Load %.0f t %s", t, icon(r)),
 							cmd: sim.LoadCargo{Ship: sh.ID, Resource: r, Tonnes: t}})
 					}
 				}
 			}
 			for r, t := range sh.Cargo {
 				if t > 0 {
-					its = append(its, item{r: row(), text: fmt.Sprintf("Unload %.0f t %v", t, sim.Resource(r)),
+					its = append(its, item{r: row(), text: fmt.Sprintf("Unload %.0f t %s", t, icon(sim.Resource(r))),
 						cmd: sim.LoadCargo{Ship: sh.ID, Resource: sim.Resource(r), Tonnes: -t}})
 				}
 			}
@@ -220,13 +220,13 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 				for _, f := range col.Facilities {
 					have := f.Count*100 + f.Parts
 					fit := int(math.Floor(room / f.Type.Mass() * 100))
-					facilitySteps(&its, row, sim.ItemName(f.Type, f.Product), fmt.Sprintf("%g", f.Amount()), min(have, fit), 1,
+					facilitySteps(&its, row, itemName(f.Type, f.Product), fmt.Sprintf("%g", f.Amount()), min(have, fit), 1,
 						func(n int) sim.Command {
 							return sim.LoadFacility{Ship: sh.ID, Type: f.Type, Product: f.Product, Parts: n}
 						})
 				}
 				for _, k := range sh.Kits {
-					facilitySteps(&its, row, sim.ItemName(k.Type, k.Product), fmt.Sprintf("%g aboard", float64(k.Parts)/100), k.Parts, -1,
+					facilitySteps(&its, row, itemName(k.Type, k.Product), fmt.Sprintf("%g aboard", float64(k.Parts)/100), k.Parts, -1,
 						func(n int) sim.Command {
 							return sim.LoadFacility{Ship: sh.ID, Type: k.Type, Product: k.Product, Parts: -n}
 						})

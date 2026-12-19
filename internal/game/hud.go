@@ -87,9 +87,9 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 			"Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
 			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods]))
 		need := float64(pop) * sim.FoodPerPerson
-		item(fmt.Sprintf("Food %.0f days", c.Stock[sim.Food]/need), "Food in stock, in days of consumption")
-		item("Alloys "+formatTonnes(c.Stock[sim.Alloys]), "Alloys in stock here, for building facilities and ships")
-		item("Components "+formatTonnes(c.Stock[sim.Components]), "Components in stock here, for building facilities and ships")
+		item(fmt.Sprintf("%s %.0f days", icon(sim.Food), c.Stock[sim.Food]/need), "Food in stock, in days of consumption")
+		item(icon(sim.Alloys)+" "+formatTonnes(c.Stock[sim.Alloys]), "Alloys in stock here, for building facilities and ships")
+		item(icon(sim.Components)+" "+formatTonnes(c.Stock[sim.Components]), "Components in stock here, for building facilities and ships")
 	}
 
 	// Nav bar.

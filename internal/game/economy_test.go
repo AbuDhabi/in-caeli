@@ -74,9 +74,9 @@ func TestFacilityTableDeposits(t *testing.T) {
 	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Mine, Product: sim.Metals, Count: 3, Weight: 0.5}, {Type: sim.Farm, Product: sim.Food, Count: 1, Weight: 100}}}
 	got := facilityTable(w, c).Rows
 	want := [][]string{
-		{"mine", "metals (2.50 Mt)", "3", "0%", "0.5", "0"},
-		{"farm", "food", "1", "0%", "100", "0"},
-		{"mine", "silicates (4.0 kt)", "0", "", "", ""},
+		{"mine", icon(sim.Metals) + " (2.50 Mt)", "3", "0%", "0.5", "0"},
+		{"farm", icon(sim.Food), "1", "0%", "100", "0"},
+		{"mine", icon(sim.Silicates) + " (4.0 kt)", "0", "", "", ""},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("rows %v", got)

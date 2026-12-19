@@ -207,7 +207,7 @@ func classLines(c *sim.ShipClass) []string {
 	head := "Cost"
 	for r, t := range st.Cost {
 		if t > 0 {
-			ls = append(ls, fmt.Sprintf("%-11s %.0f t %v", head, t, sim.Resource(r)))
+			ls = append(ls, fmt.Sprintf("%-11s %.0f t %s", head, t, icon(sim.Resource(r))))
 			head = ""
 		}
 	}

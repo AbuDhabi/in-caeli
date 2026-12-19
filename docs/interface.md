@@ -25,6 +25,12 @@ Status: specification. Nothing below is built yet unless the
    components their numbers, and colony, stock, facility, event and galaxy
    list tables tip their headers (and the stock table its short goods).
    Tooltips also show over menu screens.
+   Resources show as small colored icons, drawn with vector shapes about
+   the size of the text, in place of their names: in the top bar, the F4
+   stock and facility tables, build buttons, queue and proposals, F7 cargo
+   and facility rows, and the designer's cost lines. Hovering an icon shows
+   the resource's name, and table filters match it. Tooltips and sentences
+   (notices, body details) keep the names.
 5. **The player is uncertain.** Where the simulation hides information
    (unknown technologies, unidentified life, unsurveyed bodies) the UI shows
    it as unknown, not as zero.

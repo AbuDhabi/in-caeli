@@ -77,8 +77,17 @@ type item struct {
 // It also keeps the tooltip of the item under the cursor for drawFrame.
 func (g *Game) updateItems(its []item) {
 	for _, it := range its {
-		if it.tip != "" && it.r.Contains(g.in.X, g.in.Y) {
+		if !it.r.Contains(g.in.X, g.in.Y) {
+			continue
+		}
+		if it.tip != "" {
 			g.itemTip = it.tip
+		}
+		if it.box == nil {
+			x, y := g.itemText(it)
+			if name := g.p.IconAt(it.text, x, y, g.in.X, g.in.Y); name != "" {
+				g.itemTip = name
+			}
 		}
 	}
 	for _, it := range its {
@@ -130,6 +139,14 @@ func scrollRows(rows []item, top, bottom, rowH float64) ([]item, float64) {
 	return out, top
 }
 
+// itemText returns where drawItems draws the text of item it.
+func (g *Game) itemText(it item) (x, y float64) {
+	if it.cmd == nil && it.do == nil {
+		return it.r.X, it.r.Y + 2*g.scale
+	}
+	return g.p.ButtonText(it.r, it.text)
+}
+
 // drawItems draws labels and buttons that fit in the main view.
 func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 	for _, it := range its {
@@ -143,7 +160,8 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 			if it.dim {
 				clr = colorText
 			}
-			g.p.Label(dst, it.text, it.r.X, it.r.Y+2*g.scale, clr)
+			x, y := g.itemText(it)
+			g.p.Label(dst, it.text, x, y, clr)
 		} else {
 			g.p.Button(dst, it.r, it.text, it.r.Contains(g.in.X, g.in.Y), it.on)
 		}
@@ -165,13 +183,13 @@ func (s *economyScreen) columns() []ui.Rect {
 }
 
 func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Resource", "Stock t", "Made/d", "Used/d"}, Widths: []float64{3.4, 1.8, 1.6, 1.6},
-		Tips: []string{"! marks a good that ran short last day.", "Tonnes in stock.", "Tonnes made last day.", "Tonnes used last day, construction included."}}
+	t := ui.Table{Columns: []string{"Good", "Stock t", "Made/d", "Used/d"}, Widths: []float64{1.5, 1.8, 1.6, 1.6},
+		Tips: []string{"Hover an icon for its name. ! marks a good that ran short last day.", "Tonnes in stock.", "Tonnes made last day.", "Tonnes used last day, construction included."}}
 	for r := range sim.NumResources {
 		if c.Stock[r] == 0 && c.Produced[r] == 0 && c.Consumed[r] == 0 {
 			continue
 		}
-		name := r.String()
+		name := icon(r)
 		if c.Short[r] {
 			name += " !"
 		}
@@ -189,17 +207,17 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 // Mines show what is left of their deposit, and deposits without a mine
 // get a row with 0 mines after them.
 func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight", "Target"}, Widths: []float64{2.2, 3.5, 1.1, 1.2, 2.1, 2.1},
+	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight", "Target"}, Widths: []float64{2.4, 2.9, 1.1, 1.2, 2.1, 2.1},
 		Tips: []string{"", "What it makes. Mines: deposit left.", "Facilities here; a fraction is a partial one, which works only once whole.",
 			"Share of full staff last day.", staffingTip, targetTip}}
 	deposits := w.Bodies[c.Body].Deposits
 	left := func(r sim.Resource) string {
 		for _, d := range deposits {
 			if d.Resource == r {
-				return fmt.Sprintf("%v (%s)", r, formatTonnes(d.Amount))
+				return fmt.Sprintf("%s (%s)", icon(r), formatTonnes(d.Amount))
 			}
 		}
-		return r.String() + " (none)"
+		return icon(r) + " (none)"
 	}
 	mined := map[sim.Resource]bool{}
 	for _, f := range c.Facilities {
@@ -208,7 +226,7 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 		case f.Type == sim.Mine:
 			product, mined[f.Product] = left(f.Product), true
 		case len(sim.Facilities[f.Type].Products) > 0:
-			product = f.Product.String()
+			product = icon(f.Product)
 		}
 		weight := ""
 		if f.Type != sim.PowerPlant {
@@ -310,7 +328,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 			if t == sim.Mine && !s.g.world.Minable(c, pr) {
 				continue
 			}
-			its = append(its, item{r: row(), text: "+ " + sim.ItemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
+			its = append(its, item{r: row(), text: "+ " + itemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
 				tip: facilityTip(t, pr)})
 		}
 	}
@@ -328,7 +346,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		r := row()
 		bw := r.H * 1.4
 		pct := 100 * q.Progress / sim.Facilities[q.Type].Work
-		text := fmt.Sprintf("%s %.0f%%", sim.ItemName(q.Type, q.Product), pct)
+		text := fmt.Sprintf("%s %.0f%%", itemName(q.Type, q.Product), pct)
 		if !q.Paid {
 			text += " (waiting)"
 		}
@@ -353,7 +371,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	if len(c.Proposals) > 0 {
 		its = append(its, item{r: row(), text: "Proposed", tip: "Advised construction proposes; Accept adds to the queue."})
 		for i, q := range c.Proposals {
-			its = append(its, item{r: row(), text: "Accept " + sim.ItemName(q.Type, q.Product), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
+			its = append(its, item{r: row(), text: "Accept " + itemName(q.Type, q.Product), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
 		}
 	}
 

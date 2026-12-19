@@ -93,6 +93,7 @@ func (in Input) Clicked(r Rect) bool { return in.Pressed && r.Contains(in.X, in.
 type Painter struct {
 	Fonts *Fonts
 	Scale float64
+	Icons []Icon // drawn in Label text in place of IconRune(i)
 }
 
 // TextSize is the default text size in pixels.
@@ -119,6 +120,10 @@ func (p *Painter) Panel(dst *ebiten.Image, r Rect) {
 
 // Label draws one or more lines of text with the top-left corner at (x, y).
 func (p *Painter) Label(dst *ebiten.Image, s string, x, y float64, clr color.Color) {
+	if p.hasIcons(s) {
+		p.richText(dst, s, x, y, clr)
+		return
+	}
 	DrawText(dst, s, p.Fonts.Regular, x, y, p.TextSize(), clr)
 }
 
@@ -129,6 +134,9 @@ func (p *Painter) Mono(dst *ebiten.Image, s string, x, y float64, clr color.Colo
 
 // Measure returns the size of s in the regular font.
 func (p *Painter) Measure(s string) (w, h float64) {
+	if p.hasIcons(s) {
+		return p.measureRich(s)
+	}
 	return MeasureText(s, p.Fonts.Regular, p.TextSize())
 }
 
@@ -149,8 +157,14 @@ func (p *Painter) Button(dst *ebiten.Image, r Rect, label string, hover, selecte
 	}
 	fill(dst, r, bg)
 	vector.StrokeRect(dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), float32(p.Scale), colorBorder, false)
+	x, y := p.ButtonText(r, label)
+	p.Label(dst, label, x, y, ColorText)
+}
+
+// ButtonText returns where Button draws label in r.
+func (p *Painter) ButtonText(r Rect, label string) (x, y float64) {
 	_, h := p.Measure(label)
-	p.Label(dst, label, r.X+p.Pad(), r.Y+(r.H-h)/2, ColorText)
+	return r.X + p.Pad(), r.Y + (r.H-h)/2
 }
 
 // Tooltip draws text in a box near the cursor, inside screen.

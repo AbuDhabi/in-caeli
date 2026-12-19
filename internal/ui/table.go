@@ -34,11 +34,31 @@ func (p *Painter) Tip(r Rect, t *Table, v *TableView, x, y float64) string {
 	}
 	idx, shown := p.Shown(r, t, v)
 	for i, row := range shown {
-		if row.Contains(x, y) && idx[i] < len(t.RowTips) {
+		if !row.Contains(x, y) {
+			continue
+		}
+		for j, c := range t.columns(row) {
+			if name := p.IconAt(t.Rows[idx[i]][j], c.X+p.Pad(), c.Y+2*p.Scale, x, y); name != "" {
+				return name
+			}
+		}
+		if idx[i] < len(t.RowTips) {
 			return t.RowTips[idx[i]]
 		}
 	}
 	return ""
+}
+
+// plainRows returns rows with icons replaced by their names, for filtering.
+func (p *Painter) plainRows(rows [][]string) [][]string {
+	out := make([][]string, len(rows))
+	for i, r := range rows {
+		out[i] = make([]string, len(r))
+		for j, c := range r {
+			out[i][j] = p.Plain(c)
+		}
+	}
+	return out
 }
 
 // columns splits r into the table's columns.
@@ -166,7 +186,7 @@ func (p *Painter) tableLayout(r Rect) (filter, header, body Rect) {
 func (v *TableView) Update(p *Painter, r Rect, t *Table, in Input, keys TextInput) {
 	filter, header, body := p.tableLayout(r)
 	if in.Wheel != 0 && body.Contains(in.X, in.Y) {
-		n := len(FilterRows(t.Rows, v.Filter))
+		n := len(FilterRows(p.plainRows(t.Rows), v.Filter))
 		v.Scroll = float64(ScrollStart(v.Scroll-in.Wheel, n, len(VList(body, n, p.RowHeight()))))
 	}
 	if in.Pressed {
@@ -202,7 +222,8 @@ func (p *Painter) Shown(r Rect, t *Table, v *TableView) ([]int, []Rect) {
 		idx[i] = i
 	}
 	if q := strings.ToLower(strings.TrimSpace(v.Filter)); q != "" {
-		idx = slices.DeleteFunc(idx, func(i int) bool { return len(FilterRows(t.Rows[i:i+1], q)) == 0 })
+		plain := p.plainRows(t.Rows)
+		idx = slices.DeleteFunc(idx, func(i int) bool { return len(FilterRows(plain[i:i+1], q)) == 0 })
 	}
 	if v.SortCol < len(t.Columns) {
 		slices.SortStableFunc(idx, func(a, b int) int { return compareRows(t.Rows[a], t.Rows[b], v.SortCol, v.Desc) })
