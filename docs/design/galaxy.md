@@ -409,7 +409,7 @@ complex native life (biosphere level 3) plus humanity.
 
 If the home system has no gas or ice giant, generation also **forces** a
 gas giant (50 to 4000 M⊕) at 1 to 3 times the frost line, so the player
-has helium-3 for warp fuel once helium-3 skimming is known. Planets too
+has helium-3 for warp fuel once gas giant harvesting is known. Planets too
 close to it make way; the home world stays.
 
 With too few qualifying systems (small galaxies), the fallback above applies.

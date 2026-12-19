@@ -5,7 +5,7 @@ import (
 	"math"
 )
 
-// Helium-3 skimming: an automatic ship with a skimmer and a cargo bay flies
+// Gas giant harvesting. Helium-3 skimming: an automatic ship with a skimmer and a cargo bay flies
 // from a spaceport to the surveyed giant that brings the most helium-3 per
 // day of round trip, scoops until its hold is full, and brings the helium-3
 // to the nearest spaceport, where it unloads, refuels and goes again. See
@@ -14,14 +14,14 @@ import (
 // isSkimmer reports whether s works the helium-3 skimming loop.
 func (s *Ship) isSkimmer() bool { return s.Stats.Skim > 0 && s.Stats.Cargo > 0 }
 
-// skimDeposit returns the helium-3 deposit body b's skimmers can scoop, or
-// nil if b is not a giant or has none left.
-func skimDeposit(b *Body) *Deposit {
+// giantDeposit returns body b's deposit of r that ships can harvest from
+// orbit, or nil if b is not a giant or has none left.
+func giantDeposit(b *Body, r Resource) *Deposit {
 	if b.Kind != KindGasGiant && b.Kind != KindIceGiant {
 		return nil
 	}
 	for i := range b.Deposits {
-		if d := &b.Deposits[i]; d.Resource == Helium3 && d.Amount > 0 {
+		if d := &b.Deposits[i]; d.Resource == r && d.Amount > 0 {
 			return d
 		}
 	}
@@ -62,7 +62,7 @@ func (w *World) skimStep() {
 // the hold is full, the deposit is gone, or one more day's load or supplies
 // would keep it from getting home.
 func (w *World) skim(s *Ship) {
-	if d := skimDeposit(&w.Bodies[s.Body]); d != nil {
+	if d := giantDeposit(&w.Bodies[s.Body], Helium3); d != nil {
 		t := min(s.Stats.Skim/d.Access, s.Stats.Cargo/tonne-s.Load(), d.Amount)
 		if t >= 1 && w.canBringHome(s, t) {
 			d.Amount -= t
@@ -123,7 +123,7 @@ func (w *World) startSkim(s *Ship) {
 		return
 	}
 	if s.Body != home.Body {
-		if skimDeposit(&w.Bodies[s.Body]) != nil && s.Load() < s.Stats.Cargo/tonne-1 && w.canBringHome(s, 0) {
+		if giantDeposit(&w.Bodies[s.Body], Helium3) != nil && s.Load() < s.Stats.Cargo/tonne-1 && w.canBringHome(s, 0) {
 			s.Task = Task{Kind: TaskSkim}
 			return
 		}
@@ -149,7 +149,7 @@ func (w *World) bestGiant(s *Ship, home *Colony) (BodyID, bool) {
 	best, bestRate := NoBody, 0.0
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
-		d := skimDeposit(b)
+		d := giantDeposit(b, Helium3)
 		if d == nil || b.System != w.SystemOf(s.Body) || b.ID == s.Body || !w.DepositsKnown(b.ID) {
 			continue
 		}
@@ -187,4 +187,83 @@ func (w *World) tripFrom(s *Ship, from BodyID, t0 Time, to BodyID) (Trip, error)
 	tr, _, err := w.sublight(s, x-fx, y-fy, t0, to, frame,
 		s.Stats.Acceleration(s.Propellant, cargo), tripDeltaVShare*s.Stats.DeltaV(s.Propellant, cargo))
 	return tr, err
+}
+
+// Propellant refining: a ship with a propellant refinery in orbit of a giant
+// makes propellant from the giant's volatiles every day. Survey automation
+// sends a ship low on propellant to a giant to refine when that refills it
+// sooner than the flight to a spaceport, and its supplies still cover the
+// way home afterwards.
+
+// refine tops up s's propellant for a day from the giant it orbits.
+func (w *World) refine(s *Ship) {
+	if s.Stats.Refine == 0 || s.Trip != nil {
+		return
+	}
+	d := giantDeposit(&w.Bodies[s.Body], Volatiles)
+	if d == nil {
+		return
+	}
+	t := min(s.Stats.Refine/d.Access, (s.Stats.Propellant-s.Propellant)/tonne, d.Amount)
+	if t > 0 {
+		d.Amount -= t
+		s.Propellant += t * tonne
+	}
+}
+
+// refuelling reports whether s should stay at its giant to refine more
+// propellant: its tanks are not full and its supplies, with supplyMargin,
+// cover one more day and the trip home on full tanks.
+func (w *World) refuelling(s *Ship, home *Colony) bool {
+	if s.Stats.Refine == 0 || s.Trip != nil || home == nil || s.Body == home.Body ||
+		s.Propellant > s.Stats.Propellant-tonne || giantDeposit(&w.Bodies[s.Body], Volatiles) == nil {
+		return false
+	}
+	t := *s
+	t.Crew, t.Propellant = 0, s.Stats.Propellant
+	tr, _, err := w.PlanTrip(&t, home.Body)
+	return err == nil && (s.Crew == 0 ||
+		(float64(tr.Arrive-tr.Depart)/float64(Day)+1)*supplyMargin <= s.Supplies/float64(s.Crew))
+}
+
+// refuelGiant returns the surveyed giant in s's system where s can refine a
+// full load of propellant soonest, if that is sooner than s reaches home,
+// and its supplies (with supplyMargin) cover the trip there, the refining
+// and the trip on to home.
+func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
+	if s.Stats.Refine == 0 || home == nil {
+		return NoBody, false
+	}
+	t := *s
+	t.Crew = 0 // supplies are checked below, with the margin
+	soonest := Time(math.MaxInt64)
+	if direct, _, err := w.PlanTrip(&t, home.Body); err == nil {
+		soonest = direct.Arrive
+	}
+	best := NoBody
+	for i := range w.Bodies {
+		b := &w.Bodies[i]
+		d := giantDeposit(b, Volatiles)
+		if d == nil || b.System != w.SystemOf(s.Body) || b.ID == s.Body || !w.DepositsKnown(b.ID) {
+			continue
+		}
+		t := *s
+		t.Crew = 0
+		out, used, err := w.PlanTrip(&t, b.ID)
+		if err != nil {
+			continue
+		}
+		need := (s.Stats.Propellant - s.Propellant + used) / tonne
+		end := out.Arrive + Time(math.Ceil(need/(s.Stats.Refine/d.Access)))*Day
+		if end >= soonest {
+			continue
+		}
+		t.Propellant = s.Stats.Propellant
+		back, err := w.tripFrom(&t, b.ID, end, home.Body)
+		if err != nil || s.Crew > 0 && float64(back.Arrive-w.Time)/float64(Day)*supplyMargin > s.Supplies/float64(s.Crew) {
+			continue
+		}
+		best, soonest = b.ID, end
+	}
+	return best, best != NoBody
 }

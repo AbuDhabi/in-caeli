@@ -336,7 +336,7 @@ func TestHelium3AfterWarp(t *testing.T) {
 			}
 		}
 	}
-	if len(order) != 6 || order[4] != TechWarpDrive || order[5] != TechHelium3Skimming {
+	if len(order) != 6 || order[4] != TechWarpDrive || order[5] != TechGasGiantHarvesting {
 		t.Errorf("first six Physics breakthroughs: %v", order)
 	}
 }

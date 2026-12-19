@@ -97,7 +97,7 @@ const (
 	TechFusionDrive
 	TechMetricEngineering
 	TechWarpDrive
-	TechHelium3Skimming
+	TechGasGiantHarvesting
 	TechRelayBandwidth
 	TechCompactRelays
 	TechSurveyTelescopes
@@ -181,9 +181,10 @@ var Techs = [NumTechs]Tech{
 		Requires: []TechID{TechEntanglementRelay, TechFusionDrive, TechMetricEngineering},
 		Effects:  []Effect{component("warp drive"), component("warp fuel tank")},
 		Text:     "The drive compresses spacetime ahead of a ship and expands it behind. Ships can leave the home system."},
-	{ID: TechHelium3Skimming, Name: "helium-3 skimming", Field: Physics, SubArea: "energy", Core: true,
-		Requires: []TechID{TechFusionReactor}, Effects: []Effect{action("gas giant skimming"), component("helium-3 skimmer")},
-		Text: "Scoops in the upper atmospheres of gas giants collect helium-3 for fusion fuel."},
+	{ID: TechGasGiantHarvesting, Name: "gas giant harvesting", Field: Physics, SubArea: "energy", Core: true,
+		Requires: []TechID{TechFusionReactor},
+		Effects:  []Effect{action("gas giant skimming"), component("helium-3 skimmer"), component("propellant refinery")},
+		Text:     "Scoops in the upper atmospheres of gas and ice giants collect helium-3 for fusion fuel and volatiles that ships refine into propellant."},
 	{ID: TechRelayBandwidth, Name: "multiplexed entanglement", Field: Physics, SubArea: "FTL",
 		Requires: []TechID{TechEntanglementRelay}, Effects: []Effect{component("high-bandwidth relay")},
 		Text: "One relay pair serves many ships and colonies at once."},

@@ -68,15 +68,15 @@ func TestClassValidate(t *testing.T) {
 	}
 	for _, c := range StartingClasses() {
 		s := c.Stats()
-		if s.WarpSpeed > 0 || s.Attack > 0 || s.Skim > 0 {
-			// FTL classes, warships and skimmers wait for their technologies.
+		if s.WarpSpeed > 0 || s.Attack > 0 || s.Skim > 0 || s.Refine > 0 {
+			// FTL classes, warships and giant harvesters wait for their technologies.
 			if c.validate(w) == nil || c.validate(all) != nil {
 				t.Errorf("%s: %v with no technology, %v with all", c.Name, c.validate(w), c.validate(all))
 			}
 		} else if err := c.validate(w); err != nil {
 			t.Errorf("starting class: %v", err)
 		}
-		if s.WarpSpeed > 0 || s.Skim > 0 {
+		if s.WarpSpeed > 0 || s.Skim > 0 || s.Refine > 0 {
 			continue // fusion drives
 		}
 		if dv := s.DeltaV(s.Propellant, 0); dv < 12000 || dv > 25000 {

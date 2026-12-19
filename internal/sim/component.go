@@ -36,6 +36,7 @@ const (
 	CompPassengerCabin
 	CompTowRig
 	CompSkimmer
+	CompRefinery
 
 	NumComponents
 )
@@ -65,6 +66,7 @@ type Component struct {
 	Troops          float64  // soldiers it carries
 	Tow             bool     // can take another ship in tow
 	Skim            float64  // t/day of helium-3 it scoops from a giant at access 1
+	Refine          float64  // t/day of propellant it makes from a giant's volatiles at access 1
 }
 
 // IsDrive reports whether c is a drive.
@@ -125,7 +127,9 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 2}}},
 	CompTowRig: {Name: "tow rig", Tech: NoTech, Mass: 5 * tonne, Crew: 1, Tow: true,
 		Cost: []Amount{{Alloys, 5}, {Components, 2}}},
-	CompSkimmer: {Name: "helium-3 skimmer", Tech: TechHelium3Skimming, Mass: 15 * tonne, Crew: 2, Skim: 50,
+	CompSkimmer: {Name: "helium-3 skimmer", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Crew: 2, Skim: 50,
+		Cost: []Amount{{Alloys, 10}, {Components, 5}, {Electronics, 2}}},
+	CompRefinery: {Name: "propellant refinery", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Crew: 2, Refine: 20,
 		Cost: []Amount{{Alloys, 10}, {Components, 5}, {Electronics, 2}}},
 }
 
@@ -168,6 +172,7 @@ type ClassStats struct {
 	Troops          float64 // soldiers carried
 	Tow             bool
 	Skim            float64               // t/day of helium-3 at access 1
+	Refine          float64               // t/day of propellant at access 1
 	Cost            [NumResources]float64 // t
 	Work            float64               // shipyard-days: days one shipyard takes
 }
@@ -200,6 +205,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Troops += comp.Troops * n
 		s.Tow = s.Tow || comp.Tow
 		s.Skim += comp.Skim * n
+		s.Refine += comp.Refine * n
 		for _, a := range comp.Cost {
 			s.Cost[a.Resource] += a.Tonnes * n
 		}
@@ -317,6 +323,8 @@ func StartingClasses() []ShipClass {
 		{Name: "Legion troop ship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
 			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompTroopBay, 2}, {CompQuarters, 2}, {CompSupplies, 3}}},
 		{Name: "Scoop helium-3 skimmer", Parts: []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 12},
-			{CompSkimmer, 2}, {CompCargo, 1}, {CompQuarters, 1}, {CompSupplies, 2}}},
+			{CompSkimmer, 2}, {CompRefinery, 1}, {CompCargo, 1}, {CompQuarters, 1}, {CompSupplies, 2}}},
+		{Name: "Prospector survey ship", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 4},
+			{CompSurveySensors, 1}, {CompRefinery, 1}, {CompQuarters, 1}, {CompSupplies, 3}}},
 	}
 }

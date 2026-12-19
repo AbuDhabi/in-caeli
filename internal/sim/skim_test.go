@@ -11,7 +11,7 @@ func skimWorld(t *testing.T) (*World, *Ship) {
 	t.Helper()
 	w := solarWorld()
 	w.Logistics.Mode = Manual
-	w.Research.Known[TechHelium3Skimming] = true
+	w.Research.Known[TechGasGiantHarvesting] = true
 	w.Research.Known[TechFusionDrive] = true
 	g := &w.Bodies[2]
 	g.Name, g.Kind = "Giant", KindGasGiant
@@ -89,5 +89,68 @@ func TestSkimmerNotFreighter(t *testing.T) {
 	_, s := skimWorld(t)
 	if s.idleFreighter(s.Body) {
 		t.Error("skimmer counts as an idle freighter")
+	}
+}
+
+// refineWorld returns the solar test world with Mars replaced by a surveyed
+// gas giant with volatiles at access 2, a surveyed moon of it, and a
+// Prospector at the moon with a fifth of its propellant.
+func refineWorld(t *testing.T) (*World, *Ship) {
+	t.Helper()
+	w, _ := skimWorld(t)
+	w.Ships = nil
+	g := &w.Bodies[2]
+	g.Deposits = append(g.Deposits, Deposit{Resource: Volatiles, Amount: 1e6, Access: 2})
+	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Moon", Kind: KindIcyWorld, Parent: 2, System: g.System,
+		Orbit: Orbit{A: 1e9, GM: 1.27e17}})
+	w.Surveys = append(w.Surveys, Survey{Level: OrbitalSurvey})
+	i := slices.IndexFunc(w.Classes, func(c ShipClass) bool { return c.Name == "Prospector survey ship" })
+	w.launch(&w.Colonies[0], &w.Classes[i], w.Classes[i].Stats())
+	s := &w.Ships[0]
+	s.Body, s.Propellant = 3, s.Stats.Propellant/5
+	w.SurveyAuto.Mode = Automatic
+	return w, s
+}
+
+func TestRefine(t *testing.T) {
+	w, s := refineWorld(t)
+	s.Body = 2
+	p0 := s.Propellant
+	w.supplyShips()
+	// One refinery: 20 t/day ÷ access 2.
+	if got := (s.Propellant - p0) / tonne; !near(got, 10) {
+		t.Errorf("refined %g t, want 10", got)
+	}
+	if got := w.Bodies[2].Deposits[1].Amount; !near(got, 1e6-10) {
+		t.Errorf("volatiles left %g", got)
+	}
+}
+
+func TestSurveyRefuelsAtGiant(t *testing.T) {
+	w, s := refineWorld(t)
+	w.surveyAutomation()
+	if s.Trip == nil || s.Trip.Target != 2 {
+		t.Fatalf("did not go to the giant to refine: %+v", s.Trip)
+	}
+	for end := s.Trip.Arrive + Day; w.Time < end; {
+		w.Tick()
+	}
+	// It stays until the tanks are full, then gets on with surveying.
+	before := s.Propellant
+	for s.Trip == nil && w.Time < Year {
+		before = s.Propellant
+		w.Tick()
+	}
+	if s.Trip == nil || before < s.Stats.Propellant-10*tonne { // the last day refines up to 10 t
+		t.Errorf("left with %.0f of %.0f kg propellant", before, s.Stats.Propellant)
+	}
+
+	// With supplies too short to refine and get home, it goes home: a ship
+	// may always fly to a spaceport to restock.
+	w, s = refineWorld(t)
+	s.Supplies = float64(s.Crew) * 5
+	w.surveyAutomation()
+	if s.Trip == nil || s.Trip.Target != 1 {
+		t.Errorf("short of supplies, did not go home: %+v", s.Trip)
 	}
 }

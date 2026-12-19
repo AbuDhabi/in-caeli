@@ -11,7 +11,7 @@ Code: `internal/sim`. Movement runs every hourly tick.
 - Ships are built from **components**: hull, sublight drive, power plant,
   propellant tanks, supplies storage, crew quarters or automation core,
   sensors, cargo bays, colony modules, weapons, armor, FTL relay, FTL drive,
-  warp fuel tanks, helium-3 skimmers.
+  warp fuel tanks, helium-3 skimmers, propellant refineries.
 - Components come from technologies. Each component has mass, cost, power
   use, crew need, and its own numbers (thrust, capacity).
 - A **ship class** is a saved design. Ships are built from classes.
@@ -157,12 +157,18 @@ ship with people aboard costs labor and military loyalty.
   order travels with light lag like other ship orders.
 - Code: `internal/sim/tow.go`.
 
-## Helium-3 skimming
+## Gas giant harvesting
 
-Decided (human): a skimmer module lets a ship with a cargo bay fill its
-hold with helium-3 at a giant and bring it to a spaceport, over and over.
+Decided (human): the gas giant harvesting technology (named helium-3
+skimming before; saves keep it, as technologies are stored by number)
+unlocks two ship modules that work at gas and ice giants.
 
-- **Helium-3 skimmer**: from the helium-3 skimming technology; 15 t,
+### Helium-3 skimming
+
+A skimmer module lets a ship with a cargo bay fill its hold with helium-3
+at a giant and bring it to a spaceport, over and over.
+
+- **Helium-3 skimmer**: 15 t,
   2 crew, 10 t alloys, 5 t components and 2 t electronics. Each scoops
   50 t of helium-3 a day at access 1, divided by the giant's helium-3
   access (3 to 6), from the giant's deposit. A 200 t hold with two
@@ -183,9 +189,35 @@ hold with helium-3 at a giant and bring it to a spaceport, over and over.
   skims there; anywhere else it first returns to the nearest spaceport.
   Without a spaceport in its system it waits.
 - Starting class: the Scoop helium-3 skimmer (fusion drive, 12 tanks, two
-  skimmers, one cargo bay, crew 8, 750 days of supplies), shown once the
-  fusion drive and helium-3 skimming are known. A nuclear thermal rocket
-  takes years each way to a giant at 5 AU.
+  skimmers, one propellant refinery, one cargo bay, crew 10, 600 days of
+  supplies), shown once the fusion drive and gas giant harvesting are
+  known. A nuclear thermal rocket takes years each way to a giant at
+  5 AU. Saves that already have a Scoop class keep its old parts.
+
+### Propellant refining
+
+A refinery module makes propellant from a giant's volatiles straight into
+the ship's own tanks (decided, human).
+
+- **Propellant refinery**: 15 t, 2 crew, 10 t alloys, 5 t components and
+  2 t electronics. Each makes 20 t of propellant a day at access 1,
+  divided by the giant's volatiles access (2 to 4), from the giant's
+  deposit, while the ship is in orbit of a giant and its tanks are not
+  full, automatic or not.
+- Survey automation: a survey ship low on propellant (see Survey
+  automation below) flies to the surveyed giant in its system where it
+  can refill its tanks soonest, instead of to the nearest spaceport, if
+  it would be full before it could reach the spaceport, and its supplies
+  (with the 20% margin) cover the trip there, the refining days and the
+  trip on to the spaceport on full tanks. A survey ship at a giant with a
+  refinery, after a survey there too, stays until its tanks are full, as
+  long as its supplies cover one more day and the trip home.
+- Skimmers with a refinery refill while they scoop. Other automation
+  (logistics, resettlement, defense) still refuels at spaceports only
+  (decided, human).
+- Starting class: the Prospector survey ship (fusion drive, 4 tanks,
+  survey sensors, one refinery, crew 8, 1 125 days of supplies), shown
+  once the fusion drive and gas giant harvesting are known.
 - Code: `internal/sim/skim.go`.
 
 ## Survey

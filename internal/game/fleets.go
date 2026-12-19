@@ -381,6 +381,9 @@ func classTip(cl *sim.ShipClass) string {
 	if st.Skim > 0 && st.Cargo > 0 {
 		lines = append(lines, "Skims helium-3.")
 	}
+	if st.Refine > 0 {
+		lines = append(lines, "Refines propellant at giants.")
+	}
 	if st.WarpSpeed > 0 {
 		lines = append(lines, "Warp drive.")
 	}

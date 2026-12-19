@@ -228,7 +228,7 @@ func TestMinable(t *testing.T) {
 	for _, tt := range tests {
 		w, c := bareColony(1e7)
 		w.Bodies[0].Kind, w.Bodies[0].Deposits = tt.kind, tt.deps
-		w.Research.Known[TechHelium3Skimming] = tt.tech
+		w.Research.Known[TechGasGiantHarvesting] = tt.tech
 		if got := w.Minable(c, tt.r); got != tt.want {
 			t.Errorf("%s: %v", tt.name, got)
 		}

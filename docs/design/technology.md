@@ -145,11 +145,12 @@ start of its chain. Two core chains matter most:
 - Speed in light-years per day, upgraded by random technologies. Starting
   speed: about 0.1 ly per day.
 - Details in [ships.md](ships.md#ftl-travel).
-- Warp fuel is helium-3. Helium-3 skimming (gas and ice giants) is also
-  core, right after the warp drive, so a home system without helium-3 on
-  a rocky body still gets warp fuel.
-  It also unlocks the helium-3 skimmer ship module (see
-  [ships.md](ships.md#helium-3-skimming)).
+- Warp fuel is helium-3. Gas giant harvesting (gas and ice giants; named
+  helium-3 skimming before) is also core, right after the warp drive, so
+  a home system without helium-3 on a rocky body still gets warp fuel.
+  It allows helium-3 mines on giants and unlocks the helium-3 skimmer and
+  propellant refinery ship modules (see
+  [ships.md](ships.md#gas-giant-harvesting)).
 
 No other FTL method exists. Do not add wormholes, jump gates or hyperspace
 lanes.
@@ -176,7 +177,7 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
   Physics: entanglement relay (no prerequisites), fusion reactor, fusion
   drive (requires the reactor), spacetime metric engineering (requires the
   relay), warp drive (requires the relay, the fusion drive and metric
-  engineering), helium-3 skimming (requires the reactor).
+  engineering), gas giant harvesting (requires the reactor).
 - Research points: 10 per research lab and 1 per school per day, scaled by
   staffing and power, times the research modifier.
 - Base threshold 200 000 points. With the starting colony (about 2 000

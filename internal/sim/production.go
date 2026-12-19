@@ -345,7 +345,7 @@ func (w *World) produce(c *Colony) {
 // needs its technology.
 func (w *World) Minable(c *Colony, r Resource) bool {
 	b := &w.Bodies[c.Body]
-	if r == Helium3 && (b.Kind == KindGasGiant || b.Kind == KindIceGiant) && !w.Research.Known[TechHelium3Skimming] {
+	if r == Helium3 && (b.Kind == KindGasGiant || b.Kind == KindIceGiant) && !w.Research.Known[TechGasGiantHarvesting] {
 		return false
 	}
 	for _, d := range b.Deposits {

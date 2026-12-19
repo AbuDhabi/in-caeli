@@ -48,18 +48,26 @@ func (w *World) surveyAutomation() {
 			continue
 		}
 		home := w.restockColony(s)
+		if w.refuelling(s, home) {
+			continue
+		}
 		target, ok := NoBody, false
 		if home == nil || s.Body == home.Body || !lowFuel(s) {
 			target, ok = w.nearestUnsurveyed(s, claimed, home)
 		}
 		if !ok {
 			// A ship low on propellant, or one that can afford no survey,
-			// goes to restock.
+			// goes to restock, or to refine propellant at a giant if that
+			// is quicker.
 			if home != nil && s.Body != home.Body && (s.Supplies < s.Stats.Supplies || s.Propellant < s.Stats.Propellant) {
+				dest, msg := home.Body, "%s returns to %s to restock"
+				if g, ok := w.refuelGiant(s, home); ok && lowFuel(s) {
+					dest, msg = g, "%s flies to %s to refine propellant"
+				}
 				if a.Mode == Advised {
-					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: home.Body})
-				} else if err := (MoveShip{Ship: s.ID, Target: home.Body}).apply(w); err == nil {
-					w.event(EventLogistics, -1, true, "%s returns to %s to restock", s.Name, home.Name)
+					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: dest})
+				} else if err := (MoveShip{Ship: s.ID, Target: dest}).apply(w); err == nil {
+					w.event(EventLogistics, -1, true, msg, s.Name, w.Bodies[dest].Name)
 				}
 			}
 			continue
