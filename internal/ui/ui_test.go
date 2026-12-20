@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -122,6 +123,37 @@ func TestScrollStart(t *testing.T) {
 		if got := ScrollStart(tt.scroll, tt.n, tt.fit); got != tt.want {
 			t.Errorf("ScrollStart(%g, %d, %d) = %d, want %d", tt.scroll, tt.n, tt.fit, got, tt.want)
 		}
+	}
+}
+
+func TestFit(t *testing.T) {
+	fonts, err := LoadFonts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &Painter{Fonts: fonts, Scale: 1}
+	long := "room-temperature superconductors and other wonders"
+	tests := []struct {
+		name string
+		s    string
+		w    float64
+		want string
+	}{
+		{"short fits wide", "Physics", 500, "Physics"},
+		{"nothing fits", long, 0, ""},
+	}
+	for _, tt := range tests {
+		if got := p.Fit(tt.s, tt.w); got != tt.want {
+			t.Errorf("%s: Fit(%q, %g) = %q, want %q", tt.name, tt.s, tt.w, got, tt.want)
+		}
+	}
+	const narrow = 80
+	got := p.Fit(long, narrow)
+	if !strings.HasSuffix(got, "…") {
+		t.Errorf("Fit(%q, %d) = %q, want it to end in …", long, narrow, got)
+	}
+	if w, _ := p.Measure(got); w > narrow {
+		t.Errorf("Fit(%q, %d) = %q, which measures %g, want <= %d", long, narrow, got, w, narrow)
 	}
 }
 

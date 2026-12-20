@@ -26,7 +26,10 @@ var slotBG = color.RGBA{0x24, 0x30, 0x40, 0xff}
 
 // layout returns, per field, the rectangles of its label, slider, and
 // progress bar, the mode and accept buttons, and the rectangle of the field's
-// technology column below the field blocks.
+// technology column below the field blocks. Below the mode row, the six field
+// blocks form a grid of two columns and three rows: fields 0, 1, 2 in the
+// left half, 3, 4, 5 in the right, each field one row split left to right
+// into label, slider and progress bar.
 func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar [sim.NumFields]ui.Rect, cols [sim.NumFields]ui.Rect) {
 	p := &s.g.p
 	area := s.g.frame.main.Inset(p.Pad())
@@ -34,13 +37,21 @@ func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar [sim
 	top, rest := area.SplitTop(row)
 	mode, accept = top.SplitLeft(top.W / 2)
 	mode.W -= p.Pad()
+	var strips [3]ui.Rect
+	for i := range strips {
+		strips[i], rest = rest.SplitTop(row)
+	}
+	_, rest = rest.SplitTop(p.Pad())
 	for f := range sim.NumFields {
-		var block ui.Rect
-		block, rest = rest.SplitTop(2*row + p.Pad())
-		r1, r2 := block.SplitTop(row)
-		label[f], slider[f] = r1.SplitLeft(r1.W * 0.45)
+		col, i := f/3, f%3
+		strip := strips[i]
+		halfW := (strip.W - p.Pad()) / 2
+		r := ui.Rect{X: strip.X + float64(col)*(halfW+p.Pad()), Y: strip.Y, W: halfW, H: strip.H}
+		var sl ui.Rect
+		label[f], sl = r.SplitLeft(r.W * 0.4)
+		slider[f], sl = sl.SplitLeft(r.W * 0.25)
 		slider[f] = slider[f].Inset(2 * s.g.scale)
-		bar[f] = ui.Rect{X: r2.X, Y: r2.Y + 4*s.g.scale, W: r2.W, H: r2.H - 8*s.g.scale}
+		bar[f] = ui.Rect{X: sl.X + p.Pad(), Y: sl.Y + 4*s.g.scale, W: sl.W - p.Pad(), H: sl.H - 8*s.g.scale}
 	}
 	for i, c := range ui.HSplit(rest, int(sim.NumFields)) {
 		cols[i] = c.Inset(p.Pad() / 2)
@@ -137,11 +148,11 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 		if r.Auto.Mode == sim.Advised {
 			text += fmt.Sprintf(" (proposed %g)", r.Auto.Proposal[f])
 		}
-		p.Label(dst, text, label[f].X, label[f].Y+2*g.scale, colorText)
+		p.Label(dst, p.Fit(text, label[f].W), label[f].X, label[f].Y+2*g.scale, colorText)
 		p.Slider(dst, slider[f], v, 0, sim.MaxFocus, slider[f].Contains(in.X, in.Y) || s.drag == int(f))
 		th := r.Threshold(f)
 		p.Bar(dst, bar[f], r.Points[f]/th)
-		p.Label(dst, fmt.Sprintf("%s / %s", ui.Compact(r.Points[f]), ui.Compact(th)), bar[f].X+p.Pad(), bar[f].Y, colorText)
+		p.Label(dst, p.Fit(fmt.Sprintf("%s / %s", ui.Compact(r.Points[f]), ui.Compact(th)), bar[f].W-p.Pad()), bar[f].X+p.Pad(), bar[f].Y, colorText)
 	}
 	for f := range sim.NumFields {
 		head, _ := cols[f].SplitTop(p.RowHeight())
@@ -154,20 +165,21 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 				}
 			}
 		}
-		p.Label(dst, fmt.Sprintf("%s  %d of %d", title(f.String()), known, total), head.X, head.Y+2*g.scale, ui.ColorAccent)
+		headText := fmt.Sprintf("%s  %d of %d", title(f.String()), known, total)
+		p.Label(dst, p.Fit(headText, head.W), head.X, head.Y+2*g.scale, ui.ColorAccent)
 		rows, shown := s.techRows(f)
 		for i, rect := range shown {
 			row := rows[i]
 			switch {
 			case row.head != "":
-				p.Label(dst, title(row.head), rect.X, rect.Y+2*g.scale, ui.ColorDim)
+				p.Label(dst, p.Fit(title(row.head), rect.W), rect.X, rect.Y+2*g.scale, ui.ColorDim)
 			case row.empty:
 				out := rect.Inset(g.scale)
 				vector.StrokeRect(dst, float32(out.X), float32(out.Y), float32(out.W), float32(out.H), float32(g.scale), ui.ColorDim, false)
 			default:
 				slot := rect.Inset(g.scale)
 				vector.FillRect(dst, float32(slot.X), float32(slot.Y), float32(slot.W), float32(slot.H), slotBG, false)
-				p.Label(dst, techIcon(row.id)+" "+sim.Techs[row.id].Name, slot.X+p.Pad(), slot.Y+2*g.scale, colorText)
+				p.Label(dst, p.Fit(techIcon(row.id)+" "+sim.Techs[row.id].Name, slot.W-2*p.Pad()), slot.X+p.Pad(), slot.Y+2*g.scale, colorText)
 			}
 		}
 	}

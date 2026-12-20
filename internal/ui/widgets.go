@@ -3,6 +3,7 @@ package ui
 import (
 	"image/color"
 	"math"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -138,6 +139,22 @@ func (p *Painter) Measure(s string) (w, h float64) {
 		return p.measureRich(s)
 	}
 	return MeasureText(s, p.Fonts.Regular, p.TextSize())
+}
+
+// Fit returns s cut to fit width w in the regular font, ending in "…" when cut.
+func (p *Painter) Fit(s string, w float64) string {
+	if fw, _ := p.Measure(s); fw <= w {
+		return s
+	}
+	rs := []rune(s)
+	for len(rs) > 0 {
+		rs = rs[:len(rs)-1]
+		cut := strings.TrimRight(string(rs), " ")
+		if fw, _ := p.Measure(cut + "…"); fw <= w {
+			return cut + "…"
+		}
+	}
+	return ""
 }
 
 // MeasureMono returns the size of s in the monospaced font.
