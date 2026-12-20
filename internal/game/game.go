@@ -149,7 +149,7 @@ func New() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1, Icons: resourceIcons()}, selected: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
+	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1, Icons: append(resourceIcons(), techIcons()...)}, selected: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
 	bg, _, err := image.Decode(bytes.NewReader(assets.MenuBackground))
 	if err != nil {
 		return nil, fmt.Errorf("decode menu background: %w", err)

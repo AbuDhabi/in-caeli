@@ -116,19 +116,6 @@ func TestScrollRowsGroupsButtons(t *testing.T) {
 	}
 }
 
-func TestKnownTip(t *testing.T) {
-	w := &sim.World{}
-	w.Research.Known[sim.TechOrbitalAssembly] = true
-	tech := &sim.Techs[sim.TechOrbitalAssembly]
-	got := knownTip(w, tech.Field)
-	if want := title(tech.SubArea) + ": " + tech.Name; !strings.Contains(got, want) {
-		t.Errorf("tip %q lacks the known starting technology", got)
-	}
-	if !strings.Contains(got, ": none") {
-		t.Errorf("tip %q marks no sub-area without known technologies", got)
-	}
-}
-
 func TestTechTip(t *testing.T) {
 	tests := []struct {
 		id   sim.TechID

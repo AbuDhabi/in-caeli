@@ -2,10 +2,12 @@ package game
 
 import (
 	"fmt"
+	"image/color"
 	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
@@ -15,30 +17,33 @@ import (
 // In Manual mode the sliders set the focus; otherwise they set the policy.
 type researchScreen struct {
 	g      *Game
-	drag   int // field whose slider is being dragged, or -1
-	scroll int // known technologies scrolled past at the top
+	drag   int                // field whose slider is being dragged, or -1
+	scroll [sim.NumFields]int // rows scrolled past the top in each field's column
 }
 
-// fieldRows returns, per field, the rectangles of its label, slider, and
-// progress bar, and the mode and accept buttons.
-func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar, hint [sim.NumFields]ui.Rect, known ui.Rect) {
+// slotBG is the background of a filled technology slot.
+var slotBG = color.RGBA{0x24, 0x30, 0x40, 0xff}
+
+// layout returns, per field, the rectangles of its label, slider, and
+// progress bar, the mode and accept buttons, and the rectangle of the field's
+// technology column below the field blocks.
+func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar [sim.NumFields]ui.Rect, cols [sim.NumFields]ui.Rect) {
 	p := &s.g.p
 	area := s.g.frame.main.Inset(p.Pad())
-	left, right := area.SplitLeft(area.W * 0.6)
-	known = right.Inset(p.Pad())
 	row := p.RowHeight() + 2*s.g.scale
-	top, rest := left.SplitTop(row)
+	top, rest := area.SplitTop(row)
 	mode, accept = top.SplitLeft(top.W / 2)
 	mode.W -= p.Pad()
 	for f := range sim.NumFields {
 		var block ui.Rect
-		block, rest = rest.SplitTop(3*row + p.Pad())
+		block, rest = rest.SplitTop(2*row + p.Pad())
 		r1, r2 := block.SplitTop(row)
-		r2, r3 := r2.SplitTop(row)
 		label[f], slider[f] = r1.SplitLeft(r1.W * 0.45)
 		slider[f] = slider[f].Inset(2 * s.g.scale)
 		bar[f] = ui.Rect{X: r2.X, Y: r2.Y + 4*s.g.scale, W: r2.W, H: r2.H - 8*s.g.scale}
-		hint[f] = r3
+	}
+	for i, c := range ui.HSplit(rest, int(sim.NumFields)) {
+		cols[i] = c.Inset(p.Pad() / 2)
 	}
 	return
 }
@@ -46,24 +51,28 @@ func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar, hin
 func (s *researchScreen) Update() error {
 	g := s.g
 	r := &g.world.Research
-	mode, accept, _, slider, _, _, _ := s.layout()
+	mode, accept, _, slider, _, cols := s.layout()
 	if g.in.Clicked(mode) {
 		_ = g.world.Apply(sim.SetResearchMode{Mode: (r.Auto.Mode + 1) % 3})
 	}
 	if r.Auto.Mode == sim.Advised && g.in.Clicked(accept) {
 		_ = g.world.Apply(sim.AcceptResearchProposal{})
 	}
-	list, ids := s.knownList(), s.known()
-	if g.in.Wheel != 0 && list.Contains(g.in.X, g.in.Y) {
-		s.scroll = ui.ScrollStart(float64(s.scroll)-g.in.Wheel, len(ids), len(ui.VList(list, len(ids), g.p.RowHeight())))
-	}
-	first, rows := s.knownRows()
-	for i, row := range rows {
-		if row.Contains(g.in.X, g.in.Y) {
-			g.itemTip = techTip(ids[first+i])
+	known := func(id sim.TechID) bool { return r.Known[id] }
+	for f := range sim.NumFields {
+		if g.in.Wheel != 0 && cols[f].Contains(g.in.X, g.in.Y) {
+			list := s.colList(f)
+			n := len(techColumn(f, known))
+			s.scroll[f] = ui.ScrollStart(float64(s.scroll[f])-g.in.Wheel, n, len(ui.VList(list, n, g.p.RowHeight())))
+		}
+		rows, shown := s.techRows(f)
+		for i, rect := range shown {
+			if rect.Contains(g.in.X, g.in.Y) && rows[i].head == "" && !rows[i].empty {
+				g.itemTip = techTip(rows[i].id)
+			}
 		}
 	}
-	_, _, label, _, bar, hint, _ := s.layout()
+	_, _, label, _, bar, _ := s.layout()
 	switch {
 	case mode.Contains(g.in.X, g.in.Y):
 		g.itemTip = researchModeTip
@@ -75,8 +84,6 @@ func (s *researchScreen) Update() error {
 	}
 	for f := range sim.NumFields {
 		switch {
-		case hint[f].Contains(g.in.X, g.in.Y):
-			g.itemTip = knownTip(g.world, f)
 		case label[f].Contains(g.in.X, g.in.Y) || slider[f].Contains(g.in.X, g.in.Y):
 			g.itemTip = fmt.Sprintf("Weight 0 to %d of this field's share of research points. All 0: even split.", sim.MaxFocus)
 			if r.Auto.Mode != sim.Manual {
@@ -109,7 +116,7 @@ func (s *researchScreen) Update() error {
 func (s *researchScreen) Draw(dst *ebiten.Image) {
 	g, p := s.g, &s.g.p
 	r := &g.world.Research
-	mode, accept, label, slider, bar, hint, known := s.layout()
+	mode, accept, label, slider, bar, cols := s.layout()
 	in := g.in
 
 	p.Button(dst, mode, "Research focus: "+r.Auto.Mode.String(), mode.Contains(in.X, in.Y), false)
@@ -123,7 +130,7 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 		if r.Auto.Mode != sim.Manual {
 			v, what = r.Auto.Policy[f], "policy"
 		}
-		text := fmt.Sprintf("%s  %s %g", strings.ToUpper(f.String()[:1])+f.String()[1:], what, v)
+		text := fmt.Sprintf("%s  %s %g", title(f.String()), what, v)
 		if r.Auto.Mode != sim.Manual {
 			text += fmt.Sprintf(" (focus %g)", r.Focus[f])
 		}
@@ -135,76 +142,97 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 		th := r.Threshold(f)
 		p.Bar(dst, bar[f], r.Points[f]/th)
 		p.Label(dst, fmt.Sprintf("%s / %s", ui.Compact(r.Points[f]), ui.Compact(th)), bar[f].X+p.Pad(), bar[f].Y, colorText)
-		var parts []string
-		for i, n := range g.world.KnownInSubArea(f) {
-			parts = append(parts, fmt.Sprintf("%s %d", sim.SubAreas[f][i], n))
+	}
+	for f := range sim.NumFields {
+		head, _ := cols[f].SplitTop(p.RowHeight())
+		var known, total int
+		for _, t := range sim.Techs {
+			if t.Field == f {
+				total++
+				if r.Known[t.ID] {
+					known++
+				}
+			}
 		}
-		p.Label(dst, strings.Join(parts, ", "), hint[f].X, hint[f].Y+2*g.scale, ui.ColorDim)
-	}
-
-	p.Label(dst, "Known technologies", known.X, known.Y, ui.ColorAccent)
-	ids := s.known()
-	first, rows := s.knownRows()
-	if first > 0 || first+len(rows) < len(ids) {
-		p.Label(dst, fmt.Sprintf("%d to %d of %d", first+1, first+len(rows), len(ids)), known.X+known.W/2, known.Y, ui.ColorDim)
-	}
-	for i, row := range rows {
-		t := &sim.Techs[ids[first+i]]
-		p.Label(dst, fmt.Sprintf("%s (%v)", t.Name, t.Field), row.X, row.Y, ui.ColorDim)
+		p.Label(dst, fmt.Sprintf("%s  %d of %d", title(f.String()), known, total), head.X, head.Y+2*g.scale, ui.ColorAccent)
+		rows, shown := s.techRows(f)
+		for i, rect := range shown {
+			row := rows[i]
+			switch {
+			case row.head != "":
+				p.Label(dst, title(row.head), rect.X, rect.Y+2*g.scale, ui.ColorDim)
+			case row.empty:
+				out := rect.Inset(g.scale)
+				vector.StrokeRect(dst, float32(out.X), float32(out.Y), float32(out.W), float32(out.H), float32(g.scale), ui.ColorDim, false)
+			default:
+				slot := rect.Inset(g.scale)
+				vector.FillRect(dst, float32(slot.X), float32(slot.Y), float32(slot.W), float32(slot.H), slotBG, false)
+				p.Label(dst, techIcon(row.id)+" "+sim.Techs[row.id].Name, slot.X+p.Pad(), slot.Y+2*g.scale, colorText)
+			}
+		}
 	}
 }
 
-// known returns the known technologies in technology order.
-func (s *researchScreen) known() []sim.TechID {
-	var ids []sim.TechID
-	for _, t := range sim.Techs {
-		if s.g.world.Research.Known[t.ID] {
-			ids = append(ids, t.ID)
-		}
-	}
-	return ids
-}
-
-// knownList returns the area of the known technology rows.
-func (s *researchScreen) knownList() ui.Rect {
-	p := &s.g.p
-	_, _, _, _, _, _, list := s.layout()
-	list.Y += p.RowHeight()
-	list.H -= p.RowHeight()
+// colList returns the rectangle below the header of field f's column, where
+// its technology rows are drawn.
+func (s *researchScreen) colList(f sim.Field) ui.Rect {
+	_, _, _, _, _, cols := s.layout()
+	_, list := cols[f].SplitTop(s.g.p.RowHeight())
 	return list
 }
 
-// knownRows returns the index of the first shown known technology, after
-// scrolling, and the rectangles of the shown rows.
-func (s *researchScreen) knownRows() (int, []ui.Rect) {
-	n := len(s.known())
-	list := s.knownList()
-	fit := len(ui.VList(list, n, s.g.p.RowHeight()))
-	first := ui.ScrollStart(float64(s.scroll), n, fit)
-	return first, ui.VList(list, n-first, s.g.p.RowHeight())
+// techRows returns field f's column rows after scrolling, and the rectangles
+// of the shown rows.
+func (s *researchScreen) techRows(f sim.Field) ([]techRow, []ui.Rect) {
+	known := s.g.world.Research.Known
+	rows := techColumn(f, func(id sim.TechID) bool { return known[id] })
+	list := s.colList(f)
+	rowH := s.g.p.RowHeight()
+	first := ui.ScrollStart(float64(s.scroll[f]), len(rows), len(ui.VList(list, len(rows), rowH)))
+	return rows[first:], ui.VList(list, len(rows)-first, rowH)
+}
+
+// techRow is one row of a field's technology column: a sub-area heading, a
+// filled slot holding a known technology, or an empty slot standing for a
+// technology not known.
+type techRow struct {
+	head  string     // sub-area heading; "" for a slot
+	id    sim.TechID // the technology of a filled slot
+	empty bool       // an empty slot: a technology not known
+}
+
+// techColumn returns the rows of field f's technology column: for each
+// sub-area of f in sim.SubAreas[f] order that has at least one known
+// technology, a heading row followed by a filled row for each known tech of
+// that sub-area in sim.Techs order; then one empty row for each unknown
+// technology of field f.
+func techColumn(f sim.Field, known func(sim.TechID) bool) []techRow {
+	var rows []techRow
+	for _, a := range sim.SubAreas[f] {
+		var ids []sim.TechID
+		for _, t := range sim.Techs {
+			if t.Field == f && t.SubArea == a && known(t.ID) {
+				ids = append(ids, t.ID)
+			}
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		rows = append(rows, techRow{head: a})
+		for _, id := range ids {
+			rows = append(rows, techRow{id: id})
+		}
+	}
+	for _, t := range sim.Techs {
+		if t.Field == f && !known(t.ID) {
+			rows = append(rows, techRow{empty: true})
+		}
+	}
+	return rows
 }
 
 // researchModeTip explains the research automation modes.
 const researchModeTip = "Manual: the sliders set the focus.\nAdvised: the sliders set the policy; the game proposes a focus to accept.\nAutomatic: the focus follows the policy, raised for fields that would fix a shortage."
-
-// knownTip is the tooltip of a field's known-technology counts: the known
-// technologies of each sub-area.
-func knownTip(w *sim.World, f sim.Field) string {
-	lines := make([]string, len(sim.SubAreas[f]))
-	for i, a := range sim.SubAreas[f] {
-		var names []string
-		for _, t := range sim.Techs {
-			if t.Field == f && t.SubArea == a && w.Research.Known[t.ID] {
-				names = append(names, t.Name)
-			}
-		}
-		if len(names) == 0 {
-			names = []string{"none"}
-		}
-		lines[i] = title(a) + ": " + strings.Join(names, ", ")
-	}
-	return strings.Join(lines, "\n")
-}
 
 // techTip is the tooltip of a known technology: field, sub-area, core or
 // starting, prerequisites, and its effect text.
