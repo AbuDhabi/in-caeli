@@ -210,7 +210,15 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 		f := sh.Trip.FTL
 		tx, ty := c.WorldToScreen(f.ToX, f.ToY)
 		vector.StrokeLine(dst, float32(x), float32(y), float32(tx), float32(ty), float32(scale), colorWarp, true)
-		vector.FillCircle(dst, float32(x), float32(y), float32(3*scale), colorShip, true)
+		var tri vector.Path
+		s := 4 * float32(scale)
+		tri.MoveTo(float32(x), float32(y)-s)
+		tri.LineTo(float32(x)+s, float32(y)+s)
+		tri.LineTo(float32(x)-s, float32(y)+s)
+		tri.Close()
+		op := &vector.DrawPathOptions{AntiAlias: true}
+		op.ColorScale.ScaleWithColor(colorShip)
+		vector.FillPath(dst, &tri, &vector.FillOptions{}, op)
 	}
 	for _, l := range labels {
 		ui.DrawText(dst, l.text, g.p.Fonts.Regular, l.x, l.y, size, colorLabel)
