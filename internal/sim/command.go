@@ -146,6 +146,34 @@ func (c ShowConstruction) apply(w *World) error {
 	return nil
 }
 
+// ShowBuild shows or collapses colony Colony's build buttons on F4.
+type ShowBuild struct {
+	Colony ColonyID
+	Show   bool
+}
+
+func (c ShowBuild) apply(w *World) error {
+	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) {
+		return fmt.Errorf("no colony %d", c.Colony)
+	}
+	w.Colonies[c.Colony].HideBuild = !c.Show
+	return nil
+}
+
+// ShowQueue shows or collapses colony Colony's construction queue on F4.
+type ShowQueue struct {
+	Colony ColonyID
+	Show   bool
+}
+
+func (c ShowQueue) apply(w *World) error {
+	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) {
+		return fmt.Errorf("no colony %d", c.Colony)
+	}
+	w.Colonies[c.Colony].HideQueue = !c.Show
+	return nil
+}
+
 type SetConstructionPriority struct {
 	Colony   ColonyID
 	Category Category

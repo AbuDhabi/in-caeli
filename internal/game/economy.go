@@ -417,73 +417,86 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		stepper(fmt.Sprintf("  target %.2f atm", t), "Target pressure of the atmosphere option.",
 			sim.SetAtmTarget{Colony: c.ID, Atm: max(0, t-atmStep)}, sim.SetAtmTarget{Colony: c.ID, Atm: min(sim.MaxAtmTarget, t+atmStep)})
 	}
-	// Build buttons in the upper half of what is left, then the queue.
+	// Build buttons in the upper half of what is left, then the queue. Either
+	// list collapses with its header's show/hide button; the other then takes
+	// the space.
 	bottom := col.Y + col.H
-	its = append(its, item{r: row(), text: "Build", tip: "Click to add to the end of the queue."})
+	toggled("Build", "Click a facility to add it to the end of the queue.", nil, c.HideBuild,
+		sim.ShowBuild{Colony: c.ID, Show: c.HideBuild})
 	from := len(its)
 	listTop := y
-	for t := range sim.NumFacilityTypes {
-		if !s.g.world.FacilityAvailable(t) {
-			continue
-		}
-		products := sim.Facilities[t].Products
-		if len(products) == 0 {
-			products = []sim.Resource{0}
-		}
-		for _, pr := range products {
-			if t == sim.Mine && !s.g.world.Minable(c, pr) {
+	if !c.HideBuild {
+		for t := range sim.NumFacilityTypes {
+			if !s.g.world.FacilityAvailable(t) {
 				continue
 			}
-			its = append(its, item{r: row(), text: "+ " + itemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
-				tip: facilityTip(t, pr)})
+			products := sim.Facilities[t].Products
+			if len(products) == 0 {
+				products = []sim.Resource{0}
+			}
+			for _, pr := range products {
+				if t == sim.Mine && !s.g.world.Minable(c, pr) {
+					continue
+				}
+				its = append(its, item{r: row(), text: "+ " + itemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
+					tip: facilityTip(t, pr)})
+			}
 		}
 	}
 	mid := listTop + (bottom-listTop)/2
+	if c.HideQueue {
+		mid = bottom // the collapsed queue's space goes to the build list
+	}
 	var rows []item
 	rows, top[0] = scrollRows(its[from:], s.scroll[0], mid, rowH)
 	its = append(its[:from], rows...)
 	lists[0] = ui.Rect{X: col.X, Y: listTop, W: col.W, H: mid - listTop}
+	if c.HideBuild {
+		lists[0].H = 0
+	}
 	y = its[len(its)-1].r.Y + rowH*1.5
 
-	its = append(its, item{r: row(), text: "Queue", tip: queueTip})
-	from = len(its)
-	listTop = y
-	for i, q := range c.Queue {
-		r := row()
-		bw := r.H * 1.4
-		pct := 100 * q.Progress / sim.Facilities[q.Type].Work
-		text := fmt.Sprintf("%s %.0f%%", itemName(q.Type, q.Product), pct)
-		if !q.Paid {
-			text += " (waiting)"
+	toggled("Queue", queueTip, nil, c.HideQueue, sim.ShowQueue{Colony: c.ID, Show: c.HideQueue})
+	if !c.HideQueue {
+		from = len(its)
+		listTop = y
+		for i, q := range c.Queue {
+			r := row()
+			bw := r.H * 1.4
+			pct := 100 * q.Progress / sim.Facilities[q.Type].Work
+			text := fmt.Sprintf("%s %.0f%%", itemName(q.Type, q.Product), pct)
+			if !q.Paid {
+				text += " (waiting)"
+			}
+			tip := ""
+			if !q.Paid {
+				tip = "Waiting for its goods: " + costText(sim.Facilities[q.Type].Cost) + "."
+			}
+			its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip})
+			if i > 0 {
+				its = append(its, item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "^", tip: "Move up",
+					cmd: sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
+			}
+			remove := "Remove"
+			if q.Paid {
+				remove = "Remove; paid goods are lost"
+			}
+			its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", tip: remove, cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
 		}
-		tip := ""
-		if !q.Paid {
-			tip = "Waiting for its goods: " + costText(sim.Facilities[q.Type].Cost) + "."
+		for _, o := range s.g.world.OrdersTo(c.ID, false) {
+			its = append(its, item{r: row(), text: inTransit(s.g.world, o), dim: true})
 		}
-		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip})
-		if i > 0 {
-			its = append(its, item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "^", tip: "Move up",
-				cmd: sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
+		if len(c.Proposals) > 0 {
+			its = append(its, item{r: row(), text: "Proposed", tip: "Advised construction proposes; Accept adds to the queue."})
+			for i, q := range c.Proposals {
+				its = append(its, item{r: row(), text: "Accept " + itemName(q.Type, q.Product), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
+			}
 		}
-		remove := "Remove"
-		if q.Paid {
-			remove = "Remove; paid goods are lost"
-		}
-		its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", tip: remove, cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
-	}
-	for _, o := range s.g.world.OrdersTo(c.ID, false) {
-		its = append(its, item{r: row(), text: inTransit(s.g.world, o), dim: true})
-	}
-	if len(c.Proposals) > 0 {
-		its = append(its, item{r: row(), text: "Proposed", tip: "Advised construction proposes; Accept adds to the queue."})
-		for i, q := range c.Proposals {
-			its = append(its, item{r: row(), text: "Accept " + itemName(q.Type, q.Product), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
-		}
-	}
 
-	rows, top[1] = scrollRows(its[from:], s.scroll[1], bottom, rowH)
-	its = append(its[:from], rows...)
-	lists[1] = ui.Rect{X: col.X, Y: listTop, W: col.W, H: bottom - listTop}
+		rows, top[1] = scrollRows(its[from:], s.scroll[1], bottom, rowH)
+		its = append(its[:from], rows...)
+		lists[1] = ui.Rect{X: col.X, Y: listTop, W: col.W, H: bottom - listTop}
+	}
 	return its, top, lists
 }
 

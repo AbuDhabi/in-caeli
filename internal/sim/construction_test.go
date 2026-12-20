@@ -240,3 +240,29 @@ func TestShowConstruction(t *testing.T) {
 		t.Error("missing colony accepted")
 	}
 }
+
+func TestShowBuild(t *testing.T) {
+	w, c := bareColony(1e6)
+	if err := applyNow(w, ShowBuild{Colony: c.ID}); err != nil || !c.HideBuild {
+		t.Fatalf("hide: %v, hidden %v", err, c.HideBuild)
+	}
+	if err := applyNow(w, ShowBuild{Colony: c.ID, Show: true}); err != nil || c.HideBuild {
+		t.Errorf("show: %v, hidden %v", err, c.HideBuild)
+	}
+	if applyNow(w, ShowBuild{Colony: 5}) == nil {
+		t.Error("missing colony accepted")
+	}
+}
+
+func TestShowQueue(t *testing.T) {
+	w, c := bareColony(1e6)
+	if err := applyNow(w, ShowQueue{Colony: c.ID}); err != nil || !c.HideQueue {
+		t.Fatalf("hide: %v, hidden %v", err, c.HideQueue)
+	}
+	if err := applyNow(w, ShowQueue{Colony: c.ID, Show: true}); err != nil || c.HideQueue {
+		t.Errorf("show: %v, hidden %v", err, c.HideQueue)
+	}
+	if applyNow(w, ShowQueue{Colony: 5}) == nil {
+		t.Error("missing colony accepted")
+	}
+}

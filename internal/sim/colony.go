@@ -85,6 +85,8 @@ type Colony struct {
 	OldTerraform     uint8                        `json:"Terraform,omitempty"` // the one option of saves before weights
 	HideConstruction bool                         // F4 shows the construction weights collapsed; a display choice kept with the save
 	HideTerraform    bool                         // F4 shows the terraforming weights collapsed; a display choice kept with the save
+	HideBuild        bool                         // F4 shows the build buttons collapsed; a display choice kept with the save
+	HideQueue        bool                         // F4 shows the queue collapsed; a display choice kept with the save
 	Prosperity       float64                      // years of needs met; see demography.go
 	Decadence        float64                      // 0 to 1; see demography.go
 	FoodCutUntil     Time                         // a supervolcano halves farm output until then
