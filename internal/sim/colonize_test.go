@@ -56,6 +56,44 @@ func TestFoundColony(t *testing.T) {
 	}
 }
 
+func TestFoundAutomatedSite(t *testing.T) {
+	w := solarWorld()
+	w.learn(TechAutonomousProbes) // the automation core needs it
+	w.Bodies[2].Habitability = 60 // would be a settlement with colonists
+	w.Bodies[2].Deposits = []Deposit{{Resource: Metals, Amount: 1e9, Access: 1}}
+	// A fully automated ship with a colony module: it takes nobody aboard.
+	w.Classes = append(w.Classes, ShipClass{Name: "Probe ark", Parts: []Part{
+		{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
+		{CompAutomationCore, 1}, {CompColonyModule, 1}, {CompCargo, 2},
+	}})
+	id := shipAtMars(w, len(w.Classes)-1, Stockpile{Food: 100, Alloys: 50})
+	s := w.Ship(id)
+	if !s.Stats.Automated || s.Colonists != 0 || s.Crew != 0 {
+		t.Fatalf("automated ship launched with people: stats %+v colonists %d crew %d", s.Stats, s.Colonists, s.Crew)
+	}
+	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
+		t.Fatal(err)
+	}
+	c := w.ColonyAt(2)
+	if c == nil || c.Type != AutomatedSite || c.Population() != 0 || len(c.Pops) != 0 {
+		t.Fatalf("colony %+v", c)
+	}
+	if c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Count(PowerPlant, 0) != 1 || c.Count(Mine, Metals) != 1 {
+		t.Errorf("stock or facilities %+v %+v", c.Stock, c.Facilities)
+	}
+	if w.Ship(id) != nil {
+		t.Error("ship not used up")
+	}
+	for range 40 * 24 {
+		w.Tick() // the site runs unmanned, including monthly steps
+	}
+	if c := w.ColonyAt(2); c.Type != AutomatedSite || c.Population() != 0 || c.Unrest != Calm || c.Stability != 100 {
+		t.Errorf("after 40 days: %+v unrest %v stability %v", c, c.Unrest, c.Stability)
+	} else if c.Stock[Metals] <= 0 {
+		t.Errorf("robot mine produced nothing: stock %+v", c.Stock)
+	}
+}
+
 func TestFoundColonyRefused(t *testing.T) {
 	w := solarWorld()
 	id := shipAtMars(w, 2, Stockpile{})

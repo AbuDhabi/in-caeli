@@ -26,8 +26,24 @@ const (
 // share rho of the plant workers it needs. rho is found by iteration from
 // the share at full staff: a larger share staffs fewer facilities, which
 // need less power, until the plants power what is staffed.
+// robotWorkforce is the worker-equivalents an automated site's robots
+// supply, in place of people: enough to run a handful of facilities at
+// full staff (each needs 1e6 workers), with free workers left for
+// construction automation to build more.
+const robotWorkforce = 5e6
+
+// staffWorkers returns the workers available at share of the workforce:
+// the population for crewed colonies, the fixed robot workforce for
+// automated sites, which have no people.
+func (c *Colony) staffWorkers(share float64) float64 {
+	if c.Type == AutomatedSite {
+		return robotWorkforce
+	}
+	return float64(c.Population()) * share
+}
+
 func (c *Colony) staff(share, plantOutput float64) { // plantOutput: MW per plant
-	workers := float64(c.Population()) * share
+	workers := c.staffWorkers(share)
 	plantWorkers := float64(Facilities[PowerPlant].Workers)
 	plantFree := float64(c.Count(PowerPlant, 0)) * plantWorkers
 	// Power plant workers each facility takes at full staff.
@@ -181,6 +197,9 @@ func (c *Colony) usefulStaff(f *Facility) float64 {
 		if c.Stock[in.Resource] <= 0 {
 			return 0
 		}
+	}
+	if c.Type == AutomatedSite {
+		return 1 // robots do not eat, so food and goods caps by population do not apply
 	}
 	per := map[Resource]float64{Food: FoodPerPerson, ConsumerGoods: GoodsPerPerson}[f.Product]
 	if per == 0 {
@@ -495,6 +514,9 @@ func ItemName(t FacilityType, p Resource) string {
 
 // grow runs the monthly population step for colony c.
 func (w *World) grow(c *Colony) {
+	if c.Type == AutomatedSite {
+		return // unmanned: nobody is born, dies or grows discontent
+	}
 	ratio := func(got, need float64) float64 {
 		if need == 0 {
 			return 1

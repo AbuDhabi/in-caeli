@@ -376,10 +376,13 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   shows the body's deposits. Landed surveys come with life (M8).
 - Colonization: a ship with colonists in orbit founds a settlement if the
   body's habitability is 30 or more, else a habitat. A ship without
-  colonists leaves its crew as an outpost. The ship's cargo becomes the
-  colony's stock; the colony module unpacks a farm and a power plant (and a
-  habitat module for a habitat; an outpost gets only a power plant). The
-  ship is used up.
+  colonists leaves its crew as an outpost. A fully automated ship (no crew,
+  no colonists aboard) founds an unmanned automated site, worked by robots
+  (a fixed robot workforce; it has no population, stability or growth).
+  The ship's cargo becomes the colony's stock; the colony module unpacks a
+  farm and a power plant (and a habitat module for a habitat; an outpost
+  gets only a power plant; an automated site gets a power plant and a mine
+  on the body's first deposit). The ship is used up.
 - Settling: a ship with colonists in orbit of a player colony can settle
   them there instead; the colonists join the colony and the ship is kept.
   A ship with a colony module at a player colony can load colonists, at

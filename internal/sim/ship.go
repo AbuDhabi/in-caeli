@@ -124,14 +124,17 @@ func (c *Colony) canPayStock(cost [NumResources]float64) bool {
 }
 
 // launch adds a new ship of class cl at colony c, crewed and supplied from
-// its population and stock.
+// its population and stock. A fully automated ship takes nobody aboard,
+// not even the people its colony module or troop bays could carry.
 func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
 	w.NextShip++
 	name, _, _ := strings.Cut(cl.Name, " ")
 	sh := Ship{ID: w.NextShip, Name: fmt.Sprintf("%s %d", name, w.NextShip), Class: cl.Name, Stats: s, Body: c.Body}
 	sh.Crew = int(c.takePeople(int64(s.Crew)))
-	sh.Colonists = c.takePeople(s.Colonists)
-	sh.Troops = float64(c.takePeople(int64(s.Troops)))
+	if !s.Automated {
+		sh.Colonists = c.takePeople(s.Colonists)
+		sh.Troops = float64(c.takePeople(int64(s.Troops)))
+	}
 	sh.HP = s.HP
 	w.Ships = append(w.Ships, sh)
 	w.service(&w.Ships[len(w.Ships)-1], c)

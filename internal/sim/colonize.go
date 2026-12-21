@@ -11,17 +11,21 @@ import (
 const SettlementHabitability = 30
 
 // colonyKits are the facilities a new colony starts with, by type: what the
-// colony module unpacks.
+// colony module unpacks. An automated site also gets a mine on the body's
+// first deposit, added in FoundColony.
 var colonyKits = [...][]Facility{
-	Settlement: {{Type: Farm, Product: Food, Count: 1}, {Type: PowerPlant, Count: 1}},
-	Habitat:    {{Type: HabitatModule, Count: 1}, {Type: Farm, Product: Food, Count: 1}, {Type: PowerPlant, Count: 1}},
-	Outpost:    {{Type: PowerPlant, Count: 1}},
+	Settlement:    {{Type: Farm, Product: Food, Count: 1}, {Type: PowerPlant, Count: 1}},
+	Habitat:       {{Type: HabitatModule, Count: 1}, {Type: Farm, Product: Food, Count: 1}, {Type: PowerPlant, Count: 1}},
+	Outpost:       {{Type: PowerPlant, Count: 1}},
+	AutomatedSite: {{Type: PowerPlant, Count: 1}},
 }
 
 // FoundColony uses a ship in orbit to found a colony on its body. A ship
 // with colonists founds a settlement on a habitable body and a habitat
-// elsewhere; a ship without colonists leaves its crew as an outpost. The
-// ship's cargo becomes the colony's stock, and the ship is used up.
+// elsewhere; a ship without colonists leaves its crew as an outpost; a
+// fully automated ship founds an unmanned automated site, worked by
+// robots. The ship's cargo becomes the colony's stock, and the ship is
+// used up.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -44,31 +48,45 @@ func (c FoundColony) apply(w *World) error {
 	if w.ColonyAt(s.Body) != nil {
 		return fmt.Errorf("%s already has a colony", body.Name)
 	}
-	if s.Stats.Colonists == 0 && s.Stats.Passengers > 0 {
+	if !s.Stats.Automated && s.Stats.Colonists == 0 && s.Stats.Passengers > 0 {
 		return fmt.Errorf("%s carries passengers between colonies and cannot found one", s.Name)
 	}
-	people := s.Colonists
+	var people int64
 	typ := Outpost
 	switch {
-	case people > 0 && body.Habitability >= SettlementHabitability:
-		typ = Settlement
-	case people > 0:
-		typ = Habitat
+	case s.Stats.Automated:
+		typ = AutomatedSite
+	case s.Colonists > 0 && body.Habitability >= SettlementHabitability:
+		typ, people = Settlement, s.Colonists
+	case s.Colonists > 0:
+		typ, people = Habitat, s.Colonists
 	default:
 		people = int64(s.Crew)
 	}
-	if people == 0 {
+	if typ != AutomatedSite && people == 0 {
 		return fmt.Errorf("%s has nobody to found a colony with", s.Name)
 	}
 	col := Colony{
 		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: typ,
-		Pops:         []Pop{{Species: "human", Size: people, Needs: [NumNeeds]float64{1, 1, 1, 1}}},
 		Stock:        s.Cargo,
 		Construction: DefaultConstruction(),
 		Milestone:    milestoneBelow(people),
 	}
+	if people > 0 {
+		col.Pops = []Pop{{Species: "human", Size: people, Needs: [NumNeeds]float64{1, 1, 1, 1}}}
+	} else {
+		col.Stability = 100 // unmanned: no one to grow discontent
+	}
 	for _, f := range colonyKits[typ] {
 		col.addFacilities(f.Type, f.Product, f.Count)
+	}
+	if typ == AutomatedSite {
+		for _, d := range body.Deposits {
+			if d.Amount > 0 {
+				col.addFacilities(Mine, d.Resource, 1)
+				break
+			}
+		}
 	}
 	unloadKits(s, &col)
 	w.Colonies = append(w.Colonies, col)
@@ -77,8 +95,12 @@ func (c FoundColony) apply(w *World) error {
 		w.updateLife(col.Body)
 	}
 	w.removeShip(s.ID)
-	w.event(EventColonyFounded, col.ID, false, "Founded a %v on %s, with %s",
-		typ, body.Name, formatPeople(people))
+	if typ == AutomatedSite {
+		w.event(EventColonyFounded, col.ID, false, "Founded an automated site on %s", body.Name)
+	} else {
+		w.event(EventColonyFounded, col.ID, false, "Founded a %v on %s, with %s",
+			typ, body.Name, formatPeople(people))
+	}
 	return nil
 }
 
@@ -135,6 +157,9 @@ func (c LoadColonists) apply(w *World) error {
 	col := w.ColonyAt(s.Body)
 	if s.Trip != nil || col == nil || col.Owner != 0 {
 		return fmt.Errorf("%s is not at one of our colonies", s.Name)
+	}
+	if s.Stats.Automated {
+		return fmt.Errorf("%s is fully automated and carries no people", s.Name)
 	}
 	room := s.Stats.PeopleCapacity() - s.Colonists
 	if room <= 0 {

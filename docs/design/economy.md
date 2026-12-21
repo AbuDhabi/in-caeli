@@ -84,7 +84,7 @@ A **colony** is anything the player builds on or around a body. Types:
 | Settlement | yes, self-growing | home world, Mars colony |
 | Habitat | yes, needs life support | orbital station, domed city on an airless moon |
 | Outpost | crew only, no growth | mining base, research station |
-| Automated site | none | robotic mine (needs automation technology) |
+| Automated site | none | robotic mine, founded by a fully automated ship (needs automation technology) |
 
 A colony has buildings (facilities). Each facility has a type, a count and a
 condition. Facility types (first pass): mine, refinery, factory, farm,

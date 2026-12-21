@@ -126,8 +126,8 @@ const stabilityPull = 0.3
 func (w *World) stabilityStep() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 {
-			continue
+		if c.Owner != 0 || c.Type == AutomatedSite {
+			continue // unmanned: no stability to lose
 		}
 		c.Stability += stabilityPull * (w.StabilityTarget(c) - c.Stability)
 		old := c.Unrest

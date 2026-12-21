@@ -18,8 +18,8 @@ func (w *World) secessionStep() {
 	capital := w.capital()
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c == capital {
-			continue
+		if c.Owner != 0 || c == capital || c.Type == AutomatedSite {
+			continue // unmanned sites cannot secede
 		}
 		if c.Unrest < SecessionStage {
 			c.SecedeMonths = 0
