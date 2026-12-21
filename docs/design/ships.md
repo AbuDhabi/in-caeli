@@ -226,7 +226,11 @@ ship's own tanks and then its hold (decided, human).
   trip on to the spaceport on full tanks. A survey ship at a giant with a
   refinery or skimmer, after a survey there too, stays until its tanks
   are full (until a day's harvest would put less than 1 t into them), as
-  long as its supplies cover one more day and the trip home.
+  long as its supplies cover one more day and the trip home. An uncrewed
+  survey ship in a system without a player spaceport also refuels at
+  giants there: it flies to the giant where it would be full soonest,
+  preferring that over another survey while low on propellant, and stays
+  until its tanks are full.
 - Skimmers with a refinery refill while they scoop; once the propellant
   tanks are full, the refinery's propellant goes into the hold with the
   helium-3 and is unloaded at the spaceport. Other automation

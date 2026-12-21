@@ -155,6 +155,42 @@ func TestSurveyRefuelsAtGiant(t *testing.T) {
 	}
 }
 
+func TestSurveyRefuelsWithoutSpaceport(t *testing.T) {
+	w, s := refineWorld(t)
+	w.Colonies[0].Facilities = slices.DeleteFunc(w.Colonies[0].Facilities,
+		func(f Facility) bool { return f.Type == Spaceport })
+	s.Crew, s.Supplies, s.Stats.Automated = 0, 0, true
+	if w.restockColony(s) != nil {
+		t.Fatal("colony still has a spaceport")
+	}
+	if !lowFuel(s) {
+		t.Fatal("a fifth of a tank is not low")
+	}
+	// An unsurveyed second moon, to survey again after refuelling.
+	w.Bodies = append(w.Bodies, Body{ID: 4, Name: "Moon2", Kind: KindIcyWorld, Parent: 2,
+		System: w.Bodies[2].System, Orbit: Orbit{A: 2e9, GM: 1.27e17}})
+	w.Surveys = append(w.Surveys, Survey{Level: Observed})
+	w.surveyAutomation()
+	if s.Trip == nil || s.Trip.Target != 2 {
+		t.Fatalf("did not go to the giant to refine: %+v", s.Trip)
+	}
+	for end := s.Trip.Arrive + Day; w.Time < end; {
+		w.Tick()
+	}
+	// It stays until the tanks are full, then leaves to survey again.
+	before := s.Propellant
+	for s.Trip == nil && w.Time < Year {
+		before = s.Propellant
+		w.Tick()
+	}
+	if s.Trip == nil || s.Trip.Target != 4 {
+		t.Errorf("did not leave to survey Moon2: %+v", s.Trip)
+	}
+	if before < s.Stats.Propellant-10*tonne { // the last day refines up to 10 t
+		t.Errorf("left with %.0f of %.0f kg propellant", before, s.Stats.Propellant)
+	}
+}
+
 // TestHarvestTanksFirst checks that refineries and skimmers fill the
 // ship's tanks before its hold, and the hold only when it has no other job.
 func TestHarvestTanksFirst(t *testing.T) {

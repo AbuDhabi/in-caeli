@@ -51,8 +51,12 @@ func (w *World) surveyAutomation() {
 		if w.refuelling(s, home) {
 			continue
 		}
+		refuel, hasRefuel := NoBody, false
+		if home == nil && s.Crew == 0 && lowFuel(s) {
+			refuel, hasRefuel = w.refuelGiant(s, home)
+		}
 		target, ok := NoBody, false
-		if home == nil || s.Body == home.Body || !lowFuel(s) {
+		if !hasRefuel && (home == nil || s.Body == home.Body || !lowFuel(s)) {
 			target, ok = w.nearestUnsurveyed(s, claimed, home)
 		}
 		if !ok {
@@ -68,6 +72,14 @@ func (w *World) surveyAutomation() {
 					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: dest})
 				} else if err := (MoveShip{Ship: s.ID, Target: dest}).apply(w); err == nil {
 					w.event(EventLogistics, -1, true, msg, s.Name, w.Bodies[dest].Name)
+				}
+			} else if home == nil && hasRefuel {
+				// No spaceport in this system: an uncrewed ship refines
+				// at a giant instead of starting another survey low.
+				if a.Mode == Advised {
+					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: refuel})
+				} else if err := (MoveShip{Ship: s.ID, Target: refuel}).apply(w); err == nil {
+					w.event(EventLogistics, -1, true, "%s flies to %s to refine propellant", s.Name, w.Bodies[refuel].Name)
 				}
 			}
 			continue

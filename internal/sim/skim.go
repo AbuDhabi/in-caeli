@@ -233,13 +233,18 @@ func (w *World) harvest(s *Ship, dry bool) (tanks, hold float64) {
 
 // refuelling reports whether s should stay at its giant to fill its tanks:
 // tomorrow's harvest still puts a tonne or more into them, and its supplies, with supplyMargin,
-// cover one more day and the trip home on full tanks.
+// cover one more day and the trip home on full tanks. Without a home, only
+// an uncrewed ship stays: a crewed ship's supplies cannot be planned
+// without one.
 func (w *World) refuelling(s *Ship, home *Colony) bool {
-	if home == nil || s.Body == home.Body {
+	if home != nil && s.Body == home.Body {
 		return false
 	}
 	if tanks, _ := w.harvest(s, true); tanks < 1 {
 		return false
+	}
+	if home == nil {
+		return s.Crew == 0
 	}
 	t := *s
 	t.Crew, t.Propellant = 0, s.Stats.Propellant
@@ -251,16 +256,20 @@ func (w *World) refuelling(s *Ship, home *Colony) bool {
 // refuelGiant returns the surveyed giant in s's system where s can refine a
 // full load of propellant soonest, if that is sooner than s reaches home,
 // and its supplies (with supplyMargin) cover the trip there, the refining
-// and the trip on to home.
+// and the trip on to home. Without a home, an uncrewed ship still gets the
+// soonest giant: the sooner-than-home and supplies/back-to-home checks
+// cannot apply.
 func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
-	if s.Stats.Refine == 0 || home == nil {
+	if s.Stats.Refine == 0 || home == nil && s.Crew > 0 {
 		return NoBody, false
 	}
 	t := *s
 	t.Crew = 0 // supplies are checked below, with the margin
 	soonest := Time(math.MaxInt64)
-	if direct, _, err := w.PlanTrip(&t, home.Body); err == nil {
-		soonest = direct.Arrive
+	if home != nil {
+		if direct, _, err := w.PlanTrip(&t, home.Body); err == nil {
+			soonest = direct.Arrive
+		}
 	}
 	best := NoBody
 	for i := range w.Bodies {
@@ -280,10 +289,12 @@ func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
 		if end >= soonest {
 			continue
 		}
-		t.Propellant = s.Stats.Propellant
-		back, err := w.tripFrom(&t, b.ID, end, home.Body)
-		if err != nil || s.Crew > 0 && float64(back.Arrive-w.Time)/float64(Day)*supplyMargin > s.Supplies/float64(s.Crew) {
-			continue
+		if home != nil {
+			t.Propellant = s.Stats.Propellant
+			back, err := w.tripFrom(&t, b.ID, end, home.Body)
+			if err != nil || s.Crew > 0 && float64(back.Arrive-w.Time)/float64(Day)*supplyMargin > s.Supplies/float64(s.Crew) {
+				continue
+			}
 		}
 		best, soonest = b.ID, end
 	}
