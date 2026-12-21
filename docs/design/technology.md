@@ -72,8 +72,8 @@ stop a technology from being rolled for. They show in the tooltip.
 The player sees the field's progress bar, but not the line. After a
 breakthrough, the event log names the new technology and explains its
 effect; a miss logs a dead end without naming what was lost. The research
-screen shows missed technologies as empty slots, like the ones not reached
-yet.
+screen lists each field's technologies in line order: known ones filled,
+missed ones and ones not reached yet as empty slots in their places.
 
 ### Tech luck
 

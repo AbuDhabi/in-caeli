@@ -198,21 +198,15 @@ type techRow struct {
 	empty bool       // an empty slot: a technology not known
 }
 
-// techColumn returns the rows of field f's technology column: a filled row
-// for each known technology of f in sim.Techs order, then one empty row for
-// each unknown one.
+// techColumn returns the rows of field f's technology column in the
+// field's line order: a filled row for each known technology and an empty
+// row for each one not known, missed or not reached yet, in its place.
 func techColumn(f sim.Field, known func(sim.TechID) bool) []techRow {
-	var rows, empty []techRow
-	for _, t := range sim.Techs {
-		switch {
-		case t.Field != f:
-		case known(t.ID):
-			rows = append(rows, techRow{id: t.ID})
-		default:
-			empty = append(empty, techRow{empty: true})
-		}
+	rows := make([]techRow, len(sim.Lines[f]))
+	for i, id := range sim.Lines[f] {
+		rows[i] = techRow{id: id, empty: !known(id)}
 	}
-	return append(rows, empty...)
+	return rows
 }
 
 // researchModeTip explains the research automation modes.

@@ -43,6 +43,7 @@ func TestTechColumn(t *testing.T) {
 		{"everything known 2", sim.Engineering, allEngineering, fieldTechCount(sim.Engineering), 0, -1},
 		{"one known", sim.Physics, map[sim.TechID]bool{sim.TechFusionReactor: true}, 1, fieldTechCount(sim.Physics) - 1, sim.TechFusionReactor},
 		{"one known 2", sim.Engineering, map[sim.TechID]bool{sim.TechOrbitalAssembly: true}, 1, fieldTechCount(sim.Engineering) - 1, sim.TechOrbitalAssembly},
+		{"gap before a known one", sim.Physics, map[sim.TechID]bool{sim.TechAntimatterCatalysis: true}, 1, fieldTechCount(sim.Physics) - 1, sim.TechAntimatterCatalysis},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -58,12 +59,14 @@ func TestTechColumn(t *testing.T) {
 					if tech.Field != tt.field {
 						t.Errorf("row %d: tech %v is in field %v, not %v", i, row.id, tech.Field, tt.field)
 					}
-					if empty > 0 {
-						t.Errorf("row %d: filled row after an empty one", i)
-					}
 					if tt.wantOnlyFilled >= 0 && row.id != tt.wantOnlyFilled {
 						t.Errorf("row %d: filled with %v, want %v", i, row.id, tt.wantOnlyFilled)
 					}
+				}
+			}
+			for i, row := range rows {
+				if row.id != sim.Lines[tt.field][i] {
+					t.Errorf("row %d: %v, want line order %v", i, row.id, sim.Lines[tt.field][i])
 				}
 			}
 			if filled != tt.wantFilled || empty != tt.wantEmpty {
