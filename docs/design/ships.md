@@ -223,14 +223,17 @@ ship's own tanks and then its hold (decided, human).
   can refill its tanks soonest, instead of to the nearest spaceport, if
   it would be full before it could reach the spaceport, and its supplies
   (with the 20% margin) cover the trip there, the refining days and the
-  trip on to the spaceport on full tanks. A survey ship at a giant with a
-  refinery or skimmer, after a survey there too, stays until its tanks
-  are full (until a day's harvest would put less than 1 t into them), as
-  long as its supplies cover one more day and the trip home. An uncrewed
-  survey ship in a system without a player spaceport also refuels at
-  giants there: it flies to the giant where it would be full soonest,
-  preferring that over another survey while low on propellant, and stays
-  until its tanks are full.
+  trip on to the spaceport on full tanks. The spaceport is the nearest
+  one in any system, so a ship abroad can refine before the FTL leg back;
+  a skimmer at a helium-3 giant counts as leaving with full warp tanks
+  too. A survey ship at a giant with a refinery or skimmer, after a
+  survey there too, stays until its tanks are full (until a day's
+  harvest would put less than 1 t into them), as long as its supplies
+  cover one more day and the trip home. An uncrewed survey ship in a
+  system without a player spaceport also refuels at giants there: it
+  flies to the giant where it would be full soonest, preferring that
+  over another survey while low on propellant, and stays until its tanks
+  are full.
 - Skimmers with a refinery refill while they scoop; once the propellant
   tanks are full, the refinery's propellant goes into the hold with the
   helium-3 and is unloaded at the spaceport. Other automation
@@ -457,7 +460,16 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   to restock. A trip may use half of the remaining delta-v, so a ship that
   flies from survey to survey slows down with every trip: a ship whose
   delta-v is below 40% of a full tank's returns to restock first, and a
-  ship without crew takes no survey trip longer than a year.
+  ship without crew takes no survey trip longer than a year. When its
+  own system is done, a survey ship with an FTL drive scouts detected
+  systems, nearest first, instead: it takes a body there only if it can
+  survey it and fly back to the nearest spaceport in any system, with
+  supplies (with the 20% margin) covering the round trip and warp fuel
+  for both legs; a ship without crew must get back too, and takes no
+  outbound trip longer than a year. An ungenerated system is generated
+  only once cheap warp-fuel and supplies checks pass. Abroad, a ship
+  short of supplies, propellant or warp fuel returns to that spaceport,
+  refining at a local giant first when that fills its tanks sooner.
 - Each ship is automatic (the default, also for older saves) or manual.
   Survey, logistics, defense and resettlement automation give a manual
   ship no new job and drop it from proposals; a ship switched to manual

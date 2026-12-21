@@ -235,7 +235,9 @@ func (w *World) harvest(s *Ship, dry bool) (tanks, hold float64) {
 // tomorrow's harvest still puts a tonne or more into them, and its supplies, with supplyMargin,
 // cover one more day and the trip home on full tanks. Without a home, only
 // an uncrewed ship stays: a crewed ship's supplies cannot be planned
-// without one.
+// without one. The trip home is planned to the nearest spaceport in any
+// system, so a ship abroad can stay and refill for the FTL leg back; a
+// skimmer at a helium-3 giant counts as leaving with full warp tanks too.
 func (w *World) refuelling(s *Ship, home *Colony) bool {
 	if home != nil && s.Body == home.Body {
 		return false
@@ -248,6 +250,9 @@ func (w *World) refuelling(s *Ship, home *Colony) bool {
 	}
 	t := *s
 	t.Crew, t.Propellant = 0, s.Stats.Propellant
+	if s.Stats.Skim > 0 && giantDeposit(&w.Bodies[s.Body], Helium3) != nil {
+		t.WarpFuel = s.Stats.WarpFuel
+	}
 	tr, _, err := w.PlanTrip(&t, home.Body)
 	return err == nil && (s.Crew == 0 ||
 		(float64(tr.Arrive-tr.Depart)/float64(Day)+1)*supplyMargin <= s.Supplies/float64(s.Crew))
@@ -256,8 +261,10 @@ func (w *World) refuelling(s *Ship, home *Colony) bool {
 // refuelGiant returns the surveyed giant in s's system where s can refine a
 // full load of propellant soonest, if that is sooner than s reaches home,
 // and its supplies (with supplyMargin) cover the trip there, the refining
-// and the trip on to home. Without a home, an uncrewed ship still gets the
-// soonest giant: the sooner-than-home and supplies/back-to-home checks
+// and the trip on to home. The trip on to home is planned on full tanks
+// (and full warp tanks if a skimmer here can scoop helium-3), so a ship
+// abroad can refine before the FTL leg back. Without a home, an uncrewed
+// ship still gets the soonest giant: the sooner-than-home and supplies/back-to-home checks
 // cannot apply.
 func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
 	if s.Stats.Refine == 0 || home == nil && s.Crew > 0 {
@@ -290,9 +297,14 @@ func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
 			continue
 		}
 		if home != nil {
-			t.Propellant = s.Stats.Propellant
-			back, err := w.tripFrom(&t, b.ID, end, home.Body)
-			if err != nil || s.Crew > 0 && float64(back.Arrive-w.Time)/float64(Day)*supplyMargin > s.Supplies/float64(s.Crew) {
+			t.Propellant, t.Body, t.Trip = s.Stats.Propellant, b.ID, nil
+			if s.Stats.Skim > 0 && giantDeposit(b, Helium3) != nil {
+				t.WarpFuel = s.Stats.WarpFuel
+			}
+			// PlanTrip departs now; the ship leaves after refining, so
+			// the supplies check adds the wait to the flight time.
+			back, _, err := w.PlanTrip(&t, home.Body)
+			if err != nil || s.Crew > 0 && (float64(back.Arrive-w.Time)/float64(Day)+float64(end-w.Time)/float64(Day))*supplyMargin > s.Supplies/float64(s.Crew) {
 				continue
 			}
 		}

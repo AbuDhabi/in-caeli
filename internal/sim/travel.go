@@ -156,7 +156,7 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 		fx, fy := w.framePos(frame, w.Time)
 		tr, used, err = w.sublight(s, p.X-fx, p.Y-fy, w.Time, target, frame, a, dv)
 	} else {
-		tr, used, err = w.planFTL(s, p, target, a, dv)
+		tr, used, err = w.planFTL(s, p, target, a, dv, w.Time)
 	}
 	if err != nil {
 		return Trip{}, 0, err

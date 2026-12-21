@@ -81,8 +81,9 @@ func distance(a, b Place) float64 {
 	return math.Hypot(a.GX-b.GX, a.GY-b.GY) * LightYear
 }
 
-// planFTL plans a trip from place p to target in another system.
-func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64) (Trip, float64, error) {
+// planFTL plans a trip from place p to target in another system,
+// departing at depart (w.Time for a real trip).
+func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64, depart Time) (Trip, float64, error) {
 	if s.Stats.WarpSpeed <= 0 {
 		return Trip{}, 0, fmt.Errorf("%s has no warp drive", s.Name)
 	}
@@ -102,7 +103,7 @@ func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64) (Trip, f
 	}
 	f := FTL{From: p.System, To: to, FromX: p.GX, FromY: p.GY, ToX: tx, ToY: ty, Fuel: fuel}
 	used := 0.0
-	t := w.Time
+	t := depart
 	if !p.Warp {
 		// Fly straight toward the destination until outside the warp limit.
 		lim := w.WarpLimit(p.System)
@@ -123,7 +124,7 @@ func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64) (Trip, f
 		return Trip{}, 0, err
 	}
 	f.In = in
-	return Trip{Target: target, Depart: w.Time, Arrive: in.Arrive, Accel: a, Cruise: max(f.Out.Cruise, in.Cruise),
+	return Trip{Target: target, Depart: depart, Arrive: in.Arrive, Accel: a, Cruise: max(f.Out.Cruise, in.Cruise),
 		FTL: &f}, used + u, nil
 }
 
