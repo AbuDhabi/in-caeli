@@ -67,7 +67,7 @@ func (s *researchScreen) Update() error {
 		}
 		rows, shown := s.techRows(f)
 		for i, rect := range shown {
-			if rect.Contains(g.in.X, g.in.Y) && rows[i].head == "" && !rows[i].empty {
+			if rect.Contains(g.in.X, g.in.Y) && !rows[i].empty {
 				g.itemTip = techTip(rows[i].id)
 			}
 		}
@@ -160,8 +160,6 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 		for i, rect := range shown {
 			row := rows[i]
 			switch {
-			case row.head != "":
-				p.Label(dst, p.Fit(title(row.head), rect.W), rect.X, rect.Y+2*g.scale, ui.ColorDim)
 			case row.empty:
 				out := rect.Inset(g.scale)
 				vector.StrokeRect(dst, float32(out.X), float32(out.Y), float32(out.W), float32(out.H), float32(g.scale), ui.ColorDim, false)
@@ -193,43 +191,28 @@ func (s *researchScreen) techRows(f sim.Field) ([]techRow, []ui.Rect) {
 	return rows[first:], ui.VList(list, len(rows)-first, rowH)
 }
 
-// techRow is one row of a field's technology column: a sub-area heading, a
-// filled slot holding a known technology, or an empty slot standing for a
-// technology not known.
+// techRow is one row of a field's technology column: a filled slot holding a
+// known technology, or an empty slot standing for a technology not known.
 type techRow struct {
-	head  string     // sub-area heading; "" for a slot
 	id    sim.TechID // the technology of a filled slot
 	empty bool       // an empty slot: a technology not known
 }
 
-// techColumn returns the rows of field f's technology column: for each
-// sub-area of f in sim.SubAreas[f] order that has at least one known
-// technology, a heading row followed by a filled row for each known tech of
-// that sub-area in sim.Techs order; then one empty row for each unknown
-// technology of field f.
+// techColumn returns the rows of field f's technology column: a filled row
+// for each known technology of f in sim.Techs order, then one empty row for
+// each unknown one.
 func techColumn(f sim.Field, known func(sim.TechID) bool) []techRow {
-	var rows []techRow
-	for _, a := range sim.SubAreas[f] {
-		var ids []sim.TechID
-		for _, t := range sim.Techs {
-			if t.Field == f && t.SubArea == a && known(t.ID) {
-				ids = append(ids, t.ID)
-			}
-		}
-		if len(ids) == 0 {
-			continue
-		}
-		rows = append(rows, techRow{head: a})
-		for _, id := range ids {
-			rows = append(rows, techRow{id: id})
-		}
-	}
+	var rows, empty []techRow
 	for _, t := range sim.Techs {
-		if t.Field == f && !known(t.ID) {
-			rows = append(rows, techRow{empty: true})
+		switch {
+		case t.Field != f:
+		case known(t.ID):
+			rows = append(rows, techRow{id: t.ID})
+		default:
+			empty = append(empty, techRow{empty: true})
 		}
 	}
-	return rows
+	return append(rows, empty...)
 }
 
 // researchModeTip explains the research automation modes.

@@ -27,29 +27,25 @@ func TestTechColumn(t *testing.T) {
 		}
 	}
 	tests := []struct {
-		name                             string
-		field                            sim.Field
-		known                            map[sim.TechID]bool
-		wantHeads, wantFilled, wantEmpty int
-		wantOnlyFilled                   sim.TechID // a filled row with exactly this id, or -1
+		name                  string
+		field                 sim.Field
+		known                 map[sim.TechID]bool
+		wantFilled, wantEmpty int
+		wantOnlyFilled        sim.TechID // a filled row with exactly this id, or -1
 	}{
-		{"nothing known", sim.Physics, nil, 0, 0, fieldTechCount(sim.Physics), -1},
-		{"nothing known 2", sim.Engineering, nil, 0, 0, fieldTechCount(sim.Engineering), -1},
-		{"everything known", sim.Physics, allPhysics, len(sim.SubAreas[sim.Physics]), fieldTechCount(sim.Physics), 0, -1},
-		{"everything known 2", sim.Engineering, allEngineering, len(sim.SubAreas[sim.Engineering]), fieldTechCount(sim.Engineering), 0, -1},
-		{"one known", sim.Physics, map[sim.TechID]bool{sim.TechFusionReactor: true}, 1, 1, fieldTechCount(sim.Physics) - 1, sim.TechFusionReactor},
-		{"one known 2", sim.Engineering, map[sim.TechID]bool{sim.TechOrbitalAssembly: true}, 1, 1, fieldTechCount(sim.Engineering) - 1, sim.TechOrbitalAssembly},
+		{"nothing known", sim.Physics, nil, 0, fieldTechCount(sim.Physics), -1},
+		{"nothing known 2", sim.Engineering, nil, 0, fieldTechCount(sim.Engineering), -1},
+		{"everything known", sim.Physics, allPhysics, fieldTechCount(sim.Physics), 0, -1},
+		{"everything known 2", sim.Engineering, allEngineering, fieldTechCount(sim.Engineering), 0, -1},
+		{"one known", sim.Physics, map[sim.TechID]bool{sim.TechFusionReactor: true}, 1, fieldTechCount(sim.Physics) - 1, sim.TechFusionReactor},
+		{"one known 2", sim.Engineering, map[sim.TechID]bool{sim.TechOrbitalAssembly: true}, 1, fieldTechCount(sim.Engineering) - 1, sim.TechOrbitalAssembly},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rows := techColumn(tt.field, func(id sim.TechID) bool { return tt.known[id] })
-			var heads, filled, empty int
-			head := ""
+			var filled, empty int
 			for i, row := range rows {
 				switch {
-				case row.head != "":
-					heads++
-					head = row.head
 				case row.empty:
 					empty++
 				default:
@@ -58,16 +54,16 @@ func TestTechColumn(t *testing.T) {
 					if tech.Field != tt.field {
 						t.Errorf("row %d: tech %v is in field %v, not %v", i, row.id, tech.Field, tt.field)
 					}
-					if head == "" || tech.SubArea != head {
-						t.Errorf("row %d: tech %v (sub-area %q) has no matching heading above it (head %q)", i, row.id, tech.SubArea, head)
+					if empty > 0 {
+						t.Errorf("row %d: filled row after an empty one", i)
 					}
 					if tt.wantOnlyFilled >= 0 && row.id != tt.wantOnlyFilled {
 						t.Errorf("row %d: filled with %v, want %v", i, row.id, tt.wantOnlyFilled)
 					}
 				}
 			}
-			if heads != tt.wantHeads || filled != tt.wantFilled || empty != tt.wantEmpty {
-				t.Errorf("got %d headings, %d filled, %d empty rows; want %d, %d, %d", heads, filled, empty, tt.wantHeads, tt.wantFilled, tt.wantEmpty)
+			if filled != tt.wantFilled || empty != tt.wantEmpty {
+				t.Errorf("got %d filled, %d empty rows; want %d, %d", filled, empty, tt.wantFilled, tt.wantEmpty)
 			}
 		})
 	}
