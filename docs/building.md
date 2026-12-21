@@ -51,6 +51,34 @@ Run all commands from the repository root.
 The built binary `in-caeli` (or `in-caeli.exe`) sits in the repository root
 and is ignored by git.
 
+## Offline builds and read-only caches
+
+In a sandboxed or offline environment the default Go caches may be
+read-only (writes fail with `read-only file system`) and the module proxy
+unreachable. Point both caches at writable directories inside the
+workspace, and disable the proxy and checksum database so the build uses
+only what is already downloaded:
+
+```bash
+# One time: copy the module cache, since Go refuses to write to the
+# original (it is read-only). Keep the default GOPATH; pointing GOPATH at
+# an empty directory makes Go try to download every module instead.
+cp -r "$(go env GOPATH)/pkg/mod" .qwen/tmp/gomodcache
+chmod -R u+w .qwen/tmp/gomodcache
+
+export GOCACHE=$PWD/.qwen/tmp/gocache
+export GOMODCACHE=$PWD/.qwen/tmp/gomodcache
+export GOPROXY=off GOSUMDB=off
+```
+
+With caches inside the workspace, `gofmt -l .` also scans the module
+cache and reports hundreds of vendored files. Check only the project's
+own files instead:
+
+```bash
+git ls-files '*.go' | xargs gofmt -l
+```
+
 ## Release builds
 
 ```bash
@@ -132,5 +160,6 @@ so release builds are unsigned.
 |---------|---------------|
 | `go: command not found` | Go is not on `PATH`. Add Go's `bin` directory to `PATH` and open a new shell. |
 | `go.mod requires go >= X` and the download fails | Offline or proxy blocked. Install the Go version from `go.mod` by hand. |
+| `go` fails opening a file in `~/.cache/go-build` or `pkg/mod` with `read-only file system` | The Go caches are read-only. See [Offline builds and read-only caches](#offline-builds-and-read-only-caches). |
 | Window does not open, error mentions `GLX`, `libGL` or the display | No desktop session (SSH, container) or missing graphics drivers. Run on a desktop session. Tests do not need a display. |
 | Blurry text on a HiDPI screen | `Layout` does not apply the device scale factor. See [architecture.md](architecture.md#game-loop). |
