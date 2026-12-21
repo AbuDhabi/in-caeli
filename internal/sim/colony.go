@@ -173,7 +173,9 @@ const (
 // homeFacilities is the starting facility set of the home colony.
 var homeFacilities = []Facility{
 	{Type: Farm, Product: Food, Count: 1100},
-	{Type: PowerPlant, Count: 50},
+	{Type: NuclearPlant, Count: 20},
+	{Type: RenewablePlant, Count: 20},
+	{Type: SolarPlant, Count: 10},
 	{Type: Mine, Product: Metals, Count: 40},
 	{Type: Mine, Product: Silicates, Count: 30},
 	{Type: Mine, Product: Volatiles, Count: 5},
@@ -195,6 +197,7 @@ var homeFacilities = []Facility{
 // population, facilities and stock.
 func (w *World) FoundHomeColony() ColonyID {
 	w.YardDays = true
+	w.PowerTypes = true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,
@@ -207,8 +210,16 @@ func (w *World) FoundHomeColony() ColonyID {
 	for _, f := range homeFacilities {
 		c.addFacilities(f.Type, f.Product, f.Count)
 	}
+	// Where sun or weather is poor, the home world runs on nuclear power instead.
+	for _, t := range []FacilityType{SolarPlant, RenewablePlant} {
+		if n := c.Count(t, 0); w.PlantOutput(t, w.Home) < 0.5*PowerOutput {
+			c.removeFacilities(t, n)
+			c.addFacilities(NuclearPlant, 0, n)
+		}
+	}
 	c.Stock.Add(Food, homePopulation*FoodPerPerson*homeStockDays)
 	c.Stock.Add(ConsumerGoods, homePopulation*GoodsPerPerson*homeStockDays)
+	c.Stock.Add(Fissiles, float64(c.Count(NuclearPlant, 0))*FissionFuel*homeStockDays)
 	c.Stock.Add(Silicates, 50e6)
 	c.Stock.Add(Alloys, 50e6)
 	c.Stock.Add(Components, 50e6)

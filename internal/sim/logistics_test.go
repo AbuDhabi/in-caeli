@@ -286,7 +286,7 @@ func TestPartialFacilityIdle(t *testing.T) {
 	w := solarWorld()
 	c := &w.Colonies[0]
 	c.Facilities = nil
-	c.addParts(PowerPlant, 0, 500)
+	c.addParts(NuclearPlant, 0, 500)
 	c.addParts(Farm, Food, 40)
 	w.produce(c)
 	if c.Produced[Food] != 0 || c.PowerDemand != 0 {

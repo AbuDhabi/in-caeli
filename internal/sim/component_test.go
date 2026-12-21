@@ -87,7 +87,8 @@ func TestClassValidate(t *testing.T) {
 		{Name: "no hull", Parts: []Part{{CompThermalRocket, 1}, {CompTank, 1}, {CompQuarters, 1}, {CompSupplies, 1}}},
 		{Name: "no drive", Parts: []Part{{CompHull, 1}, {CompTank, 1}, {CompQuarters, 1}, {CompSupplies, 1}}},
 		{Name: "no berths", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 1}, {CompSupplies, 1}}},
-		{Name: "locked", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 1}, {CompQuarters, 1}, {CompSupplies, 1}}},
+		{Name: "locked", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 1}, {CompQuarters, 1}, {CompSupplies, 1}, {CompSolarArray, 1}}},
+		{Name: "no power", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 1}, {CompQuarters, 1}, {CompSupplies, 1}}},
 		{Name: "", Parts: []Part{{CompHull, 1}}},
 	}
 	for _, c := range bad {

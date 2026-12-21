@@ -89,7 +89,7 @@ func TestFocusShares(t *testing.T) {
 }
 
 func TestResearchAccumulates(t *testing.T) {
-	w, c := bareColony(1e9, Facility{Type: ResearchLab, Count: 10}, Facility{Type: PowerPlant, Count: 1})
+	w, c := bareColony(1e9, Facility{Type: ResearchLab, Count: 10}, Facility{Type: NuclearPlant, Count: 1})
 	w.Research.Focus[Physics] = 3
 	w.Research.Focus[Society] = 1
 	w.produce(c)
@@ -204,7 +204,7 @@ func TestEffects(t *testing.T) {
 	})
 	t.Run("modify", func(t *testing.T) {
 		mined := func(learn bool) float64 {
-			w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: PowerPlant, Count: 1})
+			w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
 			if learn {
 				w.learn(TechAutomatedMining)
 			}
@@ -215,7 +215,7 @@ func TestEffects(t *testing.T) {
 			t.Errorf("mining %g before, %g after, want +20%%", before, after)
 		}
 		power := func(learn bool) float64 {
-			w, c := bareColony(1e9, Facility{Type: PowerPlant, Count: 1})
+			w, c := bareColony(1e9, Facility{Type: NuclearPlant, Count: 1})
 			if learn {
 				w.learn(TechFusionReactor)
 			}

@@ -263,7 +263,7 @@ func farGiantWorld(t *testing.T) *World {
 func warpRefiner(t *testing.T, w *World, skim bool) *Ship {
 	t.Helper()
 	parts := []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 12},
-		{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompSurveySensors, 1}, {CompRefinery, 1}, {CompAutomationCore, 1}}
+		{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompSurveySensors, 1}, {CompRefinery, 1}, {CompAutomationCore, 1}, {CompFusionReactor, 1}}
 	if skim {
 		parts = append(parts, Part{CompSkimmer, 1})
 	}

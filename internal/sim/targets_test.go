@@ -25,7 +25,7 @@ func TestAutoTargets(t *testing.T) {
 			c.Stock = Stockpile{}
 			c.Stock[Components] = 1000
 			c.Facilities = []Facility{ // sorted by type
-				{Type: PowerPlant, Count: 1, Staffed: 0.0005},
+				{Type: NuclearPlant, Count: 1, Staffed: 0.0005},
 				{Type: Refinery, Product: Alloys, Count: 4, Staffed: 0.5},
 				{Type: Factory, Product: ConsumerGoods, Count: 10, Staffed: 0.55},
 				{Type: HabitatModule, Count: 3},
@@ -37,7 +37,7 @@ func TestAutoTargets(t *testing.T) {
 				}
 				return 0
 			}
-			got := [5]int{target(Factory, ConsumerGoods), target(Refinery, Alloys), target(HabitatModule, 0), target(ConstructionYard, 0), target(PowerPlant, 0)}
+			got := [5]int{target(Factory, ConsumerGoods), target(Refinery, Alloys), target(HabitatModule, 0), target(ConstructionYard, 0), target(NuclearPlant, 0)}
 			if want := [5]int{tt.factory, tt.refinery, tt.habitats, tt.yard, tt.plant}; got != want {
 				t.Errorf("targets (factory, refinery, habitat, yard, barely staffed plant) %v, want %v", got, want)
 			}

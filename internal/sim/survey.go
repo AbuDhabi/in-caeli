@@ -65,7 +65,7 @@ func (w *World) surveyStep() {
 		sv := &w.Surveys[s.Body]
 		if sv.Level >= OrbitalSurvey {
 			if w.needsLanding(s.Body) && s.Crew > 0 {
-				sv.Progress += s.Stats.Survey
+				sv.Progress += s.Stats.Survey * w.ShipPower(s)
 				if sv.Progress >= LandedSurveyWork {
 					sv.Level, sv.Progress = LandedSurvey, 0
 					w.updateLife(s.Body)
@@ -74,7 +74,7 @@ func (w *World) surveyStep() {
 			}
 			continue
 		}
-		sv.Progress += s.Stats.Survey
+		sv.Progress += s.Stats.Survey * w.ShipPower(s)
 		if sv.Progress >= OrbitalSurveyWork {
 			sv.Level, sv.Progress = OrbitalSurvey, 0
 			w.updateLife(s.Body)

@@ -88,7 +88,7 @@ func disasterWorld() (*World, *Colony) {
 	c := &w.Colonies[0]
 	c.Pops[0].Size = 1e7
 	c.Stability = 80
-	c.addFacilities(PowerPlant, 0, 10)
+	c.addFacilities(NuclearPlant, 0, 10)
 	c.addFacilities(Factory, Components, 10)
 	return w, c
 }
@@ -120,7 +120,7 @@ func TestAccidents(t *testing.T) {
 		w.Disasters = DisastersFrequent
 		c.Stability = 10
 		c.Decadence = 0.5
-		plants := c.Count(PowerPlant, 0)
+		plants := c.Count(NuclearPlant, 0)
 		if !strike(c, 100000, func() { w.accidents(c) }) {
 			t.Fatal("no accident in 100 000 months")
 		}
@@ -131,7 +131,7 @@ func TestAccidents(t *testing.T) {
 			}
 			outcomes["end"]++
 		case c.Population() == 1e7/2:
-			if got := c.Count(PowerPlant, 0); got != plants-plants/2 {
+			if got := c.Count(NuclearPlant, 0); got != plants-plants/2 {
 				t.Errorf("devastated: %d power plants of %d", got, plants)
 			}
 			if c.Decadence != 0 {
@@ -211,14 +211,14 @@ func TestNaturalDisasters(t *testing.T) {
 	w, c := disasterWorld()
 	w.Systems = []System{{Star: StarSummary{Stage: MainSequence, Class: ClassM}}}
 	c.Stock[Electronics] = 100
-	plants := c.Count(PowerPlant, 0)
+	plants := c.Count(NuclearPlant, 0)
 	for range 12 * 1000 {
-		if w.naturalDisasters(c); c.Count(PowerPlant, 0) < plants {
+		if w.naturalDisasters(c); c.Count(NuclearPlant, 0) < plants {
 			break
 		}
 	}
-	if c.Count(PowerPlant, 0) != plants-max(1, plants/10) || c.Stock[Electronics] != 50 {
-		t.Errorf("flare: %d power plants, %g electronics", c.Count(PowerPlant, 0), c.Stock[Electronics])
+	if c.Count(NuclearPlant, 0) != plants-max(1, plants/10) || c.Stock[Electronics] != 50 {
+		t.Errorf("flare: %d power plants, %g electronics", c.Count(NuclearPlant, 0), c.Stock[Electronics])
 	}
 	w.Bodies[c.Body].Atmosphere = AtmThick
 	c.Stock[Electronics] = 100

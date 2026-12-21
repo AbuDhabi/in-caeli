@@ -369,6 +369,10 @@ func classTip(cl *sim.ShipClass) string {
 	if st.Survey > 0 {
 		lines = append(lines, fmt.Sprintf("Survey %g points a day.", st.Survey))
 	}
+	if st.PowerUse > 0 || st.Reactor > 0 || st.Solar > 0 {
+		lines = append(lines, fmt.Sprintf("Power %s kW used, %s kW from reactors, %s kW from solar arrays at 1 AU.",
+			formatNumber(st.PowerUse/1e3), formatNumber(st.Reactor/1e3), formatNumber(st.Solar/1e3)))
+	}
 	if st.Attack > 0 {
 		lines = append(lines, fmt.Sprintf("Firepower %.0f.", st.Attack))
 	}

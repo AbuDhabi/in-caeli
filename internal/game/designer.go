@@ -124,6 +124,7 @@ var classLineTips = map[string]string{
 	"Accel.":   "Acceleration with full tanks and an empty hold; sets trip times.",
 	"Supplies": "Days the crew can go before restocking at a spaceport.",
 	"Warp":     "Light-years a day between systems, burning helium-3 warp fuel.",
+	"Power":    "Kilowatts the components use, and what reactors (anywhere) and solar arrays (at 1 AU from a Sun-like star) make. Farther out, solar arrays make less, and instruments, skimmers, refineries and weapons slow down.",
 	"Build":    "With one shipyard, before construction technologies. n shipyards on one ship build it √n times as fast.",
 }
 
@@ -161,6 +162,9 @@ func componentTip(c *sim.Component) string {
 	add(c.Troops > 0, "Troops %g.", c.Troops)
 	add(c.Tow, "Can tow another ship.")
 	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at access 1, into the warp fuel tanks first, then the hold; with a cargo bay the ship skims on its own.", c.Skim)
+	add(c.Power > 0, "Uses %g kW.", c.Power/1000)
+	add(c.Reactor > 0, "Makes %g kW anywhere.", c.Reactor/1000)
+	add(c.Solar > 0, "Makes %g kW at 1 AU from a Sun-like star, less farther out (with the square of the distance).", c.Solar/1000)
 	add(c.Refine > 0, "Refines %g t of propellant a day from a giant's volatiles at access 1, into the propellant tanks first, then the hold.", c.Refine)
 	return strings.Join(ls, "\n")
 }
@@ -208,6 +212,9 @@ func classLines(c *sim.ShipClass) []string {
 	add(st.Troops > 0, "Troops      %.0f", st.Troops)
 	add(st.Skim > 0, "Skimming    %g t/day at access 1", st.Skim)
 	add(st.Refine > 0, "Refining    %g t/day at access 1", st.Refine)
+	if st.PowerUse > 0 || st.Reactor > 0 || st.Solar > 0 {
+		ls = append(ls, fmt.Sprintf("Power       %.0f of %.0f kW", st.PowerUse/1e3, (st.Reactor+st.Solar)/1e3))
+	}
 	add(st.WarpSpeed > 0, "Warp        %.2f ly/day", st.WarpSpeed)
 	add(st.WarpFuel > 0, "Warp fuel   %.0f t", st.WarpFuel)
 	head := "Cost"

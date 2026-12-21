@@ -47,6 +47,9 @@ func (c AddBuildItem) apply(w *World) error {
 	if c.Type == Mine && !w.Minable(col, c.Product) {
 		return fmt.Errorf("%s has no %v to mine", col.Name, c.Product)
 	}
+	if c.Type.IsPower() && w.PlantOutput(c.Type, col.Body) == 0 {
+		return fmt.Errorf("a %v would make no power on %s", c.Type, col.Name)
+	}
 	col.Queue = append(col.Queue, BuildItem{Type: c.Type, Product: c.Product})
 	return nil
 }
@@ -270,7 +273,7 @@ func (c SetStaffWeight) apply(w *World) error {
 		return err
 	}
 	i, ok := col.findFacility(c.Type, c.Product)
-	if !ok || c.Weight < 0 || c.Type == PowerPlant {
+	if !ok || c.Weight < 0 || c.Type.IsPower() {
 		return fmt.Errorf("cannot weight %v (%v) at %g", c.Type, c.Product, c.Weight)
 	}
 	col.Facilities[i].Weight = c.Weight

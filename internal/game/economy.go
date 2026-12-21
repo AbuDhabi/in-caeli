@@ -324,7 +324,7 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 			product = icon(f.Product)
 		}
 		weight := ""
-		if f.Type != sim.PowerPlant {
+		if !f.Type.IsPower() {
 			weight = strconv.FormatFloat(f.Weight, 'g', 3, 64)
 		}
 		staff := formatPercent(f.Staffed)
@@ -438,8 +438,16 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 				if t == sim.Mine && !s.g.world.Minable(c, pr) {
 					continue
 				}
+				tip := facilityTip(t, pr)
+				if t.IsPower() {
+					mw := s.g.world.PlantOutput(t, c.Body)
+					if mw == 0 {
+						continue // would make no power here
+					}
+					tip += fmt.Sprintf("\nHere: %s MW before technology.", formatNumber(mw))
+				}
 				its = append(its, item{r: row(), text: "+ " + itemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
-					tip: facilityTip(t, pr)})
+					tip: tip})
 			}
 		}
 	}
@@ -627,7 +635,7 @@ func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, r ui.Rect) []ite
 				item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Target - 1), tip: "Target -1; switches targets to manual"},
 				item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(f.Target + 1), tip: "Target +1; switches targets to manual"})
 		}
-		if f.Type == sim.PowerPlant {
+		if f.Type.IsPower() {
 			continue
 		}
 		cell := t.Cells(rows[k])[4]
@@ -647,8 +655,11 @@ const atmStep = 0.25
 
 // facilityRoles says what each facility type does, beyond its recipe.
 var facilityRoles = [sim.NumFacilityTypes]string{
-	sim.Farm:             fmt.Sprintf("Feeds %s people.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
-	sim.PowerPlant:       fmt.Sprintf("Supplies %s MW. Too little power slows every facility.", formatNumber(sim.PowerOutput)),
+	sim.Farm: fmt.Sprintf("Feeds %s people.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
+	sim.NuclearPlant: fmt.Sprintf("Supplies %s MW anywhere. Burns %.2f t fissiles a day at full output until fusion reactors are known; runs only for the demand solar and renewable plants leave. Too little power slows every facility.",
+		formatNumber(sim.PowerOutput), sim.FissionFuel),
+	sim.SolarPlant:       fmt.Sprintf("Supplies %s MW in Earth's surface sunlight, more without air, less farther from the star or under thick air. No fuel.", formatNumber(sim.PowerOutput)),
+	sim.RenewablePlant:   fmt.Sprintf("Wind and hydro: supplies %s MW on Earth. Needs at least a thin atmosphere; makes more with denser air (to 1 atm) and more ocean. No fuel.", formatNumber(sim.PowerOutput)),
 	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day from the body's deposit (fissiles and helium-3: %s); less where access is poor.", formatNumber(sim.MineOutput(sim.Metals)), formatNumber(sim.MineOutput(sim.Fissiles))),
 	sim.ConstructionYard: "Runs one more project of the queue at a time. Spare yards join projects: n yards on one build it √n times as fast.",
 	sim.ResearchLab:      fmt.Sprintf("%g research points/day.", sim.LabPoints),

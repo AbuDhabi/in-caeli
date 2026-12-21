@@ -71,7 +71,7 @@ func TestConstructionTime(t *testing.T) {
 		{"no yard: crews at a tenth", 0, 1, int(math.Ceil(farm / BaseCrew))},
 	}
 	for _, tt := range tests {
-		w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: tt.yards}, Facility{Type: PowerPlant, Count: 1})
+		w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: tt.yards}, Facility{Type: NuclearPlant, Count: 1})
 		c.Stock.Add(Silicates, 1e7)
 		c.Stock.Add(Alloys, 1e6)
 		c.Stock.Add(Components, 1e6)
@@ -108,7 +108,7 @@ func TestYardSpeed(t *testing.T) {
 }
 
 func TestConstructionWaitsForGoods(t *testing.T) {
-	w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: 100}, Facility{Type: PowerPlant, Count: 10})
+	w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: 100}, Facility{Type: NuclearPlant, Count: 10})
 	c.Stock.Add(Silicates, 500e3) // enough for a school, not a farm
 	c.Stock.Add(Components, 200e3)
 	w.Apply(AddBuildItem{Type: Farm, Product: Food})

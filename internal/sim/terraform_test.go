@@ -169,7 +169,7 @@ func TestTerraformerProduces(t *testing.T) {
 	w, c, b := terraWorld(t)
 	c.Pops[0].Size = 1e7
 	c.addFacilities(Terraformer, 0, 1)
-	c.addFacilities(PowerPlant, 0, 1)
+	c.addFacilities(NuclearPlant, 0, 1)
 	c.Terraform[TerraformMirrors] = 1
 	w.produce(c)
 	if b.Terraform == nil || b.Terraform.Warming <= 0 {

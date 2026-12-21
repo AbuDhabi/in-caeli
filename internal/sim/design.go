@@ -133,6 +133,7 @@ func (w *World) SuggestedClasses() []ShipClass {
 		}
 		s := ShipClass{Name: nextMark(w, cl.Name), Parts: parts}
 		s.fitCrew()
+		w.fitPower(&s)
 		if w.hasParts(s.Parts) || slices.ContainsFunc(out, func(o ShipClass) bool { return samePart(o.Parts, s.Parts) }) {
 			continue
 		}

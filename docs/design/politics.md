@@ -164,7 +164,7 @@ difficulty (rare 0.5, normal 1, frequent 2).
   - Pronatalism: births x1.5; the working share x0.95.
   - Artificial wombs (after the technology): births never fall below half
     the base rate; the clergy's satisfaction target -15.
-- **Accidents**: antimatter catalysis risks power plants, self-replicating
+- **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor
   95% of the time (one facility lost, 100 000 dead), devastating 4.5%
@@ -189,7 +189,7 @@ difficulty (rare 0.5, normal 1, frequent 2).
     intercepts with 20% (at most 95% in all); otherwise 5% of the people
     and 10% of each facility are lost.
   - Stellar flare (colonies in red dwarf systems, 2% a year): 10% of the
-    power plants (at least one) and half the electronics stock are lost,
+    power plants of the kind the colony has most of (at least one) and half the electronics stock are lost,
     unless the world has a thick or crushing atmosphere.
   - Supervolcano (rocky planets and super-Earths, 0.2% a year): farms
     make half as much for 3 years.

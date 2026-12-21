@@ -121,7 +121,7 @@ func TestUnrestStages(t *testing.T) {
 		}
 	}
 	made := func(u UnrestStage) float64 {
-		w, c := bareColony(1e8, Facility{Type: Farm, Product: Food, Count: 1}, Facility{Type: PowerPlant, Count: 1})
+		w, c := bareColony(1e8, Facility{Type: Farm, Product: Food, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
 		c.Unrest = u
 		w.produce(c)
 		return c.Produced[Food]

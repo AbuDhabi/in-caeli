@@ -8,10 +8,11 @@ Code: `internal/sim`. Movement runs every hourly tick.
 
 ## Ship design
 
-- Ships are built from **components**: hull, sublight drive, power plant,
-  propellant tanks, supplies storage, crew quarters or automation core,
-  sensors, cargo bays, colony modules, weapons, armor, FTL relay, FTL drive,
-  warp fuel tanks, helium-3 skimmers, propellant refineries.
+- Ships are built from **components**: hull, sublight drive, power (solar
+  arrays, reactors), propellant tanks, supplies storage, crew quarters or
+  automation core, sensors, cargo bays, colony modules, weapons, armor, FTL
+  relay, FTL drive, warp fuel tanks, helium-3 skimmers, propellant
+  refineries.
 - Components come from technologies. Each component has mass, cost, power
   use, crew need, and its own numbers (thrust, capacity).
 - A **ship class** is a saved design. Ships are built from classes.
@@ -38,6 +39,48 @@ Crewed ships carry **supplies** (food, water, air, spare parts), counted in
 crew-days. Supplies run down every day away from a friendly colony or
 supply ship. A ship out of supplies loses crew and condition until it is
 resupplied. Automated ships need spare parts only, so they last longer.
+
+## Ship power
+
+Code: `internal/sim/power.go`, `component.go`.
+
+- Components that work use power (decision, human: ships need power like
+  colonies): crew quarters 30 kW (about 3 kW per person, as on the ISS),
+  autonomous probe core 1 kW, survey sensors 10 kW, survey telescope 20 kW,
+  entanglement relay 20 kW, colony module 100 kW and passenger cabin 20 kW
+  (colonists and passengers travel in cold sleep), troop bay 50 kW,
+  kinetic interceptor 20 kW, nuclear shaped charge 10 kW, coilgun 500 kW,
+  laser battery 1 MW, helium-3 skimmer 200 kW, propellant refinery 1 MW
+  (electrolysis). Drives, tanks, cargo bays, armor and the warp drive use
+  none of it (a fusion drive powers itself; the warp drive burns helium-3).
+- Power sources:
+
+  | Component | Mass | Power | Cost (t) | Technology |
+  |-----------|------|-------|----------|------------|
+  | solar array | 1 t | 100 kW in Earth's starlight | 0.5 components, 0.5 electronics | start |
+  | fission reactor | 4 t | 200 kW anywhere | 2 alloys, 1 component, 1 fissiles | start |
+  | fusion reactor | 20 t | 5 MW anywhere | 10 alloys, 5 components, 3 electronics | fusion reactor |
+
+  Real basis: roll-out solar arrays reach about 100 W/kg; space fission
+  reactors with their radiators about 25 to 50 W/kg (SP-100: 100 kWe for
+  4.6 t). A fission reactor's core load lasts the ship's life, so ships
+  carry no reactor fuel.
+- A class needs reactors and solar arrays (counted at 1 AU from a Sun-like
+  star) that cover its power use. Where a ship is, its power share is
+  (reactors + solar arrays × starlight) / use, capped at 1; starlight is as
+  for solar plants ([economy.md](economy.md#power-plants)), none between
+  the stars. Survey instruments, skimmers, refineries and weapons work at
+  that share, so a solar ship surveys a quarter as fast at 2 AU and hardly
+  at all at Jupiter.
+- Starting classes: the Mule freighter and the Caravel passenger liner
+  carry a solar array (inner system work); the Pathfinder, Ark, Wayfarer,
+  Drover, Exodus, Sentinel and Legion a fission reactor; the Lancer, Scoop
+  and Prospector, which need megawatts, a fusion reactor.
+- Class design automation adds the best known reactor (fusion once known)
+  until an upgraded design's power covers its use.
+- Old saves: starting classes take their new parts, other classes get
+  fission reactors until they validate, and ships take their class's power
+  numbers without the reactor's mass.
 
 ## Sublight travel
 
@@ -341,7 +384,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   400 kN), propellant tank (40 t), supply store (3 000 crew-days), crew
   quarters (10 berths), autonomous probe core (no crew), survey sensors,
   survey telescope, cargo bay (200 t), colony module (10 000 colonists),
-  entanglement relay. A class has exactly one kind of drive.
+  entanglement relay, solar array, fission reactor, fusion reactor (see
+  [ship power](#ship-power)). A class has exactly one kind of drive.
 - The starting drive is a nuclear thermal rocket, not a chemical one:
   ships fly straight lines, which is slower than real transfer orbits, and
   a chemical drive would take years to reach Mars. With the starting
@@ -380,9 +424,9 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   no colonists aboard) founds an unmanned automated site, worked by robots
   (a fixed robot workforce; it has no population, stability or growth).
   The ship's cargo becomes the colony's stock; the colony module unpacks a
-  farm and a power plant (and a habitat module for a habitat; an outpost
-  gets only a power plant; an automated site gets a power plant and a mine
-  on the body's first deposit). Every colony also unpacks a local
+  farm and a nuclear plant with 360 days of fissiles (and a habitat module
+  for a habitat; an outpost gets only the plant; an automated site gets
+  the plant and a mine on the body's first deposit). Every colony also unpacks a local
   industry, since freighters cannot carry the millions of tonnes a
   facility costs (decision, human): a mine for the body's silicates and
   one for its metals where it has them, a refinery for alloys where it has

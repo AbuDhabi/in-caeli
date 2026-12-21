@@ -42,16 +42,26 @@ func (c *Colony) staffWorkers(share float64) float64 {
 	return float64(c.Population()) * share
 }
 
-func (c *Colony) staff(share, plantOutput float64) { // plantOutput: MW per plant
+func (c *Colony) staff(share, capacity float64) { // capacity: MW the plants make at full staff
 	workers := c.staffWorkers(share)
-	plantWorkers := float64(Facilities[PowerPlant].Workers)
-	plantFree := float64(c.Count(PowerPlant, 0)) * plantWorkers
-	// Power plant workers each facility takes at full staff.
+	plantFree := 0.0
+	for _, f := range c.Facilities {
+		if f.Type.IsPower() {
+			plantFree += float64(Facilities[f.Type].Workers * int64(f.Count))
+		}
+	}
+	// Power plant workers each facility takes at full staff. Every plant
+	// is staffed to the same share, so a MW takes the colony's plant
+	// workers over its capacity.
+	perMW := float64(Facilities[NuclearPlant].Workers) / PowerOutput // workers per MW without plants
+	if capacity > 0 {
+		perMW = plantFree / capacity
+	}
 	pw := make([]float64, len(c.Facilities))
 	pwSum := 0.0
 	for i, f := range c.Facilities {
-		if f.Type != PowerPlant {
-			pw[i] = Facilities[f.Type].Power * float64(f.Count) / plantOutput * plantWorkers
+		if !f.Type.IsPower() {
+			pw[i] = Facilities[f.Type].Power * float64(f.Count) * perMW
 			pwSum += pw[i]
 		}
 	}
@@ -86,7 +96,7 @@ func (c *Colony) staffShare(workers, rho float64, pw []float64, plantFree float6
 	var weighted, rest []row
 	for i := range c.Facilities {
 		f := &c.Facilities[i]
-		if f.Type == PowerPlant {
+		if f.Type.IsPower() {
 			continue
 		}
 		r := row{i, float64(Facilities[f.Type].Workers*int64(f.Count)) + rho*pw[i], c.usefulStaff(f), f.Weight}
@@ -137,9 +147,10 @@ func (c *Colony) staffShare(workers, rho float64, pw []float64, plantFree float6
 		left -= f.Staffed * r.d
 		powerStaff += f.Staffed * rho * pw[r.i]
 	}
-	if i, ok := c.findFacility(PowerPlant, 0); ok {
-		f := &c.Facilities[i]
-		f.Staffed = min(1, (powerStaff+max(0, left))/plantFree)
+	for i := range c.Facilities {
+		if f := &c.Facilities[i]; f.Type.IsPower() {
+			f.Staffed = min(1, (powerStaff+max(0, left))/plantFree)
+		}
 	}
 }
 
@@ -161,7 +172,7 @@ func (c *Colony) autoWeights(short [NumResources]bool, used, made Stockpile) {
 	for i := range c.Facilities {
 		f := &c.Facilities[i]
 		w := DefaultWeight
-		if f.Type == PowerPlant {
+		if f.Type.IsPower() {
 			continue // staffed for the power others use
 		}
 		hasProduct := len(Facilities[f.Type].Products) > 0 || f.Type == Mine
@@ -230,16 +241,20 @@ func (w *World) produce(c *Colony) {
 	c.Short = [NumResources]bool{}
 	c.Produced, c.Consumed, c.Spent = Stockpile{}, Stockpile{}, Stockpile{}
 	c.ResearchPoints = 0
-	c.staff(w.workShare(c), PowerOutput*w.Modifier(ModPower))
+	capacity, nuclear := w.powerCapacity(c)
+	c.staff(w.workShare(c), capacity)
 
 	c.PowerSupply, c.PowerDemand = 0, 0
+	plantStaff := 0.0
 	for _, f := range c.Facilities {
-		if f.Type == PowerPlant {
-			c.PowerSupply += PowerOutput * float64(f.Count) * f.Staffed * w.Modifier(ModPower)
+		if f.Type.IsPower() {
+			plantStaff = f.Staffed
 		} else {
 			c.PowerDemand += Facilities[f.Type].Power * float64(f.Count) * f.Staffed
 		}
 	}
+	c.PowerSupply = capacity * plantStaff
+	w.burnFission(c, nuclear*plantStaff)
 	pf := c.powerFactor()
 
 	// Goods for queued construction that is not paid yet are reserved:

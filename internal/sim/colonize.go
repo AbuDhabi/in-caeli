@@ -10,14 +10,18 @@ import (
 // outside habitats and the colony grows on its own.
 const SettlementHabitability = 30
 
+// kitFuelDays is the days of fissiles a colony kit's nuclear plant comes
+// with: a reactor's first load.
+const kitFuelDays = 360
+
 // colonyKits are the facilities a new colony starts with, by type: what the
 // colony module unpacks. An automated site also gets a mine on the body's
 // first deposit, added in FoundColony.
 var colonyKits = [...][]Facility{
-	Settlement:    {{Type: Farm, Product: Food, Count: 1}, {Type: PowerPlant, Count: 1}},
-	Habitat:       {{Type: HabitatModule, Count: 1}, {Type: Farm, Product: Food, Count: 1}, {Type: PowerPlant, Count: 1}},
-	Outpost:       {{Type: PowerPlant, Count: 1}},
-	AutomatedSite: {{Type: PowerPlant, Count: 1}},
+	Settlement:    {{Type: Farm, Product: Food, Count: 1}, {Type: NuclearPlant, Count: 1}},
+	Habitat:       {{Type: HabitatModule, Count: 1}, {Type: Farm, Product: Food, Count: 1}, {Type: NuclearPlant, Count: 1}},
+	Outpost:       {{Type: NuclearPlant, Count: 1}},
+	AutomatedSite: {{Type: NuclearPlant, Count: 1}},
 }
 
 // FoundColony uses a ship in orbit to found a colony on its body. A ship
@@ -80,6 +84,7 @@ func (c FoundColony) apply(w *World) error {
 	for _, f := range colonyKits[typ] {
 		col.addFacilities(f.Type, f.Product, f.Count)
 	}
+	col.Stock[Fissiles] += kitFuelDays * FissionFuel // the kit's nuclear plant comes fuelled
 	// Every kit also holds the start of a local industry, since freighters
 	// cannot carry the millions of tonnes a facility costs (decision,
 	// human): mines for the body's silicates and metals, a refinery for

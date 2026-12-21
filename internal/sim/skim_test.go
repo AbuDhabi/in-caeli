@@ -196,7 +196,7 @@ func TestSurveyRefuelsWithoutSpaceport(t *testing.T) {
 func TestHarvestTanksFirst(t *testing.T) {
 	w, _ := refineWorld(t) // giant: volatiles at access 2, helium-3 at access 4
 	cl := ShipClass{Name: "both", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 1},
-		{CompRefinery, 1}, {CompSkimmer, 1}, {CompWarpTank, 1}, {CompCargo, 1}, {CompAutomationCore, 1}}}
+		{CompRefinery, 1}, {CompSkimmer, 1}, {CompWarpTank, 1}, {CompCargo, 1}, {CompAutomationCore, 1}, {CompFusionReactor, 1}}}
 	st := cl.Stats()
 	s := Ship{Stats: st, Body: 2, Propellant: st.Propellant - 5*tonne, WarpFuel: st.WarpFuel - 2.5}
 	w.harvest(&s, false)

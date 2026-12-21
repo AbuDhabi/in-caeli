@@ -36,7 +36,7 @@ var dangerous = []struct {
 	Tech     TechID
 	Facility FacilityType
 }{
-	{TechAntimatterCatalysis, PowerPlant},
+	{TechAntimatterCatalysis, NuclearPlant},
 	{TechSelfReplicators, Factory},
 	{TechStrongAI, ResearchLab},
 }

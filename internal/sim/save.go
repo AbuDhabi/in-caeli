@@ -199,6 +199,9 @@ func (w *World) migrate() {
 	if !w.YardDays {
 		w.convertBuildProgress()
 	}
+	if !w.PowerTypes {
+		w.migratePower()
+	}
 	for _, cl := range StartingClasses() {
 		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {
 			w.Classes = append(w.Classes, cl)
@@ -231,7 +234,7 @@ func (w *World) migrate() {
 // realistic build times, in work points, into yard-days, keeping each
 // project's share done.
 func (w *World) convertBuildProgress() {
-	oldWork := map[FacilityType]float64{Farm: 2000, PowerPlant: 4000, Mine: 3000, Refinery: 4000, Factory: 5000,
+	oldWork := map[FacilityType]float64{Farm: 2000, NuclearPlant: 4000, Mine: 3000, Refinery: 4000, Factory: 5000,
 		ConstructionYard: 4000, ResearchLab: 5000, School: 2000, HabitatModule: 6000, Shipyard: 8000, Spaceport: 6000,
 		Defense: 6000, AdminCenter: 6000, RelayStation: 500, Terraformer: 6000}
 	const oldShipWorkPerTonne = 20

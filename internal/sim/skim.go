@@ -226,8 +226,9 @@ func (w *World) harvest(s *Ship, dry bool) (tanks, hold float64) {
 			s.Cargo.Add(to, inHold)
 		}
 	}
-	run(Volatiles, s.Stats.Refine, &s.Propellant, s.Stats.Propellant, 1.0/tonne, Propellant)
-	run(Helium3, s.Stats.Skim, &s.WarpFuel, s.Stats.WarpFuel, 1, Helium3)
+	pw := w.ShipPower(s)
+	run(Volatiles, s.Stats.Refine*pw, &s.Propellant, s.Stats.Propellant, 1.0/tonne, Propellant)
+	run(Helium3, s.Stats.Skim*pw, &s.WarpFuel, s.Stats.WarpFuel, 1, Helium3)
 	return tanks, hold
 }
 

@@ -47,7 +47,7 @@ func TestFoundColony(t *testing.T) {
 		if w.Ship(id) != nil {
 			t.Errorf("%s: ship not used up", tt.name)
 		}
-		if c.Count(PowerPlant, 0) != 1 || (tt.want == Habitat) != (c.Count(HabitatModule, 0) == 1) {
+		if c.Count(NuclearPlant, 0) != 1 || (tt.want == Habitat) != (c.Count(HabitatModule, 0) == 1) {
 			t.Errorf("%s: facilities %+v", tt.name, c.Facilities)
 		}
 		for range 30 * 24 {
@@ -78,7 +78,7 @@ func TestFoundAutomatedSite(t *testing.T) {
 	if c == nil || c.Type != AutomatedSite || c.Population() != 0 || len(c.Pops) != 0 {
 		t.Fatalf("colony %+v", c)
 	}
-	if c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Count(PowerPlant, 0) != 1 || c.Count(Mine, Metals) != 1 {
+	if c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Count(NuclearPlant, 0) != 1 || c.Count(Mine, Metals) != 1 {
 		t.Errorf("stock or facilities %+v %+v", c.Stock, c.Facilities)
 	}
 	if w.Ship(id) != nil {

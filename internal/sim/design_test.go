@@ -5,7 +5,7 @@ import "testing"
 func TestAddClass(t *testing.T) {
 	w := solarWorld()
 	n := len(w.Classes)
-	probe := ShipClass{Name: "Probe", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 5}, {CompQuarters, 1}, {CompSupplies, 1}}}
+	probe := ShipClass{Name: "Probe", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 5}, {CompQuarters, 1}, {CompSupplies, 1}, {CompSolarArray, 1}}}
 	if err := applyNow(w, AddClass{Class: probe}); err != nil || len(w.Classes) != n+1 {
 		t.Fatalf("add: %v", err)
 	}

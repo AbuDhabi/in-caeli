@@ -8,6 +8,7 @@ import (
 func testWorld() *World {
 	w := &World{Home: 0, Bodies: []Body{{
 		ID: 0, Name: "Terra", Kind: KindRocky, Parent: NoBody, Habitability: 95,
+		Atmosphere: AtmEarthlike, Pressure: StandardAtmosphere, Hydrosphere: HydroOceans, OceanCover: earthOcean,
 		Deposits: []Deposit{
 			{Resource: Metals, Amount: 1e15, Access: 1},
 			{Resource: Silicates, Amount: 1e15, Access: 1},
@@ -26,6 +27,7 @@ func bareColony(pop int64, fs ...Facility) (*World, *Colony) {
 	w := &World{Bodies: []Body{{Kind: KindRocky, Parent: NoBody, Habitability: 95,
 		Deposits: []Deposit{{Resource: Metals, Amount: 1e9, Access: 2}}}}}
 	c := Colony{Name: "c", Pops: []Pop{{Species: "human", Size: pop}}, Milestone: milestoneBelow(pop)}
+	c.Stock[Fissiles] = 1e4 // fuel for the nuclear plants
 	for _, f := range fs {
 		c.addFacilities(f.Type, f.Product, f.Count)
 	}
@@ -37,7 +39,7 @@ func near(got, want float64) bool { return got-want <= 1e-9*want && want-got <= 
 
 func TestProduction(t *testing.T) {
 	refinery := Facility{Type: Refinery, Product: Alloys, Count: 2}
-	plant := Facility{Type: PowerPlant, Count: 1}
+	plant := Facility{Type: NuclearPlant, Count: 1}
 	const workers = 10e6 / WorkforceShare // enough for 10 facilities
 	tests := []struct {
 		name       string
@@ -70,7 +72,7 @@ func TestProduction(t *testing.T) {
 
 func TestPartialPower(t *testing.T) {
 	// 13 refineries need 1300 MW; one plant gives 1000 MW.
-	w, c := bareColony(1e9, Facility{Type: Refinery, Product: Alloys, Count: 13}, Facility{Type: PowerPlant, Count: 1})
+	w, c := bareColony(1e9, Facility{Type: Refinery, Product: Alloys, Count: 13}, Facility{Type: NuclearPlant, Count: 1})
 	c.Stock.Add(Metals, 13e6)
 	w.produce(c)
 	if want := 13 * 500e3 * 1000.0 / 1300; !near(c.Stock[Alloys], want) {
@@ -79,7 +81,7 @@ func TestPartialPower(t *testing.T) {
 }
 
 func TestMineDepletes(t *testing.T) {
-	w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: PowerPlant, Count: 1})
+	w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
 	w.Bodies[0].Deposits[0].Amount = 300
 	w.produce(c) // access 2: 500 000 t wanted, 300 t left
 	if c.Stock[Metals] != 300 || w.Bodies[0].Deposits[0].Amount != 0 {
@@ -338,7 +340,7 @@ func TestSetStaffWeight(t *testing.T) {
 	if c.Facilities[i].Weight != 5 {
 		t.Error("automation changed a manual weight")
 	}
-	if applyNow(w, SetStaffWeight{Colony: c.ID, Type: PowerPlant, Weight: 1}) == nil {
+	if applyNow(w, SetStaffWeight{Colony: c.ID, Type: NuclearPlant, Weight: 1}) == nil {
 		t.Error("weighted power plants")
 	}
 	applyNow(w, SetStaffMode{Colony: c.ID})
@@ -404,7 +406,7 @@ func TestBuildSkipsIdleFacilities(t *testing.T) {
 			plantStaffed: 1,
 			foodShort:    false,
 			powerShort:   true,
-			want:         BuildItem{Type: PowerPlant},
+			want:         BuildItem{Type: NuclearPlant},
 			wantOK:       true,
 		},
 		{
@@ -413,20 +415,20 @@ func TestBuildSkipsIdleFacilities(t *testing.T) {
 			plantStaffed: 0.3,
 			foodShort:    false,
 			powerShort:   true,
-			avoidType:    PowerPlant,
+			avoidType:    NuclearPlant,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			w, c := bareColony(1e9,
 				Facility{Type: Farm, Product: Food, Count: 10},
-				Facility{Type: PowerPlant, Count: 5},
+				Facility{Type: NuclearPlant, Count: 5},
 			)
 			for i := range c.Facilities {
 				switch c.Facilities[i].Type {
 				case Farm:
 					c.Facilities[i].Staffed = tc.farmStaffed
-				case PowerPlant:
+				case NuclearPlant:
 					c.Facilities[i].Staffed = tc.plantStaffed
 				}
 			}
@@ -456,10 +458,10 @@ func TestStaffPowersWhatItStaffs(t *testing.T) {
 	// 20 plants could power far more labs than the workers can staff:
 	// staffing must leave enough plant workers to power the labs it runs,
 	// not spread the plants' workers over every lab at full staff.
-	w, c := bareColony(2e7/WorkforceShare, Facility{Type: PowerPlant, Count: 20},
+	w, c := bareColony(2e7/WorkforceShare, Facility{Type: NuclearPlant, Count: 20},
 		Facility{Type: ResearchLab, Count: 1000})
 	w.produce(c)
-	i, _ := c.findFacility(PowerPlant, 0)
+	i, _ := c.findFacility(NuclearPlant, 0)
 	if f := c.powerFactor(); f < 0.999 || c.Facilities[i].Staffed >= 1 {
 		t.Errorf("power factor %g with plants %g staffed; want 1 and spare plants", f, c.Facilities[i].Staffed)
 	}

@@ -100,8 +100,11 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	if need := float64(c.Population()) * FoodPerPerson; c.Produced[Food] < need*1.05 && busy(Farm, Food) {
 		return fix(Farm, Food)
 	}
-	if c.PowerSupply < c.PowerDemand*1.05 && busy(PowerPlant, 0) {
-		return fix(PowerPlant, 0)
+	// More nuclear plants do not help while those there lack fuel: the
+	// shortage below builds a fissiles mine instead.
+	plantsBusy := busy(NuclearPlant, 0) && busy(SolarPlant, 0) && busy(RenewablePlant, 0)
+	if p := w.bestPlant(c); c.PowerSupply < c.PowerDemand*1.05 && plantsBusy && !(p == NuclearPlant && c.Short[Fissiles]) {
+		return fix(p, 0)
 	}
 	free := w.freeWorkers(c)
 	for _, q := range c.Queue {

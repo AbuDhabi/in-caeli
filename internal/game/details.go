@@ -189,6 +189,9 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	if st.Survey > 0 {
 		line("Survey      %g points per day", st.Survey)
 	}
+	if st.PowerUse > 0 {
+		line("Power       %.0f%% of %.0f kW", 100*w.ShipPower(s), st.PowerUse/1e3)
+	}
 	if st.Relay {
 		line("FTL relay on board")
 	}

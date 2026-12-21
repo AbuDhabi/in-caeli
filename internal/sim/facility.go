@@ -8,7 +8,7 @@ type FacilityType uint8
 
 const (
 	Farm FacilityType = iota
-	PowerPlant
+	NuclearPlant
 	Mine
 	Refinery
 	Factory
@@ -22,6 +22,9 @@ const (
 	AdminCenter
 	RelayStation
 	Terraformer
+	// Added after the others so saves keep their facility numbers.
+	SolarPlant
+	RenewablePlant
 
 	NumFacilityTypes
 )
@@ -59,7 +62,8 @@ type Recipe struct {
 type FacilityInfo struct {
 	Name     string
 	Workers  int64      // people for full staff
-	Power    float64    // MW used; power plants produce PowerOutput instead
+	Power    float64    // MW used
+	Output   float64    // MW a power plant makes at full staff where it is rated; see PlantOutput
 	Cost     []Amount   // goods taken when construction starts
 	Work     float64    // yard-days: days one construction yard takes to build one
 	Category Category   // for the automation policy
@@ -70,7 +74,7 @@ type FacilityInfo struct {
 }
 
 const (
-	PowerOutput      = 1000.0 // MW per power plant
+	PowerOutput      = 1000.0 // MW per nuclear plant; solar and renewable plants are rated for Earth's surface
 	BaseCrew         = 0.1    // construction yards a colony's own crews work as when it has less
 	HabitatCapacity  = 1e6    // people housed per habitat module
 	WorkforceShare   = 0.4    // share of population that works
@@ -96,8 +100,8 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 	Farm: {Name: "farm", Workers: 1e6, Power: 10, Work: 365, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 750e3}, {Alloys, 100e3}, {Components, 200e3}}, Products: []Resource{Food},
 		Recipes: map[Resource]Recipe{Food: {Output: 4000}}},
-	PowerPlant: {Name: "power plant", Workers: 1e6, Work: 1460, Category: CatIndustry,
-		Cost: []Amount{{Silicates, 3.75e6}, {Alloys, 1e6}, {Components, 500e3}}},
+	NuclearPlant: {Name: "nuclear plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
+		Cost: []Amount{{Silicates, 2.5e6}, {Alloys, 500e3}, {Components, 400e3}, {Electronics, 100e3}}},
 	Mine: {Name: "mine", Workers: 1e6, Power: 20, Work: 1095, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 1.75e6}, {Alloys, 500e3}, {Components, 200e3}}, Products: rawProducts},
 	Refinery: {Name: "refinery", Workers: 1e6, Power: 100, Work: 1095, Category: CatIndustry,
@@ -134,7 +138,18 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 		Cost: []Amount{{Silicates, 25e3}, {Components, 5e3}, {Electronics, 5e3}}},
 	Terraformer: {Name: "terraformer", Workers: 1e5, Power: 200, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
+	SolarPlant: {Name: "solar plant", Workers: 1e6, Output: PowerOutput, Work: 730, Category: CatIndustry,
+		Cost: []Amount{{Silicates, 5e6}, {Alloys, 500e3}, {Components, 500e3}, {Electronics, 500e3}}},
+	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
+		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 }
+
+// IsPower reports whether f is a power plant.
+func (f FacilityType) IsPower() bool { return Facilities[f].Output > 0 }
+
+// powerPlants are the power plant types, in the order automation prefers
+// them: free fuel first.
+var powerPlants = []FacilityType{RenewablePlant, SolarPlant, NuclearPlant}
 
 func (f FacilityType) String() string { return Facilities[f].Name }
 

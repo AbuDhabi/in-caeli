@@ -41,6 +41,50 @@ Keep the list short. Each resource must have a clear role.
 Energy is not stored as a stockpile. Each colony has power supply and
 demand; a shortfall lowers output of all facilities in proportion.
 
+### Power plants
+
+Three kinds (decision, human), each 1e6 workers and rated 1 000 MW. Code:
+`internal/sim/power.go`.
+
+| Plant | Output | Fuel | Build cost (t) | Yard-days |
+|-------|--------|------|----------------|-----------|
+| nuclear plant | 1 000 MW anywhere | 0.44 t fissiles a day at full output; none once fusion reactors are known | 2.5 M silicates, 500 000 alloys, 400 000 components, 100 000 electronics | 1 460 |
+| solar plant | 1 000 MW in Earth's surface sunlight, scaled by starlight and air | none | 5 M silicates, 500 000 alloys, 500 000 components, 500 000 electronics | 730 |
+| renewable plant (wind, hydro) | 1 000 MW on Earth; needs at least a thin atmosphere | none | 7.5 M silicates, 2 M alloys, 1 M components | 1 460 |
+
+- Solar output is rating × starlight × e^(−0.5 (p − 1)), with starlight the
+  star's luminosity over the distance squared (L☉, AU; a moon takes its
+  planet's distance) and p the surface pressure in atm. Earth gives 1 000
+  MW; an airless world at 1 AU 1 650 MW; Mars about 710; Jupiter's moons
+  about 65; under Venus's air nothing. Real basis: sunlight is 1 361 W/m²
+  above the air at 1 AU and falls with the square of the distance; Earth's
+  air, clouds and weather let through about 60% on average.
+- Renewable output is rating × (0.5 min(p, 1) + 0.5 × ocean cover / 0.71):
+  half wind, growing with air density up to Earth's, and half hydro,
+  growing with the water that drives rain and rivers. Below 0.01 atm
+  (trace air, such as Mars) it makes nothing: real Martian air is about 1%
+  as dense as Earth's, and wind power scales with density.
+- Fission fuel: a light-water reactor burns about 160 t of natural uranium
+  per GW-year (World Nuclear Association, Red Book), 0.44 t a day; a
+  fissiles mine (1 000 t a day) fuels thousands of plants. Nuclear plants
+  follow the load: they burn only for the demand solar and renewable
+  plants leave. Without fissiles in stock they make nothing, and a colony
+  holding less than a day's full burn is short of fissiles, so
+  construction automation builds a fissiles mine where the body has a
+  deposit and logistics delivers them. Colonies keep their fissiles:
+  freighters do not take them home as surplus. The fusion reactor
+  technology turns nuclear plants to fusion, whose deuterium and lithium
+  are too little to track.
+- Costs follow real material needs per average GW of output: nuclear
+  plants need the least bulk (about 40 t of steel and 90 m³ of concrete per
+  average MW) but the most precision parts; solar needs glass, silicon and
+  electronics; wind and hydro the most concrete and steel (wind about 460 t
+  of steel and 870 m³ of concrete per average MW). Silicates stand for
+  concrete and glass.
+- Technology power modifiers raise all three kinds.
+- The build list on F4 leaves out plants that would make no power at the
+  colony, and the build command refuses them.
+
 ## Deposits
 
 Generated per body (step 6 in [galaxy.md](galaxy.md#pipeline)):
@@ -88,7 +132,7 @@ A **colony** is anything the player builds on or around a body. Types:
 
 A colony has buildings (facilities). Each facility has a type, a count and a
 condition. Facility types (first pass): mine, refinery, factory, farm,
-power plant, habitat module, research lab, school, construction yard,
+power plant (nuclear, solar, renewable), habitat module, research lab, school, construction yard,
 shipyard, spaceport, defense, administrative center.
 
 Facilities need workers (population or automation), power and inputs, and
@@ -109,7 +153,7 @@ installation: it employs a million people.
 | Facility | Workers | Power (MW) | Makes | From |
 |----------|---------|------------|-------|------|
 | farm | 1e6 | 10 | 4 000 food | (nothing; a farm includes its processing) |
-| power plant | 1e6 | +1 000 | power | |
+| nuclear, solar, renewable plant | 1e6 | +1 000 rated | power; see [power plants](#power-plants) | nuclear: fissiles |
 | mine | 1e6 | 20 | 1 000 000 / access of one raw resource (fissiles, helium-3: 1 000) | the body's deposit |
 | refinery | 1e6 | 100 | 500 000 alloys / 500 000 propellant | 1 000 000 metals / 1 000 000 volatiles |
 | factory | 1e6 | 80 | 400 000 components / 100 000 electronics / 40 000 consumer goods | 400 000 metals + 400 000 silicates + 10 000 rare / 200 000 silicates + 20 000 rare / 10 000 components |
@@ -142,7 +186,8 @@ Production details:
   up to what it can use, and what a capped row cannot use goes to the
   others. Rows of weight 0 then take what is left, in table order. Each
   facility that uses power also takes the power plant workers that power
-  it, so a small colony (10 000 colonists are 0.4% of a farm's workers)
+  it (the colony's plant workers over its plants' capacity in MW, since
+  every plant is staffed to the same share), so a small colony (10 000 colonists are 0.4% of a farm's workers)
   still runs its farm with power (counting power technologies). If the
   plants cannot power every facility that gets staffed, each takes the
   same share of the plant workers it needs; that share is set so the
@@ -178,7 +223,9 @@ Production details:
 The home world starts with 8 billion people, 60 days of food and consumer
 goods, 50 million t each of silicates, alloys and components, 5 million t
 electronics and 20 million t propellant, the starting ship classes,
-and: 1 100 farms, 50 power plants, mines
+and: 1 100 farms, 50 power plants (20 nuclear, 20 renewable, 10 solar;
+the renewable or solar ones become nuclear where they would make less
+than half their rating), fissiles for 60 days of the nuclear plants, mines
 (40 metals, 30 silicates, 5 volatiles, 1 rare elements, 1 fissiles), 10
 refineries (alloys), factories (60 components, 10 electronics, 200 consumer
 goods), 50 construction yards, 100 research labs, 100 schools, a shipyard,
@@ -293,7 +340,8 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   | school | 545 | 1.5 years |
   | factory, construction yard, research lab, habitat module, defense, administrative center | 730 | 2 years |
   | mine, refinery, spaceport | 1 095 | 3 years |
-  | power plant, shipyard, terraformer | 1 460 | 4 years |
+  | solar plant | 730 | 2 years |
+  | nuclear and renewable plant, shipyard, terraformer | 1 460 | 4 years |
 
 - Parallel yards (decided, human): yards mainly add parallel projects. The
   colony's yards (count times staffing and power) run one queue item per
@@ -318,7 +366,11 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   while the queue is shorter than 2: first a farm if food production is
   under 105% of consumption, then a power plant if supply is under 105% of
   demand (each only while every existing farm or plant is at least 99%
-  staffed: idle ones mean too few workers or a full stock), then (if at least a million workers are free) a mine, refinery
+  staffed: idle ones mean too few workers or a full stock). Free fuel first
+  (decision, human): a renewable plant where it makes at least half its
+  rating, else a solar plant where it does, else a nuclear plant; no
+  nuclear plant while the colony is short of fissiles (the shortage builds
+  a fissiles mine instead), then (if at least a million workers are free) a mine, refinery
   or factory for a short resource, then the policy: the category with the
   highest weight divided by (1 + items the policy built in it). Industry
   builds consumer goods factories, housing habitat modules, research labs,
@@ -334,7 +386,7 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   and defenses. The policy skips a category whose facility is still
   locked.
 - Technology modifiers multiply output: mining (mines), farming (farms),
-  industry (refineries and factories), power (power plants) and
+  industry (refineries and factories), power (all power plants) and
   construction (yard capacity).
 
 ## Population

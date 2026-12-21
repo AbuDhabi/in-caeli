@@ -29,6 +29,9 @@ type World struct {
 	// YardDays is set when construction and ship queue progress counts
 	// yard-days; older saves counted work points.
 	YardDays bool
+	// PowerTypes is set when power plants come in kinds (solar, renewable,
+	// nuclear) and ships need power; older saves are migrated once.
+	PowerTypes bool
 
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1

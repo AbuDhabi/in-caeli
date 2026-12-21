@@ -130,8 +130,13 @@ func (w *World) naturalDisasters(c *Colony) {
 		if b.Atmosphere >= AtmThick {
 			w.event(EventDisaster, c.ID, false, "%s: a stellar flare; the thick air shielded the colony", c.Name)
 		} else {
-			lost := max(1, int(flareDamage*float64(c.Count(PowerPlant, 0))))
-			c.removeFacilities(PowerPlant, lost)
+			t := NuclearPlant // the kind of plant the colony has most of
+			for _, p := range powerPlants {
+				if c.Count(p, 0) > c.Count(t, 0) {
+					t = p
+				}
+			}
+			c.removeFacilities(t, max(1, int(flareDamage*float64(c.Count(t, 0)))))
 			c.Stock[Electronics] *= 1 - flareElectronic
 			w.event(EventDisaster, c.ID, false, "%s: a stellar flare burned out power plants and electronics", c.Name)
 		}

@@ -37,6 +37,9 @@ const (
 	CompTowRig
 	CompSkimmer
 	CompRefinery
+	CompSolarArray
+	CompFissionReactor
+	CompFusionReactor
 
 	NumComponents
 )
@@ -67,6 +70,9 @@ type Component struct {
 	Tow             bool     // can take another ship in tow
 	Skim            float64  // t/day of helium-3 it scoops from a giant at access 1
 	Refine          float64  // t/day of propellant it makes from a giant's volatiles at access 1
+	Power           float64  // W it uses while working
+	Reactor         float64  // W a reactor makes anywhere
+	Solar           float64  // W a solar array makes in Earth's starlight (1 AU from the Sun)
 }
 
 // IsDrive reports whether c is a drive.
@@ -91,46 +97,56 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 4}}},
 	CompSupplies: {Name: "supply store", Tech: NoTech, Mass: 2 * tonne, Supplies: 3000,
 		Cost: []Amount{{Alloys, 2}, {Components, 1}}},
-	CompQuarters: {Name: "crew quarters", Tech: NoTech, Mass: 10 * tonne, Berths: 10,
+	CompQuarters: {Name: "crew quarters", Tech: NoTech, Mass: 10 * tonne, Power: 30e3, Berths: 10,
 		Cost: []Amount{{Alloys, 10}, {Components, 2}, {ConsumerGoods, 1}}},
-	CompAutomationCore: {Name: "autonomous probe core", Tech: TechAutonomousProbes, Mass: 1 * tonne, Automation: true,
+	CompAutomationCore: {Name: "autonomous probe core", Tech: TechAutonomousProbes, Mass: 1 * tonne, Power: 1e3, Automation: true,
 		Cost: []Amount{{Electronics, 2}}},
-	CompSurveySensors: {Name: "survey sensors", Tech: NoTech, Mass: 3 * tonne, Crew: 2, Survey: 1,
+	CompSurveySensors: {Name: "survey sensors", Tech: NoTech, Mass: 3 * tonne, Power: 10e3, Crew: 2, Survey: 1,
 		Cost: []Amount{{Components, 1}, {Electronics, 2}}},
-	CompSurveyTelescope: {Name: "survey telescope", Tech: TechSurveyTelescopes, Mass: 5 * tonne, Crew: 2, Survey: 3,
+	CompSurveyTelescope: {Name: "survey telescope", Tech: TechSurveyTelescopes, Mass: 5 * tonne, Power: 20e3, Crew: 2, Survey: 3,
 		Cost: []Amount{{Components, 2}, {Electronics, 4}}},
 	CompCargo: {Name: "cargo bay", Tech: NoTech, Mass: 5 * tonne, Cargo: 200 * tonne,
 		Cost: []Amount{{Alloys, 5}}},
-	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Crew: 2, Colonists: 10000,
+	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 10000,
 		Cost: []Amount{{Alloys, 100}, {Components, 50}, {ConsumerGoods, 50}}},
-	CompRelay: {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Relay: true,
+	CompRelay: {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Power: 20e3, Relay: true,
 		Cost: []Amount{{Electronics, 5}}},
 	CompWarpDrive: {Name: "warp drive", Tech: TechWarpDrive, Mass: 60 * tonne, Crew: 4, WarpSpeed: 0.1,
 		Cost: []Amount{{Alloys, 40}, {Components, 30}, {Electronics, 20}, {RareElements, 10}}},
 	CompWarpTank: {Name: "warp fuel tank", Tech: TechWarpDrive, Mass: 2 * tonne, WarpFuel: 20,
 		Cost: []Amount{{Alloys, 4}}},
-	CompInterceptors: {Name: "kinetic interceptor", Tech: TechKineticInterceptors, Mass: 10 * tonne, Crew: 2, Attack: 10,
+	CompInterceptors: {Name: "kinetic interceptor", Tech: TechKineticInterceptors, Mass: 10 * tonne, Power: 20e3, Crew: 2, Attack: 10,
 		Cost: []Amount{{Alloys, 8}, {Components, 4}, {Electronics, 2}}},
-	CompCoilgun: {Name: "coilgun", Tech: TechCoilguns, Mass: 20 * tonne, Crew: 3, Attack: 25,
+	CompCoilgun: {Name: "coilgun", Tech: TechCoilguns, Mass: 20 * tonne, Power: 500e3, Crew: 3, Attack: 25,
 		Cost: []Amount{{Alloys, 15}, {Components, 8}, {Electronics, 4}}},
-	CompLaser: {Name: "laser battery", Tech: TechLasers, Mass: 15 * tonne, Crew: 2, Attack: 30,
+	CompLaser: {Name: "laser battery", Tech: TechLasers, Mass: 15 * tonne, Power: 1e6, Crew: 2, Attack: 30,
 		Cost: []Amount{{Components, 10}, {Electronics, 10}}},
-	CompShapedCharge: {Name: "nuclear shaped charge", Tech: TechShapedCharges, Mass: 10 * tonne, Crew: 2, Attack: 40,
+	CompShapedCharge: {Name: "nuclear shaped charge", Tech: TechShapedCharges, Mass: 10 * tonne, Power: 10e3, Crew: 2, Attack: 40,
 		Cost: []Amount{{Alloys, 5}, {Components, 4}, {Fissiles, 2}}},
 	CompArmor: {Name: "composite armor", Tech: TechCompositeArmor, Mass: 20 * tonne, HP: 100,
 		Cost: []Amount{{Alloys, 20}}},
 	CompWhipple: {Name: "Whipple shield", Tech: TechWhippleShielding, Mass: 5 * tonne, HP: 40,
 		Cost: []Amount{{Alloys, 5}}},
-	CompPassengerCabin: {Name: "passenger cabin", Tech: NoTech, Mass: 20 * tonne, Crew: 1, Passengers: 2000,
+	CompPassengerCabin: {Name: "passenger cabin", Tech: NoTech, Mass: 20 * tonne, Power: 20e3, Crew: 1, Passengers: 2000,
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 5}}},
-	CompTroopBay: {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 20 * tonne, Crew: 1, Troops: 1000,
+	CompTroopBay: {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 20 * tonne, Power: 50e3, Crew: 1, Troops: 1000,
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 2}}},
 	CompTowRig: {Name: "tow rig", Tech: NoTech, Mass: 5 * tonne, Crew: 1, Tow: true,
 		Cost: []Amount{{Alloys, 5}, {Components, 2}}},
-	CompSkimmer: {Name: "helium-3 skimmer", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Crew: 2, Skim: 50,
+	CompSkimmer: {Name: "helium-3 skimmer", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Power: 200e3, Crew: 2, Skim: 50,
 		Cost: []Amount{{Alloys, 10}, {Components, 5}, {Electronics, 2}}},
-	CompRefinery: {Name: "propellant refinery", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Crew: 2, Refine: 20,
+	CompRefinery: {Name: "propellant refinery", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Power: 1e6, Crew: 2, Refine: 20,
 		Cost: []Amount{{Alloys, 10}, {Components, 5}, {Electronics, 2}}},
+	// Roll-out arrays of about 100 W/kg; output falls with the square of
+	// the distance from the star.
+	CompSolarArray: {Name: "solar array", Tech: NoTech, Mass: 1 * tonne, Solar: 100e3,
+		Cost: []Amount{{Components, 0.5}, {Electronics, 0.5}}},
+	// A space fission reactor with its radiators, about 50 W/kg; its core
+	// load lasts the ship's life.
+	CompFissionReactor: {Name: "fission reactor", Tech: NoTech, Mass: 4 * tonne, Reactor: 200e3,
+		Cost: []Amount{{Alloys, 2}, {Components, 1}, {Fissiles, 1}}},
+	CompFusionReactor: {Name: "fusion reactor", Tech: TechFusionReactor, Mass: 20 * tonne, Reactor: 5e6,
+		Cost: []Amount{{Alloys, 10}, {Components, 5}, {Electronics, 3}}},
 }
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
@@ -173,6 +189,9 @@ type ClassStats struct {
 	Tow             bool
 	Skim            float64               // t/day of helium-3 at access 1
 	Refine          float64               // t/day of propellant at access 1
+	PowerUse        float64               // W
+	Reactor         float64               // W made anywhere
+	Solar           float64               // W made in Earth's starlight
 	Cost            [NumResources]float64 // t
 	Work            float64               // shipyard-days: days one shipyard takes
 }
@@ -206,6 +225,9 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Tow = s.Tow || comp.Tow
 		s.Skim += comp.Skim * n
 		s.Refine += comp.Refine * n
+		s.PowerUse += comp.Power * n
+		s.Reactor += comp.Reactor * n
+		s.Solar += comp.Solar * n
 		for _, a := range comp.Cost {
 			s.Cost[a.Resource] += a.Tonnes * n
 		}
@@ -273,6 +295,8 @@ func (c *ShipClass) validate(w *World) error {
 		return fmt.Errorf("%s needs berths for %d crew, has %d", c.Name, s.Crew, s.Berths)
 	case !s.Automated && s.Supplies == 0:
 		return fmt.Errorf("%s needs supplies for its crew", c.Name)
+	case s.Reactor+s.Solar < s.PowerUse:
+		return fmt.Errorf("%s needs %.0f kW of power, has %.0f kW", c.Name, s.PowerUse/1e3, (s.Reactor+s.Solar)/1e3)
 	}
 	return nil
 }
@@ -300,31 +324,31 @@ func (w *World) ClassAvailable(c *ShipClass) bool {
 func StartingClasses() []ShipClass {
 	return []ShipClass{
 		{Name: "Pathfinder survey ship", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 12},
-			{CompSurveySensors, 1}, {CompQuarters, 1}, {CompSupplies, 4}}},
+			{CompSurveySensors, 1}, {CompQuarters, 1}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
 		{Name: "Mule freighter", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 40},
-			{CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 2}}},
+			{CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 2}, {CompSolarArray, 1}}},
 		{Name: "Ark colony ship", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
-			{CompColonyModule, 1}, {CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 3}}},
+			{CompColonyModule, 1}, {CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Wayfarer scout", Parts: []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 12},
 			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompSurveySensors, 1}, {CompRelay, 1},
-			{CompQuarters, 2}, {CompSupplies, 3}}},
+			{CompQuarters, 2}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Drover FTL freighter", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
-			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompCargo, 3}, {CompQuarters, 2}, {CompSupplies, 3}}},
+			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompCargo, 3}, {CompQuarters, 2}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompTank, 10},
 			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColonyModule, 1}, {CompCargo, 2},
-			{CompQuarters, 2}, {CompSupplies, 4}}},
+			{CompQuarters, 2}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
 		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
-			{CompPassengerCabin, 3}, {CompQuarters, 1}, {CompSupplies, 2}}},
+			{CompPassengerCabin, 3}, {CompQuarters, 1}, {CompSupplies, 2}, {CompSolarArray, 1}}},
 		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
-			{CompInterceptors, 3}, {CompArmor, 2}, {CompQuarters, 1}, {CompSupplies, 3}}},
+			{CompInterceptors, 3}, {CompArmor, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Lancer warp gunship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
 			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompCoilgun, 4}, {CompArmor, 3},
-			{CompQuarters, 3}, {CompSupplies, 3}}},
+			{CompQuarters, 3}, {CompSupplies, 3}, {CompFusionReactor, 1}}},
 		{Name: "Legion troop ship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
-			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompTroopBay, 2}, {CompQuarters, 2}, {CompSupplies, 3}}},
+			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompTroopBay, 2}, {CompQuarters, 2}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Scoop helium-3 skimmer", Parts: []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 12},
-			{CompSkimmer, 2}, {CompRefinery, 1}, {CompCargo, 1}, {CompQuarters, 1}, {CompSupplies, 2}}},
+			{CompSkimmer, 2}, {CompRefinery, 1}, {CompCargo, 1}, {CompQuarters, 1}, {CompSupplies, 2}, {CompFusionReactor, 1}}},
 		{Name: "Prospector survey ship", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 4},
-			{CompSurveySensors, 1}, {CompRefinery, 1}, {CompQuarters, 1}, {CompSupplies, 3}}},
+			{CompSurveySensors, 1}, {CompRefinery, 1}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFusionReactor, 1}}},
 	}
 }

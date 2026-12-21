@@ -233,3 +233,25 @@ func TestHomeSystemHasGiant(t *testing.T) {
 		t.Error("control: every system has a giant anyway, test proves nothing")
 	}
 }
+
+// TestHomePowered checks that the home world's starting mix of solar,
+// renewable and nuclear plants covers its demand, whatever its star, air
+// and oceans.
+func TestHomePowered(t *testing.T) {
+	for q := range NumHomeQualities {
+		for seed := range uint64(20) {
+			opt := DefaultOptions()
+			opt.Home, opt.Sol = q, seed == 0
+			w := NewWorld(seed, opt)
+			for range 24 {
+				w.Tick()
+			}
+			c := &w.Colonies[0]
+			if c.PowerMet() < 1 {
+				b := &w.Bodies[c.Body]
+				t.Errorf("%v seed %d: %.0f of %.0f MW (starlight %.2f, %.2f atm, ocean %.2f)", q, seed,
+					c.PowerSupply, c.PowerDemand, w.Starlight(c.Body), b.Pressure/sim.StandardAtmosphere, b.OceanCover)
+			}
+		}
+	}
+}

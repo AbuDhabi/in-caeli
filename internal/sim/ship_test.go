@@ -38,7 +38,7 @@ func TestShipBuilt(t *testing.T) {
 }
 
 func TestShipWaitsForGoods(t *testing.T) {
-	w, c := bareColony(1e8, Facility{Type: Shipyard, Count: 1}, Facility{Type: PowerPlant, Count: 1})
+	w, c := bareColony(1e8, Facility{Type: Shipyard, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
 	w.Classes = StartingClasses()
 	w.Apply(AddShipOrder{Colony: 0, Class: 0})
 	day := func() {
@@ -164,7 +164,7 @@ func TestNoSpaceportNoService(t *testing.T) {
 }
 
 func TestShipyardsInParallel(t *testing.T) {
-	w, c := bareColony(1e8, Facility{Type: Shipyard, Count: 2}, Facility{Type: PowerPlant, Count: 1})
+	w, c := bareColony(1e8, Facility{Type: Shipyard, Count: 2}, Facility{Type: NuclearPlant, Count: 1})
 	w.Classes = StartingClasses()
 	w.Apply(AddShipOrder{Colony: 0, Class: 0})
 	w.Apply(AddShipOrder{Colony: 0, Class: 0})

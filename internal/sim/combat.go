@@ -97,7 +97,7 @@ func (w *World) battle(b BodyID) {
 		ours *= 1 - decadenceDefense*c.Decadence
 	}
 	for _, s := range ships {
-		ours += s.Stats.Attack
+		ours += s.Stats.Attack * w.ShipPower(s)
 	}
 	ours *= w.PlayerFactor() * combatRate
 
