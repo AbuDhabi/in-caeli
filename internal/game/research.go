@@ -26,10 +26,9 @@ var slotBG = color.RGBA{0x24, 0x30, 0x40, 0xff}
 
 // layout returns, per field, the rectangles of its label, slider, and
 // progress bar, the mode and accept buttons, and the rectangle of the field's
-// technology column below the field blocks. Below the mode row, the six field
-// blocks form a grid of two columns and three rows: fields 0, 1, 2 in the
-// left half, 3, 4, 5 in the right, each field one row split left to right
-// into label, slider and progress bar.
+// technology column. Below the mode row the screen splits into six columns,
+// one per field; each holds the field's label, slider and progress bar, one
+// row each, above its technology column.
 func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar [sim.NumFields]ui.Rect, cols [sim.NumFields]ui.Rect) {
 	p := &s.g.p
 	area := s.g.frame.main.Inset(p.Pad())
@@ -37,24 +36,14 @@ func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar [sim
 	top, rest := area.SplitTop(row)
 	mode, accept = top.SplitLeft(top.W / 2)
 	mode.W -= p.Pad()
-	var strips [3]ui.Rect
-	for i := range strips {
-		strips[i], rest = rest.SplitTop(row)
-	}
-	_, rest = rest.SplitTop(p.Pad())
-	for f := range sim.NumFields {
-		col, i := f/3, f%3
-		strip := strips[i]
-		halfW := (strip.W - p.Pad()) / 2
-		r := ui.Rect{X: strip.X + float64(col)*(halfW+p.Pad()), Y: strip.Y, W: halfW, H: strip.H}
-		var sl ui.Rect
-		label[f], sl = r.SplitLeft(r.W * 0.4)
-		slider[f], sl = sl.SplitLeft(r.W * 0.25)
-		slider[f] = slider[f].Inset(2 * s.g.scale)
-		bar[f] = ui.Rect{X: sl.X + p.Pad(), Y: sl.Y + 4*s.g.scale, W: sl.W - p.Pad(), H: sl.H - 8*s.g.scale}
-	}
 	for i, c := range ui.HSplit(rest, int(sim.NumFields)) {
-		cols[i] = c.Inset(p.Pad() / 2)
+		c = c.Inset(p.Pad() / 2)
+		label[i], c = c.SplitTop(row)
+		slider[i], c = c.SplitTop(row)
+		slider[i] = slider[i].Inset(2 * s.g.scale)
+		bar[i], c = c.SplitTop(row)
+		bar[i] = bar[i].Inset(2 * s.g.scale)
+		_, cols[i] = c.SplitTop(p.Pad())
 	}
 	return
 }
@@ -165,7 +154,7 @@ func (s *researchScreen) Draw(dst *ebiten.Image) {
 				}
 			}
 		}
-		headText := fmt.Sprintf("%s  %d of %d", title(f.String()), known, total)
+		headText := fmt.Sprintf("%d of %d known", known, total)
 		p.Label(dst, p.Fit(headText, head.W), head.X, head.Y+2*g.scale, ui.ColorAccent)
 		rows, shown := s.techRows(f)
 		for i, rect := range shown {
