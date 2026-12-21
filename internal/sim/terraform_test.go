@@ -18,7 +18,7 @@ func terraWorld(t *testing.T) (*World, *Colony, *Body) {
 	b.Hydrosphere, b.OceanCover = HydroIce, 0
 	c := &w.Colonies[1]
 	for r := range NumResources {
-		c.Stock[r] = 1e9
+		c.Stock[r] = 1e13
 	}
 	return w, c, b
 }
@@ -77,8 +77,8 @@ func TestTerraformRates(t *testing.T) {
 	if got, want := b.Terraform.Warming, marsArea*365/daysPerYear; !near(got, want) {
 		t.Errorf("mirrors: %g K after a year, want %g", got, want)
 	}
-	if got := 1e9 - c.Stock[Alloys]; !near(got, 5*365) {
-		t.Errorf("mirrors used %g t alloys, want %d", got, 5*365)
+	if got := 1e13 - c.Stock[Alloys]; !near(got, 5e3*365) {
+		t.Errorf("mirrors used %g t alloys, want %g", got, 5e3*365)
 	}
 	work(w, c, TerraformShades, 365*100)
 	if b.Terraform.Warming != -maxWarming {

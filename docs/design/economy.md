@@ -110,9 +110,9 @@ installation: it employs a million people.
 |----------|---------|------------|-------|------|
 | farm | 1e6 | 10 | 4 000 food | (nothing; a farm includes its processing) |
 | power plant | 1e6 | +1 000 | power | |
-| mine | 1e6 | 20 | 1 000 / access of one raw resource | the body's deposit |
-| refinery | 1e6 | 100 | 500 alloys / 500 propellant | 1 000 metals / 1 000 volatiles |
-| factory | 1e6 | 80 | 400 components / 100 electronics / 400 consumer goods | 400 metals + 400 silicates + 10 rare / 200 silicates + 20 rare / 100 components |
+| mine | 1e6 | 20 | 1 000 000 / access of one raw resource (fissiles, helium-3: 1 000) | the body's deposit |
+| refinery | 1e6 | 100 | 500 000 alloys / 500 000 propellant | 1 000 000 metals / 1 000 000 volatiles |
+| factory | 1e6 | 80 | 400 000 components / 100 000 electronics / 40 000 consumer goods | 400 000 metals + 400 000 silicates + 10 000 rare / 200 000 silicates + 20 000 rare / 10 000 components |
 | construction yard | 1e6 | 50 | one construction project at a time | |
 | research lab, school | 1e6 | 50, 10 | 10, 1 research points per day | |
 | habitat module | 1e5 | 20 | housing for 1e6 people | |
@@ -121,6 +121,18 @@ installation: it employs a million people.
 Mines and factories choose a product when built; `mine (metals)` and
 `mine (silicates)` are different entries. Build costs (goods taken when
 construction starts) are in the code table; build times are below.
+
+Scale (decision, human): costs and flows are near real industry. A
+facility for a million workers costs about 1 to 9 million tonnes, 5 to 9 t
+per worker (a farm 1 t), and a mine, refinery or factory moves its own
+build cost in days to weeks. Of each cost, silicates (structure, regolith
+shielding) are 2.5 times the other goods together: a factory costs 5
+million t silicates, 1 million t alloys, 1 million t components and 50 000
+t electronics. Mines of the bulk resources (metals, silicates, volatiles)
+and of rare elements, which electronics need, take a million tonnes a day;
+mines of fissiles and helium-3 a thousandth of that. Ships keep their real
+masses and costs, so they are cheap next to facilities; shipyard time
+limits them.
 
 Production details:
 
@@ -156,7 +168,7 @@ Production details:
   use their output. Goods reserved for unpaid construction are off limits
   to factories, so a factory cannot starve the queue that would build more
   factories.
-- People eat 0.5 kg of food and use 10 g of consumer goods per day.
+- People eat 0.5 kg of food and use 1 kg of consumer goods per day.
 - Ships parked at a colony that need more propellant or helium-3 than its
   stock holds make that a shortage, so construction automation builds a
   propellant refinery (or a helium-3 mine where the body allows one).
@@ -164,7 +176,8 @@ Production details:
 ### Starting colony
 
 The home world starts with 8 billion people, 60 days of food and consumer
-goods, some alloys, components and propellant, the starting ship classes,
+goods, 50 million t each of silicates, alloys and components, 5 million t
+electronics and 20 million t propellant, the starting ship classes,
 and: 1 100 farms, 50 power plants, mines
 (40 metals, 30 silicates, 5 volatiles, 1 rare elements, 1 fissiles), 10
 refineries (alloys), factories (60 components, 10 electronics, 200 consumer
@@ -217,7 +230,7 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   colonies can dismantle facilities into its hold and reassemble them at
   any colony, free and instantly, in steps down to 1% of a facility. A
   dismantled facility takes its build cost in tonnes of hold space (a
-  factory 2 050 t). Any facility may go anywhere, even where it cannot
+  factory 7 050 000 t, beyond any freighter of the starting classes). Any facility may go anywhere, even where it cannot
   work (a mine on a body without the deposit). A colony counts facilities
   in hundredths, but only whole facilities work, take staff and use power:
   2.6 factories work as 2, and 0.4 as none. Kits aboard go to the colony

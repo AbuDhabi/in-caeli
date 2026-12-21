@@ -57,7 +57,7 @@ func TestShipWaitsForGoods(t *testing.T) {
 		c.Stock.Add(Resource(r), t)
 	}
 	c.Stock.Add(Alloys, 1000)
-	c.Stock.Add(ConsumerGoods, 1000) // the people use goods too
+	c.Stock.Add(ConsumerGoods, 1e7) // the people use goods too
 	for range int(math.Ceil(w.Classes[0].Stats().Work)) + 1 {
 		day()
 	}

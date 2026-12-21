@@ -55,7 +55,7 @@ func TestFacilityTip(t *testing.T) {
 		p    sim.Resource
 		want []string
 	}{
-		{sim.Factory, sim.Electronics, []string{"Makes 100 t/day electronics from 200 silicates, 20 rare elements.", "Staff 1.00 million, power 80 MW.", "Build: 1,000 alloys, 1,000 components, 50 electronics; 2.0 years with one yard."}},
+		{sim.Factory, sim.Electronics, []string{"Makes 100,000 t/day electronics from 200,000 silicates, 20,000 rare elements.", "Staff 1.00 million, power 80 MW.", "Build: 5,000,000 silicates, 1,000,000 alloys, 1,000,000 components, 50,000 electronics; 2.0 years with one yard."}},
 		{sim.Farm, sim.Food, []string{"Makes 4,000 t/day food.", "Feeds"}},
 		{sim.HabitatModule, 0, []string{"Houses"}},
 	} {

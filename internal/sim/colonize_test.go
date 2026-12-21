@@ -94,6 +94,34 @@ func TestFoundAutomatedSite(t *testing.T) {
 	}
 }
 
+// A colony module unpacks a local industry: freighters cannot carry the
+// millions of tonnes a facility costs.
+func TestColonyKitIndustry(t *testing.T) {
+	tests := []struct {
+		name     string
+		deposits []Deposit
+		mines    [2]int // silicates, metals
+		refinery int
+	}{
+		{"silicates and metals", []Deposit{{Resource: Silicates, Amount: 1e12, Access: 1}, {Resource: Metals, Amount: 1e12, Access: 2}}, [2]int{1, 1}, 1},
+		{"silicates only", []Deposit{{Resource: Silicates, Amount: 1e12, Access: 1}}, [2]int{1, 0}, 0},
+		{"metals mined out", []Deposit{{Resource: Metals, Amount: 0, Access: 1}}, [2]int{0, 0}, 0},
+	}
+	for _, tt := range tests {
+		w := solarWorld()
+		w.Bodies[2].Habitability = 60
+		w.Bodies[2].Deposits = tt.deposits
+		if err := applyNow(w, FoundColony{Ship: shipAtMars(w, 2, Stockpile{})}); err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		c := w.ColonyAt(2)
+		got := [5]int{c.Count(Mine, Silicates), c.Count(Mine, Metals), c.Count(Refinery, Alloys), c.Count(Factory, Components), c.Count(ConstructionYard, 0)}
+		if want := [5]int{tt.mines[0], tt.mines[1], tt.refinery, 1, 1}; got != want {
+			t.Errorf("%s: silicate and metal mines, refinery, components factory, yard %v, want %v", tt.name, got, want)
+		}
+	}
+}
+
 func TestFoundColonyRefused(t *testing.T) {
 	w := solarWorld()
 	id := shipAtMars(w, 2, Stockpile{})

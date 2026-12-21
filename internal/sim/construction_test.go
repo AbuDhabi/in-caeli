@@ -72,8 +72,9 @@ func TestConstructionTime(t *testing.T) {
 	}
 	for _, tt := range tests {
 		w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: tt.yards}, Facility{Type: PowerPlant, Count: 1})
-		c.Stock.Add(Alloys, 1000)
-		c.Stock.Add(Components, 1000)
+		c.Stock.Add(Silicates, 1e7)
+		c.Stock.Add(Alloys, 1e6)
+		c.Stock.Add(Components, 1e6)
 		c.Construction.Mode = Manual
 		for range tt.farms {
 			if err := w.Apply(AddBuildItem{Type: Farm, Product: Food}); err != nil {
@@ -89,7 +90,7 @@ func TestConstructionTime(t *testing.T) {
 		if day != tt.want {
 			t.Errorf("%s: built after %d days, want %d", tt.name, day, tt.want)
 		}
-		if got := 1000 - 100*float64(tt.farms); c.Stock[Alloys] != got {
+		if got := 1e6 - 100e3*float64(tt.farms); c.Stock[Alloys] != got {
 			t.Errorf("%s: alloys left %g, want %g", tt.name, c.Stock[Alloys], got)
 		}
 	}
@@ -108,7 +109,8 @@ func TestYardSpeed(t *testing.T) {
 
 func TestConstructionWaitsForGoods(t *testing.T) {
 	w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: 100}, Facility{Type: PowerPlant, Count: 10})
-	c.Stock.Add(Components, 200) // enough for a school, not a farm
+	c.Stock.Add(Silicates, 500e3) // enough for a school, not a farm
+	c.Stock.Add(Components, 200e3)
 	w.Apply(AddBuildItem{Type: Farm, Product: Food})
 	w.Apply(AddBuildItem{Type: School})
 	// All 100 yards join the school: ten times one yard's speed.

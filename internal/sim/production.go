@@ -375,14 +375,14 @@ func (w *World) Minable(c *Colony, r Resource) bool {
 	return false
 }
 
-// mine takes up to MineOutput × scale / access of resource r from the body's deposit.
+// mine takes up to MineOutput(r) × scale / access of resource r from the body's deposit.
 func (c *Colony) mine(b *Body, r Resource, scale float64) {
 	for i := range b.Deposits {
 		d := &b.Deposits[i]
 		if d.Resource != r {
 			continue
 		}
-		got := min(MineOutput*scale/d.Access, d.Amount)
+		got := min(MineOutput(r)*scale/d.Access, d.Amount)
 		d.Amount -= got
 		c.Stock.Add(r, got)
 		c.Produced[r] += got

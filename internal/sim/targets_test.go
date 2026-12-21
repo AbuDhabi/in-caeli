@@ -45,9 +45,18 @@ func TestAutoTargets(t *testing.T) {
 	}
 }
 
-// targetWorld is marsColony with targets set as the daily step would.
+// targetWorld is marsColony with targets set as the daily step would, and
+// its freighter scaled up to a hold of half a construction yard, since
+// facilities weigh millions of tonnes.
 func targetWorld(t *testing.T) (*World, *Colony, *Colony) {
 	w := marsColony(t, Automatic)
+	f := &w.Ships[0]
+	k := ConstructionYard.Mass() / 2 * tonne / f.Stats.Cargo
+	f.Stats.Cargo *= k
+	f.Stats.DryMass *= k
+	f.Stats.Thrust *= k
+	f.Stats.Propellant *= k
+	f.Propellant *= k
 	for i := range w.Colonies {
 		w.autoTargets(&w.Colonies[i])
 	}
@@ -59,14 +68,14 @@ func TestShipFacilities(t *testing.T) {
 	yards := home.Count(ConstructionYard, 0)
 	applyNow(w, SetFacilityTarget{Colony: home.ID, Type: ConstructionYard, Target: yards - 2})
 	applyNow(w, SetFacilityTarget{Colony: home.ID, Type: AdminCenter})
-	applyNow(w, SetFacilityTarget{Colony: mars.ID, Type: ConstructionYard, Target: 1})
+	applyNow(w, SetFacilityTarget{Colony: mars.ID, Type: ConstructionYard, Target: mars.Count(ConstructionYard, 0) + 1})
 	applyNow(w, SetFacilityTarget{Colony: mars.ID, Type: AdminCenter, Target: 1})
 	if !home.TargetManual || home.Facilities[0].Target != home.Facilities[0].Count {
 		t.Fatal("setting a target did not switch to manual from the automatic targets")
 	}
 	w.shipFacilities()
 	f := &w.Ships[0]
-	carry := 400 * 100 / int(ConstructionYard.Mass()) // hundredths in a 400 t hold
+	carry := int(f.Stats.Cargo/tonne) * 100 / int(ConstructionYard.Mass()) // hundredths in the hold
 	if len(f.Kits) != 1 || f.Kits[0].Type != ConstructionYard || f.Kits[0].Parts != carry || f.Task != (Task{Kind: TaskDeliver, Colony: mars.ID}) || f.Trip == nil {
 		t.Fatalf("freighter kits %v, task %+v, trip %v; want %d hundredths of a yard for Mars", f.Kits, f.Task, f.Trip, carry)
 	}
@@ -107,7 +116,7 @@ func TestFetchFromCapital(t *testing.T) {
 	f := &w.Ships[0]
 	f.Body = mars.Body // idle at Mars, none at the capital
 	applyNow(w, SetFacilityTarget{Colony: home.ID, Type: ConstructionYard, Target: home.Count(ConstructionYard, 0) - 1})
-	applyNow(w, SetFacilityTarget{Colony: mars.ID, Type: ConstructionYard, Target: 1})
+	applyNow(w, SetFacilityTarget{Colony: mars.ID, Type: ConstructionYard, Target: mars.Count(ConstructionYard, 0) + 1})
 	mars.Stock = Stockpile{} // Mars wants goods too: they must not take the fetcher
 	w.shipFacilities()
 	if f.Task != (Task{Kind: TaskFetch, Colony: home.ID}) || f.Trip == nil {

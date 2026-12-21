@@ -94,7 +94,7 @@ func TestQueueSupplies(t *testing.T) {
 	mars := &w.Colonies[1]
 	mars.Construction.Mode = Manual
 	mars.Queue = []BuildItem{{Type: ConstructionYard}}
-	mars.Stock[Alloys] = 300
+	mars.Stock[Alloys] = 300e3
 
 	// Deliveries cover what the queue still needs.
 	got := map[Resource]float64{}
@@ -103,24 +103,24 @@ func TestQueueSupplies(t *testing.T) {
 			got[d.Resource] += d.Tonnes
 		}
 	}
-	if got[Alloys] != 700 || got[Components] != 500 {
-		t.Errorf("deliveries %v, want 700 t alloys and 500 t components", got)
+	if got[Alloys] != 700e3 || got[Components] != 500e3 || got[Silicates] != 3.75e6 {
+		t.Errorf("deliveries %v, want 700 000 t alloys, 500 000 t components and 3.75 million t silicates", got)
 	}
 
 	// A returning freighter leaves the queue's goods behind.
 	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats())
 	f := &w.Ships[len(w.Ships)-1]
 	f.Body = mars.Body
-	mars.Stock[Alloys] = 1300 // 300 t surplus, less than the hold
+	mars.Stock[Alloys] = 1e6 + 300 // 300 t surplus, less than the hold
 	if err := w.returnWithSurplus(f, mars, w.capital(), NumResources); err != nil {
 		t.Fatal(err)
 	}
-	if mars.Stock[Alloys] != 1000 {
-		t.Errorf("left %g t alloys, want the queue's 1000", mars.Stock[Alloys])
+	if mars.Stock[Alloys] != 1e6 {
+		t.Errorf("left %g t alloys, want the queue's 1e6", mars.Stock[Alloys])
 	}
 
 	// With the goods there, the colony builds without a yard.
-	mars.Stock[Components] = 500
+	mars.Stock[Components], mars.Stock[Silicates] = 500e3, 3.75e6
 	w.construct(mars)
 	if it := mars.Queue[0]; !it.Paid || it.Progress != BaseCrew {
 		t.Errorf("queue %+v, want paid with %g yard-days", it, BaseCrew)
@@ -247,10 +247,11 @@ func TestAddParts(t *testing.T) {
 
 func TestLoadFacility(t *testing.T) {
 	w := solarWorld()
-	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats()) // 400 t hold
+	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats())
 	s := &w.Ships[0]
+	s.Stats.Cargo = 2 * School.Mass() * tonne // a hold for two schools
 	home := &w.Colonies[0]
-	schools := home.Count(School, 0) // 200 t each
+	schools := home.Count(School, 0)
 	steps := []struct {
 		name         string
 		parts        int

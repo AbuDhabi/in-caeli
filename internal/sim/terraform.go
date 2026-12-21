@@ -36,13 +36,13 @@ type terraformInfo struct {
 }
 
 var terraformInfos = [NumTerraformOptions]terraformInfo{
-	TerraformGreenhouse: {Name: "greenhouse gases", Quick: true, Rate: 1, Inputs: []Amount{{Volatiles, 50}}},
-	TerraformMirrors:    {Name: "orbital mirrors", Quick: true, Rate: 1, Inputs: []Amount{{Alloys, 5}, {Components, 2}}},
-	TerraformShades:     {Name: "orbital shades", Quick: true, Rate: -1, Inputs: []Amount{{Alloys, 5}, {Components, 2}}},
-	TerraformAtmosphere: {Name: "atmosphere", Rate: 0.01, Inputs: []Amount{{Volatiles, 500}}},
-	TerraformOxygenate:  {Name: "oxygenate", Rate: 0.0005, Inputs: []Amount{{Food, 10}}},
-	TerraformWater:      {Name: "import water", Rate: 0.001, Inputs: []Amount{{Propellant, 20}}},
-	TerraformShield:     {Name: "magnetic shield", Inputs: []Amount{{Components, 5}, {Electronics, 2}}},
+	TerraformGreenhouse: {Name: "greenhouse gases", Quick: true, Rate: 1, Inputs: []Amount{{Volatiles, 50e3}}},
+	TerraformMirrors:    {Name: "orbital mirrors", Quick: true, Rate: 1, Inputs: []Amount{{Alloys, 5e3}, {Components, 2e3}}},
+	TerraformShades:     {Name: "orbital shades", Quick: true, Rate: -1, Inputs: []Amount{{Alloys, 5e3}, {Components, 2e3}}},
+	TerraformAtmosphere: {Name: "atmosphere", Rate: 0.01, Inputs: []Amount{{Volatiles, 500e3}}},
+	TerraformOxygenate:  {Name: "oxygenate", Rate: 0.0005, Inputs: []Amount{{Food, 10e3}}},
+	TerraformWater:      {Name: "import water", Rate: 0.001, Inputs: []Amount{{Propellant, 20e3}}},
+	TerraformShield:     {Name: "magnetic shield", Inputs: []Amount{{Components, 5e3}, {Electronics, 2e3}}},
 }
 
 func (o TerraformOption) String() string { return terraformInfos[o].Name }

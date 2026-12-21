@@ -46,14 +46,14 @@ func TestProduction(t *testing.T) {
 		metals     float64
 		wantAlloys float64
 	}{
-		{"full supply", workers, []Facility{refinery, plant}, 5000, 2 * 500},
-		{"short input", workers, []Facility{refinery, plant}, 1000, 500}, // half the metals: half the output
-		{"power shortfall", workers, []Facility{refinery}, 5000, 0},      // no plant: no power
-		{"no workers", 0, []Facility{refinery, plant}, 5000, 0},
+		{"full supply", workers, []Facility{refinery, plant}, 5e6, 2 * 500e3},
+		{"short input", workers, []Facility{refinery, plant}, 1e6, 500e3}, // half the metals: half the output
+		{"power shortfall", workers, []Facility{refinery}, 5e6, 0},        // no plant: no power
+		{"no workers", 0, []Facility{refinery, plant}, 5e6, 0},
 		// One facility's worth of workers: the refineries (2e6 workers) take
 		// the plant workers that power them (200 MW = 2e5 workers), so
 		// both run at 1/2.2.
-		{"short of workers", int64(1e6 / WorkforceShare), []Facility{refinery, plant}, 5000, 1000 / 2.2},
+		{"short of workers", int64(1e6 / WorkforceShare), []Facility{refinery, plant}, 5e6, 1e6 / 2.2},
 	}
 	for _, tt := range tests {
 		w, c := bareColony(tt.pop, tt.fs...)
@@ -71,9 +71,9 @@ func TestProduction(t *testing.T) {
 func TestPartialPower(t *testing.T) {
 	// 13 refineries need 1300 MW; one plant gives 1000 MW.
 	w, c := bareColony(1e9, Facility{Type: Refinery, Product: Alloys, Count: 13}, Facility{Type: PowerPlant, Count: 1})
-	c.Stock.Add(Metals, 1e6)
+	c.Stock.Add(Metals, 13e6)
 	w.produce(c)
-	if want := 13 * 500 * 1000.0 / 1300; !near(c.Stock[Alloys], want) {
+	if want := 13 * 500e3 * 1000.0 / 1300; !near(c.Stock[Alloys], want) {
 		t.Errorf("alloys %g, want %g", c.Stock[Alloys], want)
 	}
 }
@@ -81,7 +81,7 @@ func TestPartialPower(t *testing.T) {
 func TestMineDepletes(t *testing.T) {
 	w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: PowerPlant, Count: 1})
 	w.Bodies[0].Deposits[0].Amount = 300
-	w.produce(c) // access 2: 500 t wanted, 300 t left
+	w.produce(c) // access 2: 500 000 t wanted, 300 t left
 	if c.Stock[Metals] != 300 || w.Bodies[0].Deposits[0].Amount != 0 {
 		t.Errorf("mined %g, deposit left %g", c.Stock[Metals], w.Bodies[0].Deposits[0].Amount)
 	}

@@ -649,7 +649,7 @@ const atmStep = 0.25
 var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Farm:             fmt.Sprintf("Feeds %s people.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
 	sim.PowerPlant:       fmt.Sprintf("Supplies %s MW. Too little power slows every facility.", formatNumber(sim.PowerOutput)),
-	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day from the body's deposit; less where access is poor.", formatNumber(sim.MineOutput)),
+	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day from the body's deposit (fissiles and helium-3: %s); less where access is poor.", formatNumber(sim.MineOutput(sim.Metals)), formatNumber(sim.MineOutput(sim.Fissiles))),
 	sim.ConstructionYard: "Runs one more project of the queue at a time. Spare yards join projects: n yards on one build it √n times as fast.",
 	sim.ResearchLab:      fmt.Sprintf("%g research points/day.", sim.LabPoints),
 	sim.School:           fmt.Sprintf("%g research point/day.", sim.SchoolPoints),

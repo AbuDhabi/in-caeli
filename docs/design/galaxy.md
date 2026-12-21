@@ -299,13 +299,13 @@ Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
 
 | Option | Kind | Change per terraformer-year | Limit | Needs | Daily goods per terraformer |
 |---|---|---|---|---|---|
-| Greenhouse gases | quick | +1 K | warming +60 K | at least a thin atmosphere | 50 t volatiles |
-| Orbital mirrors | quick | +1 K | warming +60 K | | 5 t alloys, 2 t components |
-| Orbital shades | quick | -1 K | warming -60 K | | 5 t alloys, 2 t components |
-| Atmosphere | long | ±0.01 atm toward the target | the target (0 to 5 atm) | adding air: a world that holds air | 500 t volatiles when adding, none when venting |
-| Oxygenate | long | +0.05% of the way to N₂-O₂ | done at 100% | thin or denser air, oceans | 10 t food (seed organisms) |
-| Import water | long | +0.1% ocean cover | 90% | | 20 t propellant |
-| Magnetic shield | upkeep | field while it runs | | no natural field; one terraformer per Earth area (Mars: 0.28) | 5 t components, 2 t electronics |
+| Greenhouse gases | quick | +1 K | warming +60 K | at least a thin atmosphere | 50 000 t volatiles |
+| Orbital mirrors | quick | +1 K | warming +60 K | | 5 000 t alloys, 2 000 t components |
+| Orbital shades | quick | -1 K | warming -60 K | | 5 000 t alloys, 2 000 t components |
+| Atmosphere | long | ±0.01 atm toward the target | the target (0 to 5 atm) | adding air: a world that holds air | 500 000 t volatiles when adding, none when venting |
+| Oxygenate | long | +0.05% of the way to N₂-O₂ | done at 100% | thin or denser air, oceans | 10 000 t food (seed organisms) |
+| Import water | long | +0.1% ocean cover | 90% | | 20 000 t propellant |
+| Magnetic shield | upkeep | field while it runs | | no natural field; one terraformer per Earth area (Mars: 0.28) | 5 000 t components, 2 000 t electronics |
 
 - Quick warming from all options adds up, to at most ±60 K, and fades by
   10% a year, so each running terraformer holds about 10 K at Earth size;

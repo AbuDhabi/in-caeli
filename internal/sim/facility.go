@@ -65,66 +65,75 @@ type FacilityInfo struct {
 	Category Category   // for the automation policy
 	Products []Resource // allowed products; empty for facilities without one
 	// Recipes by product, for facilities that make goods. Mines have no
-	// recipe: they take MineOutput / access from the body's deposit.
+	// recipe: they take MineOutput(r) / access from the body's deposit.
 	Recipes map[Resource]Recipe
 }
 
 const (
-	MineOutput       = 1000.0 // t per day per mine at access 1
 	PowerOutput      = 1000.0 // MW per power plant
 	BaseCrew         = 0.1    // construction yards a colony's own crews work as when it has less
 	HabitatCapacity  = 1e6    // people housed per habitat module
 	WorkforceShare   = 0.4    // share of population that works
 	FoodPerPerson    = 5e-4   // t per person per day
-	GoodsPerPerson   = 1e-5   // t of consumer goods per person per day
+	GoodsPerPerson   = 1e-3   // t of consumer goods per person per day
 	settlementPerHab = 2e8    // people a settlement supports per habitability point
 )
+
+// MineOutput returns what a mine extracts of resource r at access 1, t per
+// day: bulk resources at an industrial scale, fissiles and helium-3 a
+// thousandth of that.
+func MineOutput(r Resource) float64 {
+	if r == Fissiles || r == Helium3 {
+		return 1000
+	}
+	return 1e6
+}
 
 var rawProducts = []Resource{Metals, Silicates, Volatiles, RareElements, Fissiles, Helium3}
 
 // Facilities is the facility table, indexed by FacilityType.
 var Facilities = [NumFacilityTypes]FacilityInfo{
 	Farm: {Name: "farm", Workers: 1e6, Power: 10, Work: 365, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 100}, {Components, 200}}, Products: []Resource{Food},
+		Cost: []Amount{{Silicates, 750e3}, {Alloys, 100e3}, {Components, 200e3}}, Products: []Resource{Food},
 		Recipes: map[Resource]Recipe{Food: {Output: 4000}}},
 	PowerPlant: {Name: "power plant", Workers: 1e6, Work: 1460, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 1000}, {Components, 500}}},
+		Cost: []Amount{{Silicates, 3.75e6}, {Alloys, 1e6}, {Components, 500e3}}},
 	Mine: {Name: "mine", Workers: 1e6, Power: 20, Work: 1095, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 500}, {Components, 200}}, Products: rawProducts},
+		Cost: []Amount{{Silicates, 1.75e6}, {Alloys, 500e3}, {Components, 200e3}}, Products: rawProducts},
 	Refinery: {Name: "refinery", Workers: 1e6, Power: 100, Work: 1095, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 1000}, {Components, 500}}, Products: []Resource{Alloys, Propellant},
+		Cost: []Amount{{Silicates, 3.75e6}, {Alloys, 1e6}, {Components, 500e3}}, Products: []Resource{Alloys, Propellant},
 		Recipes: map[Resource]Recipe{
-			Alloys:     {Inputs: []Amount{{Metals, 1000}}, Output: 500},
-			Propellant: {Inputs: []Amount{{Volatiles, 1000}}, Output: 500},
+			Alloys:     {Inputs: []Amount{{Metals, 1e6}}, Output: 500e3},
+			Propellant: {Inputs: []Amount{{Volatiles, 1e6}}, Output: 500e3},
 		}},
 	Factory: {Name: "factory", Workers: 1e6, Power: 80, Work: 730, Category: CatIndustry,
-		Cost:     []Amount{{Alloys, 1000}, {Components, 1000}, {Electronics, 50}},
+		Cost:     []Amount{{Silicates, 5e6}, {Alloys, 1e6}, {Components, 1e6}, {Electronics, 50e3}},
 		Products: []Resource{Components, Electronics, ConsumerGoods},
 		Recipes: map[Resource]Recipe{
-			Components:    {Inputs: []Amount{{Metals, 400}, {Silicates, 400}, {RareElements, 10}}, Output: 400},
-			Electronics:   {Inputs: []Amount{{Silicates, 200}, {RareElements, 20}}, Output: 100},
-			ConsumerGoods: {Inputs: []Amount{{Components, 100}}, Output: 400},
+			Components:    {Inputs: []Amount{{Metals, 400e3}, {Silicates, 400e3}, {RareElements, 10e3}}, Output: 400e3},
+			Electronics:   {Inputs: []Amount{{Silicates, 200e3}, {RareElements, 20e3}}, Output: 100e3},
+			ConsumerGoods: {Inputs: []Amount{{Components, 10e3}}, Output: 40e3},
 		}},
 	ConstructionYard: {Name: "construction yard", Workers: 1e6, Power: 50, Work: 730, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 1000}, {Components, 500}}},
+		Cost: []Amount{{Silicates, 3.75e6}, {Alloys, 1e6}, {Components, 500e3}}},
 	ResearchLab: {Name: "research lab", Workers: 1e6, Power: 50, Work: 730, Category: CatResearch,
-		Cost: []Amount{{Components, 500}, {Electronics, 200}}},
+		Cost: []Amount{{Silicates, 1.75e6}, {Components, 500e3}, {Electronics, 200e3}}},
 	School: {Name: "school", Workers: 1e6, Power: 10, Work: 545, Category: CatResearch,
-		Cost: []Amount{{Components, 200}}},
+		Cost: []Amount{{Silicates, 500e3}, {Components, 200e3}}},
 	HabitatModule: {Name: "habitat module", Workers: 1e5, Power: 20, Work: 730, Category: CatHousing,
-		Cost: []Amount{{Alloys, 2000}, {Components, 500}}},
+		Cost: []Amount{{Silicates, 6.25e6}, {Alloys, 2e6}, {Components, 500e3}}},
 	Shipyard: {Name: "shipyard", Workers: 1e6, Power: 100, Work: 1460, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
+		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 	Spaceport: {Name: "spaceport", Workers: 1e6, Power: 50, Work: 1095, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
+		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 	Defense: {Name: "defense", Workers: 1e6, Power: 50, Work: 730, Category: CatMilitary,
-		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
+		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 	AdminCenter: {Name: "administrative center", Workers: 1e6, Power: 20, Work: 730, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 1000}, {Components, 1000}}},
+		Cost: []Amount{{Silicates, 5e6}, {Alloys, 1e6}, {Components, 1e6}}},
 	RelayStation: {Name: "relay station", Workers: 1e3, Power: 5, Work: 180, Category: CatResearch,
-		Cost: []Amount{{Components, 50}, {Electronics, 50}}},
+		Cost: []Amount{{Silicates, 25e3}, {Components, 5e3}, {Electronics, 5e3}}},
 	Terraformer: {Name: "terraformer", Workers: 1e5, Power: 200, Work: 1460, Category: CatIndustry,
-		Cost: []Amount{{Alloys, 2000}, {Components, 1000}}},
+		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 }
 
 func (f FacilityType) String() string { return Facilities[f].Name }

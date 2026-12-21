@@ -80,9 +80,23 @@ func (c FoundColony) apply(w *World) error {
 	for _, f := range colonyKits[typ] {
 		col.addFacilities(f.Type, f.Product, f.Count)
 	}
+	// Every kit also holds the start of a local industry, since freighters
+	// cannot carry the millions of tonnes a facility costs (decision,
+	// human): mines for the body's silicates and metals, a refinery for
+	// alloys where there are metals, a components factory and a yard.
+	for _, d := range body.Deposits {
+		if d.Amount > 0 && (d.Resource == Silicates || d.Resource == Metals) && col.Count(Mine, d.Resource) == 0 {
+			col.addFacilities(Mine, d.Resource, 1)
+		}
+	}
+	if col.Count(Mine, Metals) > 0 {
+		col.addFacilities(Refinery, Alloys, 1)
+	}
+	col.addFacilities(Factory, Components, 1)
+	col.addFacilities(ConstructionYard, 0, 1)
 	if typ == AutomatedSite {
 		for _, d := range body.Deposits {
-			if d.Amount > 0 {
+			if d.Amount > 0 && col.Count(Mine, d.Resource) == 0 {
 				col.addFacilities(Mine, d.Resource, 1)
 				break
 			}

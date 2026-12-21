@@ -382,7 +382,12 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   The ship's cargo becomes the colony's stock; the colony module unpacks a
   farm and a power plant (and a habitat module for a habitat; an outpost
   gets only a power plant; an automated site gets a power plant and a mine
-  on the body's first deposit). The ship is used up.
+  on the body's first deposit). Every colony also unpacks a local
+  industry, since freighters cannot carry the millions of tonnes a
+  facility costs (decision, human): a mine for the body's silicates and
+  one for its metals where it has them, a refinery for alloys where it has
+  metals, a components factory and a construction yard. The ship is used
+  up.
 - Settling: a ship with colonists in orbit of a player colony can settle
   them there instead; the colonists join the colony and the ship is kept.
   A ship with a colony module at a player colony can load colonists, at
