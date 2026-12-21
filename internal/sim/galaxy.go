@@ -198,9 +198,9 @@ const warpLimitAU = 2 // AU at one solar mass; tuning constant
 
 // Observation, see docs/design/galaxy.md#observation.
 const (
-	startSensitivity = 1e-6     // L☉/ly², faintest apparent brightness detected
-	startResolution  = 4.848e-6 // rad, 1 arcsecond
-	sensorGain       = 10       // per sensor technology
+	startSensitivity = 1e-6               // L☉/ly², faintest apparent brightness detected
+	startResolution  = 4.848e-6           // rad, 1 arcsecond
+	sensorGain       = 3.1622776601683795 // √10 per sensor technology
 )
 
 // Sensitivity returns the faintest apparent brightness the player detects,

@@ -149,10 +149,10 @@ func TestInterstellarLag(t *testing.T) {
 
 func TestObserve(t *testing.T) {
 	w := twoSystems()
-	w.Systems[1].X = 2000
+	w.Systems[1].X = 1500
 	w.Systems[1].Star.Luminosity = SolarLuminosity
 	w.observe()
-	// 1 L☉ at 2000 ly is 2.5e-7 L☉/ly², below the starting 1e-6.
+	// 1 L☉ at 1500 ly is 4.4e-7 L☉/ly²: below the starting 1e-6, above it with one sensor technology.
 	if w.Systems[1].Detected {
 		t.Error("detected too far")
 	}

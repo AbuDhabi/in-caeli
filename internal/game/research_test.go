@@ -1,6 +1,10 @@
 package game
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"strings"
 	"testing"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
@@ -66,5 +70,31 @@ func TestTechColumn(t *testing.T) {
 				t.Errorf("got %d filled, %d empty rows; want %d, %d", filled, empty, tt.wantFilled, tt.wantEmpty)
 			}
 		})
+	}
+}
+
+// TestTechIconCases checks that drawTechIcon has its own case for every
+// technology, so none falls back to the plain grey circle.
+func TestTechIconCases(t *testing.T) {
+	f, err := parser.ParseFile(token.NewFileSet(), "techicons.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if c, ok := n.(*ast.CaseClause); ok {
+			for _, e := range c.List {
+				if sel, ok := e.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "Tech") {
+					if cases[sel.Sel.Name] {
+						t.Errorf("%s has two icon cases", sel.Sel.Name)
+					}
+					cases[sel.Sel.Name] = true
+				}
+			}
+		}
+		return true
+	})
+	if len(cases) != int(sim.NumTechs) {
+		t.Errorf("%d icon cases, want one per technology (%d)", len(cases), sim.NumTechs)
 	}
 }

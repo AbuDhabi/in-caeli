@@ -40,34 +40,48 @@ here.
 
 ## Breakthroughs
 
-When a field's accumulated points reach its **threshold**, a breakthrough
-happens:
+Decided (human): technologies beyond the cores are **missable**. Each
+field has a fixed **line** of technologies sorted by advancement, cores
+first. When a field's accumulated points reach its **threshold**, a
+breakthrough happens:
 
 1. Subtract the threshold from the field's points.
-2. Build the **eligible pool**: technologies in this field whose
-   prerequisites are all known and that the player does not know yet.
-3. If a **core technology** of this field is eligible, take it (core
-   technologies are guaranteed, see below). If several are eligible, take
-   the one with the lowest `TechID`.
-4. Otherwise draw one technology from the pool at random, weighted by its
-   `weight` value and the `difficulty.tech_luck` setting.
+2. Take the first technology in the field's line that is neither known nor
+   missed.
+3. If it is a **core technology**, unlock it (core technologies are
+   guaranteed, see below).
+4. Otherwise roll for it. On a success it unlocks. On a failure it is
+   **missed**: its slot stays empty for the rest of the game, and the
+   next breakthrough in this field rolls for the next technology in line.
 5. The threshold for the next breakthrough in this field rises:
    `threshold = base * 1.15^k`, where `k` is the number of breakthroughs
-   already made in this field.
+   already made in this field (misses count).
 
-The player sees the field's progress bar, but not the pool. After a
+The unlock chance is the base chance for the tech luck setting, plus 25%
+for each miss beyond the non-core technologies unlocked so far, counted
+over all fields. Whenever a miss would leave fewer technologies known than
+missed, the roll succeeds. So at least half of the technologies reached
+are known, and a game that researches everything ends with at least half
+of all technologies. The roll uses the world's seeded random source, so
+the outcome is deterministic from the seed and the order of breakthroughs.
+
+Prerequisites (`Requires`) do not block: the line already puts a field's
+prerequisites first, and a missed or not yet known prerequisite does not
+stop a technology from being rolled for. They show in the tooltip.
+
+The player sees the field's progress bar, but not the line. After a
 breakthrough, the event log names the new technology and explains its
-effect.
+effect; a miss logs a dead end without naming what was lost. The research
+screen shows missed technologies as empty slots, like the ones not reached
+yet.
 
 ### Tech luck
 
-`difficulty.tech_luck` changes the draw:
-
-- `harsh`: pure weighted random.
-- `normal`: technologies that have been eligible for a long time get a
-  growing weight bonus, so nothing stays out of reach forever.
-- `kind`: as `normal`, plus a bonus for technologies in sub-areas where the
-  player has the fewest technologies.
+`difficulty.tech_luck` sets the base unlock chance: `harsh` 35%, `normal`
+50%, `kind` 65%. The guarantee of half holds at every setting. Over
+300 seeds that research everything, the share of all 150 technologies
+known at the end is about 57% under `harsh`, 60% under `normal` and 70%
+under `kind`; never below 85 of 150.
 
 ### Hints
 
@@ -77,7 +91,7 @@ To make "mostly blind" not fully blind:
   FTL) and how many technologies the player knows in each, not how many
   exist.
 - Some events and discoveries (surveying an anomaly, alien contact, a
-  scientist faction's demands) give a **lead**: a temporary weight bonus for
+  scientist faction's demands) give a **lead**: a temporary bonus to the unlock chance for
   one sub-area, shown in the UI.
 
 ## Technology data
@@ -90,17 +104,14 @@ type Tech struct {
 	Name     string
 	Field    Field
 	SubArea  string   // for hints, e.g. "propulsion"
-	Core     bool     // guaranteed when eligible
-	Weight   float64  // relative chance in the draw; 0 means 1
-	Requires []TechID // all must be known
+	Core     bool     // always unlocked; first in its field's line
+	Requires []TechID // come earlier in the line; shown in the tooltip
 	Effects  []Effect // what it unlocks or modifies
 	Text     string   // one or two sentences for the event log
 }
 ```
 
-`Weight` is 0 when a table entry leaves it out, so the draw treats 0 as 1.
-Use values above 1 for common technologies and between 0 and 1 for rare
-ones.
+The lines are a separate table, `Lines`, one ordered list per field.
 
 Effects are a small set of kinds: unlock a building, unlock a ship
 component, unlock a policy, modify a named number (for example `+10%
@@ -109,12 +120,12 @@ mining output`), unlock an action. Keep effect kinds few and general.
 ## Core technologies
 
 Core technologies form the guaranteed backbone. Each field has 3 to 6 at the
-start of its chain. Two core chains matter most:
+start of its line. Two core chains matter most:
 
 ### FTL communication ("entanglement relay")
 
-- **Core**, Physics field, eligible from the start, so it is usually one of
-  the first few breakthroughs.
+- **Core**, Physics field, first in the Physics line, so it is the first
+  Physics breakthrough.
 - Technobabble: stable macroscopic entangled particle pairs carry
   information instantly between paired relay stations.
 - Before it: orders and reports between bodies travel at light speed.
@@ -125,7 +136,7 @@ start of its chain. Two core chains matter most:
   but not free). Every relay also retransmits: an order to a place without
   a relay goes instantly to the player relay nearest it and on at light
   speed from there (see [ships.md](ships.md#light-lag)).
-- Upgrades (non-core, random): more bandwidth (more ships/colonies per
+- Upgrades (non-core, missable): more bandwidth (more ships/colonies per
   relay), smaller relays (fit on small ships), longer coherence (lower
   upkeep).
 
@@ -133,8 +144,7 @@ start of its chain. Two core chains matter most:
 
 - **Core**, Physics field. Requires FTL communication, the fusion drive and
   spacetime metric engineering, all three also core Physics technologies.
-  Because every prerequisite is core, FTL travel cannot be blocked by bad
-  luck in the draw; it always comes after FTL comms and fusion drives, as
+  Because every prerequisite is core, FTL travel cannot be missed; it always comes after FTL comms and fusion drives, as
   the sketch demands.
 - Technobabble: the drive compresses spacetime ahead of the ship and expands
   it behind; the ship does not move locally and feels no acceleration.
@@ -144,8 +154,8 @@ start of its chain. Two core chains matter most:
 - The drive does not work deep in a star's gravity well (inside the warp
   limit, about 2 AU for a Sun-like star), so ships still use sublight drives
   inside systems.
-- Speed in light-years per day, upgraded by random technologies. Starting
-  speed: about 0.1 ly per day.
+- Speed in light-years per day, upgraded by missable technologies.
+  Starting speed: about 0.1 ly per day.
 - Details in [ships.md](ships.md#ftl-travel).
 - Warp fuel is helium-3. Gas giant harvesting (gas and ice giants; named
   helium-3 skimming before) is also core, right after the warp drive, so
@@ -172,14 +182,16 @@ lanes.
 
 ## As implemented
 
-The first pass (milestone M3), in `internal/sim/tech.go` and
-`internal/sim/research.go`:
+The first pass (milestone M3), expanded with missable technologies, in
+`internal/sim/tech.go` and `internal/sim/research.go`:
 
-- 60 technologies, 9 to 11 per field, 3 to 6 core per field. Core chain in
+- 150 technologies, 25 per field, 3 to 6 core per field. Core chain in
   Physics: entanglement relay (no prerequisites), fusion reactor, fusion
   drive (requires the reactor), spacetime metric engineering (requires the
   relay), warp drive (requires the relay, the fusion drive and metric
   engineering), gas giant harvesting (requires the reactor).
+- Technology IDs keep their numbers across versions; technologies added
+  later are appended to the table, and `Lines` holds the order.
 - Research points: 10 per research lab and 1 per school per day, scaled by
   staffing and power, times the research modifier.
 - Base threshold 200 000 points. With the starting colony (about 2 000
@@ -187,24 +199,31 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
   the warp drive after about 8 years; full Physics focus is much faster.
 - Effect kinds: unlock a facility, unlock a ship component, unlock a
   policy, unlock an action, modify a named number (mining, farming,
-  industry, power, construction, research; values add up, so two +10%
-  technologies give +20%). Components, policies and actions are names only
-  until the milestones that use them (M5, M6).
+  industry, power, construction, research, gravity strain; values add up,
+  so two +10% technologies give +20%). Policies and actions, and
+  components that are not in the ship component table, are names only
+  until the milestones that use them.
+- Missable upgrades that work now: tuned warp coils, shaped-field warp
+  drive and lattice warp fields unlock warp drives of 0.15, 0.25 and
+  0.4 ly per day (see [ships.md](ships.md#ftl-travel)); later Military
+  technologies unlock real weapons and armor (see
+  [ships.md](ships.md#conflict)); every sensor technology raises galaxy
+  detection (see [galaxy.md](galaxy.md)).
 - Gravity adaptation (Biology, medicine; requires gene therapy) lowers
-  the gravity strain modifier by 50% (see
+  the gravity strain modifier by 50%, and pantropy by 25% more (see
   [economy.md](economy.md#population)).
 - Locked facilities: habitat modules (closed-loop life support), shipyards
   (orbital assembly), defenses (kinetic interceptors), relay stations
-  (entanglement relay).
+  (entanglement relay), terraformers (atmospheric processors).
 - Starting technology: orbital assembly is known from the start of a new
   game (`StartingTechs`), so the player can build a shipyard and ships
   right away. It is not a breakthrough and does not raise the Engineering
   threshold, and the loss summary does not count it.
-- Tech luck: `normal` multiplies a technology's weight by 1 + years it has
-  been eligible; `kind` also doubles the weight of technologies in the
-  sub-areas where the player knows the fewest technologies (among those in
-  the pool); `harsh` uses the weights only. The setting is stored in the
-  world (default `normal`); the new game screen sets it from M4.
+- Saves from before missable technologies load with nothing missed: known
+  technologies stay known, and every unknown one is still ahead in its
+  line, rolled for when its turn comes.
+- Tech luck is stored in the world (default `normal`); the new game screen
+  sets it.
 - Research automation (monthly): Automatic sets the focus to the policy
   weights, plus 2 for Biology while any colony is short of food and plus 2
   for Physics while any colony is short of power (capped at 10). Advised
@@ -218,10 +237,11 @@ The first pass (milestone M3), in `internal/sim/tech.go` and
 Decided (M12): technologies can be lost. When the polity makes less than
 200 research points a day for 5 years in a row, it forgets its most
 recently learned technology, with its effects, and one more every 2 years
-after that while research stays low. Forgotten technologies can be found
-again by research. Code: `forget` in `internal/sim/research.go`.
+after that while research stays low. A forgotten technology is relearned,
+without a roll, at the next breakthrough in its field, since it comes
+first in the line again. Code: `forget` in `internal/sim/research.go`.
 
 ## Open questions
 
 - Decided: technologies can be gained from aliens by exchange, espionage or
-  military means, as a way around the random draw (see life.md, decisions).
+  military means, as a way around missed technologies (see life.md, decisions).

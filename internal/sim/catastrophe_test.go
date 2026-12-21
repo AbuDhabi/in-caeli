@@ -272,7 +272,7 @@ func TestKnowledgeDecay(t *testing.T) {
 		t.Fatal("forgot too early")
 	}
 	w.knowledgeDecay()
-	if w.Research.Known[TechAntimatterCatalysis] || !w.Research.Known[TechFusionReactor] || !w.Research.Eligible[TechAntimatterCatalysis] {
+	if w.Research.Known[TechAntimatterCatalysis] || !w.Research.Known[TechFusionReactor] || !w.Research.Forgotten[TechAntimatterCatalysis] {
 		t.Fatal("did not forget the latest technology, or cannot learn it again")
 	}
 	if got := w.Modifier(ModPower); math.Abs(got-(power-0.3)) > 1e-9 {
@@ -281,8 +281,8 @@ func TestKnowledgeDecay(t *testing.T) {
 	for range decayEveryMonth {
 		w.knowledgeDecay()
 	}
-	if w.Research.Known[TechFusionReactor] || w.Research.Eligible[TechFusionDrive] {
-		t.Error("second loss: reactor still known, or the fusion drive still eligible")
+	if w.Research.Known[TechFusionReactor] || !w.Research.Forgotten[TechFusionReactor] {
+		t.Error("second loss: reactor still known, or not marked forgotten")
 	}
 	w.Research.Daily = decayFloor
 	w.knowledgeDecay()

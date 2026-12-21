@@ -40,6 +40,18 @@ const (
 	CompSolarArray
 	CompFissionReactor
 	CompFusionReactor
+	CompTunedWarpDrive
+	CompShapedWarpDrive
+	CompLatticeWarpDrive
+	CompPointDefense
+	CompRailgun
+	CompReactiveArmor
+	CompHeatSinkArmor
+	CompParticleBeam
+	CompBoronNitrideArmor
+	CompXRayLaser
+	CompMagneticShield
+	CompKillVehicle
 
 	NumComponents
 )
@@ -147,6 +159,34 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 2}, {Components, 1}, {Fissiles, 1}}},
 	CompFusionReactor: {Name: "fusion reactor", Tech: TechFusionReactor, Mass: 20 * tonne, Reactor: 5e6,
 		Cost: []Amount{{Alloys, 10}, {Components, 5}, {Electronics, 3}}},
+	// Warp drive upgrades from random Physics technologies. A class flies at
+	// the speed of its fastest drive, so old designs must be redone.
+	CompTunedWarpDrive: {Name: "tuned warp drive", Tech: TechTunedWarpCoils, Mass: 60 * tonne, Crew: 4, WarpSpeed: 0.15,
+		Cost: []Amount{{Alloys, 40}, {Components, 35}, {Electronics, 25}, {RareElements, 12}}},
+	CompShapedWarpDrive: {Name: "shaped-field warp drive", Tech: TechShapedFieldWarp, Mass: 60 * tonne, Crew: 4, WarpSpeed: 0.25,
+		Cost: []Amount{{Alloys, 40}, {Components, 40}, {Electronics, 30}, {RareElements, 15}}},
+	CompLatticeWarpDrive: {Name: "lattice warp drive", Tech: TechLatticeWarp, Mass: 70 * tonne, Crew: 4, WarpSpeed: 0.4,
+		Cost: []Amount{{Alloys, 45}, {Components, 50}, {Electronics, 40}, {RareElements, 20}}},
+	// Later weapons and armor from random Military technologies. Point
+	// defense counts as armor: it stops hits rather than dealing them.
+	CompPointDefense: {Name: "point defense laser", Tech: TechPointDefense, Mass: 8 * tonne, Power: 500e3, Crew: 1, HP: 60,
+		Cost: []Amount{{Components, 6}, {Electronics, 6}}},
+	CompRailgun: {Name: "railgun", Tech: TechRailguns, Mass: 25 * tonne, Power: 2e6, Crew: 3, Attack: 45,
+		Cost: []Amount{{Alloys, 20}, {Components, 10}, {Electronics, 6}}},
+	CompReactiveArmor: {Name: "reactive armor", Tech: TechReactiveArmor, Mass: 25 * tonne, HP: 150,
+		Cost: []Amount{{Alloys, 25}, {Components, 3}}},
+	CompHeatSinkArmor: {Name: "heat-sink armor", Tech: TechDropletRadiators, Mass: 10 * tonne, Power: 50e3, HP: 70,
+		Cost: []Amount{{Alloys, 8}, {Components, 4}}},
+	CompParticleBeam: {Name: "particle beam", Tech: TechParticleBeams, Mass: 30 * tonne, Power: 5e6, Crew: 3, Attack: 60,
+		Cost: []Amount{{Components, 15}, {Electronics, 15}, {RareElements, 2}}},
+	CompBoronNitrideArmor: {Name: "boron nitride armor", Tech: TechBoronNitrideArmor, Mass: 20 * tonne, HP: 200,
+		Cost: []Amount{{Alloys, 15}, {Components, 5}, {RareElements, 3}}},
+	CompXRayLaser: {Name: "X-ray laser warhead", Tech: TechXRayLasers, Mass: 12 * tonne, Power: 10e3, Crew: 2, Attack: 70,
+		Cost: []Amount{{Alloys, 5}, {Components, 6}, {Electronics, 4}, {Fissiles, 4}}},
+	CompMagneticShield: {Name: "magnetic shield", Tech: TechPlasmaMagnetospheres, Mass: 10 * tonne, Power: 2e6, Crew: 1, HP: 120,
+		Cost: []Amount{{Components, 8}, {Electronics, 8}, {RareElements, 4}}},
+	CompKillVehicle: {Name: "relativistic kill vehicle", Tech: TechRelativisticWeapons, Mass: 30 * tonne, Power: 20e3, Crew: 2, Attack: 120,
+		Cost: []Amount{{Alloys, 15}, {Components, 15}, {Electronics, 10}, {RareElements, 8}}},
 }
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship

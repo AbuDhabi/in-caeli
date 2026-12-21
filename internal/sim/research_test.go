@@ -1,7 +1,7 @@
 package sim
 
 import (
-	"fmt"
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -106,10 +106,8 @@ func TestResearchAccumulates(t *testing.T) {
 func runBreakthroughs(seed uint64, luck TechLuck, f Field, n int) []TechID {
 	w := &World{Seed: seed}
 	w.Research.Luck = luck
-	w.updateEligible()
 	var order []TechID
 	for range n {
-		w.Time += 30 * Day
 		before := w.Research.Known
 		w.Research.Points[f] = w.Research.Threshold(f)
 		if !w.breakthrough(f) {
@@ -124,56 +122,173 @@ func runBreakthroughs(seed uint64, luck TechLuck, f Field, n int) []TechID {
 	return order
 }
 
+func TestLines(t *testing.T) {
+	seen := map[TechID]bool{}
+	for f := range NumFields {
+		line := Lines[f]
+		if len(line) != 25 {
+			t.Errorf("%v line has %d technologies, want 25", f, len(line))
+		}
+		pos := map[TechID]int{}
+		for i, id := range line {
+			if seen[id] || Techs[id].Field != f {
+				t.Errorf("%v line: %s twice, or from another field", f, Techs[id].Name)
+			}
+			seen[id], pos[id] = true, i
+			if i > 0 && Techs[id].Core && !Techs[line[i-1]].Core {
+				t.Errorf("%v line: core %s after a non-core technology", f, Techs[id].Name)
+			}
+		}
+		for _, id := range line {
+			for _, p := range Techs[id].Requires {
+				if Techs[p].Field == f && pos[p] > pos[id] {
+					t.Errorf("%s comes before its prerequisite %s", Techs[id].Name, Techs[p].Name)
+				}
+			}
+		}
+	}
+	if len(seen) != int(NumTechs) {
+		t.Errorf("lines hold %d technologies, want %d", len(seen), NumTechs)
+	}
+}
+
 func TestCoreFirst(t *testing.T) {
 	for seed := range uint64(20) {
-		order := runBreakthroughs(seed, LuckHarsh, Physics, 3)
-		// Relay (ID 0) and reactor are core and eligible from the start;
-		// metric engineering and the fusion drive become eligible next.
-		want := []TechID{TechEntanglementRelay, TechFusionReactor, TechFusionDrive}
+		order := runBreakthroughs(seed, LuckHarsh, Physics, 6)
+		want := Lines[Physics][:6]
 		if !slices.Equal(order, want) {
 			t.Fatalf("seed %d: first breakthroughs %v, want %v", seed, order, want)
 		}
 	}
 }
 
-func TestHarshLuckVaries(t *testing.T) {
-	orders := map[string]bool{}
-	for seed := range uint64(10) {
-		orders[fmt.Sprint(runBreakthroughs(seed, LuckHarsh, Engineering, 10))] = true
+func TestUnlockChance(t *testing.T) {
+	var cores, nonCore []TechID
+	for _, tech := range Techs {
+		if tech.Core {
+			cores = append(cores, tech.ID)
+		} else {
+			nonCore = append(nonCore, tech.ID)
+		}
 	}
-	if len(orders) < 3 {
-		t.Errorf("only %d different orders over 10 seeds", len(orders))
+	tests := []struct {
+		name                 string
+		luck                 TechLuck
+		cores, known, missed int // cores known, non-core known and missed
+		want                 float64
+	}{
+		{"start", LuckNormal, 3, 0, 0, 0.5},
+		{"harsh", LuckHarsh, 3, 3, 0, 0.35},
+		{"kind", LuckKind, 3, 3, 0, 0.65},
+		{"one miss beyond", LuckNormal, 10, 2, 3, 0.75},
+		{"more unlocks than misses", LuckNormal, 10, 5, 2, 0.5},
+		{"capped", LuckHarsh, 10, 3, 3 + 3, 1},
+		{"half would be lost", LuckNormal, 1, 0, 1, 1},
+	}
+	for _, tt := range tests {
+		var r Research
+		r.Luck = tt.luck
+		for _, id := range cores[:tt.cores] {
+			r.Known[id] = true
+		}
+		for _, id := range nonCore[:tt.known] {
+			r.Known[id] = true
+		}
+		for _, id := range nonCore[tt.known : tt.known+tt.missed] {
+			r.Missed[id] = true
+		}
+		if got := r.UnlockChance(); !near(got, tt.want) {
+			t.Errorf("%s: chance %g, want %g", tt.name, got, tt.want)
+		}
 	}
 }
 
-func TestEveryTechDrawn(t *testing.T) {
-	for _, luck := range []TechLuck{LuckNormal, LuckKind, LuckHarsh} {
+// researchAll makes breakthroughs in fields picked by a seeded draw until
+// every line is done, checking after each that no fewer technologies are
+// known than missed. It returns the research state.
+func researchAll(t *testing.T, seed uint64, luck TechLuck) Research {
+	w := &World{Seed: seed}
+	w.Research.Luck = luck
+	fields := rand.New(rand.NewPCG(seed, 1))
+	for done := 0; done < int(NumFields); {
+		done = 0
 		for f := range NumFields {
-			n := 0
-			for _, tech := range Techs {
-				if tech.Field == f {
-					n++
-				}
-			}
-			// Techs with prerequisites in other fields need those first.
-			w := &World{Seed: 1}
-			w.Research.Luck = luck
-			for _, tech := range Techs {
-				if tech.Field != f {
-					w.learn(tech.ID)
-				}
-			}
-			for range n {
-				w.Time += Month
-				w.Research.Points[f] = w.Research.Threshold(f)
-				w.breakthrough(f)
-			}
-			for _, tech := range Techs {
-				if tech.Field == f && !w.Research.Known[tech.ID] {
-					t.Errorf("luck %d: %s never drawn", luck, tech.Name)
-				}
+			if _, ok := w.Research.next(f); !ok {
+				done++
 			}
 		}
+		f := Field(fields.IntN(int(NumFields)))
+		w.Research.Points[f] = w.Research.Threshold(f)
+		w.breakthrough(f)
+		known, missed := 0, 0
+		for id := range NumTechs {
+			if w.Research.Known[id] {
+				known++
+			}
+			if w.Research.Missed[id] {
+				missed++
+			}
+		}
+		if missed > known {
+			t.Fatalf("seed %d luck %d: %d missed, only %d known", seed, luck, missed, known)
+		}
+	}
+	return w.Research
+}
+
+func TestHalfGuaranteed(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow")
+	}
+	for _, luck := range []TechLuck{LuckHarsh, LuckNormal, LuckKind} {
+		fewest, total := int(NumTechs), 0
+		for seed := range uint64(300) {
+			r := researchAll(t, seed, luck)
+			known := 0
+			for id := range NumTechs {
+				if r.Known[id] == r.Missed[id] {
+					t.Fatalf("seed %d: %s both or neither known and missed", seed, Techs[id].Name)
+				}
+				if r.Known[id] {
+					known++
+				}
+			}
+			fewest, total = min(fewest, known), total+known
+		}
+		t.Logf("luck %d: %d to %.1f known on average, of %d", luck, fewest, float64(total)/300, NumTechs)
+		if 2*fewest < int(NumTechs) {
+			t.Errorf("luck %d: only %d of %d technologies known", luck, fewest, NumTechs)
+		}
+		if fewest == int(NumTechs) {
+			t.Errorf("luck %d: nothing ever missed", luck)
+		}
+	}
+}
+
+func TestMissesDeterministic(t *testing.T) {
+	a, b := researchAll(t, 7, LuckNormal), researchAll(t, 7, LuckNormal)
+	if a.Known != b.Known || a.Missed != b.Missed {
+		t.Error("same seed missed different technologies")
+	}
+	outcomes := map[[NumTechs]bool]bool{}
+	for seed := range uint64(10) {
+		outcomes[researchAll(t, seed, LuckNormal).Missed] = true
+	}
+	if len(outcomes) < 5 {
+		t.Errorf("only %d different outcomes over 10 seeds", len(outcomes))
+	}
+}
+
+func TestOldSaveRollsGaps(t *testing.T) {
+	// A save from before missable technologies: a later tech known, an
+	// earlier one not. The earlier one is still ahead in the line.
+	w := &World{Seed: 1}
+	for _, id := range Lines[Physics][:6] {
+		w.Research.Known[id] = true
+	}
+	w.Research.Known[TechAntimatterCatalysis] = true
+	if id, _ := w.Research.next(Physics); id != TechSurveyTelescopes {
+		t.Errorf("next in line %s, want %s", Techs[id].Name, Techs[TechSurveyTelescopes].Name)
 	}
 }
 
@@ -327,7 +442,6 @@ func TestHelium3AfterWarp(t *testing.T) {
 	var order []TechID
 	for range 6 {
 		w.Research.Points[Physics] = w.Research.Threshold(Physics)
-		w.updateEligible()
 		before := w.Research.Known
 		w.breakthrough(Physics)
 		for i := range Techs {
@@ -353,6 +467,22 @@ func TestStartingTechs(t *testing.T) {
 	for _, e := range w.Events {
 		if e.Kind == EventBreakthrough {
 			t.Errorf("breakthrough event at start: %s", e.Text)
+		}
+	}
+}
+
+func TestForgottenRelearned(t *testing.T) {
+	for seed := range uint64(20) {
+		w := &World{Seed: seed}
+		w.Research.Luck = LuckHarsh
+		for _, id := range Lines[Physics][:21] {
+			w.learn(id)
+		}
+		w.forget(TechAntimatterCatalysis)
+		w.Research.Points[Physics] = w.Research.Threshold(Physics)
+		w.breakthrough(Physics)
+		if !w.Research.Known[TechAntimatterCatalysis] || w.Research.Forgotten[TechAntimatterCatalysis] {
+			t.Fatalf("seed %d: forgotten technology not relearned", seed)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package game
 
 import (
 	"image/color"
+	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -59,6 +60,12 @@ func drawTechIcon(img *ebiten.Image, id sim.TechID) {
 	base := fieldColors[sim.Techs[id].Field]
 	const light = 0xf0f0f0
 	const dark = 0xa0a0a0
+	line := func(c uint32, x0, y0, x1, y1, w float32) {
+		vector.StrokeLine(img, x0*s, y0*s, x1*s, y1*s, w*s, rgb(c), true)
+	}
+	ring := func(c uint32, x, y, rad, w float32) {
+		vector.StrokeCircle(img, x*s, y*s, rad*s, w*s, rgb(c), true)
+	}
 
 	switch id {
 	case sim.TechEntanglementRelay: // two entangled particles, linked
@@ -393,6 +400,502 @@ func drawTechIcon(img *ebiten.Image, id sim.TechID) {
 			0.5, 0.15, 0.6, 0.412, 0.88, 0.426, 0.662, 0.602, 0.735, 0.874,
 			0.5, 0.72, 0.265, 0.874, 0.338, 0.602, 0.12, 0.426, 0.4, 0.412)
 		circle(dark, 0.5, 0.52, 0.09)
+	case sim.TechPerovskiteSolar: // a layered solar cell under the sun
+		circle(light, 0.78, 0.2, 0.12)
+		poly(base, 0.1, 0.55, 0.7, 0.55, 0.6, 0.85, 0.0, 0.85)
+		line(dark, 0.08, 0.7, 0.66, 0.7, 0.04)
+	case sim.TechLaserSails: // a sail pushed by a beam
+		poly(base, 0.55, 0.15, 0.85, 0.5, 0.55, 0.85)
+		line(light, 0.05, 0.5, 0.55, 0.5, 0.06)
+		circle(dark, 0.5, 0.5, 0.05)
+	case sim.TechNeutrinoDetectors: // a tank lined with sensors
+		ring(base, 0.5, 0.5, 0.33, 0.08)
+		for _, p := range [][2]float32{{0.5, 0.25}, {0.75, 0.5}, {0.5, 0.75}, {0.25, 0.5}} {
+			circle(light, p[0], p[1], 0.05)
+		}
+		line(dark, 0.1, 0.1, 0.9, 0.9, 0.03)
+	case sim.TechTunedWarpCoils: // a ship between two coils
+		poly(light, 0.35, 0.38, 0.72, 0.5, 0.35, 0.62)
+		ring(base, 0.25, 0.5, 0.2, 0.06)
+		ring(base, 0.75, 0.5, 0.2, 0.06)
+	case sim.TechGravitationalWaves: // ripples from two merging stars
+		circle(light, 0.42, 0.5, 0.08)
+		circle(light, 0.58, 0.5, 0.08)
+		ring(base, 0.5, 0.5, 0.26, 0.05)
+		ring(dark, 0.5, 0.5, 0.4, 0.04)
+	case sim.TechPulsedFusion: // pellets fired into a nozzle
+		poly(dark, 0.5, 0.3, 0.92, 0.15, 0.92, 0.85, 0.5, 0.7)
+		for _, x := range []float32{0.12, 0.27, 0.42} {
+			circle(base, x, 0.5, 0.06)
+		}
+		circle(light, 0.62, 0.5, 0.08)
+	case sim.TechLongCoherence: // a pair linked by a long line
+		line(base, 0.15, 0.5, 0.85, 0.5, 0.05)
+		circle(light, 0.12, 0.5, 0.1)
+		circle(light, 0.88, 0.5, 0.1)
+		line(dark, 0.35, 0.35, 0.65, 0.35, 0.04)
+		line(dark, 0.35, 0.65, 0.65, 0.65, 0.04)
+	case sim.TechAneutronicFusion: // a clean ring of plasma with a spark
+		ring(light, 0.5, 0.5, 0.33, 0.1)
+		poly(base, 0.55, 0.22, 0.38, 0.52, 0.5, 0.52, 0.45, 0.78, 0.62, 0.46, 0.5, 0.46)
+	case sim.TechShapedFieldWarp: // a ship inside a shaped bubble
+		var p vector.Path
+		p.MoveTo(0.1*s, 0.5*s)
+		p.QuadTo(0.5*s, 0.05*s, 0.9*s, 0.5*s)
+		p.QuadTo(0.5*s, 0.95*s, 0.1*s, 0.5*s)
+		p.Close()
+		fill(&p, rgb(base), vector.FillRuleNonZero)
+		poly(light, 0.35, 0.4, 0.68, 0.5, 0.35, 0.6)
+	case sim.TechSolarGravitationalLens: // light bent around the sun
+		circle(light, 0.2, 0.5, 0.13)
+		line(base, 0.2, 0.25, 0.85, 0.5, 0.05)
+		line(base, 0.2, 0.75, 0.85, 0.5, 0.05)
+		circle(dark, 0.88, 0.5, 0.06)
+	case sim.TechMagneticNozzles: // field lines shaping a plume
+		var p vector.Path
+		p.MoveTo(0.1*s, 0.3*s)
+		p.QuadTo(0.6*s, 0.5*s, 0.9*s, 0.1*s)
+		p.MoveTo(0.1*s, 0.7*s)
+		p.QuadTo(0.6*s, 0.5*s, 0.9*s, 0.9*s)
+		op := &vector.DrawPathOptions{AntiAlias: true}
+		op.ColorScale.ScaleWithColor(rgb(base))
+		vector.StrokePath(img, &p, &vector.StrokeOptions{Width: 0.07 * s}, op)
+		poly(light, 0.3, 0.45, 0.9, 0.5, 0.3, 0.55)
+	case sim.TechLatticeWarp: // many small warp cells as one
+		for _, y := range []float32{0.3, 0.5, 0.7} {
+			for _, x := range []float32{0.3, 0.5, 0.7} {
+				circle(base, x, y, 0.08)
+			}
+		}
+		ring(light, 0.5, 0.5, 0.4, 0.04)
+	case sim.TechAntimatterDrive: // annihilation behind a nozzle
+		poly(dark, 0.08, 0.3, 0.3, 0.42, 0.3, 0.58, 0.08, 0.7)
+		circle(light, 0.5, 0.5, 0.11)
+		circle(base, 0.72, 0.5, 0.11)
+		line(light, 0.6, 0.2, 0.62, 0.38, 0.04)
+		line(light, 0.6, 0.8, 0.62, 0.62, 0.04)
+	case sim.TechCasimirStorage: // two close plates holding energy
+		poly(base, 0.25, 0.15, 0.4, 0.15, 0.4, 0.85, 0.25, 0.85)
+		poly(base, 0.6, 0.15, 0.75, 0.15, 0.75, 0.85, 0.6, 0.85)
+		line(light, 0.5, 0.25, 0.5, 0.75, 0.05)
+	case sim.TechRegolithSintering: // dust fused into bricks
+		for _, x := range []float32{0.15, 0.4, 0.65} {
+			circle(dark, x+0.1, 0.25, 0.04)
+		}
+		poly(base, 0.1, 0.5, 0.48, 0.5, 0.48, 0.68, 0.1, 0.68)
+		poly(base, 0.52, 0.5, 0.9, 0.5, 0.9, 0.68, 0.52, 0.68)
+		poly(light, 0.3, 0.72, 0.7, 0.72, 0.7, 0.9, 0.3, 0.9)
+	case sim.TechOrbitalPrinting: // a print head over a growing hull
+		poly(dark, 0.4, 0.1, 0.6, 0.1, 0.55, 0.35, 0.45, 0.35)
+		line(light, 0.5, 0.35, 0.5, 0.55, 0.04)
+		poly(base, 0.15, 0.6, 0.85, 0.6, 0.85, 0.8, 0.15, 0.8)
+	case sim.TechInflatableHabitats: // a round module, puffed up
+		circle(base, 0.5, 0.52, 0.32)
+		line(light, 0.22, 0.42, 0.78, 0.42, 0.04)
+		line(light, 0.2, 0.6, 0.8, 0.6, 0.04)
+		poly(dark, 0.42, 0.1, 0.58, 0.1, 0.58, 0.22, 0.42, 0.22)
+	case sim.TechMassDrivers: // a rail throwing a bucket up
+		line(dark, 0.1, 0.9, 0.7, 0.3, 0.08)
+		poly(base, 0.72, 0.18, 0.88, 0.18, 0.88, 0.32, 0.72, 0.32)
+		line(light, 0.62, 0.48, 0.5, 0.6, 0.04)
+	case sim.TechGrapheneLaminates: // stacked thin sheets
+		for i, y := range []float32{0.3, 0.45, 0.6, 0.75} {
+			c := base
+			if i%2 == 1 {
+				c = light
+			}
+			poly(c, 0.15, y, 0.85, y-0.1, 0.85, y-0.05, 0.15, y+0.05)
+		}
+	case sim.TechKilometerTrusses: // a long lattice truss
+		line(base, 0.05, 0.35, 0.95, 0.35, 0.05)
+		line(base, 0.05, 0.65, 0.95, 0.65, 0.05)
+		for _, x := range []float32{0.05, 0.35, 0.65} {
+			line(light, x, 0.65, x+0.15, 0.35, 0.04)
+			line(light, x+0.15, 0.35, x+0.3, 0.65, 0.04)
+		}
+	case sim.TechAsteroidHollowing: // a rock with a spun hollow inside
+		poly(dark, 0.2, 0.3, 0.45, 0.12, 0.8, 0.22, 0.88, 0.6, 0.6, 0.88, 0.22, 0.78)
+		circle(base, 0.52, 0.5, 0.2)
+		circle(light, 0.52, 0.5, 0.06)
+	case sim.TechPlasmaOreSeparation: // a torch splitting ore into streams
+		poly(dark, 0.1, 0.35, 0.3, 0.3, 0.32, 0.6, 0.12, 0.65)
+		line(base, 0.35, 0.48, 0.9, 0.2, 0.06)
+		line(light, 0.35, 0.48, 0.9, 0.48, 0.06)
+		line(base, 0.35, 0.48, 0.9, 0.76, 0.06)
+	case sim.TechSelfHealingAlloys: // a crack sealed in a plate
+		poly(base, 0.15, 0.2, 0.85, 0.2, 0.85, 0.8, 0.15, 0.8)
+		line(dark, 0.35, 0.2, 0.5, 0.5, 0.05)
+		line(dark, 0.5, 0.5, 0.42, 0.8, 0.05)
+		circle(light, 0.5, 0.5, 0.08)
+	case sim.TechArcologies: // one tall sealed city
+		poly(base, 0.2, 0.9, 0.5, 0.1, 0.8, 0.9)
+		for _, y := range []float32{0.45, 0.6, 0.75} {
+			line(light, 0.5-(0.9-y)*0.25, y, 0.5+(0.9-y)*0.25, y, 0.04)
+		}
+	case sim.TechSkyhooks: // a spinning tether over a world
+		circle(dark, 0.5, 1.05, 0.4)
+		line(base, 0.25, 0.25, 0.75, 0.55, 0.06)
+		circle(light, 0.25, 0.25, 0.07)
+		circle(light, 0.75, 0.55, 0.07)
+	case sim.TechOrbitalRings: // a world inside a ring
+		circle(dark, 0.5, 0.5, 0.22)
+		var p vector.Path
+		p.MoveTo(0.05*s, 0.5*s)
+		p.QuadTo(0.5*s, 0.85*s, 0.95*s, 0.5*s)
+		p.QuadTo(0.5*s, 0.15*s, 0.05*s, 0.5*s)
+		p.Close()
+		op := &vector.DrawPathOptions{AntiAlias: true}
+		op.ColorScale.ScaleWithColor(rgb(base))
+		vector.StrokePath(img, &p, &vector.StrokeOptions{Width: 0.07 * s}, op)
+		line(light, 0.5, 0.67, 0.5, 0.72, 0.05)
+	case sim.TechSolarFurnaces: // a mirror focusing light on ore
+		var p vector.Path
+		p.MoveTo(0.1*s, 0.85*s)
+		p.QuadTo(0.5*s, 0.55*s, 0.9*s, 0.85*s)
+		op := &vector.DrawPathOptions{AntiAlias: true}
+		op.ColorScale.ScaleWithColor(rgb(base))
+		vector.StrokePath(img, &p, &vector.StrokeOptions{Width: 0.08 * s}, op)
+		line(light, 0.2, 0.78, 0.5, 0.3, 0.04)
+		line(light, 0.8, 0.78, 0.5, 0.3, 0.04)
+		circle(dark, 0.5, 0.25, 0.09)
+	case sim.TechONeillCylinders: // a long cylinder with land strips
+		poly(base, 0.2, 0.3, 0.8, 0.3, 0.8, 0.7, 0.2, 0.7)
+		circle(base, 0.2, 0.5, 0.2)
+		ring(light, 0.8, 0.5, 0.18, 0.05)
+		line(light, 0.25, 0.45, 0.72, 0.45, 0.04)
+		line(dark, 0.25, 0.57, 0.72, 0.57, 0.04)
+	case sim.TechDiamondoid: // a cut diamond
+		poly(base, 0.2, 0.35, 0.35, 0.18, 0.65, 0.18, 0.8, 0.35, 0.5, 0.88)
+		line(light, 0.2, 0.35, 0.8, 0.35, 0.04)
+		line(light, 0.4, 0.35, 0.5, 0.86, 0.03)
+		line(light, 0.6, 0.35, 0.5, 0.86, 0.03)
+	case sim.TechDigitalTwins: // a building and its wireframe copy
+		poly(base, 0.1, 0.35, 0.42, 0.35, 0.42, 0.85, 0.1, 0.85)
+		line(light, 0.58, 0.35, 0.9, 0.35, 0.04)
+		line(light, 0.58, 0.85, 0.9, 0.85, 0.04)
+		line(light, 0.58, 0.35, 0.58, 0.85, 0.04)
+		line(light, 0.9, 0.35, 0.9, 0.85, 0.04)
+	case sim.TechDelayTolerantNetworking: // data held at a node, then passed on
+		circle(base, 0.2, 0.5, 0.1)
+		circle(light, 0.5, 0.5, 0.12)
+		circle(base, 0.8, 0.5, 0.1)
+		line(dark, 0.3, 0.5, 0.38, 0.5, 0.05)
+		line(dark, 0.62, 0.5, 0.7, 0.5, 0.05)
+		line(dark, 0.5, 0.2, 0.5, 0.36, 0.04)
+	case sim.TechNeuromorphic: // a chip with neuron pins
+		poly(base, 0.28, 0.28, 0.72, 0.28, 0.72, 0.72, 0.28, 0.72)
+		for _, v := range []float32{0.38, 0.5, 0.62} {
+			line(dark, v, 0.1, v, 0.28, 0.04)
+			line(dark, v, 0.72, v, 0.9, 0.04)
+		}
+		circle(light, 0.5, 0.5, 0.1)
+	case sim.TechSwarmRobotics: // many small robots
+		for _, p := range [][2]float32{{0.25, 0.3}, {0.5, 0.22}, {0.75, 0.32}, {0.32, 0.6}, {0.6, 0.55}, {0.45, 0.8}, {0.75, 0.75}} {
+			poly(base, p[0]-0.07, p[1]-0.06, p[0]+0.07, p[1]-0.06, p[0]+0.07, p[1]+0.06, p[0]-0.07, p[1]+0.06)
+		}
+	case sim.TechHomomorphicEncryption: // a lock with gears turning inside
+		poly(base, 0.22, 0.42, 0.78, 0.42, 0.78, 0.88, 0.22, 0.88)
+		ring(light, 0.5, 0.36, 0.18, 0.07)
+		ring(dark, 0.5, 0.65, 0.1, 0.06)
+	case sim.TechQuantumComputing: // a qubit sphere
+		ring(base, 0.5, 0.5, 0.35, 0.06)
+		line(dark, 0.15, 0.5, 0.85, 0.5, 0.03)
+		line(light, 0.5, 0.5, 0.7, 0.25, 0.06)
+		circle(light, 0.7, 0.25, 0.07)
+	case sim.TechRobotScientists: // a flask held by a robot arm
+		poly(base, 0.45, 0.3, 0.75, 0.85, 0.15, 0.85)
+		poly(light, 0.42, 0.1, 0.5, 0.1, 0.5, 0.32, 0.42, 0.32)
+		line(dark, 0.6, 0.12, 0.85, 0.12, 0.06)
+		line(dark, 0.85, 0.12, 0.85, 0.5, 0.06)
+	case sim.TechZeroKnowledge: // a sealed ledger with a check mark
+		poly(base, 0.2, 0.12, 0.8, 0.12, 0.8, 0.88, 0.2, 0.88)
+		line(light, 0.32, 0.52, 0.45, 0.68, 0.07)
+		line(light, 0.45, 0.68, 0.7, 0.32, 0.07)
+	case sim.TechMolecularAssemblers: // atoms placed by a tip
+		line(dark, 0.5, 0.05, 0.5, 0.4, 0.06)
+		poly(dark, 0.42, 0.38, 0.58, 0.38, 0.5, 0.5)
+		for _, x := range []float32{0.2, 0.4, 0.6, 0.8} {
+			circle(base, x, 0.75, 0.09)
+		}
+		circle(light, 0.5, 0.58, 0.07)
+	case sim.TechQuantumInternet: // entangled links between nodes
+		line(light, 0.2, 0.25, 0.8, 0.25, 0.04)
+		line(light, 0.2, 0.25, 0.5, 0.8, 0.04)
+		line(light, 0.8, 0.25, 0.5, 0.8, 0.04)
+		circle(base, 0.2, 0.25, 0.11)
+		circle(base, 0.8, 0.25, 0.11)
+		circle(base, 0.5, 0.8, 0.11)
+	case sim.TechSwarmIntelligence: // dots flowing in one direction
+		for i, p := range [][2]float32{{0.15, 0.7}, {0.3, 0.55}, {0.45, 0.45}, {0.6, 0.38}, {0.75, 0.32}, {0.3, 0.8}, {0.5, 0.65}, {0.7, 0.55}} {
+			c := base
+			if i%3 == 0 {
+				c = light
+			}
+			circle(c, p[0], p[1], 0.05)
+		}
+		poly(light, 0.78, 0.15, 0.92, 0.28, 0.75, 0.32)
+	case sim.TechBrainEmulation: // a head made of a grid
+		circle(base, 0.5, 0.45, 0.3)
+		for _, v := range []float32{0.35, 0.5, 0.65} {
+			line(dark, v, 0.2, v, 0.7, 0.03)
+			line(dark, 0.22, v, 0.78, v, 0.03)
+		}
+		poly(base, 0.4, 0.7, 0.6, 0.7, 0.6, 0.9, 0.4, 0.9)
+	case sim.TechAlgorithmicAdministration: // a seal stamped by a chip
+		poly(base, 0.15, 0.35, 0.85, 0.35, 0.5, 0.12)
+		poly(light, 0.3, 0.45, 0.7, 0.45, 0.7, 0.85, 0.3, 0.85)
+		poly(dark, 0.42, 0.57, 0.58, 0.57, 0.58, 0.73, 0.42, 0.73)
+	case sim.TechCryptanalysis: // a broken lock
+		poly(base, 0.22, 0.45, 0.78, 0.45, 0.78, 0.88, 0.22, 0.88)
+		line(light, 0.32, 0.45, 0.32, 0.25, 0.07)
+		line(light, 0.32, 0.25, 0.58, 0.18, 0.07)
+		line(dark, 0.5, 0.45, 0.42, 0.88, 0.05)
+	case sim.TechReversibleComputing: // a loop of arrows
+		ring(base, 0.5, 0.5, 0.3, 0.08)
+		poly(light, 0.7, 0.3, 0.92, 0.3, 0.8, 0.5)
+		poly(light, 0.3, 0.7, 0.08, 0.7, 0.2, 0.5)
+	case sim.TechPrecisionFermentation: // a vat with bubbles
+		poly(base, 0.22, 0.25, 0.78, 0.25, 0.72, 0.88, 0.28, 0.88)
+		circle(light, 0.42, 0.6, 0.06)
+		circle(light, 0.58, 0.48, 0.05)
+		circle(light, 0.5, 0.75, 0.04)
+		line(dark, 0.15, 0.25, 0.85, 0.25, 0.05)
+	case sim.TechGeneDrives: // one gene spreading down the generations
+		circle(light, 0.5, 0.2, 0.1)
+		for _, x := range []float32{0.3, 0.7} {
+			line(dark, 0.5, 0.2, x, 0.5, 0.04)
+			circle(base, x, 0.5, 0.09)
+		}
+		for _, x := range []float32{0.15, 0.4, 0.6, 0.85} {
+			circle(base, x, 0.82, 0.08)
+		}
+	case sim.TechCulturedMeat: // cells in a dish
+		poly(dark, 0.1, 0.62, 0.9, 0.62, 0.82, 0.78, 0.18, 0.78)
+		circle(base, 0.35, 0.48, 0.12)
+		circle(base, 0.62, 0.45, 0.14)
+		circle(light, 0.62, 0.45, 0.04)
+	case sim.TechRadioprotectiveGenes: // a shielded cell
+		poly(base, 0.5, 0.1, 0.85, 0.24, 0.85, 0.55, 0.5, 0.9, 0.15, 0.55, 0.15, 0.24)
+		circle(light, 0.5, 0.45, 0.15)
+		circle(dark, 0.5, 0.45, 0.05)
+	case sim.TechPrintedOrgans: // a heart under a print head
+		poly(dark, 0.4, 0.05, 0.6, 0.05, 0.55, 0.25, 0.45, 0.25)
+		circle(base, 0.4, 0.5, 0.14)
+		circle(base, 0.6, 0.5, 0.14)
+		poly(base, 0.27, 0.56, 0.73, 0.56, 0.5, 0.85)
+	case sim.TechXenoproteins: // an odd molecule chain
+		pts := [][2]float32{{0.15, 0.7}, {0.35, 0.4}, {0.55, 0.65}, {0.75, 0.3}, {0.85, 0.6}}
+		for i := 1; i < len(pts); i++ {
+			line(dark, pts[i-1][0], pts[i-1][1], pts[i][0], pts[i][1], 0.05)
+		}
+		for i, p := range pts {
+			c := base
+			if i%2 == 1 {
+				c = light
+			}
+			circle(c, p[0], p[1], 0.09)
+		}
+	case sim.TechPioneerMicrobes: // microbes on bare rock
+		poly(dark, 0.05, 0.85, 0.3, 0.6, 0.55, 0.7, 0.8, 0.55, 0.95, 0.85)
+		for _, p := range [][2]float32{{0.3, 0.35}, {0.55, 0.28}, {0.72, 0.4}} {
+			circle(base, p[0], p[1], 0.08)
+		}
+	case sim.TechNeuralRegeneration: // a nerve regrowing
+		circle(base, 0.25, 0.5, 0.14)
+		line(light, 0.38, 0.5, 0.75, 0.5, 0.06)
+		line(light, 0.6, 0.5, 0.85, 0.28, 0.05)
+		line(light, 0.6, 0.5, 0.85, 0.72, 0.05)
+	case sim.TechXenopharmacology: // a capsule of alien colors
+		poly(base, 0.15, 0.35, 0.5, 0.35, 0.5, 0.65, 0.15, 0.65)
+		poly(light, 0.5, 0.35, 0.85, 0.35, 0.85, 0.65, 0.5, 0.65)
+		circle(base, 0.15, 0.5, 0.15)
+		circle(light, 0.85, 0.5, 0.15)
+	case sim.TechSoilEcosystems: // layers of soil with roots
+		poly(dark, 0.05, 0.5, 0.95, 0.5, 0.95, 0.95, 0.05, 0.95)
+		line(base, 0.5, 0.15, 0.5, 0.75, 0.06)
+		line(base, 0.5, 0.6, 0.3, 0.8, 0.04)
+		line(base, 0.5, 0.6, 0.7, 0.8, 0.04)
+		circle(light, 0.5, 0.15, 0.1)
+	case sim.TechPantropy: // a figure adapted to a world
+		circle(dark, 0.5, 1.0, 0.35)
+		circle(base, 0.5, 0.22, 0.1)
+		line(base, 0.5, 0.32, 0.5, 0.58, 0.1)
+		line(light, 0.5, 0.4, 0.25, 0.5, 0.05)
+		line(light, 0.5, 0.4, 0.75, 0.5, 0.05)
+	case sim.TechBiosphereDesign: // a world with a planned leaf
+		circle(base, 0.5, 0.5, 0.35)
+		var p vector.Path
+		p.MoveTo(0.35*s, 0.65*s)
+		p.QuadTo(0.32*s, 0.35*s, 0.68*s, 0.32*s)
+		p.QuadTo(0.66*s, 0.62*s, 0.35*s, 0.65*s)
+		p.Close()
+		fill(&p, rgb(light), vector.FillRuleNonZero)
+	case sim.TechAlienSymbiosis: // two forms joined
+		circle(base, 0.38, 0.5, 0.22)
+		poly(light, 0.62, 0.25, 0.85, 0.5, 0.62, 0.75, 0.48, 0.5)
+		circle(dark, 0.55, 0.5, 0.06)
+	case sim.TechNegligibleSenescence: // an hourglass that has stopped
+		poly(light, 0.25, 0.12, 0.75, 0.12, 0.5, 0.5)
+		poly(light, 0.5, 0.5, 0.75, 0.88, 0.25, 0.88)
+		line(base, 0.15, 0.15, 0.85, 0.85, 0.08)
+	case sim.TechDigitalGovernment: // a screen with a building
+		poly(dark, 0.1, 0.15, 0.9, 0.15, 0.9, 0.75, 0.1, 0.75)
+		poly(base, 0.3, 0.4, 0.7, 0.4, 0.5, 0.25)
+		for _, x := range []float32{0.36, 0.5, 0.64} {
+			line(light, x, 0.44, x, 0.65, 0.04)
+		}
+		line(dark, 0.5, 0.75, 0.5, 0.88, 0.05)
+	case sim.TechCitizensAssemblies: // people in a circle
+		for i := range 6 {
+			a := float64(i) * math.Pi / 3
+			circle(base, 0.5+0.32*float32(math.Cos(a)), 0.5+0.32*float32(math.Sin(a)), 0.09)
+		}
+		circle(light, 0.5, 0.5, 0.1)
+	case sim.TechBasicIncome: // a coin for each person
+		ring(base, 0.5, 0.45, 0.25, 0.08)
+		line(light, 0.5, 0.3, 0.5, 0.6, 0.06)
+		line(dark, 0.2, 0.88, 0.8, 0.88, 0.06)
+	case sim.TechRestorativeJustice: // two hands joined
+		line(base, 0.1, 0.6, 0.45, 0.45, 0.12)
+		line(light, 0.9, 0.6, 0.55, 0.45, 0.12)
+		circle(dark, 0.5, 0.45, 0.08)
+	case sim.TechPredictionMarkets: // a rising chart with a ticket
+		line(dark, 0.1, 0.9, 0.9, 0.9, 0.04)
+		line(base, 0.1, 0.75, 0.35, 0.55, 0.06)
+		line(base, 0.35, 0.55, 0.55, 0.65, 0.06)
+		line(base, 0.55, 0.65, 0.85, 0.25, 0.06)
+		circle(light, 0.85, 0.25, 0.07)
+	case sim.TechInterstellarLaw: // a scroll with a star
+		poly(light, 0.2, 0.15, 0.8, 0.15, 0.8, 0.85, 0.2, 0.85)
+		poly(base, 0.5, 0.3, 0.56, 0.45, 0.7, 0.45, 0.58, 0.55, 0.63, 0.7, 0.5, 0.6, 0.37, 0.7, 0.42, 0.55, 0.3, 0.45, 0.44, 0.45)
+	case sim.TechFrontierMythology: // a flag on a far hill
+		circle(dark, 0.5, 1.05, 0.45)
+		line(light, 0.5, 0.6, 0.5, 0.15, 0.05)
+		poly(base, 0.5, 0.15, 0.82, 0.25, 0.5, 0.35)
+	case sim.TechSocialCredit: // a person with a score bar
+		circle(base, 0.3, 0.35, 0.12)
+		poly(base, 0.15, 0.85, 0.45, 0.85, 0.42, 0.52, 0.18, 0.52)
+		for i, y := range []float32{0.75, 0.55, 0.35} {
+			c := uint32(light)
+			if i == 2 {
+				c = dark
+			}
+			poly(c, 0.6, y, 0.85, y, 0.85, y+0.12, 0.6, y+0.12)
+		}
+	case sim.TechNarrativeWarfare: // a speech bubble with a dagger
+		poly(base, 0.1, 0.15, 0.9, 0.15, 0.9, 0.65, 0.4, 0.65, 0.2, 0.85, 0.25, 0.65, 0.1, 0.65)
+		line(light, 0.3, 0.5, 0.7, 0.3, 0.06)
+	case sim.TechCharteredCompanies: // a charter with a ship
+		poly(light, 0.2, 0.12, 0.8, 0.12, 0.8, 0.88, 0.2, 0.88)
+		poly(base, 0.3, 0.55, 0.7, 0.55, 0.6, 0.7, 0.4, 0.7)
+		line(dark, 0.5, 0.25, 0.5, 0.55, 0.04)
+		poly(base, 0.5, 0.25, 0.65, 0.45, 0.5, 0.45)
+	case sim.TechLiquidDemocracy: // votes flowing to a trusted voter
+		circle(base, 0.75, 0.5, 0.14)
+		for _, y := range []float32{0.2, 0.5, 0.8} {
+			circle(light, 0.18, y, 0.08)
+			line(dark, 0.26, y, 0.6, 0.5, 0.04)
+		}
+	case sim.TechXenosociology: // a human and an alien face to face
+		circle(base, 0.28, 0.4, 0.14)
+		poly(base, 0.12, 0.85, 0.44, 0.85, 0.4, 0.58, 0.16, 0.58)
+		poly(light, 0.72, 0.2, 0.86, 0.45, 0.72, 0.85, 0.58, 0.45)
+		circle(dark, 0.72, 0.4, 0.05)
+	case sim.TechNeuralPrivacy: // a head with a lock
+		circle(base, 0.45, 0.45, 0.3)
+		poly(light, 0.55, 0.5, 0.85, 0.5, 0.85, 0.85, 0.55, 0.85)
+		ring(light, 0.7, 0.45, 0.1, 0.05)
+	case sim.TechPostScarcity: // a horn of plenty
+		poly(base, 0.1, 0.25, 0.75, 0.35, 0.75, 0.75, 0.1, 0.4)
+		circle(light, 0.78, 0.45, 0.08)
+		circle(light, 0.82, 0.65, 0.07)
+		circle(dark, 0.68, 0.58, 0.06)
+	case sim.TechCenturyPlanning: // a tree from a seed
+		line(dark, 0.5, 0.9, 0.5, 0.45, 0.08)
+		circle(base, 0.5, 0.35, 0.25)
+		circle(light, 0.2, 0.85, 0.05)
+	case sim.TechPointDefense: // a turret firing up at a missile
+		poly(base, 0.25, 0.7, 0.75, 0.7, 0.65, 0.9, 0.35, 0.9)
+		line(light, 0.5, 0.7, 0.75, 0.2, 0.05)
+		poly(dark, 0.72, 0.12, 0.88, 0.12, 0.8, 0.28)
+	case sim.TechMinefields: // spiked mines in a grid
+		for _, p := range [][2]float32{{0.25, 0.3}, {0.7, 0.25}, {0.45, 0.65}, {0.8, 0.75}} {
+			circle(base, p[0], p[1], 0.09)
+			line(light, p[0]-0.13, p[1], p[0]+0.13, p[1], 0.03)
+			line(light, p[0], p[1]-0.13, p[0], p[1]+0.13, 0.03)
+		}
+	case sim.TechRailguns: // two rails and a slug
+		line(base, 0.1, 0.38, 0.75, 0.38, 0.07)
+		line(base, 0.1, 0.62, 0.75, 0.62, 0.07)
+		poly(light, 0.78, 0.44, 0.92, 0.5, 0.78, 0.56)
+		line(dark, 0.2, 0.38, 0.2, 0.62, 0.05)
+	case sim.TechReactiveArmor: // tiles blasting outward
+		for _, x := range []float32{0.15, 0.4, 0.65} {
+			poly(base, x, 0.5, x+0.2, 0.5, x+0.2, 0.85, x, 0.85)
+		}
+		poly(light, 0.42, 0.45, 0.5, 0.15, 0.58, 0.45)
+	case sim.TechDropletRadiators: // a sheet of droplets
+		poly(dark, 0.1, 0.1, 0.9, 0.1, 0.9, 0.22, 0.1, 0.22)
+		for _, x := range []float32{0.2, 0.4, 0.6, 0.8} {
+			for _, y := range []float32{0.4, 0.6, 0.8} {
+				circle(base, x, y, 0.04)
+			}
+		}
+	case sim.TechDistributedCommand: // nodes acting without a center
+		for _, p := range [][2]float32{{0.2, 0.3}, {0.8, 0.3}, {0.3, 0.8}, {0.7, 0.8}} {
+			circle(base, p[0], p[1], 0.1)
+		}
+		line(light, 0.2, 0.3, 0.8, 0.3, 0.04)
+		line(light, 0.3, 0.8, 0.7, 0.8, 0.04)
+		line(light, 0.2, 0.3, 0.3, 0.8, 0.04)
+		line(light, 0.8, 0.3, 0.7, 0.8, 0.04)
+	case sim.TechKineticBombardment: // rods falling on a world
+		circle(dark, 0.5, 1.1, 0.45)
+		for _, x := range []float32{0.3, 0.5, 0.7} {
+			line(base, x, 0.1, x, 0.5, 0.06)
+			poly(light, x-0.05, 0.5, x+0.05, 0.5, x, 0.6)
+		}
+	case sim.TechGroundLasers: // a laser beam from the ground
+		circle(dark, 0.5, 1.05, 0.4)
+		poly(base, 0.35, 0.7, 0.65, 0.7, 0.55, 0.55, 0.45, 0.55)
+		line(light, 0.5, 0.55, 0.8, 0.08, 0.06)
+	case sim.TechParticleBeams: // a dotted beam
+		circle(base, 0.15, 0.5, 0.12)
+		for _, x := range []float32{0.35, 0.5, 0.65, 0.8} {
+			circle(light, x, 0.5, 0.05)
+		}
+		line(dark, 0.3, 0.5, 0.9, 0.5, 0.02)
+	case sim.TechBoronNitrideArmor: // a shield with a hexagon
+		poly(base, 0.5, 0.1, 0.85, 0.24, 0.85, 0.55, 0.5, 0.9, 0.15, 0.55, 0.15, 0.24)
+		poly(light, 0.5, 0.3, 0.65, 0.38, 0.65, 0.55, 0.5, 0.63, 0.35, 0.55, 0.35, 0.38)
+	case sim.TechDeterrence: // a sheathed sword
+		line(dark, 0.2, 0.8, 0.75, 0.25, 0.1)
+		line(base, 0.15, 0.62, 0.38, 0.85, 0.07)
+		circle(light, 0.12, 0.88, 0.06)
+	case sim.TechXRayLasers: // rays from a central blast
+		circle(base, 0.5, 0.5, 0.15)
+		for i := range 8 {
+			a := float64(i) * math.Pi / 4
+			c, sn := float32(math.Cos(a)), float32(math.Sin(a))
+			line(light, 0.5+0.2*c, 0.5+0.2*sn, 0.5+0.45*c, 0.5+0.45*sn, 0.04)
+		}
+	case sim.TechOrbitalFortresses: // a station with battlements
+		circle(dark, 0.5, 1.1, 0.35)
+		poly(base, 0.2, 0.3, 0.8, 0.3, 0.8, 0.6, 0.2, 0.6)
+		for _, x := range []float32{0.2, 0.43, 0.66} {
+			poly(base, x, 0.2, x+0.14, 0.2, x+0.14, 0.3, x, 0.3)
+		}
+	case sim.TechPlasmaMagnetospheres: // a ship inside a magnetic bubble
+		ring(base, 0.5, 0.5, 0.38, 0.06)
+		ring(dark, 0.5, 0.5, 0.28, 0.03)
+		poly(light, 0.38, 0.4, 0.66, 0.5, 0.38, 0.6)
+	case sim.TechRelativisticWeapons: // a projectile with a long trail
+		line(dark, 0.05, 0.75, 0.6, 0.4, 0.03)
+		line(base, 0.25, 0.65, 0.7, 0.35, 0.06)
+		poly(light, 0.68, 0.28, 0.92, 0.2, 0.76, 0.42)
+	case sim.TechTotalMobilization: // a factory and a star
+		poly(base, 0.1, 0.9, 0.1, 0.5, 0.35, 0.65, 0.35, 0.5, 0.6, 0.65, 0.6, 0.35, 0.75, 0.35, 0.75, 0.9)
+		poly(light, 0.82, 0.08, 0.86, 0.18, 0.95, 0.18, 0.88, 0.24, 0.9, 0.33, 0.82, 0.27, 0.74, 0.33, 0.76, 0.24, 0.69, 0.18, 0.78, 0.18)
 	default: // unknown technology: a plain grey circle
 		circle(0xa0a0a0, 0.5, 0.5, 0.3)
 	}

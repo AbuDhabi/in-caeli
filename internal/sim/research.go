@@ -8,23 +8,27 @@ import (
 
 // Research rates and thresholds. See docs/design/technology.md.
 const (
-	LabPoints         = 10.0   // research points per lab per day at full staff and power
-	SchoolPoints      = 1.0    // research points per school per day
-	BaseThreshold     = 200000 // points for a field's first breakthrough
-	ThresholdGrowth   = 1.15   // each breakthrough raises the field's threshold by this factor
-	MaxFocus          = 10     // focus weights run from 0 to MaxFocus
-	automationBoost   = 2      // focus added to a field that fixes a shortage
-	kindSubAreaFactor = 2      // tech luck kind: weight factor for the least known sub-area
+	LabPoints       = 10.0   // research points per lab per day at full staff and power
+	SchoolPoints    = 1.0    // research points per school per day
+	BaseThreshold   = 200000 // points for a field's first breakthrough
+	ThresholdGrowth = 1.15   // each breakthrough raises the field's threshold by this factor
+	MaxFocus        = 10     // focus weights run from 0 to MaxFocus
+	automationBoost = 2      // focus added to a field that fixes a shortage
+	missBonus       = 0.25   // unlock chance added per miss beyond non-core unlocks
 )
 
 // TechLuck is the difficulty.tech_luck setting.
 type TechLuck uint8
 
 const (
-	LuckNormal TechLuck = iota // long-eligible technologies gain weight
-	LuckHarsh                  // pure weighted draw
-	LuckKind                   // normal, plus a bonus for the least known sub-areas
+	LuckNormal TechLuck = iota // 50% base unlock chance
+	LuckHarsh                  // 35%
+	LuckKind                   // 65%
 )
+
+// baseChance is the unlock chance of a non-core technology before the miss
+// bonus, by tech luck.
+var baseChance = [...]float64{LuckNormal: 0.5, LuckHarsh: 0.35, LuckKind: 0.65}
 
 // Research is the player's research state.
 type Research struct {
@@ -32,8 +36,8 @@ type Research struct {
 	Points        [NumFields]float64 // accumulated toward the next breakthrough
 	Breakthroughs [NumFields]int
 	Known         [NumTechs]bool
-	Eligible      [NumTechs]bool // prerequisites known, not known itself
-	EligibleSince [NumTechs]Time
+	Missed        [NumTechs]bool // rolled for and lost for good
+	Forgotten     [NumTechs]bool // lost to knowledge decay; relearned without a roll
 	Luck          TechLuck
 	Auto          ResearchAutomation
 	Mods          [NumModifiers]float64 // sum of Modify effects of known technologies
@@ -107,22 +111,6 @@ func (w *World) Unlocked(k EffectKind) []string {
 	return names
 }
 
-// KnownInSubArea returns how many known technologies each sub-area of f has.
-func (w *World) KnownInSubArea(f Field) []int {
-	counts := make([]int, len(SubAreas[f]))
-	for _, tech := range Techs {
-		if tech.Field != f || !w.Research.Known[tech.ID] {
-			continue
-		}
-		for i, s := range SubAreas[f] {
-			if s == tech.SubArea {
-				counts[i]++
-			}
-		}
-	}
-	return counts
-}
-
 // rand returns the world's random source, created from the seed on first use.
 // TODO(M4): save the PCG state with MarshalBinary.
 func (w *World) rand() *rand.Rand {
@@ -137,7 +125,6 @@ func (w *World) rand() *rand.Rand {
 // focus, then breakthroughs.
 func (w *World) researchStep() {
 	r := &w.Research
-	w.updateEligible()
 	total := 0.0
 	for i := range w.Colonies {
 		total += w.Colonies[i].ResearchPoints
@@ -173,87 +160,59 @@ func focusShares(focus [NumFields]float64) [NumFields]float64 {
 	return s
 }
 
-// updateEligible marks technologies whose prerequisites became known.
-func (w *World) updateEligible() {
-	r := &w.Research
-	for _, tech := range Techs {
-		if r.Known[tech.ID] || r.Eligible[tech.ID] {
-			continue
-		}
-		ok := true
-		for _, p := range tech.Requires {
-			ok = ok && r.Known[p]
-		}
-		if ok {
-			r.Eligible[tech.ID] = true
-			r.EligibleSince[tech.ID] = w.Time
+// next returns the first technology in f's line that is neither known nor
+// missed.
+func (r *Research) next(f Field) (TechID, bool) {
+	for _, id := range Lines[f] {
+		if !r.Known[id] && !r.Missed[id] {
+			return id, true
 		}
 	}
+	return 0, false
 }
 
-// breakthrough makes a breakthrough in field f. It reports false if the
-// field has nothing left to discover.
-func (w *World) breakthrough(f Field) bool {
-	r := &w.Research
-	var pool []TechID
-	for _, tech := range Techs {
-		if tech.Field == f && r.Eligible[tech.ID] {
-			if tech.Core {
-				pool = []TechID{tech.ID} // lowest eligible core ID wins
-				break
+// UnlockChance returns the chance that the next non-core technology rolled
+// for unlocks: the base chance for the tech luck, plus missBonus for each
+// miss beyond the non-core technologies unlocked, in all fields. It is 1
+// when a miss would leave fewer technologies known than missed, so at
+// least half of the technologies reached are known.
+func (r *Research) UnlockChance() float64 {
+	known, hits, missed := 0, 0, 0
+	for id := range NumTechs {
+		if r.Known[id] {
+			known++
+			if !Techs[id].Core {
+				hits++
 			}
-			pool = append(pool, tech.ID)
+		}
+		if r.Missed[id] {
+			missed++
 		}
 	}
-	if len(pool) == 0 {
-		return false
+	if missed >= known {
+		return 1
 	}
-	id := pool[0]
-	if !Techs[id].Core {
-		id = pool[pick(w.rand(), w.drawWeights(f, pool))]
+	return min(1, baseChance[r.Luck]+missBonus*float64(max(0, missed-hits)))
+}
+
+// breakthrough makes a breakthrough in field f: the next technology in its
+// line is learned if it is core or was forgotten, and otherwise rolled for;
+// a failed roll misses it for good. It reports false if the line is done.
+func (w *World) breakthrough(f Field) bool {
+	r := &w.Research
+	id, ok := r.next(f)
+	if !ok {
+		return false
 	}
 	r.Points[f] -= r.Threshold(f)
 	r.Breakthroughs[f]++
-	w.learn(id)
+	if Techs[id].Core || r.Forgotten[id] || w.rand().Float64() < r.UnlockChance() {
+		w.learn(id)
+		return true
+	}
+	r.Missed[id] = true
+	w.event(EventBreakthrough, -1, false, "Research in %v hit a dead end. Some other discovery may come of it.", f)
 	return true
-}
-
-// drawWeights returns the draw weight of each technology in pool.
-// TODO(M5): leads (temporary weight bonus for one sub-area).
-func (w *World) drawWeights(f Field, pool []TechID) []float64 {
-	r := &w.Research
-	counts := w.KnownInSubArea(f)
-	minKnown := math.MaxInt
-	if r.Luck == LuckKind {
-		for _, id := range pool {
-			minKnown = min(minKnown, counts[subAreaIndex(Techs[id])])
-		}
-	}
-	ws := make([]float64, len(pool))
-	for i, id := range pool {
-		t := &Techs[id]
-		wt := t.Weight
-		if wt == 0 {
-			wt = 1
-		}
-		if r.Luck != LuckHarsh {
-			wt *= 1 + float64(w.Time-r.EligibleSince[id])/float64(Year)
-		}
-		if r.Luck == LuckKind && counts[subAreaIndex(*t)] == minKnown {
-			wt *= kindSubAreaFactor
-		}
-		ws[i] = wt
-	}
-	return ws
-}
-
-func subAreaIndex(t Tech) int {
-	for i, s := range SubAreas[t.Field] {
-		if s == t.SubArea {
-			return i
-		}
-	}
-	return 0
 }
 
 // StartingTechs are known from the start, so ships can be built before
@@ -268,7 +227,7 @@ func (w *World) grantStartingTechs() {
 		if r.Known[id] {
 			continue
 		}
-		r.Known[id], r.Eligible[id] = true, false
+		r.Known[id] = true
 		r.Learned = append(r.Learned, id)
 		for _, e := range Techs[id].Effects {
 			if e.Kind == Modify {
@@ -276,7 +235,6 @@ func (w *World) grantStartingTechs() {
 			}
 		}
 	}
-	w.updateEligible()
 }
 
 // learn makes technology id known and applies its modifiers.
@@ -286,7 +244,7 @@ func (w *World) learn(id TechID) {
 		return
 	}
 	r.Known[id] = true
-	r.Eligible[id] = false
+	r.Forgotten[id] = false
 	r.Learned = append(r.Learned, id)
 	t := &Techs[id]
 	for _, e := range t.Effects {
@@ -295,7 +253,6 @@ func (w *World) learn(id TechID) {
 		}
 	}
 	w.event(EventBreakthrough, -1, false, "Breakthrough in %v: %s. %s", t.Field, t.Name, t.Text)
-	w.updateEligible()
 }
 
 // Knowledge decay. See docs/design/technology.md#knowledge-decay.
@@ -319,14 +276,15 @@ func (w *World) knowledgeDecay() {
 	}
 }
 
-// forget makes technology id unknown again, with its effects. Technologies
-// that needed it are no longer eligible.
+// forget makes technology id unknown again, with its effects. The next
+// breakthrough in its field relearns it without a roll.
 func (w *World) forget(id TechID) {
 	r := &w.Research
 	if !r.Known[id] {
 		return
 	}
 	r.Known[id] = false
+	r.Forgotten[id] = true
 	r.Learned = slices.DeleteFunc(r.Learned, func(t TechID) bool { return t == id })
 	t := &Techs[id]
 	for _, e := range t.Effects {
@@ -334,29 +292,7 @@ func (w *World) forget(id TechID) {
 			r.Mods[e.Modifier] -= e.Value
 		}
 	}
-	for _, o := range Techs {
-		if r.Eligible[o.ID] && slices.Contains(o.Requires, id) {
-			r.Eligible[o.ID] = false
-		}
-	}
-	w.updateEligible()
 	w.event(EventForgotten, -1, false, "Knowledge lost: %s. Too little research kept it alive.", t.Name)
-}
-
-// pick returns an index drawn with the given weights.
-func pick(r *rand.Rand, weights []float64) int {
-	sum := 0.0
-	for _, w := range weights {
-		sum += w
-	}
-	x := r.Float64() * sum
-	for i, w := range weights {
-		if x < w {
-			return i
-		}
-		x -= w
-	}
-	return len(weights) - 1
 }
 
 // automateResearch runs the monthly research automation: the policy focus,

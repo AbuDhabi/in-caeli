@@ -161,6 +161,11 @@ Reports come back the same way. Relays of other polities never count.
 - Warp fuel is helium-3, refilled at spaceports from the colony's stock.
   The drive uses 1 t to engage and 0.5 t per light-year. The warp drive
   component flies 0.1 ly per day; the warp fuel tank holds 20 t.
+- Faster warp drives come from missable Physics technologies: the tuned
+  warp drive (tuned warp coils) flies 0.15 ly per day, the shaped-field
+  warp drive 0.25 and the lattice warp drive (70 t) 0.4. A class flies at
+  its fastest drive's speed, so existing classes must be redesigned to
+  use them.
 - Ships leave the warp limit in a straight line toward the destination and
   drop out at the warp limit on the side facing where they came from. The
   two sublight legs share half the ship's usable delta-v each. The system
@@ -336,7 +341,13 @@ automation).
 - Components: kinetic interceptor (10 firepower), coilgun (25), laser
   battery (30), nuclear shaped charge (40), composite armor (100 hit
   points), Whipple shield (40), troop bay (1 000 soldiers, from space
-  warfare doctrine). Every hull frame has 50 hit points. Starting classes
+  warfare doctrine). Every hull frame has 50 hit points.
+- Later, missable Military technologies add railgun (45 firepower),
+  particle beam (60), X-ray laser warhead (70), relativistic kill vehicle
+  (120), point defense laser (60 hit points: it stops hits rather than
+  dealing them), heat-sink armor (70, from droplet radiators), reactive
+  armor (150), magnetic shield (120) and boron nitride armor (200). Their
+  mass, power and cost are in `component.go`. Starting classes
   add the Sentinel frigate (in-system, 30 firepower, 300 hit points), the
   Lancer warp gunship and the Legion warp troop ship; they are built once
   their technologies are known. Soldiers come from the colony's people.

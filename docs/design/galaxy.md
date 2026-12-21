@@ -480,7 +480,8 @@ Code: `internal/gen/galaxy.go` (layout, companion step, home pass),
   then on.
 - Observation runs monthly from systems with player colonies and from ships
   with survey instruments. Each technology in the sensors sub-area divides
-  the sensitivity and the resolution by 10. At the starting sensitivity
+  the sensitivity and the resolution by √10 (about 3.16); the four of
+  them together give 100. At the starting sensitivity
   about half the systems of a 300-system galaxy are detected; the rest are
   far red, brown and white dwarfs.
 - Bodies in a newly generated system start Observed (the arriving ship's
