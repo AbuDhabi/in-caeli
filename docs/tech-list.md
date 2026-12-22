@@ -19,7 +19,7 @@ Snapshot of `internal/sim/tech.go` at commit f4e83ca.
 8. Perovskite solar cells: +10% solar power.
 9. Multiplexed entanglement: 50% fewer relays needed per unit of population.
 10. Compact relays: miniature relays and ship component relays +50% range.
-11. Laser sails: Laser sail facility, laser sail ship component; 
+11. Laser sails: Laser sail facility, laser sail ship component; having both reduces propellant cost of acceleration and deceleration from/to body.
 12. Neutrino detectors: detection range +1, +50% survey speed.
 13. Tuned warp coils: tuned warp drive (warp speed 0.15).
 14. Room-temperature superconductors: +15% power, +25% industry.
