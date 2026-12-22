@@ -199,7 +199,7 @@ var homeFacilities = []Facility{
 func (w *World) FoundHomeColony() ColonyID {
 	w.YardDays = true
 	w.PowerTypes = true
-	w.CompactKits, w.ModuleFounding = true, true
+	w.CompactKits, w.ModuleFounding, w.RelayNeed = true, true, true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,

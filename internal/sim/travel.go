@@ -141,8 +141,9 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 		return Trip{}, 0, fmt.Errorf("%s has no propellant", s.Name)
 	}
 	cargo := w.carried(s)
-	a := s.Stats.Acceleration(s.Propellant, cargo)
-	dv := tripDeltaVShare * s.Stats.DeltaV(s.Propellant, cargo)
+	st := w.DriveStats(&s.Stats)
+	a := st.Acceleration(s.Propellant, cargo)
+	dv := tripDeltaVShare * st.DeltaV(s.Propellant, cargo)
 	p := w.ShipPlace(s, w.Time)
 	var tr Trip
 	var used float64
@@ -228,6 +229,55 @@ func (w *World) moveShips() {
 	}
 }
 
+// DriveStats returns st with the thrust and exhaust velocity that known
+// technologies give its sublight drives.
+func (w *World) DriveStats(st *ClassStats) *ClassStats {
+	m := w.Modifier(ModDrive)
+	if m == 1 {
+		return st
+	}
+	c := *st
+	c.Thrust *= m
+	c.ExhaustVelocity *= m
+	return &c
+}
+
+// sailShare is the share of the delta-v for leaving or reaching a body that
+// a laser sail station there gives a ship with a laser sail.
+const sailShare = 0.5
+
+// sailSaves returns the delta-v (m/s) of trip tr, about to start, that laser
+// sail stations give ship s: at the body it leaves while it speeds up, and
+// at the target while it slows down.
+func (w *World) sailSaves(s *Ship, tr *Trip) float64 {
+	if !s.Stats.Sail {
+		return 0
+	}
+	out, in := tr.Cruise, tr.Cruise // m/s gained at the start and lost at the end
+	if tr.FTL != nil {
+		out, in = tr.FTL.Out.Cruise, tr.FTL.In.Cruise
+	}
+	saved := 0.0
+	if s.Trip == nil && w.sailLaserAt(s.Body) {
+		saved += sailShare * out
+	}
+	if w.sailLaserAt(tr.Target) {
+		saved += sailShare * in
+	}
+	return saved
+}
+
+// sailLaserAt reports whether the player has a working laser sail station
+// on body b: staffed, powered and not blockaded.
+func (w *World) sailLaserAt(b BodyID) bool {
+	c := w.ColonyAt(b)
+	if c == nil || c.Owner != 0 || c.Blockaded {
+		return false
+	}
+	i, ok := c.findFacility(SailLaser, 0)
+	return ok && c.Facilities[i].Count > 0 && c.Facilities[i].Staffed > 0 && c.powerFactor() > 0
+}
+
 // MoveShip sends a ship to a body.
 type MoveShip struct {
 	Ship   ShipID
@@ -244,7 +294,8 @@ func (c MoveShip) apply(w *World) error {
 		return err
 	}
 	s.WarpFuel += w.unusedWarpFuel(s)
-	s.Propellant -= s.Stats.PropellantFor(dv, s.Propellant, w.carried(s))
+	dv -= w.sailSaves(s, &tr)
+	s.Propellant -= w.DriveStats(&s.Stats).PropellantFor(dv, s.Propellant, w.carried(s))
 	if tr.FTL != nil {
 		s.WarpFuel -= tr.FTL.Fuel
 	}

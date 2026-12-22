@@ -36,7 +36,7 @@ func TestContact(t *testing.T) {
 	if p.Contact != NoContact {
 		t.Error("heard without sensors")
 	}
-	w.Research.Known[TechSurveyTelescopes] = true
+	w.learn(TechSurveyTelescopes)
 	w.contactStep()
 	if p.Contact != Found {
 		t.Errorf("level 5 with sensors at 5 ly: %v", p.Contact)

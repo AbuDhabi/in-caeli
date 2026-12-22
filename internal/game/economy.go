@@ -446,6 +446,13 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 					}
 					tip += fmt.Sprintf("\nHere: %s MW before technology.", formatNumber(mw))
 				}
+				if t == sim.RelayStation || t == sim.CompactRelay {
+					n := s.g.world.RelayServes(t)
+					tip += fmt.Sprintf("\nNow: one serves %s people; %s needs %.0f.", formatPeople(int64(n)), c.Name, math.Ceil(float64(c.Population())/n))
+					if lag := s.g.world.RelayLag(c); lag > 0 {
+						tip += fmt.Sprintf(" Too few: %d h of lag.", lag/sim.Hour)
+					}
+				}
 				its = append(its, item{r: row(), text: "+ " + itemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
 					tip: tip})
 			}
@@ -669,13 +676,15 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Spaceport:        "Refuels, resupplies and repairs ships in orbit, from the colony's stock.",
 	sim.Defense:          "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
 	sim.AdminCenter:      "Seat of government. No other effect yet.",
-	sim.RelayStation:     "With one at the capital too, orders and reports here have no light lag. Reaches any distance.",
+	sim.RelayStation:     fmt.Sprintf("With enough at the capital too, orders and reports here have no light lag. Reaches any distance. One serves %s people; with too few for the population, signals take an hour or more (people over people served, in hours), but never longer than light. Automation adds more once there is one.", formatPeople(sim.RelayPeople)),
 	sim.Terraformer:      "Works the terraforming option chosen on F4, using its inputs.",
 	sim.CompactHabitat:   fmt.Sprintf("Houses %s people. Comes only in colony modules.", formatPeople(sim.HabitatCapacity/sim.CompactScale)),
 	sim.CompactFarm:      fmt.Sprintf("Feeds %s people. Comes only in colony modules.", formatPeople(int64(sim.Facilities[sim.CompactFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
 	sim.CompactNuclearPlant: fmt.Sprintf("Supplies %s MW anywhere, burning fissiles like a nuclear plant. Comes only in colony modules.",
 		formatNumber(sim.PowerOutput/sim.CompactScale)),
-	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's. Comes only from a founding ship's relay.", sim.RelayRange),
+	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's, and serves %s people. Comes from a founding ship's relay. With long-coherence entanglement it replaces the relay station: it reaches any distance and serves as many.",
+		sim.RelayRange, formatPeople(sim.RelayPeople/sim.CompactScale)),
+	sim.SailLaser: "Pushes ships with a laser sail: they use half the propellant to leave or reach this body. Needs staff and power.",
 }
 
 // costText lists amounts of goods, such as "200 alloys, 50 components".

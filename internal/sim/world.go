@@ -40,6 +40,9 @@ type World struct {
 	// carry 8 000 colonists; older saves had outposts, automated sites and
 	// 10 000 colonists per module.
 	ModuleFounding bool
+	// RelayNeed is set when a colony's relays serve a limited population;
+	// colonies of older saves get the relay stations they now need.
+	RelayNeed bool
 
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1

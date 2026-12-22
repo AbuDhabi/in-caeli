@@ -31,6 +31,7 @@ const (
 	CompactFarm
 	CompactNuclearPlant
 	CompactRelay // unpacked from a founding ship's relay, not a colony module
+	SailLaser    // pushes ships with a laser sail
 
 	NumFacilityTypes
 )
@@ -77,7 +78,7 @@ type FacilityInfo struct {
 	// Recipes by product, for facilities that make goods. Mines have no
 	// recipe: they take MineOutput(r) / access from the body's deposit.
 	Recipes map[Resource]Recipe
-	KitOnly bool // only colony modules bring it; it cannot be built
+	KitOnly bool // only colony ships bring it; it cannot be built unless a technology unlocks it
 }
 
 const (
@@ -147,6 +148,8 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 	SolarPlant: {Name: "solar plant", Workers: 1e6, Output: PowerOutput, Work: 730, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 5e6}, {Alloys, 500e3}, {Components, 500e3}, {Electronics, 500e3}}},
+	SailLaser: {Name: "laser sail station", Workers: 1e5, Power: 500, Work: 1095, Category: CatIndustry,
+		Cost: []Amount{{Silicates, 5e6}, {Alloys, 1e6}, {Components, 1e6}, {Electronics, 200e3}}},
 	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 }

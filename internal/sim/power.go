@@ -77,7 +77,11 @@ func (w *World) powerCapacity(c *Colony) (total, nuclear float64) {
 		if !f.Type.IsPower() {
 			continue
 		}
-		mw := w.PlantOutput(f.Type, c.Body) * float64(f.Count) * mod
+		m := mod
+		if f.Type == SolarPlant {
+			m += w.Modifier(ModSolar) - 1
+		}
+		mw := w.PlantOutput(f.Type, c.Body) * float64(f.Count) * m
 		if f.Type == NuclearPlant || f.Type == CompactNuclearPlant {
 			nuclear += mw
 		} else {

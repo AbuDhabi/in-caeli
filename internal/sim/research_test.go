@@ -100,7 +100,8 @@ func TestLines(t *testing.T) {
 				t.Errorf("%v line: %s twice, or from another field", f, Techs[id].Name)
 			}
 			seen[id], pos[id] = true, i
-			if i > 0 && Techs[id].Core && !Techs[line[i-1]].Core {
+			// Gravimetric sensors come before the warp drive but can be missed.
+			if i > 0 && Techs[id].Core && !Techs[line[i-1]].Core && line[i-1] != TechGravimetricSensors {
 				t.Errorf("%v line: core %s after a non-core technology", f, Techs[id].Name)
 			}
 		}
@@ -112,8 +113,8 @@ func TestLines(t *testing.T) {
 
 func TestCoreFirst(t *testing.T) {
 	for seed := range uint64(20) {
-		order := runBreakthroughs(seed, LuckHarsh, Physics, 6)
-		want := Lines[Physics][:6]
+		order := runBreakthroughs(seed, LuckHarsh, Engineering, 4)
+		want := Lines[Engineering][:4]
 		if !slices.Equal(order, want) {
 			t.Fatalf("seed %d: first breakthroughs %v, want %v", seed, order, want)
 		}
@@ -409,7 +410,8 @@ func TestHelium3AfterWarp(t *testing.T) {
 			}
 		}
 	}
-	if len(order) != 5 || order[3] != TechWarpDrive || order[4] != TechGasGiantHarvesting {
+	// Gravimetric sensors, fourth in the line, may be missed.
+	if n := len(order); n < 4 || order[n-2] != TechWarpDrive || order[n-1] != TechGasGiantHarvesting {
 		t.Errorf("first five Physics breakthroughs: %v", order)
 	}
 }

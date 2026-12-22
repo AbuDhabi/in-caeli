@@ -211,12 +211,7 @@ func (w *World) detect(p *Polity, how string) {
 // contactStep checks every way the player can find or meet a polity. It
 // runs monthly.
 func (w *World) contactStep() {
-	sensors := 0
-	for i := range Techs {
-		if Techs[i].SubArea == "sensors" && w.Research.Known[i] {
-			sensors++
-		}
-	}
+	sensors := w.detectionSteps()
 	visited := map[SystemID]bool{}
 	for i := range w.Ships {
 		if s := &w.Ships[i]; s.Trip == nil {
@@ -239,7 +234,7 @@ func (w *World) contactStep() {
 		// Industrial and later: radio emissions.
 		if p.Level >= 5 && sensors > 0 {
 			for _, s := range w.playerSystems() {
-				if w.SystemDistance(s, p.HomeSystem) <= radioRange*float64(sensors) {
+				if w.SystemDistance(s, p.HomeSystem) <= radioRange*sensors {
 					w.detect(p, "radio emissions from "+w.Systems[p.HomeSystem].Name)
 					break
 				}

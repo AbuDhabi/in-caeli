@@ -91,7 +91,7 @@ func (s *fleetsScreen) designItems() []item {
 	} else {
 		its = append(its, item{r: row(), text: "Name: " + d.Name, do: func() { s.naming = true }, tip: "Click to rename."})
 	}
-	for _, l := range classLines(d) {
+	for _, l := range classLines(g.world, d) {
 		text(l)
 		for prefix, tip := range classLineTips {
 			if strings.HasPrefix(l, prefix) {
@@ -155,6 +155,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
 	add(c.Passengers > 0, "Passengers %d, between colonies only.", c.Passengers)
 	add(c.Relay, "FTL communication.")
+	add(c.Sail, "Halves the propellant for leaving or reaching a body with a laser sail station of ours.")
 	add(c.WarpSpeed > 0, "Warp %g ly/day.", c.WarpSpeed)
 	add(c.WarpFuel > 0, "Warp fuel %g t.", c.WarpFuel)
 	add(c.Attack > 0, "Firepower %g.", c.Attack)
@@ -182,9 +183,11 @@ func setPart(d *sim.ShipClass, t sim.ComponentType, n int) {
 	}
 }
 
-// classLines describes a class's derived numbers for the designer.
-func classLines(c *sim.ShipClass) []string {
-	st := c.Stats()
+// classLines describes a class's derived numbers for the designer, with the
+// drive bonuses known in w.
+func classLines(w *sim.World, c *sim.ShipClass) []string {
+	base := c.Stats()
+	st := w.DriveStats(&base)
 	ls := []string{
 		fmt.Sprintf("Dry mass    %.0f t", st.DryMass/1000),
 		fmt.Sprintf("Delta-v     %.1f km/s full, %.1f km/s loaded", st.DeltaV(st.Propellant, 0)/1e3, st.DeltaV(st.Propellant, st.Cargo)/1e3),

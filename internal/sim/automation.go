@@ -106,6 +106,9 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	if p := w.bestPlant(c); c.PowerSupply < c.PowerDemand*1.05 && plantsBusy && !(p == NuclearPlant && c.Short[Fissiles]) {
 		return fix(p, 0)
 	}
+	if t, ok := w.relayWanted(c); ok && !queued(t, 0) {
+		return fix(t, 0)
+	}
 	free := w.freeWorkers(c)
 	for _, q := range c.Queue {
 		free -= float64(Facilities[q.Type].Workers) // workers the queue will need

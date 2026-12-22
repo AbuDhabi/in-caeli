@@ -54,6 +54,10 @@ func (w *World) startSurveys() {
 	w.Surveys[w.Home].Life = LifeStudied
 }
 
+// SurveyRate returns the survey points ship s makes per day at full power,
+// with technology.
+func (w *World) SurveyRate(s *Ship) float64 { return s.Stats.Survey * w.Modifier(ModSurvey) }
+
 // surveyStep runs the daily survey step: ships with survey instruments in
 // orbit of a body that is not yet surveyed add their survey points.
 func (w *World) surveyStep() {
@@ -65,7 +69,7 @@ func (w *World) surveyStep() {
 		sv := &w.Surveys[s.Body]
 		if sv.Level >= OrbitalSurvey {
 			if w.needsLanding(s.Body) && s.Crew > 0 {
-				sv.Progress += s.Stats.Survey * w.ShipPower(s)
+				sv.Progress += w.SurveyRate(s) * w.ShipPower(s)
 				if sv.Progress >= LandedSurveyWork {
 					sv.Level, sv.Progress = LandedSurvey, 0
 					w.updateLife(s.Body)
@@ -74,7 +78,7 @@ func (w *World) surveyStep() {
 			}
 			continue
 		}
-		sv.Progress += s.Stats.Survey * w.ShipPower(s)
+		sv.Progress += w.SurveyRate(s) * w.ShipPower(s)
 		if sv.Progress >= OrbitalSurveyWork {
 			sv.Level, sv.Progress = OrbitalSurvey, 0
 			w.updateLife(s.Body)

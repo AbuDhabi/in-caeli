@@ -146,7 +146,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Manual, no automated jobs")
 	}
 	if age := w.ShipReportAge(s); age > 0 {
-		line("Last known  %s ago (light lag)", formatDuration(age))
+		line("Last known  %s ago (signal lag)", formatDuration(age))
 	}
 	switch {
 	case s.Trip != nil:
@@ -158,7 +158,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	}
 	st := &s.Stats
 	cargo := s.Load() * 1000
-	line("Delta-v     %.1f km/s", st.DeltaV(s.Propellant, cargo)/1e3)
+	line("Delta-v     %.1f km/s", w.DriveStats(st).DeltaV(s.Propellant, cargo)/1e3)
 	line("Propellant  %.0f of %.0f t", s.Propellant/1000, st.Propellant/1000)
 	switch {
 	case st.Automated:
@@ -187,13 +187,16 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		}
 	}
 	if st.Survey > 0 {
-		line("Survey      %g points per day", st.Survey)
+		line("Survey      %g points per day", w.SurveyRate(s))
 	}
 	if st.PowerUse > 0 {
 		line("Power       %.0f%% of %.0f kW", 100*w.ShipPower(s), st.PowerUse/1e3)
 	}
 	if st.Relay {
 		line("FTL relay on board")
+	}
+	if st.Sail {
+		line("Laser sail on board")
 	}
 	if st.HP > 0 {
 		line("Hull        %.0f of %.0f points", s.HP, st.HP)

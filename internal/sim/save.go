@@ -196,6 +196,7 @@ func (w *World) migrate() {
 			}
 		}
 	}
+	w.Research.sumModifiers() // technology effects change between versions
 	if !w.YardDays {
 		w.convertBuildProgress()
 	}
@@ -207,6 +208,9 @@ func (w *World) migrate() {
 	}
 	if !w.ModuleFounding {
 		w.migrateModuleFounding()
+	}
+	if !w.RelayNeed {
+		w.migrateRelayNeed()
 	}
 	for _, cl := range StartingClasses() {
 		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {

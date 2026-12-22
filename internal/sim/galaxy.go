@@ -200,21 +200,18 @@ const warpLimitAU = 2 // AU at one solar mass; tuning constant
 const (
 	startSensitivity = 1e-6               // L☉/ly², faintest apparent brightness detected
 	startResolution  = 4.848e-6           // rad, 1 arcsecond
-	sensorGain       = 3.1622776601683795 // √10 per sensor technology
+	sensorGain       = 3.1622776601683795 // √10 per step of detection range
 )
 
 // Sensitivity returns the faintest apparent brightness the player detects,
 // L☉/ly², and the finest angle they resolve, rad.
 func (w *World) Sensitivity() (brightness, resolution float64) {
-	brightness, resolution = startSensitivity, startResolution
-	for i := range Techs {
-		if Techs[i].SubArea == "sensors" && w.Research.Known[i] {
-			brightness /= sensorGain
-			resolution /= sensorGain
-		}
-	}
-	return brightness, resolution
+	gain := math.Pow(sensorGain, w.detectionSteps())
+	return startSensitivity / gain, startResolution / gain
 }
+
+// detectionSteps returns the steps of detection range known technologies add.
+func (w *World) detectionSteps() float64 { return w.Modifier(ModDetection) - 1 }
 
 // observatories returns the galaxy positions the player observes from:
 // systems with a player colony and ships with survey instruments.

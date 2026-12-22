@@ -53,12 +53,19 @@ const (
 	ModConstruction                  // construction yard capacity
 	ModResearch                      // research points
 	ModGravityStrain                 // how much gravity away from 1 g strains health
+	ModSolar                         // solar plant output, on top of ModPower
+	ModSurvey                        // survey points of ships
+	ModDetection                     // detection range: steps of sensorGain, not a share
+	ModDrive                         // thrust and exhaust velocity of sublight drives
+	ModRelayNeed                     // relays a colony needs for its people
+	ModRelayRange                    // reach of compact and ship relays
 
 	NumModifiers
 )
 
 var modifierNames = [NumModifiers]string{"mining output", "farm output", "industry output",
-	"power output", "construction capacity", "research", "gravity strain"}
+	"power output", "construction capacity", "research", "gravity strain", "solar power output", "survey speed", "detection range",
+	"sublight drives", "relays needed", "small relay range"}
 
 func (m Modifier) String() string { return modifierNames[m] }
 
@@ -77,7 +84,7 @@ type Tech struct {
 	Name    string
 	Field   Field
 	SubArea string // one of SubAreas[Field]
-	Core    bool   // always unlocked; first in its field's line
+	Core    bool   // always unlocked; near the start of its field's line
 	Effects []Effect
 	Text    string // one or two sentences for the event log
 }
@@ -93,7 +100,7 @@ const (
 	TechEntanglementRelay TechID = iota
 	TechFusionReactor
 	TechFusionDrive
-	TechMetricEngineering
+	TechGravimetricSensors
 	TechWarpDrive
 	TechGasGiantHarvesting
 	TechRelayBandwidth
@@ -258,10 +265,10 @@ const (
 )
 
 // Lines lists each field's technologies in order of advancement: cores
-// first. Each breakthrough in a field takes the first technology of its line
+// first, except gravimetric sensors before the warp drive (decision, human). Each breakthrough in a field takes the first technology of its line
 // that is neither known nor missed. See docs/design/technology.md.
 var Lines = [NumFields][]TechID{
-	Physics: {TechEntanglementRelay, TechFusionReactor, TechFusionDrive, TechMetricEngineering, TechWarpDrive,
+	Physics: {TechEntanglementRelay, TechFusionReactor, TechFusionDrive, TechGravimetricSensors, TechWarpDrive,
 		TechGasGiantHarvesting, TechSurveyTelescopes, TechPerovskiteSolar, TechRelayBandwidth, TechCompactRelays,
 		TechLaserSails, TechNeutrinoDetectors, TechTunedWarpCoils, TechSuperconductors, TechGravitationalWaves,
 		TechPulsedFusion, TechLongCoherence, TechAneutronicFusion, TechShapedFieldWarp, TechSolarGravitationalLens,
@@ -308,9 +315,9 @@ var Techs = [NumTechs]Tech{
 	{ID: TechFusionDrive, Name: "fusion drive", Field: Physics, SubArea: "propulsion", Core: true,
 		Effects: []Effect{component("fusion drive")},
 		Text:    "A fusion plasma exhaust gives ships high thrust and high exhaust velocity."},
-	{ID: TechMetricEngineering, Name: "spacetime metric engineering", Field: Physics, SubArea: "FTL", Core: true,
-		Effects: []Effect{component("gravimetric sensor")},
-		Text:    "Entanglement experiments reveal how to shape the local metric of spacetime."},
+	{ID: TechGravimetricSensors, Name: "gravimetric sensors", Field: Physics, SubArea: "sensors",
+		Effects: []Effect{modify(ModSurvey, 0.5)},
+		Text:    "Instruments that weigh a world from orbit map its ores through solid rock. Survey speed +50%."},
 	{ID: TechWarpDrive, Name: "warp drive", Field: Physics, SubArea: "FTL", Core: true,
 		Effects: []Effect{component("warp drive"), component("warp fuel tank")},
 		Text:    "The drive compresses spacetime ahead of a ship and expands it behind. Ships can leave the home system."},
@@ -318,17 +325,17 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("gas giant skimming"), component("helium-3 skimmer"), component("propellant refinery")},
 		Text:    "Scoops in the upper atmospheres of gas and ice giants collect helium-3 for fusion fuel and volatiles that ships refine into propellant."},
 	{ID: TechRelayBandwidth, Name: "multiplexed entanglement", Field: Physics, SubArea: "FTL",
-		Effects: []Effect{component("high-bandwidth relay")},
-		Text:    "One relay pair serves many ships and colonies at once."},
+		Effects: []Effect{modify(ModRelayNeed, -0.5)},
+		Text:    "One relay pair carries many channels at once. Colonies need 50% fewer relays for their population."},
 	{ID: TechCompactRelays, Name: "compact relays", Field: Physics, SubArea: "FTL",
-		Effects: []Effect{component("compact relay")},
-		Text:    "Relays small enough for probes and small ships."},
+		Effects: []Effect{modify(ModRelayRange, 0.5)},
+		Text:    "Better pairs in the same small casing. Compact relays and ship relays reach 50% farther."},
 	{ID: TechSurveyTelescopes, Name: "interferometric telescopes", Field: Physics, SubArea: "sensors",
-		Effects: []Effect{component("survey telescope")},
-		Text:    "Linked telescopes resolve planets around nearby stars."},
+		Effects: []Effect{modify(ModDetection, 1), component("survey telescope")},
+		Text:    "Linked telescopes resolve planets around nearby stars. Detection range +1."},
 	{ID: TechSuperconductors, Name: "room-temperature superconductors", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModPower, 0.15), modify(ModIndustry, 0.05)},
-		Text:    "Lossless power lines and cheap strong magnets. Power output +15%, industry +5%."},
+		Effects: []Effect{modify(ModPower, 0.15), modify(ModIndustry, 0.25)},
+		Text:    "Lossless power lines and cheap strong magnets. Power output +15%, industry +25%."},
 	{ID: TechAntimatterCatalysis, Name: "antimatter catalysis", Field: Physics, SubArea: "energy",
 		Effects: []Effect{modify(ModPower, 0.3)},
 		Text:    "Traces of antimatter ignite fusion in small reactors. Power output +30%. Containment failures are catastrophic."},
@@ -490,38 +497,38 @@ var Techs = [NumTechs]Tech{
 		Text:    "Loading exercise, bone drugs and gene therapy keep bodies sound in low and high gravity. Gravity strain -50%."},
 
 	{ID: TechPerovskiteSolar, Name: "perovskite solar cells", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModPower, 0.1)},
-		Text:    "Cheap printed cells stacked on silicon catch more of the spectrum. Power output +10%."},
+		Effects: []Effect{modify(ModSolar, 0.1)},
+		Text:    "Cheap printed cells stacked on silicon catch more of the spectrum. Solar plant output +10%."},
 	{ID: TechLaserSails, Name: "laser sails", Field: Physics, SubArea: "propulsion",
-		Effects: []Effect{component("laser sail")},
-		Text:    "Light sails pushed by banks of lasers carry small probes fast without fuel."},
+		Effects: []Effect{facility(SailLaser), component("laser sail")},
+		Text:    "Banks of lasers push ships that carry a light sail. A ship with a sail saves propellant leaving or reaching a body with a laser sail station."},
 	{ID: TechNeutrinoDetectors, Name: "neutrino detectors", Field: Physics, SubArea: "sensors",
-		Effects: []Effect{component("neutrino detector")},
-		Text:    "Detectors that catch the neutrinos of distant reactors and stars, through anything in the way."},
+		Effects: []Effect{modify(ModDetection, 1), modify(ModSurvey, 0.5)},
+		Text:    "Detectors that catch the neutrinos of distant reactors and stars, through anything in the way. Detection range +1, survey speed +50%."},
 	{ID: TechTunedWarpCoils, Name: "tuned warp coils", Field: Physics, SubArea: "FTL",
 		Effects: []Effect{component("tuned warp drive")},
 		Text:    "Coils tuned to the drive's resonance compress spacetime harder. Tuned warp drives fly 0.15 light-years a day."},
 	{ID: TechGravitationalWaves, Name: "gravitational wave astronomy", Field: Physics, SubArea: "sensors",
-		Effects: []Effect{component("gravitational wave array")},
-		Text:    "Space interferometers hear merging stars and compact objects across the galaxy."},
+		Effects: []Effect{modify(ModDetection, 1), modify(ModSurvey, 0.5)},
+		Text:    "Space interferometers hear merging stars and compact objects across the galaxy. Detection range +1, survey speed +50%."},
 	{ID: TechPulsedFusion, Name: "pulsed fusion propulsion", Field: Physics, SubArea: "propulsion",
 		Effects: []Effect{component("pulsed fusion drive")},
-		Text:    "Fuel pellets imploded by lasers, one after another, push a ship harder than steady plasma."},
+		Text:    "Fuel pellets imploded by lasers, one after another, push a ship harder than steady plasma, with twice the exhaust velocity."},
 	{ID: TechLongCoherence, Name: "long-coherence entanglement", Field: Physics, SubArea: "FTL",
-		Effects: []Effect{component("long-coherence relay")},
-		Text:    "Entangled pairs that stay linked for years need less upkeep."},
+		Effects: []Effect{action("unlimited small relays"), facility(CompactRelay)},
+		Text:    "Entangled pairs that stay linked for years need no bulky upkeep. Compact and ship relays reach any distance, and relay stations are rebuilt as compact relays."},
 	{ID: TechAneutronicFusion, Name: "aneutronic fusion", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModPower, 0.15)},
-		Text:    "Proton-boron fusion makes almost no neutrons and turns straight into electricity. Power output +15%."},
+		Effects: []Effect{modify(ModPower, 0.25)},
+		Text:    "Proton-boron fusion makes almost no neutrons and turns straight into electricity. Power output +25%."},
 	{ID: TechShapedFieldWarp, Name: "shaped-field warp drive", Field: Physics, SubArea: "FTL",
 		Effects: []Effect{component("shaped-field warp drive")},
 		Text:    "A thinner, better-shaped warp bubble costs less energy for the same distortion. Shaped-field warp drives fly 0.25 light-years a day."},
 	{ID: TechSolarGravitationalLens, Name: "solar gravitational lens", Field: Physics, SubArea: "sensors",
-		Effects: []Effect{component("gravitational lens probe")},
-		Text:    "A telescope 550 AU out uses the Sun's gravity as a lens and maps planets of other stars."},
+		Effects: []Effect{modify(ModDetection, 1), modify(ModSurvey, 0.5)},
+		Text:    "A telescope 550 AU out uses the Sun's gravity as a lens and maps planets of other stars. Detection range +1, survey speed +50%."},
 	{ID: TechMagneticNozzles, Name: "magnetic nozzles", Field: Physics, SubArea: "propulsion",
-		Effects: []Effect{component("magnetic nozzle")},
-		Text:    "Magnetic fields instead of walls shape the exhaust of plasma drives."},
+		Effects: []Effect{modify(ModDrive, 0.5)},
+		Text:    "Magnetic fields instead of walls shape the exhaust. Thrust and exhaust velocity of every sublight drive +50%."},
 	{ID: TechLatticeWarp, Name: "lattice warp fields", Field: Physics, SubArea: "FTL",
 		Effects: []Effect{component("lattice warp drive")},
 		Text:    "Many small warp cells in a lattice act as one large bubble. Lattice warp drives fly 0.4 light-years a day."},
@@ -529,8 +536,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{component("antimatter drive")},
 		Text:    "Annihilation heats propellant to extreme speeds. One containment failure destroys the ship."},
 	{ID: TechCasimirStorage, Name: "Casimir cavity storage", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModPower, 0.1)},
-		Text:    "Nanoscale cavities store energy in vacuum forces, smoothing every grid. Power output +10%."},
+		Effects: []Effect{modify(ModPower, 0.5)},
+		Text:    "Nanoscale cavities store energy in vacuum forces, smoothing every grid. Power output +50%."},
 
 	{ID: TechRegolithSintering, Name: "regolith sintering", Field: Engineering, SubArea: "construction",
 		Effects: []Effect{modify(ModConstruction, 0.1)},

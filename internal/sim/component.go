@@ -53,6 +53,9 @@ const (
 	CompMagneticShield
 	CompKillVehicle
 	CompBulkTank
+	CompLaserSail
+	CompPulsedFusionDrive
+	CompAntimatterDrive
 
 	NumComponents
 )
@@ -75,6 +78,7 @@ type Component struct {
 	Colonists       int64    // people it carries to a new colony
 	Passengers      int64    // people it carries between colonies; cannot found one
 	Relay           bool     // FTL communication
+	Sail            bool     // laser sail stations push the ship
 	WarpSpeed       float64  // ly/day
 	WarpFuel        float64  // t of helium-3 it holds
 	Attack          float64  // firepower points; see docs/design/ships.md#conflict
@@ -193,6 +197,15 @@ var ShipComponents = [NumComponents]Component{
 	// hundred-thousand-tonne kit: quick to build for its size.
 	CompBulkTank: {Name: "bulk propellant tank", Tech: NoTech, Mass: 100 * tonne, Propellant: 2000 * tonne, Work: 1,
 		Cost: []Amount{{Alloys, 200}}},
+	CompLaserSail: {Name: "laser sail", Tech: TechLaserSails, Mass: 5 * tonne, Sail: true,
+		Cost: []Amount{{Alloys, 2}, {Components, 3}, {Electronics, 1}}},
+	// Later sublight drives from random Physics technologies.
+	CompPulsedFusionDrive: {Name: "pulsed fusion drive", Tech: TechPulsedFusion, Mass: 60 * tonne, Crew: 4,
+		Thrust: 1e6, ExhaustVelocity: 4e5,
+		Cost: []Amount{{Alloys, 50}, {Components, 35}, {Electronics, 10}, {RareElements, 2}}},
+	CompAntimatterDrive: {Name: "antimatter drive", Tech: TechAntimatterDrive, Mass: 80 * tonne, Crew: 6,
+		Thrust: 2e6, ExhaustVelocity: 1e6,
+		Cost: []Amount{{Alloys, 50}, {Components, 50}, {Electronics, 20}, {RareElements, 20}}},
 }
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
@@ -227,6 +240,7 @@ type ClassStats struct {
 	Colonists       int64
 	Passengers      int64
 	Relay           bool
+	Sail            bool
 	WarpSpeed       float64 // ly/day; 0 without a warp drive
 	WarpFuel        float64 // t of helium-3 capacity
 	Attack          float64 // firepower points
@@ -263,6 +277,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Colonists += comp.Colonists * int64(p.Count)
 		s.Passengers += comp.Passengers * int64(p.Count)
 		s.Relay = s.Relay || comp.Relay
+		s.Sail = s.Sail || comp.Sail
 		s.WarpSpeed = max(s.WarpSpeed, comp.WarpSpeed)
 		s.WarpFuel += comp.WarpFuel * n
 		s.Attack += comp.Attack * n

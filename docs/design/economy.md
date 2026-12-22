@@ -81,7 +81,8 @@ Three kinds (decision, human), each 1e6 workers and rated 1 000 MW. Code:
   electronics; wind and hydro the most concrete and steel (wind about 460 t
   of steel and 870 m³ of concrete per average MW). Silicates stand for
   concrete and glass.
-- Technology power modifiers raise all three kinds.
+- Technology power modifiers raise all three kinds; perovskite solar
+  cells raise only solar plants, by 10%.
 - The build list on F4 leaves out plants that would make no power at the
   colony, and the build command refuses them.
 
@@ -189,8 +190,9 @@ in workers, power, output, build cost and build work, sized for 10 000
 people: a colony module's 8 000 colonists, the founding ship's crew and
 some growth. A compact relay, 1/100 of a relay station, comes from a
 founding ship's entanglement relay and reaches only as far as a ship's
-relay (see [ships.md](ships.md#light-lag)). They come only in colony modules (see
-[ships.md](ships.md#as-implemented)) and cannot be built; a colony grows by
+relay (see [ships.md](ships.md#light-lag)). They come only with colony ships (see
+[ships.md](ships.md#as-implemented)) and cannot be built, except compact
+relays after long-coherence entanglement; a colony grows by
 building full facilities. Freighters can move them like any facility.
 
 Production details:
@@ -334,6 +336,22 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 - Relay station (after the entanglement relay technology): 1 000 workers,
   5 MW, 50 components and 50 electronics. A colony with one gets orders and
   reports without light lag if the capital has one too.
+- Relays by population (decision, human): one relay station serves a
+  billion people and a compact relay 10 million; multiplexed entanglement
+  doubles both. A colony with more people than its relays serve has relay
+  lag: its people over the people its relays serve, in hours, to the
+  nearest hour (half the relays it needs: 2 hours). See
+  [ships.md](ships.md#as-implemented). Construction automation adds relays to a colony
+  that has at least one, with 5% headroom; the first is the player's call.
+  Colonies with a relay station in older saves got the stations they need.
+- Long-coherence entanglement (decision, human): relay stations, built or
+  queued, become compact relays one for one, with half the difference in
+  goods refunded. Compact relays can then be built, serve as many people
+  as a station did and reach any distance; stations can no longer be built.
+- Laser sail station (after laser sails): 100 000 workers, 500 MW,
+  5 M silicates, 1 M alloys, 1 M components and 200 000 electronics. Ships
+  with a laser sail save propellant at its body (see
+  [ships.md](ships.md#as-implemented)). Automation does not build it.
 - Terraformer (after atmospheric processors): 100 000 workers, 200 MW,
   2 000 alloys and 1 000 components. Its daily goods depend on the option
   the colony picks; see [galaxy.md](galaxy.md#terraforming).
@@ -354,7 +372,7 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   | farm | 365 | 1 year |
   | school | 545 | 1.5 years |
   | factory, construction yard, research lab, habitat module, defense, administrative center | 730 | 2 years |
-  | mine, refinery, spaceport | 1 095 | 3 years |
+  | mine, refinery, spaceport, laser sail station | 1 095 | 3 years |
   | solar plant | 730 | 2 years |
   | nuclear and renewable plant, shipyard, terraformer | 1 460 | 4 years |
 

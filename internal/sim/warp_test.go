@@ -115,7 +115,7 @@ func TestCourseChange(t *testing.T) {
 		w.Tick()
 	}
 	// No relay at the capital: the order would take years. Give it one.
-	w.Colonies[0].addFacilities(RelayStation, 0, 1)
+	w.Colonies[0].addFacilities(RelayStation, 0, 10)
 	before := s.WarpFuel + w.unusedWarpFuel(s)
 	if err := w.Apply(MoveShip{Ship: s.ID, Target: 1}); err != nil {
 		t.Fatalf("course change with relays: %v", err)
@@ -156,7 +156,7 @@ func TestObserve(t *testing.T) {
 	if w.Systems[1].Detected {
 		t.Error("detected too far")
 	}
-	w.Research.Known[TechSurveyTelescopes] = true
+	w.learn(TechSurveyTelescopes)
 	w.observe()
 	if !w.Systems[1].Detected {
 		t.Error("sensor technology does not raise the sensitivity")

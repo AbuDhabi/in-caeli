@@ -121,7 +121,9 @@ Before FTL communication:
   automation valuable early.
 
 After FTL communication, objects with a relay in contact have no delay
-(ship and compact colony relays reach 25 ly, relay stations any distance;
+(ship and compact colony relays reach 25 ly before technology, relay
+stations any distance, and a colony with too few relays for its people
+adds a lag of an hour or more;
 see [As implemented](#as-implemented)). Every other relay retransmits: once the capital has a relay station, an order reaches
 all of the player's ships with a relay and colonies with a relay station
 at once, and light carries it from the one nearest the target. The
@@ -393,12 +395,21 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
 
 - Components: hull frame, nuclear thermal rocket (start; 9 km/s exhaust
   velocity, 300 kN), fusion drive (fusion drive technology; 200 km/s,
-  400 kN), propellant tank (40 t), supply store (3 000 crew-days), crew
+  400 kN), pulsed fusion drive (400 km/s, 1 MN, 60 t), antimatter drive
+  (1 000 km/s, 2 MN, 80 t), laser sail (5 t), propellant tank (40 t), supply store (3 000 crew-days), crew
   quarters (10 berths), autonomous probe core (no crew), survey sensors,
   survey telescope, cargo bay (200 t), colony module (8 000 colonists
   and their compact kit), bulk propellant tank (2 000 t),
   entanglement relay, solar array, fission reactor, fusion reactor (see
   [ship power](#ship-power)). A class has exactly one kind of drive.
+- Magnetic nozzles give every sublight drive, on ships already built too,
+  50% more thrust and exhaust velocity (`World.DriveStats`), so ships that
+  coast fly 50% faster on the same propellant.
+- Laser sails (decision, human): a ship with a laser sail pays half the
+  delta-v of speeding up when it leaves a body with a working laser sail
+  station of the player's (staffed, powered, not blockaded), and half of
+  slowing down when it reaches one. With stations at both ends a trip in a
+  system costs half the delta-v. The trip itself is no faster.
 - The starting drive is a nuclear thermal rocket, not a chemical one:
   ships fly straight lines, which is slower than real transfer orbits, and
   a chemical drive would take years to reach Mars. With the starting
@@ -493,8 +504,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   the technology is known.
 - Class design automation (Advised in new games, Manual in older saves):
   for each active class it suggests a "Mk N" version with every component
-  swapped for the best known one in its line (thermal rocket to fusion
-  drive; survey sensors to telescope; interceptor, coilgun, laser, shaped
+  swapped for the best known one in its line (thermal rocket to fusion,
+  pulsed fusion and antimatter drive; survey sensors to telescope; interceptor, coilgun, laser, shaped
   charge; Whipple shield to composite armor), with crew quarters added if
   the crew outgrows the berths. Suggestions that match an existing class
   or cannot fly are left out. Advised shows them on the designer;
@@ -525,13 +536,21 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   or compact relay, has no light lag if the capital has a relay station
   and the relay is in contact with it. Range (decision, human): relay
   stations reach any distance; ship relays and compact relays reach 25 ly
-  (`RelayRange`). Two relays are in contact within the shorter reach of
+  (`RelayRange`), 37.5 ly after the compact relays technology and any
+  distance after long-coherence entanglement. Two relays are in contact within the shorter reach of
   the two, or through a chain of relays in contact (`World.relayNet`), so
   two stations always are, and limited relays far out need a station or
   limited relays between. Every relay in contact also retransmits: lag and
   report age are the light time from the nearest of them or the capital
   (`World.ReportAge`), and `deliverOrders` moves a pending order's
   `DeliverAt` earlier every tick if a relay is now nearer its target.
+- Relay lag (decision, human): a colony with too few relays for its people
+  (see [economy.md](economy.md#facility-table)) delays signals by its
+  people over the people its relays serve, in hours, to the nearest hour.
+  The capital's relay lag applies to every order and report that goes by
+  relay, a colony's to its own; the longer of the two counts. Where light
+  from the capital is faster, light lag applies instead
+  (`World.RelayLag`).
 - Survey automation (Automatic by default): an idle survey ship at a
   surveyed body flies to the nearest reachable unsurveyed body that no
   other survey ship is heading for. Advised mode proposes the trips. A

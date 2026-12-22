@@ -80,7 +80,7 @@ func drawTechIcon(img *ebiten.Image, id sim.TechID) {
 		poly(dark, 0.08, 0.3, 0.34, 0.42, 0.34, 0.58, 0.08, 0.7)
 		poly(base, 0.38, 0.34, 0.92, 0.5, 0.38, 0.66)
 		poly(light, 0.38, 0.44, 0.72, 0.5, 0.38, 0.56)
-	case sim.TechMetricEngineering: // a spacetime grid
+	case sim.TechGravimetricSensors: // a spacetime grid
 		for _, v := range []float32{0.3, 0.7} {
 			vector.StrokeLine(img, v*s, 0.1*s, v*s, 0.9*s, 0.06*s, rgb(base), true)
 			vector.StrokeLine(img, 0.1*s, v*s, 0.9*s, v*s, 0.06*s, rgb(base), true)

@@ -195,7 +195,7 @@ func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 	if sv := w.SurveyOf(target); sv.Level < LandedSurvey && (sv.Life == LifeAnomaly || sv.Life == LifeProbable) && landable(&w.Bodies[target]) {
 		work += LandedSurveyWork
 	}
-	end := out.Arrive + Time(math.Ceil(work/s.Stats.Survey))*Day
+	end := out.Arrive + Time(math.Ceil(work/w.SurveyRate(s)))*Day
 	if target != home.Body {
 		back, err := w.tripFrom(&t, target, end, home.Body)
 		if err != nil {
@@ -235,7 +235,7 @@ func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 	if sv := w.SurveyOf(target); sv.Level < LandedSurvey && (sv.Life == LifeAnomaly || sv.Life == LifeProbable) && landable(&w.Bodies[target]) {
 		work += LandedSurveyWork
 	}
-	end := out.Arrive + Time(math.Ceil(work/s.Stats.Survey))*Day
+	end := out.Arrive + Time(math.Ceil(work/w.SurveyRate(s)))*Day
 	if target != base.Body {
 		back, err := w.planReturnFTL(&t, target, end, base)
 		if err != nil {
@@ -252,9 +252,9 @@ func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 // planReturnFTL plans s's FTL trip from target to base.Body, departing at
 // t0, with the propellant and warp fuel s has on the copy passed in.
 func (w *World) planReturnFTL(t *Ship, target BodyID, t0 Time, base *Colony) (Trip, error) {
-	cargo := w.carried(t)
+	cargo, st := w.carried(t), w.DriveStats(&t.Stats)
 	tr, _, err := w.planFTL(t, w.bodyPlace(target, t0), base.Body,
-		t.Stats.Acceleration(t.Propellant, cargo), tripDeltaVShare*t.Stats.DeltaV(t.Propellant, cargo), t0)
+		st.Acceleration(t.Propellant, cargo), tripDeltaVShare*st.DeltaV(t.Propellant, cargo), t0)
 	return tr, err
 }
 

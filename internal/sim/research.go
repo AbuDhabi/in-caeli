@@ -78,13 +78,14 @@ func (w *World) Modifier(m Modifier) float64 {
 	return 1 + mod
 }
 
-// FacilityAvailable reports whether facility type t can be built: it is
-// not kit-only, and no technology unlocks it or one that does is known.
+// FacilityAvailable reports whether facility type t can be built: a
+// technology that unlocks it is known, or none does and it is not kit-only.
+// Compact relays replace relay stations once long coherence is known.
 func (w *World) FacilityAvailable(t FacilityType) bool {
-	if Facilities[t].KitOnly {
+	if t == RelayStation && w.longCoherence() {
 		return false
 	}
-	locked := false
+	locked := Facilities[t].KitOnly
 	for _, tech := range Techs {
 		for _, e := range tech.Effects {
 			if e.Kind == UnlockFacility && e.Facility == t {
@@ -143,6 +144,9 @@ func (w *World) researchStep() {
 				break
 			}
 		}
+	}
+	if w.longCoherence() {
+		w.convertRelays()
 	}
 }
 
@@ -234,6 +238,21 @@ func (w *World) grantStartingTechs() {
 		}
 		r.Known[id] = true
 		r.Learned = append(r.Learned, id)
+		for _, e := range Techs[id].Effects {
+			if e.Kind == Modify {
+				r.Mods[e.Modifier] += e.Value
+			}
+		}
+	}
+}
+
+// sumModifiers recomputes the modifier sums from the known technologies.
+func (r *Research) sumModifiers() {
+	r.Mods = [NumModifiers]float64{}
+	for id, known := range r.Known {
+		if !known {
+			continue
+		}
 		for _, e := range Techs[id].Effects {
 			if e.Kind == Modify {
 				r.Mods[e.Modifier] += e.Value

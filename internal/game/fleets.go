@@ -321,7 +321,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		st := cl.Stats()
 		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.BuildDays(st.Work, float64(c.Count(sim.Shipyard, 0)))) + ")",
-			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(&cl)})
+			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(w, &cl)})
 	}
 	for i, o := range c.ShipQueue {
 		st := w.Classes[o.Class].Stats()
@@ -354,8 +354,9 @@ const (
 
 // classTip is the tooltip of a ship class's build button: its cost and
 // main numbers.
-func classTip(cl *sim.ShipClass) string {
-	st := cl.Stats()
+func classTip(w *sim.World, cl *sim.ShipClass) string {
+	base := cl.Stats()
+	st := w.DriveStats(&base)
 	var cost []sim.Amount
 	for r, t := range st.Cost {
 		if t > 0 {

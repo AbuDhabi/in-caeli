@@ -44,7 +44,8 @@ here.
 
 Decided (human): technologies beyond the cores are **missable**. Each
 field has a fixed **line** of technologies sorted by advancement, cores
-first. When a field's accumulated points reach its **threshold**, a
+first (gravimetric sensors, which can be missed, come before the warp
+drive). When a field's accumulated points reach its **threshold**, a
 breakthrough happens:
 
 1. Subtract the threshold from the field's points.
@@ -121,7 +122,7 @@ mining output`), unlock an action. Keep effect kinds few and general.
 
 ## Core technologies
 
-Core technologies form the guaranteed backbone. Each field has 3 to 6 at the
+Core technologies form the guaranteed backbone. Each field has 3 to 5 at the
 start of its line. Two core chains matter most:
 
 ### FTL communication ("entanglement relay")
@@ -139,16 +140,19 @@ start of its line. Two core chains matter most:
   a relay goes instantly to the player relay nearest it and on at light
   speed from there (see [ships.md](ships.md#light-lag)). Relay stations
   reach any distance; ship relays, and the compact relays they leave at
-  colonies they found, reach 25 ly.
-- Upgrades (non-core, missable): more bandwidth (more ships/colonies per
-  relay), smaller relays (fit on small ships), longer coherence (lower
-  upkeep).
+  colonies they found, reach 25 ly. One relay station serves a billion
+  people, a compact relay 10 million (see
+  [ships.md](ships.md#as-implemented)).
+- Upgrades (non-core, missable; decision, human): multiplexed entanglement
+  halves the relays a population needs; compact relays (the technology)
+  give compact and ship relays 50% more range; long-coherence entanglement
+  removes their range limit and replaces relay stations with compact
+  relays.
 
 ### FTL travel ("warp drive")
 
-- **Core**, Physics field. It comes after FTL communication, the fusion
-  drive and spacetime metric engineering in the Physics line, all three
-  also core. So FTL travel cannot be missed and always comes after FTL
+- **Core**, Physics field. It comes after FTL communication and the fusion
+  drive in the Physics line, both also core. So FTL travel cannot be missed and always comes after FTL
   comms and fusion drives, as the sketch demands.
 - Technobabble: the drive compresses spacetime ahead of the ship and expands
   it behind; the ship does not move locally and feels no acceleration.
@@ -189,9 +193,10 @@ lanes.
 The first pass (milestone M3), expanded with missable technologies, in
 `internal/sim/tech.go` and `internal/sim/research.go`:
 
-- 150 technologies, 25 per field, 3 to 6 core per field. Core chain in
+- 150 technologies, 25 per field, 3 to 5 core per field. Core chain in
   Physics, in line order: entanglement relay, fusion reactor, fusion
-  drive, spacetime metric engineering, warp drive, gas giant harvesting.
+  drive, warp drive, gas giant harvesting. Gravimetric sensors, fourth in
+  the line, are not core (decision, human).
 - Technology IDs keep their numbers across versions; technologies added
   later are appended to the table, and `Lines` holds the order.
 - Research points: 10 per research lab and 1 per school per day, scaled by
@@ -208,16 +213,24 @@ The first pass (milestone M3), expanded with missable technologies, in
   home world that shrinks far enough may never finish.
 - Effect kinds: unlock a facility, unlock a ship component, unlock a
   policy, unlock an action, modify a named number (mining, farming,
-  industry, power, construction, research, gravity strain; values add up,
-  so two +10% technologies give +20%). Policies and actions, and
+  industry, power, construction, research, gravity strain, solar power,
+  survey speed, detection range, sublight drives, relays needed, small
+  relay range; values add up, so two +10% technologies give +20%). Loading
+  a save recomputes the sums, so changed effects reach old saves. Policies and actions, and
   components that are not in the ship component table, are names only
   until the milestones that use them.
 - Missable upgrades that work now: tuned warp coils, shaped-field warp
   drive and lattice warp fields unlock warp drives of 0.15, 0.25 and
   0.4 ly per day (see [ships.md](ships.md#ftl-travel)); later Military
   technologies unlock real weapons and armor (see
-  [ships.md](ships.md#conflict)); every sensor technology raises galaxy
-  detection (see [galaxy.md](galaxy.md)).
+  [ships.md](ships.md#conflict)); the
+  telescope, neutrino, gravitational wave and gravitational lens
+  technologies each raise the detection range by a step (see
+  [galaxy.md](galaxy.md)). Every Physics technology has an effect; the
+  full list is in [tech-list.md](../tech-list.md).
+- Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
+  astronomy and the solar gravitational lens add 50% each to the survey
+  points of every ship.
 - Gravity adaptation (Biology, medicine; after gene therapy in the line) lowers
   the gravity strain modifier by 50%, and pantropy by 25% more (see
   [economy.md](economy.md#population)).

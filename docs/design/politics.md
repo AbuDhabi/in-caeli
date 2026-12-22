@@ -214,6 +214,10 @@ technologies found, the cause of the end.
 
 - Can the player move their steering into another polity (an alien one,
   or a seceded colony)? Proposed: no, at least not at first.
+- Too few relays for a colony's people (see
+  [economy.md](economy.md#facility-table)) now only cause a lag in orders
+  and reports. They should also have political consequences (decision,
+  human); which ones is to be decided in the next rework of politics.
 
 
 ## Decisions

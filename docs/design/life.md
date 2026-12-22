@@ -207,7 +207,7 @@ Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
   to +290 (log-uniform), so most interstellar powers are well ahead.
 - Contact: a landed survey of a level 4 world finds them (they do not
   notice; level 5 and up notice the landing); level 5 and up are heard by
-  radio within 25 ly per sensor technology of a player colony; level 6 and
+  radio within 25 ly per step of detection range of a player colony; level 6 and
   up are met when a player ship is in one of their systems; level 7 also
   when their territory is within 10 ly of a player colony.
 - Attitude: a relation of -15 x xenophobia + 5 x sociality, minus 10 x

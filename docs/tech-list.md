@@ -1,11 +1,12 @@
-1# Technologies
+# Technologies
 
 All 150 technologies, by field, in line order (the order breakthroughs reach
 them). "Core" technologies are always unlocked. Entries marked "(no effect
 yet)" unlock only a name: no code uses the policy, action or component.
 Output bonuses (+x%) are all in effect.
 
-Snapshot of `internal/sim/tech.go` at commit f4e83ca.
+Snapshot of `internal/sim/tech.go` at commit f4e83ca; the Physics list was
+revised after it and is implemented as written here.
 
 ## Physics
 

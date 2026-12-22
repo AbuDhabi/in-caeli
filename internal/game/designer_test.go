@@ -24,7 +24,7 @@ func TestSetPart(t *testing.T) {
 
 func TestClassLines(t *testing.T) {
 	cl := sim.StartingClasses()[1] // Mule freighter
-	ls := strings.Join(classLines(&cl), "\n")
+	ls := strings.Join(classLines(&sim.World{}, &cl), "\n")
 	for _, want := range []string{"Dry mass", "Delta-v", "Crew", "Cargo       400 t", "Build time"} {
 		if !strings.Contains(ls, want) {
 			t.Errorf("no %q in\n%s", want, ls)

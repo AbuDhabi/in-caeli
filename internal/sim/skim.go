@@ -181,9 +181,9 @@ func (w *World) tripFrom(s *Ship, from BodyID, t0 Time, to BodyID) (Trip, error)
 	frame := w.commonFrame(from, to)
 	x, y := w.BodyPosition(from, t0)
 	fx, fy := w.framePos(frame, t0)
-	cargo := s.Load() * tonne
+	cargo, st := s.Load()*tonne, w.DriveStats(&s.Stats)
 	tr, _, err := w.sublight(s, x-fx, y-fy, t0, to, frame,
-		s.Stats.Acceleration(s.Propellant, cargo), tripDeltaVShare*s.Stats.DeltaV(s.Propellant, cargo))
+		st.Acceleration(s.Propellant, cargo), tripDeltaVShare*st.DeltaV(s.Propellant, cargo))
 	return tr, err
 }
 

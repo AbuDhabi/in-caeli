@@ -429,7 +429,8 @@ exists.
 - Starting sensitivity: 1e-6 L☉/ly². With this, the player sees most stars
   on the map (a 0.01 L☉ star at 100 ly), but dim red dwarfs, brown dwarfs
   and white dwarfs only nearby, and planets of other systems not at all.
-  Sensor technologies raise the sensitivity tenfold per step.
+  Each step of detection range from technology divides it by √10, so the
+  player sees 1.8 times as far.
 - **Resolution**: two objects closer together on the sky than the sensor's
   resolution (starting at 1 arcsecond) look like one. A close binary far
   away looks like a single star until better sensors or a closer
@@ -479,7 +480,8 @@ Code: `internal/gen/galaxy.go` (layout, companion step, home pass),
   sent there (`sim.GenerateSystem`, set by `gen`), so they are saved from
   then on.
 - Observation runs monthly from systems with player colonies and from ships
-  with survey instruments. Each technology in the sensors sub-area divides
+  with survey instruments. Each step of detection range (one per detection
+  technology) divides
   the sensitivity and the resolution by √10 (about 3.16); the four of
   them together give 100. At the starting sensitivity
   about half the systems of a 300-system galaxy are detected; the rest are

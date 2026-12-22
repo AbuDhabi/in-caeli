@@ -86,7 +86,7 @@ func (c RetireClass) apply(w *World) error {
 // upgrades are the components a suggestion swaps for better ones once
 // their technologies are known, best last.
 var upgrades = [][]ComponentType{
-	{CompThermalRocket, CompFusionDrive},
+	{CompThermalRocket, CompFusionDrive, CompPulsedFusionDrive, CompAntimatterDrive},
 	{CompSurveySensors, CompSurveyTelescope},
 	{CompInterceptors, CompCoilgun, CompLaser, CompShapedCharge},
 	{CompWhipple, CompArmor},

@@ -67,7 +67,7 @@ func TestRelays(t *testing.T) {
 		s := farShip(w, 5*AU)
 		s.Stats.Relay = tt.shipRelay
 		if tt.capitalRelay {
-			w.Colonies[0].addFacilities(RelayStation, 0, 1)
+			w.Colonies[0].addFacilities(RelayStation, 0, 8)
 		}
 		w.Apply(MoveShip{Ship: s.ID, Target: 2})
 		if got := len(w.Orders) > 0; got != tt.delayed {
@@ -167,7 +167,7 @@ func TestRelayRetransmit(t *testing.T) {
 	} {
 		w := solarWorld()
 		if tt.capitalRelay {
-			w.Colonies[0].addFacilities(RelayStation, 0, 1)
+			w.Colonies[0].addFacilities(RelayStation, 0, 8)
 		}
 		relay := -1
 		if tt.relay > 0 {
@@ -198,7 +198,7 @@ func TestRelayRetransmit(t *testing.T) {
 
 func TestRelayReportAge(t *testing.T) {
 	w := solarWorld()
-	w.Colonies[0].addFacilities(RelayStation, 0, 1)
+	w.Colonies[0].addFacilities(RelayStation, 0, 8)
 	farShip(w, 25*AU).Stats.Relay = true
 	s := farShip(w, 30*AU)
 	s.Stats.Relay = false
@@ -216,7 +216,7 @@ func TestRelayRange(t *testing.T) {
 	w.EnsureSystem(1)
 	w.EnsureSystem(2)
 	far, mid := w.Systems[1].FirstBody+1, w.Systems[2].FirstBody+1
-	w.Colonies[0].addFacilities(RelayStation, 0, 1)
+	w.Colonies[0].addFacilities(RelayStation, 0, 8)
 
 	s := scout(w)
 	s.Body = far
@@ -236,7 +236,7 @@ func TestRelayRange(t *testing.T) {
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: far, Name: "Far b"})
 	col := &w.Colonies[1]
 	col.addFacilities(CompactRelay, 0, 1)
-	age := func() Time { return w.ReportAge(w.bodyPlace(far, w.Time), col.relayReach()) }
+	age := func() Time { return w.ReportAge(w.bodyPlace(far, w.Time), relayLink{reach: w.relayReach(col)}) }
 	if age() == 0 {
 		t.Error("compact relay 40 ly out is in contact")
 	}
