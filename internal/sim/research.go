@@ -24,11 +24,12 @@ const (
 	LuckNormal TechLuck = iota // 50% base unlock chance
 	LuckHarsh                  // 35%
 	LuckKind                   // 65%
+	LuckAll                    // 100%: every technology unlocks
 )
 
 // baseChance is the unlock chance of a non-core technology before the miss
 // bonus, by tech luck.
-var baseChance = [...]float64{LuckNormal: 0.5, LuckHarsh: 0.35, LuckKind: 0.65}
+var baseChance = [...]float64{LuckNormal: 0.5, LuckHarsh: 0.35, LuckKind: 0.65, LuckAll: 1}
 
 // Research is the player's research state.
 type Research struct {

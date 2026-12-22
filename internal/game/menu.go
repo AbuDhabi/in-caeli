@@ -154,7 +154,7 @@ func (s setup) newWorld() *sim.World {
 	return w
 }
 
-var luckNames = [...]string{sim.LuckNormal: "normal", sim.LuckHarsh: "harsh", sim.LuckKind: "kind"}
+var luckNames = [...]string{sim.LuckNormal: "normal", sim.LuckHarsh: "harsh", sim.LuckKind: "kind", sim.LuckAll: "all"}
 
 // systemCounts are the galaxy sizes the new game screen cycles through.
 var systemCounts = []int{50, 100, 300, 600, 1000, 2000}
@@ -205,7 +205,7 @@ func (s *newGame) options() []option {
 		{"Galaxy density: " + o.Density.String(), cycle(&o.Density, sim.NumDensities), "Typical distance to the nearest system: 10 (sparse), 6 or 4 (dense) light-years."},
 		{"Government: " + st.Form.String(), cycle(&st.Form, sim.NumGovForms), "Starting form of government; it can change by reform, coup or revolution."},
 		{"Galaxy age: " + o.Era.Age.String(), cycle(&o.Era.Age, sim.NumGalaxyAges), "Young: more massive stars, fewer white dwarfs. Old: the reverse."},
-		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames))), "Chance that a breakthrough unlocks a non-core tech instead of missing it for good: harsh 35%, normal 50%, kind 65%. Misses raise the chance; at least half of all techs unlock."},
+		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames))), "Chance that a breakthrough unlocks a non-core tech instead of missing it for good: harsh 35%, normal 50%, kind 65%, all 100% (every tech unlocks). Misses raise the chance; at least half of all techs unlock."},
 		{"Metallicity: " + o.Era.Metal.String(), cycle(&o.Era.Metal, sim.NumMetallicities), "Heavy elements: more and larger planets, and more giants, when high."},
 		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties), "Scales every negative stability part: x0.5, x1 or x1.5."},
 		{"Alien life: " + o.Abundance.String(), cycle(&o.Abundance, sim.NumAbundances), "Chance that a suitable body has life."},

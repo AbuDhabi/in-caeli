@@ -78,7 +78,8 @@ missed ones and ones not reached yet as empty slots in their places.
 ### Tech luck
 
 `difficulty.tech_luck` sets the base unlock chance: `harsh` 35%, `normal`
-50%, `kind` 65%. The guarantee of half holds at every setting. Over
+50%, `kind` 65%, `all` 100%, so under `all` nothing is missed and every
+technology is eventually learned. The guarantee of half holds at every setting. Over
 300 seeds that research everything, the share of all 150 technologies
 known at the end is about 57% under `harsh`, 60% under `normal` and 70%
 under `kind`; never below 85 of 150.

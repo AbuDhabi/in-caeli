@@ -180,6 +180,7 @@ func TestUnlockChance(t *testing.T) {
 		{"start", LuckNormal, 3, 0, 0, 0.5},
 		{"harsh", LuckHarsh, 3, 3, 0, 0.35},
 		{"kind", LuckKind, 3, 3, 0, 0.65},
+		{"all", LuckAll, 3, 3, 0, 1},
 		{"one miss beyond", LuckNormal, 10, 2, 3, 0.75},
 		{"more unlocks than misses", LuckNormal, 10, 5, 2, 0.5},
 		{"capped", LuckHarsh, 10, 3, 3 + 3, 1},
