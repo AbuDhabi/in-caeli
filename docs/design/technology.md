@@ -65,9 +65,9 @@ are known, and a game that researches everything ends with at least half
 of all technologies. The roll uses the world's seeded random source, so
 the outcome is deterministic from the seed and the order of breakthroughs.
 
-Prerequisites (`Requires`) do not block: the line already puts a field's
-prerequisites first, and a missed or not yet known prerequisite does not
-stop a technology from being rolled for. They show in the tooltip.
+There are no prerequisites: a technology's tier is its place in the line.
+The line puts the technologies a later one builds on earlier, and a
+missed one does not stop the later ones from being rolled for.
 
 The player sees the field's progress bar, but not the line. After a
 breakthrough, the event log names the new technology and explains its
@@ -101,14 +101,13 @@ Each technology is a struct like this:
 
 ```go
 type Tech struct {
-	ID       TechID
-	Name     string
-	Field    Field
-	SubArea  string   // for hints, e.g. "propulsion"
-	Core     bool     // always unlocked; first in its field's line
-	Requires []TechID // come earlier in the line; shown in the tooltip
-	Effects  []Effect // what it unlocks or modifies
-	Text     string   // one or two sentences for the event log
+	ID      TechID
+	Name    string
+	Field   Field
+	SubArea string   // for hints, e.g. "propulsion"
+	Core    bool     // always unlocked; first in its field's line
+	Effects []Effect // what it unlocks or modifies
+	Text    string   // one or two sentences for the event log
 }
 ```
 
@@ -145,10 +144,10 @@ start of its line. Two core chains matter most:
 
 ### FTL travel ("warp drive")
 
-- **Core**, Physics field. Requires FTL communication, the fusion drive and
-  spacetime metric engineering, all three also core Physics technologies.
-  Because every prerequisite is core, FTL travel cannot be missed; it always comes after FTL comms and fusion drives, as
-  the sketch demands.
+- **Core**, Physics field. It comes after FTL communication, the fusion
+  drive and spacetime metric engineering in the Physics line, all three
+  also core. So FTL travel cannot be missed and always comes after FTL
+  comms and fusion drives, as the sketch demands.
 - Technobabble: the drive compresses spacetime ahead of the ship and expands
   it behind; the ship does not move locally and feels no acceleration.
 - Ships travel freely: to any system or to any point between systems, and
@@ -189,10 +188,8 @@ The first pass (milestone M3), expanded with missable technologies, in
 `internal/sim/tech.go` and `internal/sim/research.go`:
 
 - 150 technologies, 25 per field, 3 to 6 core per field. Core chain in
-  Physics: entanglement relay (no prerequisites), fusion reactor, fusion
-  drive (requires the reactor), spacetime metric engineering (requires the
-  relay), warp drive (requires the relay, the fusion drive and metric
-  engineering), gas giant harvesting (requires the reactor).
+  Physics, in line order: entanglement relay, fusion reactor, fusion
+  drive, spacetime metric engineering, warp drive, gas giant harvesting.
 - Technology IDs keep their numbers across versions; technologies added
   later are appended to the table, and `Lines` holds the order.
 - Research points: 10 per research lab and 1 per school per day, scaled by
@@ -219,7 +216,7 @@ The first pass (milestone M3), expanded with missable technologies, in
   technologies unlock real weapons and armor (see
   [ships.md](ships.md#conflict)); every sensor technology raises galaxy
   detection (see [galaxy.md](galaxy.md)).
-- Gravity adaptation (Biology, medicine; requires gene therapy) lowers
+- Gravity adaptation (Biology, medicine; after gene therapy in the line) lowers
   the gravity strain modifier by 50%, and pantropy by 25% more (see
   [economy.md](economy.md#population)).
 - Locked facilities: habitat modules (closed-loop life support), shipyards

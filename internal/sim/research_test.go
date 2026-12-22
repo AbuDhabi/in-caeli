@@ -19,41 +19,6 @@ func TestTechTable(t *testing.T) {
 		if !slices.Contains(SubAreas[tech.Field], tech.SubArea) {
 			t.Errorf("%s: sub-area %q not in %v", tech.Name, tech.SubArea, tech.Field)
 		}
-		for _, p := range tech.Requires {
-			if p < 0 || p >= NumTechs || p == tech.ID {
-				t.Errorf("%s: bad prerequisite %d", tech.Name, p)
-				continue
-			}
-			if tech.Core && !Techs[p].Core {
-				t.Errorf("core %s requires non-core %s", tech.Name, Techs[p].Name)
-			}
-		}
-	}
-	// No cycles: every technology is reachable by learning in table order
-	// repeatedly from nothing.
-	var known [NumTechs]bool
-	for changed := true; changed; {
-		changed = false
-		for _, tech := range Techs {
-			if known[tech.ID] {
-				continue
-			}
-			ok := true
-			for _, p := range tech.Requires {
-				ok = ok && known[p]
-			}
-			if ok {
-				known[tech.ID], changed = true, true
-			}
-		}
-	}
-	for i, k := range known {
-		if !k {
-			t.Errorf("%s is unreachable (prerequisite cycle)", Techs[i].Name)
-		}
-	}
-	if !slices.Contains(Techs[TechWarpDrive].Requires, TechEntanglementRelay) {
-		t.Error("FTL travel does not require FTL communication")
 	}
 	for f := range NumFields {
 		core := 0
@@ -137,13 +102,6 @@ func TestLines(t *testing.T) {
 			seen[id], pos[id] = true, i
 			if i > 0 && Techs[id].Core && !Techs[line[i-1]].Core {
 				t.Errorf("%v line: core %s after a non-core technology", f, Techs[id].Name)
-			}
-		}
-		for _, id := range line {
-			for _, p := range Techs[id].Requires {
-				if Techs[p].Field == f && pos[p] > pos[id] {
-					t.Errorf("%s comes before its prerequisite %s", Techs[id].Name, Techs[p].Name)
-				}
 			}
 		}
 	}

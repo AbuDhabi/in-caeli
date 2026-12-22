@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"slices"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -213,7 +212,7 @@ func techColumn(f sim.Field, known func(sim.TechID) bool) []techRow {
 const researchModeTip = "Manual: the sliders set the focus.\nAdvised: the sliders set the policy; the game proposes a focus to accept.\nAutomatic: the focus follows the policy, raised for fields that would fix a shortage."
 
 // techTip is the tooltip of a known technology: field, sub-area, core or
-// starting, prerequisites, and its effect text.
+// starting, and its effect text.
 func techTip(id sim.TechID) string {
 	t := &sim.Techs[id]
 	head := title(fmt.Sprintf("%v, %s", t.Field, t.SubArea))
@@ -222,13 +221,6 @@ func techTip(id sim.TechID) string {
 	}
 	if slices.Contains(sim.StartingTechs, id) {
 		head += ", known from the start"
-	}
-	if len(t.Requires) > 0 {
-		names := make([]string, len(t.Requires))
-		for i, r := range t.Requires {
-			names[i] = sim.Techs[r].Name
-		}
-		head += ". Requires " + strings.Join(names, ", ")
 	}
 	return head + ".\n" + t.Text
 }
