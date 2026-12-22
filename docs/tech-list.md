@@ -38,31 +38,31 @@ revised after it and is implemented as written here.
 
 ## Engineering
 
-1. Orbital assembly (core): shipyard facility.
-2. Closed-loop life support (core): habitat facility.
-3. Automated mining (core): +20% mining.
-4. Modular construction (core): +25% construction capacity.
+1. Orbital assembly (core): shipyard facility, ship construction module (miniature construction yard when in orbit).
+2. Closed-loop life support (core): habitat facility (1.65 gravity strain).
+3. Automated mining (core): +20% mining, automated mine facility (requires no staff, but still requires power).
+4. Modular construction : +25% construction capacity.
 5. Carbon nanotube production: +10% industry.
-6. Rotating habitats: spin habitat ring (no effect yet).
-7. Asteroid capture: asteroid capture (no effect yet).
+6. Rotating habitats (core): nullifies habitat gravity strain.
+7. Asteroid capture (core): allows towing (with tug component) asteroids/comets from belts to add unmined resources to body (even ones it did not have initially).
 8. Regolith sintering: +10% construction capacity.
 9. Deep crust drilling: +15% mining.
-10. In-orbit additive manufacturing: printed hull frame (no effect yet).
+10. In-orbit additive manufacturing: +50% ship construction speed.
 11. Space elevator: +15% construction capacity.
-12. Inflatable habitats: inflatable habitat (no effect yet).
-13. Metastable metallic hydrogen: metallic hydrogen tank (no effect yet).
-14. Lunar mass drivers: +10% mining.
-15. Graphene laminates: +10% industry.
-16. Kilometer-scale trusses: heavy hull frame (no effect yet).
-17. Asteroid hollowing: hollow asteroid habitats (no effect yet).
-18. Plasma ore separation: +10% industry.
-19. Self-healing alloys: self-healing hull (no effect yet).
-20. Arcologies: arcology construction (no effect yet).
-21. Rotating skyhooks: skyhook launches (no effect yet).
-22. Orbital rings: +20% construction capacity.
-23. Solar furnaces: +10% mining.
-24. O'Neill cylinders: O'Neill cylinder construction (no effect yet).
-25. Diamondoid structures: +15% industry.
+12. Inflatable habitats: inflatable habitat facility (much cheaper and lighter than standard habitats).
+13. Metastable metallic hydrogen: +25% exhaust velocity of spacecraft.
+14. Lunar mass drivers: +20% mining.
+15. Graphene laminates: +20% industry.
+16. Kilometer-scale trusses: -25% required hull points per ship size.
+17. Asteroid hollowing: hollow asteroid habitats (allow construction of habitats directly from unmined resources at asteroid/comet belts).
+18. Plasma ore separation: +25% industry.
+19. Self-healing alloys: self-healing hull component (ships with it repair hull damage without repair facilities).
+20. Arcologies: arcology facility (increases maximum population limit of body better than habitats).
+21. Rotating skyhooks: skyhook launches (doubles the effective amount of spaceports for loading/unloading time).
+22. Orbital rings: +40% construction capacity.
+23. Solar furnaces: +50% mining.
+24. O'Neill cylinders: O'Neill cylinder facility (enormous type of habitat with integral solar power and farms).
+25. Diamondoid structures: +50% industry.
 
 ## Computing
 
