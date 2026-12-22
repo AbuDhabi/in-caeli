@@ -10,8 +10,8 @@ import (
 const (
 	LabPoints       = 10.0   // research points per lab per day at full staff and power
 	SchoolPoints    = 1.0    // research points per school per day
-	BaseThreshold   = 200000 // points for a field's first breakthrough
-	ThresholdGrowth = 1.15   // each breakthrough raises the field's threshold by this factor
+	BaseThreshold   = 270000 // points for a field's first breakthrough
+	ThresholdGrowth = 1.30   // each breakthrough raises the field's threshold by this factor
 	MaxFocus        = 10     // focus weights run from 0 to MaxFocus
 	automationBoost = 2      // focus added to a field that fixes a shortage
 	missBonus       = 0.25   // unlock chance added per miss beyond non-core unlocks

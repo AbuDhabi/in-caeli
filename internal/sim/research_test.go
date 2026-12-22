@@ -295,7 +295,7 @@ func TestOldSaveRollsGaps(t *testing.T) {
 func TestThresholdGrows(t *testing.T) {
 	var r Research
 	r.Breakthroughs[Physics] = 2
-	if got := r.Threshold(Physics); !near(got, BaseThreshold*1.15*1.15) {
+	if got := r.Threshold(Physics); !near(got, BaseThreshold*ThresholdGrowth*ThresholdGrowth) {
 		t.Errorf("threshold %g", got)
 	}
 }
@@ -417,7 +417,7 @@ func TestResearchDeterministic(t *testing.T) {
 	run := func() [NumTechs]bool {
 		w := testWorld()
 		w.Seed = 3
-		for range 5 * 360 * 24 {
+		for range 15 * 360 * 24 {
 			w.Tick()
 		}
 		return w.Research.Known
@@ -433,7 +433,7 @@ func TestResearchDeterministic(t *testing.T) {
 		}
 	}
 	if n < 6 {
-		t.Errorf("only %d technologies after 5 years", n)
+		t.Errorf("only %d technologies after 15 years", n)
 	}
 }
 

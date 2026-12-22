@@ -54,7 +54,7 @@ breakthrough happens:
    **missed**: its slot stays empty for the rest of the game, and the
    next breakthrough in this field rolls for the next technology in line.
 5. The threshold for the next breakthrough in this field rises:
-   `threshold = base * 1.15^k`, where `k` is the number of breakthroughs
+   `threshold = base * 1.3^k`, where `k` is the number of breakthroughs
    already made in this field (misses count).
 
 The unlock chance is the base chance for the tech luck setting, plus 25%
@@ -194,9 +194,16 @@ The first pass (milestone M3), expanded with missable technologies, in
   later are appended to the table, and `Lines` holds the order.
 - Research points: 10 per research lab and 1 per school per day, scaled by
   staffing and power, times the research modifier.
-- Base threshold 200 000 points. With the starting colony (about 2 000
-  points per day) and even focus, FTL comms arrive after about 2 years and
-  the warp drive after about 8 years; full Physics focus is much faster.
+- Base threshold 270 000 points, ×1.3 per breakthrough, so the last
+  technology in a line costs about 500 times the first. With the starting
+  colony (about 2 000 points per day) and even focus, FTL comms arrive
+  after about 4 years and the warp drive after about 23 years; full
+  Physics focus is much faster. Tuned so that the home world alone, with
+  research on Automatic and without decadence, falling fertility or
+  disasters, reaches the end of every line in about 500 years (450 to 570
+  over 12 seeds; research levels off near 30 000 points per day). In a
+  real game the home population slowly falls, so it takes longer, and a
+  home world that shrinks far enough may never finish.
 - Effect kinds: unlock a facility, unlock a ship component, unlock a
   policy, unlock an action, modify a named number (mining, farming,
   industry, power, construction, research, gravity strain; values add up,
