@@ -12,7 +12,9 @@ How research works. Goals from the [sketch](../sketch.md):
 
 Code: `internal/sim` (research progress, effects), technology table as a Go
 slice in the same package (see
-[architecture.md](../architecture.md#content-data)).
+[architecture.md](../architecture.md#content-data)). A full list of the
+technologies and their effects, noting those without effects yet, is in
+[tech-list.md](../tech-list.md).
 
 ## Fields
 
