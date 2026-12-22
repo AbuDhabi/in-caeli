@@ -1,4 +1,4 @@
-# Technologies
+1# Technologies
 
 All 150 technologies, by field, in line order (the order breakthroughs reach
 them). "Core" technologies are always unlocked. Entries marked "(no effect
@@ -12,28 +12,28 @@ Snapshot of `internal/sim/tech.go` at commit f4e83ca.
 1. Entanglement relay (core): FTL communication; relay ship component; relay station facility.
 2. Fusion reactor (core): +25% power; fusion reactor ship component; nuclear plants stop burning fissiles.
 3. Fusion drive (core): fusion drive component.
-4. Spacetime metric engineering (core): gravimetric sensor (no effect yet).
-5. Warp drive (core): warp drive, warp fuel tank.
+4. Gravimetric sensors: +50% survey speed.
+5. Warp drive (core): warp drive ship component (warp speed 0.1), warp fuel tank ship component.
 6. Gas giant harvesting (core): helium-3 mining at gas giants; helium-3 skimmer and propellant refinery components.
-7. Interferometric telescopes: survey telescope (survey 3).
-8. Perovskite solar cells: +10% power.
-9. Multiplexed entanglement: high-bandwidth relay (no effect yet).
-10. Compact relays: compact relay (no effect yet).
-11. Laser sails: laser sail (no effect yet).
-12. Neutrino detectors: neutrino detector (no effect yet).
-13. Tuned warp coils: tuned warp drive, warp speed 0.15.
-14. Room-temperature superconductors: +15% power, +5% industry.
-15. Gravitational wave astronomy: gravitational wave array (no effect yet).
-16. Pulsed fusion propulsion: pulsed fusion drive (no effect yet).
-17. Long-coherence entanglement: long-coherence relay (no effect yet).
-18. Aneutronic fusion: +15% power.
-19. Shaped-field warp drive: shaped-field warp drive, warp speed 0.25.
-20. Solar gravitational lens: gravitational lens probe (no effect yet).
+7. Interferometric telescopes: detection range +1, survey telescope (survey 3).
+8. Perovskite solar cells: +10% solar power.
+9. Multiplexed entanglement: 50% fewer relays needed per unit of population.
+10. Compact relays: miniature relays and ship component relays +50% range.
+11. Laser sails: Laser sail facility, laser sail ship component; 
+12. Neutrino detectors: detection range +1, +50% survey speed.
+13. Tuned warp coils: tuned warp drive (warp speed 0.15).
+14. Room-temperature superconductors: +15% power, +25% industry.
+15. Gravitational wave astronomy: detection range +1, +50% survey speed.
+16. Pulsed fusion propulsion: pulsed fusion drive ship component.
+17. Long-coherence entanglement: miniature relays and ship component relays no longer have limited range; standard size facilities converted to small (refund half the resource difference).
+18. Aneutronic fusion: +25% power.
+19. Shaped-field warp drive: shaped-field warp drive (warp speed 0.25).
+20. Solar gravitational lens: detection range +1, +50% survey speed.
 21. Antimatter catalysis: +30% power. Dangerous: nuclear plant accidents; enables the safety regulation policy.
-22. Magnetic nozzles: magnetic nozzle (no effect yet).
-23. Lattice warp fields: lattice warp drive, warp speed 0.4.
-24. Antimatter drive: antimatter drive (no effect yet).
-25. Casimir cavity storage: +10% power.
+22. Magnetic nozzles: non-warp drive speed +50%.
+23. Lattice warp fields: lattice warp drive (warp speed 0.4).
+24. Antimatter drive: antimatter drive ship component.
+25. Casimir cavity storage: +50% power.
 
 ## Engineering
 
