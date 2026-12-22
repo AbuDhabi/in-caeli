@@ -294,7 +294,7 @@ func TestPartialFacilityIdle(t *testing.T) {
 	}
 	c.addParts(Farm, Food, 220) // 2.6 farms work as 2
 	w.produce(c)
-	want := 2 * Facilities[Farm].Recipes[Food].Output
+	want := 2 * Facilities[Farm].Recipes[Food].Output * w.Modifier(ModFarming)
 	if got := c.Produced[Food]; got > want*(1+1e-9) || got <= 0 {
 		t.Errorf("2.6 farms made %g t food, want at most %g", got, want)
 	}

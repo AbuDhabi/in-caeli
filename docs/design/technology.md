@@ -199,8 +199,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   staffing and power, times the research modifier.
 - Base threshold 270 000 points, ×1.3 per breakthrough, so the last
   technology in a line costs about 500 times the first. With the starting
-  colony (about 2 000 points per day) and even focus, FTL comms arrive
-  after about 4 years and the warp drive after about 23 years; full
+  colony (about 2 000 points per day) and even focus, FTL comms are known
+  from the start and the warp drive arrives after about 18 years; full
   Physics focus is much faster. Tuned so that the home world alone, with
   research on Automatic and without decadence, falling fertility or
   disasters, reaches the end of every line in about 500 years (450 to 570
@@ -225,10 +225,13 @@ The first pass (milestone M3), expanded with missable technologies, in
 - Locked facilities: habitat modules (closed-loop life support), shipyards
   (orbital assembly), defenses (kinetic interceptors), relay stations
   (entanglement relay), terraformers (atmospheric processors).
-- Starting technology: orbital assembly is known from the start of a new
-  game (`StartingTechs`), so the player can build a shipyard and ships
-  right away. It is not a breakthrough and does not raise the Engineering
-  threshold, and the loss summary does not count it.
+- Starting technologies: the first core technology of each field's line
+  is known from the start of a new game (`StartingTechs`): entanglement
+  relay, orbital assembly, industrial robotics, vertical farming,
+  planetary administration and kinetic interceptors. So the player can
+  build a shipyard and ships right away. They are not breakthroughs and
+  do not raise any field's threshold, and the loss summary does not count
+  them.
 - Saves from before missable technologies load with nothing missed: known
   technologies stay known, and every unknown one is still ahead in its
   line, rolled for when its turn comes.

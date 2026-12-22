@@ -219,9 +219,10 @@ func (w *World) breakthrough(f Field) bool {
 	return true
 }
 
-// StartingTechs are known from the start, so ships can be built before
-// the first breakthrough.
-var StartingTechs = []TechID{TechOrbitalAssembly}
+// StartingTechs are known from the start: the first core technology of
+// each field's line, so ships can be built before the first breakthrough.
+var StartingTechs = []TechID{TechEntanglementRelay, TechOrbitalAssembly, TechIndustrialRobotics,
+	TechVerticalFarming, TechPlanetaryAdministration, TechKineticInterceptors}
 
 // grantStartingTechs makes the starting technologies known without
 // breakthrough events or counting as breakthroughs.

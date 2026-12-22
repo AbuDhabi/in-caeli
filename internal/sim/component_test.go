@@ -111,7 +111,7 @@ func TestClassAvailable(t *testing.T) {
 		{name: "Mule freighter", want: true},
 		{name: "Wayfarer scout"},
 		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive, TechWarpDrive, TechEntanglementRelay}, want: true},
-		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive, TechWarpDrive}},
+		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive}},
 		{name: "Sentinel frigate"},
 		{name: "Sentinel frigate", techs: []TechID{TechKineticInterceptors, TechCompositeArmor}, want: true},
 	}

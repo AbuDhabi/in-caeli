@@ -441,7 +441,7 @@ func TestResearchDeterministic(t *testing.T) {
 func TestHelium3AfterWarp(t *testing.T) {
 	w := testWorld()
 	var order []TechID
-	for range 6 {
+	for range 5 {
 		w.Research.Points[Physics] = w.Research.Threshold(Physics)
 		before := w.Research.Known
 		w.breakthrough(Physics)
@@ -451,8 +451,8 @@ func TestHelium3AfterWarp(t *testing.T) {
 			}
 		}
 	}
-	if len(order) != 6 || order[4] != TechWarpDrive || order[5] != TechGasGiantHarvesting {
-		t.Errorf("first six Physics breakthroughs: %v", order)
+	if len(order) != 5 || order[3] != TechWarpDrive || order[4] != TechGasGiantHarvesting {
+		t.Errorf("first five Physics breakthroughs: %v", order)
 	}
 }
 
@@ -462,8 +462,16 @@ func TestStartingTechs(t *testing.T) {
 	if !r.Known[TechOrbitalAssembly] || !w.FacilityAvailable(Shipyard) {
 		t.Error("orbital assembly not known at start")
 	}
-	if r.Breakthroughs[Engineering] != 0 {
-		t.Errorf("starting technology counted as %d breakthroughs", r.Breakthroughs[Engineering])
+	for f := range NumFields {
+		if id := Lines[f][0]; !r.Known[id] || !slices.Contains(StartingTechs, id) {
+			t.Errorf("%v: first core technology %s not known at start", f, Techs[id].Name)
+		}
+		if r.Breakthroughs[f] != 0 {
+			t.Errorf("%v: starting technology counted as %d breakthroughs", f, r.Breakthroughs[f])
+		}
+	}
+	if len(StartingTechs) != int(NumFields) {
+		t.Errorf("%d starting technologies, want one per field", len(StartingTechs))
 	}
 	for _, e := range w.Events {
 		if e.Kind == EventBreakthrough {
