@@ -202,6 +202,9 @@ func (w *World) migrate() {
 	if !w.PowerTypes {
 		w.migratePower()
 	}
+	if !w.CompactKits {
+		w.migrateCompactKits()
+	}
 	for _, cl := range StartingClasses() {
 		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {
 			w.Classes = append(w.Classes, cl)

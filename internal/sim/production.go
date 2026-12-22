@@ -177,7 +177,7 @@ func (c *Colony) autoWeights(short [NumResources]bool, used, made Stockpile) {
 		}
 		hasProduct := len(Facilities[f.Type].Products) > 0 || f.Type == Mine
 		switch {
-		case f.Type == Farm:
+		case f.Type == Farm || f.Type == CompactFarm:
 			w = weightFood
 		case hasProduct && f.Product == ConsumerGoods:
 			w = weightGoods
@@ -318,7 +318,7 @@ func (w *World) produce(c *Colony) {
 			c.Consumed[in.Resource] += c.Stock.Take(in.Resource, in.Tonnes*scale*s)
 		}
 		out := rec.Output * scale * s
-		if f.Type == Farm {
+		if f.Type == Farm || f.Type == CompactFarm {
 			out *= w.Modifier(ModFarming)
 			if w.Time < c.FoodCutUntil {
 				out *= volcanicFood

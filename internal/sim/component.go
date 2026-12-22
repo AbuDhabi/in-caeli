@@ -52,6 +52,7 @@ const (
 	CompXRayLaser
 	CompMagneticShield
 	CompKillVehicle
+	CompBulkTank
 
 	NumComponents
 )
@@ -85,6 +86,7 @@ type Component struct {
 	Power           float64  // W it uses while working
 	Reactor         float64  // W a reactor makes anywhere
 	Solar           float64  // W a solar array makes in Earth's starlight (1 AU from the Sun)
+	Work            float64  // shipyard-days to build one; 0 means Mass at ShipDaysPerTonne
 }
 
 // IsDrive reports whether c is a drive.
@@ -187,6 +189,10 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Components, 8}, {Electronics, 8}, {RareElements, 4}}},
 	CompKillVehicle: {Name: "relativistic kill vehicle", Tech: TechRelativisticWeapons, Mass: 30 * tonne, Power: 20e3, Crew: 2, Attack: 120,
 		Cost: []Amount{{Alloys, 15}, {Components, 15}, {Electronics, 10}, {RareElements, 8}}},
+	// A plain welded tank for ships that carry a colony module's
+	// hundred-thousand-tonne kit: quick to build for its size.
+	CompBulkTank: {Name: "bulk propellant tank", Tech: NoTech, Mass: 100 * tonne, Propellant: 2000 * tonne, Work: 1,
+		Cost: []Amount{{Alloys, 200}}},
 }
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
@@ -271,11 +277,15 @@ func (c *ShipClass) Stats() ClassStats {
 		for _, a := range comp.Cost {
 			s.Cost[a.Resource] += a.Tonnes * n
 		}
+		if comp.Work > 0 {
+			s.Work += comp.Work * n
+		} else {
+			s.Work += comp.Mass / tonne * ShipDaysPerTonne * n
+		}
 	}
 	if s.Automated {
 		s.Crew = 0
 	}
-	s.Work = s.DryMass / tonne * ShipDaysPerTonne
 	return s
 }
 
@@ -367,14 +377,14 @@ func StartingClasses() []ShipClass {
 			{CompSurveySensors, 1}, {CompQuarters, 1}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
 		{Name: "Mule freighter", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 40},
 			{CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 2}, {CompSolarArray, 1}}},
-		{Name: "Ark colony ship", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
+		{Name: "Ark colony ship", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompBulkTank, 430},
 			{CompColonyModule, 1}, {CompCargo, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Wayfarer scout", Parts: []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 12},
 			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompSurveySensors, 1}, {CompRelay, 1},
 			{CompQuarters, 2}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Drover FTL freighter", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
 			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompCargo, 3}, {CompQuarters, 2}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
-		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompTank, 10},
+		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompBulkTank, 30},
 			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColonyModule, 1}, {CompCargo, 2},
 			{CompQuarters, 2}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
 		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},

@@ -243,7 +243,7 @@ func TestMinable(t *testing.T) {
 func TestNewColonyFeedsItself(t *testing.T) {
 	// A colony module's kit and 10 000 colonists: far fewer workers than a
 	// farm employs, but the farm must still get power and feed them.
-	w, c := bareColony(10000, colonyKits[Settlement]...)
+	w, c := bareColony(10000, colonyKit...)
 	w.produce(c)
 	if need := 10000 * FoodPerPerson; c.Produced[Food] < need {
 		t.Errorf("food %g t/day, need %g", c.Produced[Food], need)

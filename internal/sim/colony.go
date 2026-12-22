@@ -157,7 +157,7 @@ func (c *Colony) addParts(t FacilityType, p Resource, n int) {
 
 // capacity returns how many people the colony houses.
 func (c *Colony) capacity(w *World) float64 {
-	n := float64(c.Count(HabitatModule, 0)) * HabitatCapacity
+	n := (float64(c.Count(HabitatModule, 0)) + float64(c.Count(CompactHabitat, 0))/CompactScale) * HabitatCapacity
 	if c.Type == Settlement {
 		n += float64(w.Bodies[c.Body].Habitability) * settlementPerHab
 	}
@@ -198,6 +198,7 @@ var homeFacilities = []Facility{
 func (w *World) FoundHomeColony() ColonyID {
 	w.YardDays = true
 	w.PowerTypes = true
+	w.CompactKits = true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,

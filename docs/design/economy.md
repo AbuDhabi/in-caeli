@@ -161,6 +161,7 @@ installation: it employs a million people.
 | research lab, school | 1e6 | 50, 10 | 10, 1 research points per day | |
 | habitat module | 1e5 | 20 | housing for 1e6 people | |
 | shipyard, spaceport, defense, administrative center | 1e6 | 50 to 100 | (later milestones) | |
+| compact habitat, farm, nuclear plant | 1/100 of the full one | 1/100 | 1/100: housing for 10 000, 40 food, 10 MW | as the full one |
 
 Mines and factories choose a product when built; `mine (metals)` and
 `mine (silicates)` are different entries. Build costs (goods taken when
@@ -177,6 +178,13 @@ and of rare elements, which electronics need, take a million tonnes a day;
 mines of fissiles and helium-3 a thousandth of that. Ships keep their real
 masses and costs, so they are cheap next to facilities; shipyard time
 limits them.
+
+Compact facilities (decision, human): a compact habitat, compact farm and
+compact nuclear plant are separate facility types at 1/100 of the full one
+in workers, power, output, build cost and build work, sized for a colony
+module's 10 000 colonists. They come only in colony modules (see
+[ships.md](ships.md#as-implemented)) and cannot be built; a colony grows by
+building full facilities. Freighters can move them like any facility.
 
 Production details:
 

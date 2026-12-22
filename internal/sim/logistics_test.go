@@ -342,6 +342,10 @@ func TestLogisticsCoversTrip(t *testing.T) {
 	}
 	w.Logistics.KeepDays = 1
 	moon := &w.Colonies[1]
+	moon.addFacilities(HabitatModule, 0, 1) // room to grow, so its use does not shrink
+	// Its kit leaves workers free; construction automation would queue a
+	// full facility and keep the freighters hauling silicates.
+	moon.Construction.Mode = Manual
 	days, _ := w.freightTrip(moon)
 	if days <= w.Logistics.KeepDays {
 		t.Fatalf("trip to the Moon %.1f days; the test needs more than KeepDays", days)

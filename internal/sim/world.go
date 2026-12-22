@@ -32,6 +32,10 @@ type World struct {
 	// PowerTypes is set when power plants come in kinds (solar, renewable,
 	// nuclear) and ships need power; older saves are migrated once.
 	PowerTypes bool
+	// CompactKits is set when colony modules carry compact facilities and
+	// colony ships carry bulk tanks; older saves get the new starting
+	// colony ships once.
+	CompactKits bool
 
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1

@@ -10,6 +10,7 @@ func resettleWorld() (*World, *Colony, *Ship) {
 	w.Bodies[2].Orbit.MeanAnomaly0 = 0 // Mars near Earth
 	applyNow(w, FoundColony{Ship: shipAtMars(w, 2, Stockpile{})})
 	home, mars := &w.Colonies[0], &w.Colonies[1]
+	mars.addFacilities(HabitatModule, 0, 1) // room beyond the kit's compact habitat
 	home.Migration, mars.Migration = MigrationSource, MigrationDestination
 	home.Stability, mars.Stability = 80, 80
 	mars.Produced[Food] = float64(mars.Population()+10000) * FoodPerPerson
@@ -28,7 +29,7 @@ func TestCanTake(t *testing.T) {
 		{"not a destination", func(c *Colony) { c.Migration = MigrationSource }, false},
 		{"short of food", func(c *Colony) { c.Short[Food] = true }, false},
 		{"food only for its own people", func(c *Colony) { c.Produced[Food] = float64(c.Population()) * FoodPerPerson }, false},
-		{"no housing", func(c *Colony) { c.Pops[0].Size = HabitatCapacity - 1000 }, false},
+		{"no housing", func(c *Colony) { c.Pops[0].Size = HabitatCapacity + HabitatCapacity/CompactScale - 1000 }, false},
 		{"unrest", func(c *Colony) { c.Stability = 20 }, false},
 	}
 	for _, tt := range tests {

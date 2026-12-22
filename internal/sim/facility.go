@@ -25,6 +25,11 @@ const (
 	// Added after the others so saves keep their facility numbers.
 	SolarPlant
 	RenewablePlant
+	// Compact facilities: 1/CompactScale of the full ones, brought only by
+	// colony modules.
+	CompactHabitat
+	CompactFarm
+	CompactNuclearPlant
 
 	NumFacilityTypes
 )
@@ -71,6 +76,7 @@ type FacilityInfo struct {
 	// Recipes by product, for facilities that make goods. Mines have no
 	// recipe: they take MineOutput(r) / access from the body's deposit.
 	Recipes map[Resource]Recipe
+	KitOnly bool // only colony modules bring it; it cannot be built
 }
 
 const (
@@ -142,6 +148,52 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 		Cost: []Amount{{Silicates, 5e6}, {Alloys, 500e3}, {Components, 500e3}, {Electronics, 500e3}}},
 	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
+}
+
+// CompactScale is how many compact facilities make one full one. A compact
+// habitat houses 10 000 people, a colony module's load.
+const CompactScale = 100
+
+// compactOf lists the compact facility types and the full types they scale
+// down.
+var compactOf = [...][2]FacilityType{
+	{CompactHabitat, HabitatModule},
+	{CompactFarm, Farm},
+	{CompactNuclearPlant, NuclearPlant},
+}
+
+// Compact facilities take workers, power, output, cost and build work at
+// 1/CompactScale of the full type.
+func init() {
+	for _, c := range compactOf {
+		f := Facilities[c[1]]
+		k := 1.0 / CompactScale
+		f.Name = "compact " + f.Name
+		f.Workers /= CompactScale
+		f.Power *= k
+		f.Output *= k
+		f.Work *= k
+		f.Cost = scaleAmounts(f.Cost, k)
+		if f.Recipes != nil {
+			rs := map[Resource]Recipe{}
+			for p, r := range f.Recipes {
+				rs[p] = Recipe{Inputs: scaleAmounts(r.Inputs, k), Output: r.Output * k}
+			}
+			f.Recipes = rs
+		}
+		f.KitOnly = true
+		Facilities[c[0]] = f
+	}
+	initColonyModule()
+}
+
+// scaleAmounts returns a copy of as with every amount times k.
+func scaleAmounts(as []Amount, k float64) []Amount {
+	out := make([]Amount, len(as))
+	for i, a := range as {
+		out[i] = Amount{a.Resource, a.Tonnes * k}
+	}
+	return out
 }
 
 // IsPower reports whether f is a power plant.

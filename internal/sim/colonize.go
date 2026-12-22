@@ -10,26 +10,47 @@ import (
 // outside habitats and the colony grows on its own.
 const SettlementHabitability = 30
 
-// kitFuelDays is the days of fissiles a colony kit's nuclear plant comes
-// with: a reactor's first load.
+// kitFuelDays is the days of fissiles a nuclear plant comes with: a
+// reactor's first load.
 const kitFuelDays = 360
 
-// colonyKits are the facilities a new colony starts with, by type: what the
-// colony module unpacks. An automated site also gets a mine on the body's
-// first deposit, added in FoundColony.
-var colonyKits = [...][]Facility{
-	Settlement:    {{Type: Farm, Product: Food, Count: 1}, {Type: NuclearPlant, Count: 1}},
-	Habitat:       {{Type: HabitatModule, Count: 1}, {Type: Farm, Product: Food, Count: 1}, {Type: NuclearPlant, Count: 1}},
-	Outpost:       {{Type: NuclearPlant, Count: 1}},
-	AutomatedSite: {{Type: NuclearPlant, Count: 1}},
+// colonyKit is what each colony module unpacks: one compact habitat, farm
+// and nuclear plant, sized for its 10 000 colonists. The module weighs and
+// costs what they cost (decision, human), and takes their build work in
+// place of the per-tonne ship work.
+var colonyKit = []Facility{
+	{Type: CompactHabitat, Count: 1},
+	{Type: CompactFarm, Product: Food, Count: 1},
+	{Type: CompactNuclearPlant, Count: 1},
+}
+
+// initColonyModule adds the kit's mass, cost and build work to the colony
+// module. It runs after the compact facilities are set up.
+func initColonyModule() {
+	m := &ShipComponents[CompColonyModule]
+	m.Work = m.Mass / tonne * ShipDaysPerTonne
+	for _, f := range colonyKit {
+		info := &Facilities[f.Type]
+		m.Mass += f.Type.Mass() * tonne
+		m.Work += info.Work
+		for _, a := range info.Cost {
+			i := slices.IndexFunc(m.Cost, func(b Amount) bool { return b.Resource == a.Resource })
+			if i < 0 {
+				m.Cost = append(m.Cost, a)
+			} else {
+				m.Cost[i].Tonnes += a.Tonnes
+			}
+		}
+	}
 }
 
 // FoundColony uses a ship in orbit to found a colony on its body. A ship
 // with colonists founds a settlement on a habitable body and a habitat
 // elsewhere; a ship without colonists leaves its crew as an outpost; a
 // fully automated ship founds an unmanned automated site, worked by
-// robots. The ship's cargo becomes the colony's stock, and the ship is
-// used up.
+// robots. Each colony module unpacks its kit, the ship's cargo becomes the
+// colony's stock and its facility kits are assembled, and the ship is used
+// up.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -81,32 +102,15 @@ func (c FoundColony) apply(w *World) error {
 	} else {
 		col.Stability = 100 // unmanned: no one to grow discontent
 	}
-	for _, f := range colonyKits[typ] {
-		col.addFacilities(f.Type, f.Product, f.Count)
-	}
-	col.Stock[Fissiles] += kitFuelDays * FissionFuel // the kit's nuclear plant comes fuelled
-	// Every kit also holds the start of a local industry, since freighters
-	// cannot carry the millions of tonnes a facility costs (decision,
-	// human): mines for the body's silicates and metals, a refinery for
-	// alloys where there are metals, a components factory and a yard.
-	for _, d := range body.Deposits {
-		if d.Amount > 0 && (d.Resource == Silicates || d.Resource == Metals) && col.Count(Mine, d.Resource) == 0 {
-			col.addFacilities(Mine, d.Resource, 1)
+	// Outposts and automated sites get only what the ship carries
+	// (decision, human): a colony module's kit, cargo and facility kits.
+	modules := int(s.Stats.Colonists / ShipComponents[CompColonyModule].Colonists)
+	for _, f := range colonyKit {
+		if modules > 0 {
+			col.addFacilities(f.Type, f.Product, f.Count*modules)
 		}
 	}
-	if col.Count(Mine, Metals) > 0 {
-		col.addFacilities(Refinery, Alloys, 1)
-	}
-	col.addFacilities(Factory, Components, 1)
-	col.addFacilities(ConstructionYard, 0, 1)
-	if typ == AutomatedSite {
-		for _, d := range body.Deposits {
-			if d.Amount > 0 && col.Count(Mine, d.Resource) == 0 {
-				col.addFacilities(Mine, d.Resource, 1)
-				break
-			}
-		}
-	}
+	col.Stock[Fissiles] += float64(modules) * kitFuelDays * FissionFuel / CompactScale // the kit's plant comes fuelled
 	unloadKits(s, &col)
 	w.Colonies = append(w.Colonies, col)
 	if int(col.Body) < len(w.Surveys) && w.Surveys[col.Body].Level < LandedSurvey {

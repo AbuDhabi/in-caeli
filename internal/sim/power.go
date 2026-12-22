@@ -78,15 +78,16 @@ func (w *World) powerCapacity(c *Colony) (total, nuclear float64) {
 			continue
 		}
 		mw := w.PlantOutput(f.Type, c.Body) * float64(f.Count) * mod
-		if f.Type == NuclearPlant {
-			if !w.fusion() {
-				mw = min(mw, c.Stock[Fissiles]/FissionFuel*PowerOutput)
-			}
+		if f.Type == NuclearPlant || f.Type == CompactNuclearPlant {
 			nuclear += mw
+		} else {
+			total += mw
 		}
-		total += mw
 	}
-	return total, nuclear
+	if !w.fusion() {
+		nuclear = min(nuclear, c.Stock[Fissiles]/FissionFuel*PowerOutput)
+	}
+	return total + nuclear, nuclear
 }
 
 // bestPlant returns the power plant automation builds at colony c: a
@@ -106,13 +107,13 @@ func (w *World) bestPlant(c *Colony) FacilityType {
 // the demand that solar and renewable plants leave. Before fusion, plants
 // short of fuel make fissiles a shortage.
 func (w *World) burnFission(c *Colony, nuclear float64) {
-	n := c.Count(NuclearPlant, 0)
+	n := float64(c.Count(NuclearPlant, 0)) + float64(c.Count(CompactNuclearPlant, 0))/CompactScale
 	if n == 0 || w.fusion() {
 		return
 	}
 	used := max(0, min(nuclear, c.PowerDemand-(c.PowerSupply-nuclear)))
 	c.Consumed[Fissiles] += c.Stock.Take(Fissiles, used/PowerOutput*FissionFuel)
-	if c.Stock[Fissiles] < FissionFuel*float64(n) {
+	if c.Stock[Fissiles] < FissionFuel*n {
 		c.Short[Fissiles] = true
 	}
 }
@@ -169,4 +170,20 @@ func (w *World) migratePower() {
 		}
 	}
 	w.PowerTypes = true
+}
+
+// migrateCompactKits updates a save from before compact colony kits: the
+// starting colony ships take their bulk tanks, so they can lift the heavier
+// colony module. Ships already built keep their stats, and colonies keep
+// their facilities.
+func (w *World) migrateCompactKits() {
+	start := StartingClasses()
+	for i := range w.Classes {
+		cl := &w.Classes[i]
+		j := slices.IndexFunc(start, func(s ShipClass) bool { return s.Name == cl.Name })
+		if j >= 0 && slices.ContainsFunc(start[j].Parts, func(p Part) bool { return p.Component == CompBulkTank }) {
+			cl.Parts = start[j].Parts
+		}
+	}
+	w.CompactKits = true
 }

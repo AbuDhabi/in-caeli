@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"testing"
 )
 
@@ -47,7 +48,13 @@ func TestFoundColony(t *testing.T) {
 		if w.Ship(id) != nil {
 			t.Errorf("%s: ship not used up", tt.name)
 		}
-		if c.Count(NuclearPlant, 0) != 1 || (tt.want == Habitat) != (c.Count(HabitatModule, 0) == 1) {
+		// The colony module unpacks its compact kit; an outpost's
+		// freighter has none, so it gets nothing.
+		kit := 1
+		if tt.want == Outpost {
+			kit = 0
+		}
+		if c.Count(CompactHabitat, 0) != kit || c.Count(CompactFarm, Food) != kit || c.Count(CompactNuclearPlant, 0) != kit || len(c.Facilities) != 3*kit {
 			t.Errorf("%s: facilities %+v", tt.name, c.Facilities)
 		}
 		for range 30 * 24 {
@@ -68,6 +75,7 @@ func TestFoundAutomatedSite(t *testing.T) {
 	}})
 	id := shipAtMars(w, len(w.Classes)-1, Stockpile{Food: 100, Alloys: 50})
 	s := w.Ship(id)
+	s.Kits = []Kit{{Mine, Metals, 100}} // a mine carried in the hold
 	if !s.Stats.Automated || s.Colonists != 0 || s.Crew != 0 {
 		t.Fatalf("automated ship launched with people: stats %+v colonists %d crew %d", s.Stats, s.Colonists, s.Crew)
 	}
@@ -78,7 +86,7 @@ func TestFoundAutomatedSite(t *testing.T) {
 	if c == nil || c.Type != AutomatedSite || c.Population() != 0 || len(c.Pops) != 0 {
 		t.Fatalf("colony %+v", c)
 	}
-	if c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Count(NuclearPlant, 0) != 1 || c.Count(Mine, Metals) != 1 {
+	if c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Count(CompactNuclearPlant, 0) != 1 || c.Count(Mine, Metals) != 1 {
 		t.Errorf("stock or facilities %+v %+v", c.Stock, c.Facilities)
 	}
 	if w.Ship(id) != nil {
@@ -94,31 +102,74 @@ func TestFoundAutomatedSite(t *testing.T) {
 	}
 }
 
-// A colony module unpacks a local industry: freighters cannot carry the
-// millions of tonnes a facility costs.
-func TestColonyKitIndustry(t *testing.T) {
-	tests := []struct {
-		name     string
-		deposits []Deposit
-		mines    [2]int // silicates, metals
-		refinery int
-	}{
-		{"silicates and metals", []Deposit{{Resource: Silicates, Amount: 1e12, Access: 1}, {Resource: Metals, Amount: 1e12, Access: 2}}, [2]int{1, 1}, 1},
-		{"silicates only", []Deposit{{Resource: Silicates, Amount: 1e12, Access: 1}}, [2]int{1, 0}, 0},
-		{"metals mined out", []Deposit{{Resource: Metals, Amount: 0, Access: 1}}, [2]int{0, 0}, 0},
+// Each colony module unpacks one compact kit, with its plant's first load
+// of fissiles.
+func TestColonyKitPerModule(t *testing.T) {
+	w := solarWorld()
+	w.Classes = append(w.Classes, ShipClass{Name: "Twin ark", Parts: []Part{
+		{CompHull, 4}, {CompThermalRocket, 4}, {CompBulkTank, 10},
+		{CompColonyModule, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 2},
+	}})
+	id := shipAtMars(w, len(w.Classes)-1, Stockpile{})
+	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		w := solarWorld()
-		w.Bodies[2].Habitability = 60
-		w.Bodies[2].Deposits = tt.deposits
-		if err := applyNow(w, FoundColony{Ship: shipAtMars(w, 2, Stockpile{})}); err != nil {
-			t.Fatalf("%s: %v", tt.name, err)
-		}
-		c := w.ColonyAt(2)
-		got := [5]int{c.Count(Mine, Silicates), c.Count(Mine, Metals), c.Count(Refinery, Alloys), c.Count(Factory, Components), c.Count(ConstructionYard, 0)}
-		if want := [5]int{tt.mines[0], tt.mines[1], tt.refinery, 1, 1}; got != want {
-			t.Errorf("%s: silicate and metal mines, refinery, components factory, yard %v, want %v", tt.name, got, want)
-		}
+	c := w.ColonyAt(2)
+	if c.Population() != 20000 || c.Count(CompactHabitat, 0) != 2 || c.Count(CompactFarm, Food) != 2 || c.Count(CompactNuclearPlant, 0) != 2 {
+		t.Errorf("%d people, facilities %+v", c.Population(), c.Facilities)
+	}
+	if want := 2 * kitFuelDays * FissionFuel / CompactScale; math.Abs(c.Stock[Fissiles]-want) > 1e-9*want {
+		t.Errorf("fissiles %g, want %g", c.Stock[Fissiles], want)
+	}
+	if c.capacity(w) < 20000 {
+		t.Errorf("houses %g of 20000", c.capacity(w))
+	}
+}
+
+// The colony module weighs and costs its compact kit, which is 1/100 of a
+// full habitat, farm and nuclear plant, and takes the kit's build work.
+func TestColonyModuleCarriesKit(t *testing.T) {
+	m := ShipComponents[CompColonyModule]
+	mass := 100.0 // t, the module itself
+	work := mass * ShipDaysPerTonne
+	for _, f := range []FacilityType{HabitatModule, Farm, NuclearPlant} {
+		mass += f.Mass() / CompactScale
+		work += Facilities[f].Work / CompactScale
+	}
+	if got := m.Mass / tonne; math.Abs(got-mass) > 1e-9*mass {
+		t.Errorf("mass %g t, want %g", got, mass)
+	}
+	if math.Abs(m.Work-work) > 1e-9*work {
+		t.Errorf("work %g, want %g", m.Work, work)
+	}
+	cost := 0.0
+	for _, a := range m.Cost {
+		cost += a.Tonnes
+	}
+	if want := mass - 100 + 200; math.Abs(cost-want) > 1e-9*want { // kit plus the module's own 200 t of goods
+		t.Errorf("cost %g t, want %g", cost, want)
+	}
+	if Facilities[CompactHabitat].Workers != Facilities[HabitatModule].Workers/CompactScale || Facilities[CompactNuclearPlant].Output != PowerOutput/CompactScale {
+		t.Error("compact facilities not scaled")
+	}
+	if (&World{}).FacilityAvailable(CompactFarm) {
+		t.Error("compact farm can be built")
+	}
+}
+
+// The Ark lifts its kit with about the delta-v it had before: about a year
+// to Mars.
+func TestArkFlies(t *testing.T) {
+	ark := StartingClasses()[2]
+	st := ark.Stats()
+	if dv := st.DeltaV(st.Propellant, 0); dv < 15e3 {
+		t.Errorf("Ark delta-v %g m/s", dv)
+	}
+	if a := st.Acceleration(st.Propellant, 0); a < 1e-3 {
+		t.Errorf("Ark acceleration %g m/s²", a)
+	}
+	if st.Work > 4*365 { // about what the 330 t Ark took before
+		t.Errorf("Ark takes %g shipyard-days", st.Work)
 	}
 }
 
@@ -172,5 +223,19 @@ func TestSettleAndLoadColonists(t *testing.T) {
 	home := w.Colonies[0].Population()
 	if err := applyNow(w, LoadColonists{Ship: id}); err != nil || s.Colonists != s.Stats.Colonists || w.Colonies[0].Population() != home-s.Colonists {
 		t.Errorf("load at home: %v, %d colonists", err, s.Colonists)
+	}
+}
+
+// Old saves get the new starting colony ships; other classes stay.
+func TestMigrateCompactKits(t *testing.T) {
+	w := solarWorld()
+	w.CompactKits = false
+	old := []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40}, {CompColonyModule, 1}}
+	w.Classes[2].Parts = old
+	mine := ShipClass{Name: "My ark", Parts: old}
+	w.Classes = append(w.Classes, mine)
+	w.migrate()
+	if !w.CompactKits || w.Classes[2].Parts[2].Component != CompBulkTank || w.Classes[len(w.Classes)-1].Parts[2].Component != CompTank {
+		t.Errorf("classes %+v", w.Classes)
 	}
 }

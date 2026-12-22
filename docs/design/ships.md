@@ -394,7 +394,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   velocity, 300 kN), fusion drive (fusion drive technology; 200 km/s,
   400 kN), propellant tank (40 t), supply store (3 000 crew-days), crew
   quarters (10 berths), autonomous probe core (no crew), survey sensors,
-  survey telescope, cargo bay (200 t), colony module (10 000 colonists),
+  survey telescope, cargo bay (200 t), colony module (10 000 colonists
+  and their compact kit), bulk propellant tank (2 000 t),
   entanglement relay, solar array, fission reactor, fusion reactor (see
   [ship power](#ship-power)). A class has exactly one kind of drive.
 - The starting drive is a nuclear thermal rocket, not a chemical one:
@@ -409,7 +410,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
 - Starting classes: Pathfinder survey ship, Mule freighter, Ark colony
   ship. The Pathfinder carries four supply stores (3 000 days for its crew
   of 4), enough for a round trip to Mars with a survey.
-- Build time (decided, human: present-day pace): 3.65 shipyard-days per
+- Build time (decided, human: present-day pace; the colony module and bulk
+  tank have their own, below): 3.65 shipyard-days per
   tonne of dry mass, so one shipyard builds a 100 t ship in a year, about
   what crewed spacecraft and warships take today. Shipyards work like
   construction yards (see [economy.md](economy.md#construction)): one
@@ -434,15 +436,23 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   colonists leaves its crew as an outpost. A fully automated ship (no crew,
   no colonists aboard) founds an unmanned automated site, worked by robots
   (a fixed robot workforce; it has no population, stability or growth).
-  The ship's cargo becomes the colony's stock; the colony module unpacks a
-  farm and a nuclear plant with 360 days of fissiles (and a habitat module
-  for a habitat; an outpost gets only the plant; an automated site gets
-  the plant and a mine on the body's first deposit). Every colony also unpacks a local
-  industry, since freighters cannot carry the millions of tonnes a
-  facility costs (decision, human): a mine for the body's silicates and
-  one for its metals where it has them, a refinery for alloys where it has
-  metals, a components factory and a construction yard. The ship is used
-  up.
+  The ship's cargo becomes the colony's stock and its facility kits are
+  assembled. Each colony module unpacks a compact habitat, compact farm
+  and compact nuclear plant (see
+  [economy.md](economy.md#facility-table)) with 360 days of fissiles for
+  the plant, whatever kind of colony it founds. Nothing else comes free
+  (decision, human): an outpost or automated site founded without a
+  colony module gets only what the ship carries. The ship is used up.
+- Colony module mass (decision, human): the module weighs and costs what
+  its compact kit costs, plus its own 100 t: about 133 kt, mostly
+  silicates. Its build time is its own 100 t at the per-tonne rate plus
+  the compact facilities' construction work (about 26 shipyard-days), not
+  the per-tonne rate for the whole kit. The bulk propellant tank (no
+  technology; 100 t, holds 2 000 t, one shipyard-day to build) lets colony
+  ships lift it: the Ark carries 430 (about 16 km/s, about 1.2 mm/s² at
+  departure, a year or so to Mars) and the Exodus 30. Old saves get the
+  new Ark and Exodus designs; ships already built keep their stats, and
+  colonies keep their facilities.
 - Settling: a ship with colonists in orbit of a player colony can settle
   them there instead; the colonists join the colony and the ship is kept.
   A ship with a colony module at a player colony can load colonists, at

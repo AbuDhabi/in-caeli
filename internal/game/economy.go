@@ -671,6 +671,10 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.AdminCenter:      "Seat of government. No other effect yet.",
 	sim.RelayStation:     "With one at the capital too, orders and reports here have no light lag.",
 	sim.Terraformer:      "Works the terraforming option chosen on F4, using its inputs.",
+	sim.CompactHabitat:   fmt.Sprintf("Houses %s people. Comes only in colony modules.", formatPeople(sim.HabitatCapacity/sim.CompactScale)),
+	sim.CompactFarm:      fmt.Sprintf("Feeds %s people. Comes only in colony modules.", formatPeople(int64(sim.Facilities[sim.CompactFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
+	sim.CompactNuclearPlant: fmt.Sprintf("Supplies %s MW anywhere, burning fissiles like a nuclear plant. Comes only in colony modules.",
+		formatNumber(sim.PowerOutput/sim.CompactScale)),
 }
 
 // costText lists amounts of goods, such as "200 alloys, 50 components".

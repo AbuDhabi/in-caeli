@@ -78,9 +78,12 @@ func (w *World) Modifier(m Modifier) float64 {
 	return 1 + mod
 }
 
-// FacilityAvailable reports whether facility type t can be built: no
-// technology unlocks it, or one that does is known.
+// FacilityAvailable reports whether facility type t can be built: it is
+// not kit-only, and no technology unlocks it or one that does is known.
 func (w *World) FacilityAvailable(t FacilityType) bool {
+	if Facilities[t].KitOnly {
+		return false
+	}
 	locked := false
 	for _, tech := range Techs {
 		for _, e := range tech.Effects {
