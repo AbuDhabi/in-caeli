@@ -215,3 +215,35 @@ func TestHarvestTanksFirst(t *testing.T) {
 		t.Errorf("delivering: hold %v, propellant %g kg, warp fuel %g t", s.Cargo, s.Propellant, s.WarpFuel)
 	}
 }
+
+// TestSkimPlanPropellant checks that a round is planned with the propellant
+// the flight out really leaves: supplies just too short for the slower way
+// back keep the skimmer home.
+func TestSkimPlanPropellant(t *testing.T) {
+	w, s := skimWorld(t)
+	home := &w.Colonies[0]
+	out := *s
+	out.Supplies = 1e9
+	w.Ships = append(w.Ships, out)
+	fly := &w.Ships[len(w.Ships)-1]
+	fly.ID = 99
+	if err := (MoveShip{Ship: 99, Target: 2}).apply(w); err != nil {
+		t.Fatal(err)
+	}
+	fly.Cargo[Helium3] = 1 // the smallest load, so the shortest round
+	back, err := w.tripFrom(fly, 2, fly.Trip.Arrive+Day, home.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Ships = w.Ships[:len(w.Ships)-1]
+	s = &w.Ships[len(w.Ships)-1]
+	days := float64(back.Arrive-w.Time) / float64(Day)
+	s.Supplies = 0.99 * days * supplyMargin * float64(s.Crew)
+	if _, ok := w.bestGiant(s, home); ok {
+		t.Error("planned a round that outlasts the supplies")
+	}
+	s.Supplies *= 1.1
+	if _, ok := w.bestGiant(s, home); !ok {
+		t.Error("no round although the supplies last")
+	}
+}

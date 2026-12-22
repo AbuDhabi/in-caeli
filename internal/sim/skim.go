@@ -154,11 +154,11 @@ func (w *World) bestGiant(s *Ship, home *Colony) (BodyID, bool) {
 		}
 		t := *s
 		t.Crew = 0 // supplies are checked below, with the margin
-		out, used, err := w.PlanTrip(&t, b.ID)
+		out, dv, err := w.PlanTrip(&t, b.ID)
 		if err != nil {
 			continue
 		}
-		t.Propellant -= used
+		t.Propellant -= w.tripBurn(&t, &out, dv)
 		for load := min(room, d.Amount); load >= 1; load /= 2 {
 			end := out.Arrive + Time(math.Ceil(load/(s.Stats.Skim/d.Access)))*Day
 			t.Cargo[Helium3] = s.Cargo[Helium3] + load
@@ -289,11 +289,11 @@ func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
 		}
 		t := *s
 		t.Crew = 0
-		out, used, err := w.PlanTrip(&t, b.ID)
+		out, dv, err := w.PlanTrip(&t, b.ID)
 		if err != nil {
 			continue
 		}
-		need := (s.Stats.Propellant - s.Propellant + used) / tonne
+		need := (s.Stats.Propellant - s.Propellant + w.tripBurn(&t, &out, dv)) / tonne
 		end := out.Arrive + Time(math.Ceil(need/(s.Stats.Refine/d.Access)))*Day
 		if end >= soonest {
 			continue

@@ -284,6 +284,12 @@ func (w *World) sailSaves(s *Ship, tr *Trip) float64 {
 	return saved
 }
 
+// tripBurn returns the propellant (kg) ship s burns on trip tr, about to
+// start, that PlanTrip says uses delta-v dv (m/s).
+func (w *World) tripBurn(s *Ship, tr *Trip, dv float64) float64 {
+	return w.DriveStats(&s.Stats).PropellantFor(dv-w.sailSaves(s, tr), s.Propellant, w.carried(s))
+}
+
 // sailLaserAt reports whether the player has a working laser sail station
 // on body b: staffed, powered and not blockaded.
 func (w *World) sailLaserAt(b BodyID) bool {
@@ -311,8 +317,7 @@ func (c MoveShip) apply(w *World) error {
 		return err
 	}
 	s.WarpFuel += w.unusedWarpFuel(s)
-	dv -= w.sailSaves(s, &tr)
-	s.Propellant -= w.DriveStats(&s.Stats).PropellantFor(dv, s.Propellant, w.carried(s))
+	s.Propellant -= w.tripBurn(s, &tr, dv)
 	if tr.FTL != nil {
 		s.WarpFuel -= tr.FTL.Fuel
 	}
