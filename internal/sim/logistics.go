@@ -41,6 +41,7 @@ const (
 	TaskFetch               // flying empty to Colony to load surplus facilities
 	TaskSkim                // a skimmer flying to or scooping helium-3 at a giant
 	TaskSkimReturn          // a skimmer bringing helium-3 to Colony's spaceport
+	TaskHaul                // pushing a captured asteroid
 )
 
 // Task is an automated ship's current job.
@@ -78,6 +79,7 @@ func (w *World) logisticsStep() {
 		switch {
 		case s.Task.Kind == TaskDeliver && s.Body == w.Colonies[s.Task.Colony].Body:
 			c := &w.Colonies[s.Task.Colony]
+			w.handle(s, c, s.Load())
 			for r, t := range s.Cargo {
 				c.Stock.Add(Resource(r), t)
 			}
@@ -89,6 +91,7 @@ func (w *World) logisticsStep() {
 				w.event(EventLogistics, c.ID, true, "%s delivered to %s but cannot return: %v", s.Name, c.Name, err)
 			}
 		case s.Task.Kind == TaskReturn && s.Body == capital.Body:
+			w.handle(s, capital, s.Load())
 			for r, t := range s.Cargo {
 				capital.Stock.Add(Resource(r), t)
 			}
@@ -152,10 +155,13 @@ func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony, first Res
 		load[r] = min(max(0, c.Stock[r]-reserve[r]), room)
 		room -= load[r]
 	}
+	ready := s.ReadyAt
 	for share := 1.0; ; share /= 2 {
 		for r := range load {
 			s.Cargo[r] = load[r] * share
 		}
+		s.ReadyAt = ready
+		w.handle(s, c, s.Cargo.Total())
 		err := (MoveShip{Ship: s.ID, Target: capital.Body}).apply(w)
 		if err == nil {
 			for r, t := range s.Cargo {
@@ -164,7 +170,7 @@ func (w *World) returnWithSurplus(s *Ship, c *Colony, capital *Colony, first Res
 			return nil
 		}
 		if s.Cargo.Total() < 1 {
-			s.Cargo = Stockpile{}
+			s.Cargo, s.ReadyAt = Stockpile{}, ready
 			return err
 		}
 	}
@@ -257,8 +263,8 @@ func (c *Colony) netUse(r Resource) float64 {
 }
 
 // freightTrip estimates the trip of a freighter leaving the capital for
-// colony c today: the days the fastest freighter class takes with a full
-// hold, fuelled and supplied, rounded up because freighters unload at the
+// colony c today: the days the fastest freighter class takes to load and
+// fly with a full hold, fuelled and supplied, rounded up because freighters unload at the
 // daily step, and its hold in t. Busy freighters count, so the estimate
 // does not depend on which ones happen to be idle. Without freighters it
 // returns 0 days and an unlimited hold.
@@ -273,9 +279,10 @@ func (w *World) freightTrip(c *Colony) (days, hold float64) {
 		}
 		seen[s.Class] = true
 		s.Body, s.Trip, s.Cargo, s.Kits, s.Towing, s.TowedBy = capital.Body, nil, Stockpile{}, nil, 0, 0
+		s.ReadyAt = 0
 		s.Propellant, s.WarpFuel, s.Supplies = s.Stats.Propellant, s.Stats.WarpFuel, s.Stats.Supplies
 		tr, _, err := w.planLoaded(&s, c.Body, Food, s.Stats.Cargo/tonne)
-		if d := float64(tr.Arrive-tr.Depart) / float64(Day); err == nil && d < days {
+		if d := float64(tr.Arrive-tr.Depart)/float64(Day) + s.Stats.Cargo/tonne/w.LoadingRate(capital); err == nil && d < days {
 			days, hold = d, s.Stats.Cargo/tonne
 		}
 	}
@@ -364,8 +371,10 @@ func (w *World) dispatch(d Delivery) {
 			continue
 		}
 		s.Cargo[d.Resource] = load
+		ready := s.ReadyAt
+		w.handle(s, capital, load)
 		if (MoveShip{Ship: s.ID, Target: target.Body}).apply(w) != nil {
-			s.Cargo = Stockpile{}
+			s.Cargo, s.ReadyAt = Stockpile{}, ready
 			continue
 		}
 		capital.Stock.Take(d.Resource, load)
@@ -441,18 +450,21 @@ func (c LoadCargo) apply(w *World) error {
 			return fmt.Errorf("%s can take %.0f t; %s has %.0f t of %v", s.Name, room, col.Name, col.Stock[c.Resource], c.Resource)
 		}
 		s.Cargo[c.Resource] += col.Stock.Take(c.Resource, c.Tonnes)
+		w.handle(s, col, c.Tonnes)
 		return nil
 	}
 	if -c.Tonnes > s.Cargo[c.Resource] {
 		return fmt.Errorf("%s carries only %.0f t of %v", s.Name, s.Cargo[c.Resource], c.Resource)
 	}
 	col.Stock.Add(c.Resource, s.Cargo.Take(c.Resource, -c.Tonnes))
+	w.handle(s, col, -c.Tonnes)
 	return nil
 }
 
 // LoadFacility dismantles Parts hundredths of a facility at the colony a
 // ship orbits into its hold (negative Parts unloads and reassembles them).
-// Both are free and instant; a partial facility does not work.
+// Both are free and take only loading time; a partial facility does not
+// work.
 type LoadFacility struct {
 	Ship    ShipID
 	Type    FacilityType
@@ -473,6 +485,9 @@ func (c LoadFacility) apply(w *World) error {
 		return fmt.Errorf("unknown facility %d/%d", c.Type, c.Product)
 	}
 	name := ItemName(c.Type, c.Product)
+	if Facilities[c.Type].Excavate > 0 {
+		return fmt.Errorf("a %s cannot be moved", name)
+	}
 	k := slices.IndexFunc(s.Kits, func(k Kit) bool { return k.Type == c.Type && k.Product == c.Product })
 	switch {
 	case c.Parts > 0:
@@ -501,6 +516,7 @@ func (c LoadFacility) apply(w *World) error {
 	default:
 		return fmt.Errorf("nothing to move")
 	}
+	w.handle(s, col, c.Type.Mass()*math.Abs(float64(c.Parts))/100)
 	return nil
 }
 

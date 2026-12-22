@@ -44,6 +44,19 @@ var categoryFacility = [NumCategories]BuildItem{
 	CatMilitary: {Type: Defense},
 }
 
+// categoryItem returns what the policy builds for category k at colony c.
+// Housing is the cheapest kind known there.
+func (w *World) categoryItem(c *Colony, k Category) BuildItem {
+	if k == CatHousing {
+		for _, t := range []FacilityType{HollowAsteroid, InflatableHabitat} {
+			if w.FacilityAvailable(t) && w.SuitsSite(c, t, 0) == nil {
+				return BuildItem{Type: t}
+			}
+		}
+	}
+	return categoryFacility[k]
+}
+
 // automate runs the daily construction automation for colony c.
 func (w *World) automate(c *Colony) {
 	a := &c.Construction
@@ -72,7 +85,7 @@ func (w *World) automate(c *Colony) {
 // shortages, then the policy category with the highest weight per item
 // already built. cat is NumCategories for fixes.
 func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
-	if len(c.Queue) >= max(minAutoQueue, projects(c.constructionYards())) {
+	if len(c.Queue) >= max(minAutoQueue, projects(w.constructionYards(c))) {
 		return BuildItem{}, 0, false
 	}
 	queued := func(t FacilityType, p Resource) bool {
@@ -114,7 +127,16 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 		free -= float64(Facilities[q.Type].Workers) // workers the queue will need
 	}
 	if free < minFreeWorkers {
-		return BuildItem{}, 0, false // no workers for anything else
+		// No workers for anything else, but automated mines need none.
+		// Small colonies cannot use an industrial mine.
+		if c.Population() >= minFreeWorkers && w.FacilityAvailable(AutomatedMine) {
+			for r := range NumResources {
+				if c.Short[r] && r.IsRaw() && w.Minable(c, r) && !queued(Mine, r) && !queued(AutomatedMine, r) {
+					return fix(AutomatedMine, r)
+				}
+			}
+		}
+		return BuildItem{}, 0, false
 	}
 	for r := range NumResources {
 		if !c.Short[r] {
@@ -146,7 +168,7 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	if bestScore == 0 {
 		return BuildItem{}, 0, false
 	}
-	it = categoryFacility[best]
+	it = w.categoryItem(c, best)
 	if !w.FacilityAvailable(it.Type) {
 		return BuildItem{}, 0, false
 	}

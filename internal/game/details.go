@@ -149,6 +149,10 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Last known  %s ago (signal lag)", formatDuration(age))
 	}
 	switch {
+	case s.Trip != nil && w.Time < s.Trip.Depart:
+		line("Loading     until %v", s.Trip.Depart)
+		line("Then to     %s", w.Bodies[s.Trip.Target].Name)
+		line("Arrives     %v", s.Trip.Arrive)
 	case s.Trip != nil:
 		line("Flying to   %s", w.Bodies[s.Trip.Target].Name)
 		line("Arrives     %v", s.Trip.Arrive)
@@ -185,6 +189,15 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		for _, k := range s.Kits {
 			line("  %s %g", sim.ItemName(k.Type, k.Product), float64(k.Parts)/100)
 		}
+	}
+	if s.Asteroid.Total() > 0 {
+		line("Asteroid    %s", formatTonnes(s.Asteroid.Total()))
+	}
+	if st.Yards > 0 {
+		line("Builds as   %g construction yards at a colony", st.Yards)
+	}
+	if st.Repair > 0 {
+		line("Self-repair %.0f%% a day", 100*st.Repair)
 	}
 	if st.Survey > 0 {
 		line("Survey      %g points per day", w.SurveyRate(s))

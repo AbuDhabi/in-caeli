@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -25,11 +26,13 @@ type Ship struct {
 	Cargo      Stockpile // t
 	Kits       []Kit     // dismantled facilities in the hold
 	Colonists  int64
-	HP         float64 // points; the ship is destroyed at 0
-	Troops     float64 // soldiers on board
-	Towing     ShipID  // ship this one tows, or 0
-	TowedBy    ShipID  // ship towing this one, or 0
-	Manual     bool    // automation gives it no new jobs; false keeps old saves automatic
+	HP         float64   // points; the ship is destroyed at 0
+	Troops     float64   // soldiers on board
+	Towing     ShipID    // ship this one tows, or 0
+	TowedBy    ShipID    // ship towing this one, or 0
+	ReadyAt    Time      // loading or unloading ends; it cannot depart before
+	Asteroid   Stockpile // the captured rock it pushes, t
+	Manual     bool      // automation gives it no new jobs; false keeps old saves automatic
 }
 
 // Kit is a dismantled facility, or part of one, in a ship's hold.
@@ -98,7 +101,7 @@ func (w *World) buildShips(c *Colony) {
 	if len(active) == 0 {
 		return
 	}
-	rate := yardSpeed(yards/float64(len(active))) * w.Modifier(ModConstruction)
+	rate := yardSpeed(yards/float64(len(active))) * w.Modifier(ModConstruction) * w.Modifier(ModShipbuilding)
 	done := map[int]bool{}
 	for _, i := range active {
 		o := &c.ShipQueue[i]
@@ -230,13 +233,18 @@ func (w *World) ColonyAt(b BodyID) *Colony {
 // supplyShips runs the daily supply step: ships at a colony with a
 // spaceport are serviced; crewed ships away from colonies use one crew-day
 // per crew member, and lose crew when supplies run out.
-// Ships at a spaceport are also repaired. Ships with a refinery or skimmer
+// Ships at a spaceport are also repaired, and self-healing hulls repair
+// themselves anywhere. Ships with a refinery or skimmer
 // at a giant harvest it.
 // TODO(M12): supply ships also resupply.
 func (w *World) supplyShips() {
 	for i := range w.Ships {
 		s := &w.Ships[i]
 		w.harvest(s, false)
+		s.HP = min(s.Stats.HP, s.HP+s.Stats.Repair*s.Stats.HP)
+		if s.Trip != nil && w.Time < s.Trip.Depart {
+			continue // still loading at a colony
+		}
 		if s.Trip == nil {
 			if c := w.ColonyAt(s.Body); c != nil {
 				if c.Count(Spaceport, 0) > 0 && !c.Blockaded {
@@ -260,6 +268,28 @@ func (w *World) supplyShips() {
 		s.Crew -= max(1, int(float64(s.Crew)*crewLossPerDay))
 		s.Crew = max(s.Crew, 0)
 	}
+}
+
+// Loading speed, t/day.
+const (
+	PortLoading = 1000 // per spaceport at full staff and power
+	handLoading = 100  // without one
+)
+
+// LoadingRate returns how fast colony c loads and unloads a ship, t/day.
+func (w *World) LoadingRate(c *Colony) float64 {
+	rate := 0.0
+	if i, ok := c.findFacility(Spaceport, 0); ok {
+		f := c.Facilities[i]
+		rate = PortLoading * float64(f.Count) * f.Staffed * c.powerFactor() * w.Modifier(ModLoading)
+	}
+	return max(rate, handLoading)
+}
+
+// handle keeps ship s at colony c for as long as moving t tonnes on or off
+// it takes. The goods themselves change place at once.
+func (w *World) handle(s *Ship, c *Colony, t float64) {
+	s.ReadyAt = max(s.ReadyAt, w.Time) + Time(math.Ceil(t/w.LoadingRate(c)*float64(Day)))
 }
 
 // SetShipManual takes a ship off automation (Manual true) or puts it back.

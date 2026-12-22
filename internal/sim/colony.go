@@ -158,7 +158,10 @@ func (c *Colony) addParts(t FacilityType, p Resource, n int) {
 
 // capacity returns how many people the colony houses.
 func (c *Colony) capacity(w *World) float64 {
-	n := (float64(c.Count(HabitatModule, 0)) + float64(c.Count(CompactHabitat, 0))/CompactScale) * HabitatCapacity
+	n := 0.0
+	for _, f := range c.Facilities {
+		n += Facilities[f.Type].Housing * float64(f.Count)
+	}
 	if c.Type == Settlement {
 		n += float64(w.Bodies[c.Body].Habitability) * settlementPerHab
 	}

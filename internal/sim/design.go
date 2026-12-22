@@ -22,7 +22,14 @@ func (w *World) ValidateClass(c *ShipClass) error {
 	if i := w.ClassIndex(c.Name); i >= 0 && w.classInUse(i) {
 		return fmt.Errorf("a class named %s has ships built or queued", c.Name)
 	}
-	return c.validate(w)
+	if err := c.validate(w); err != nil {
+		return err
+	}
+	// Only new designs: classes saved before this rule can still be built.
+	if n := w.FramesNeeded(c); c.Frames() < n {
+		return fmt.Errorf("%s needs %d hull frames for its mass, has %d", c.Name, n, c.Frames())
+	}
+	return nil
 }
 
 // ClassIndex returns the index of the class named name, in any case, or -1.
@@ -134,6 +141,7 @@ func (w *World) SuggestedClasses() []ShipClass {
 		s := ShipClass{Name: nextMark(w, cl.Name), Parts: parts}
 		s.fitCrew()
 		w.fitPower(&s)
+		w.fitFrames(&s)
 		if w.hasParts(s.Parts) || slices.ContainsFunc(out, func(o ShipClass) bool { return samePart(o.Parts, s.Parts) }) {
 			continue
 		}
@@ -153,6 +161,13 @@ func (c *ShipClass) fitCrew() {
 		} else {
 			c.Parts = append(c.Parts, Part{CompQuarters, 1})
 		}
+	}
+}
+
+// fitFrames adds the hull frames c lacks: better components may be heavier.
+func (w *World) fitFrames(c *ShipClass) {
+	if i := slices.IndexFunc(c.Parts, func(p Part) bool { return p.Component == CompHull }); i >= 0 {
+		c.Parts[i].Count += max(0, w.FramesNeeded(c)-c.Frames())
 	}
 }
 

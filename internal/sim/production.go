@@ -159,9 +159,9 @@ func (c *Colony) autoWeights(short [NumResources]bool, used, made Stockpile) {
 		if f.Type.IsPower() {
 			continue // staffed for the power others use
 		}
-		hasProduct := len(Facilities[f.Type].Products) > 0 || f.Type == Mine
+		hasProduct := len(Facilities[f.Type].Products) > 0 || f.Type.IsMine()
 		switch {
-		case f.Type == Farm || f.Type == CompactFarm:
+		case hasProduct && f.Product == Food:
 			w = weightFood
 		case hasProduct && f.Product == ConsumerGoods:
 			w = weightGoods
@@ -245,7 +245,10 @@ func (w *World) produce(c *Colony) {
 
 	body := &w.Bodies[c.Body]
 	for _, f := range c.Facilities {
-		scale := float64(f.Count) * f.Staffed * pf * c.outputFactor()
+		scale := float64(f.Count) * f.Staffed * c.outputFactor()
+		if Facilities[f.Type].Power > 0 {
+			scale *= pf
+		}
 		if c.Owner == 0 {
 			// Disloyal factions work less in the facilities they run.
 			switch f.Type {
@@ -256,7 +259,7 @@ func (w *World) produce(c *Colony) {
 			}
 		}
 		switch f.Type {
-		case Mine:
+		case Mine, AutomatedMine:
 			if !w.Minable(c, f.Product) {
 				scale = 0
 			}
@@ -299,9 +302,9 @@ func (w *World) produce(c *Colony) {
 			c.Consumed[in.Resource] += c.Stock.Take(in.Resource, in.Tonnes*scale*s)
 		}
 		out := rec.Output * scale * s
-		if f.Type == Farm || f.Type == CompactFarm {
+		if f.Product == Food {
 			out *= w.Modifier(ModFarming)
-			if w.Time < c.FoodCutUntil {
+			if w.Time < c.FoodCutUntil && f.Type != ONeillCylinder { // its farms have their own sky
 				out *= volcanicFood
 			}
 		} else {
@@ -371,11 +374,12 @@ func (w *World) Minable(c *Colony, r Resource) bool {
 	return false
 }
 
-// mine takes up to MineOutput(r) × scale / access of resource r from the body's deposit.
+// mine takes up to MineOutput(r) × scale / access of resource r from the body's
+// first deposit that has any left.
 func (c *Colony) mine(b *Body, r Resource, scale float64) {
 	for i := range b.Deposits {
 		d := &b.Deposits[i]
-		if d.Resource != r {
+		if d.Resource != r || d.Amount <= 0 {
 			continue
 		}
 		got := min(MineOutput(r)*scale/d.Access, d.Amount)
@@ -409,7 +413,7 @@ func (c *Colony) queueReserve() Stockpile {
 // projects than yards, the spare yards join them, with diminishing returns
 // (yardSpeed).
 func (w *World) construct(c *Colony) {
-	yards := c.constructionYards()
+	yards := w.constructionYards(c)
 	var active []int
 	for i := 0; i < len(c.Queue) && len(active) < projects(yards); i++ {
 		it := &c.Queue[i]
@@ -417,6 +421,11 @@ func (w *World) construct(c *Colony) {
 		if !it.Paid {
 			if !c.canPay(info.Cost) {
 				continue
+			}
+			if info.Excavate > 0 {
+				if _, ok := w.Bodies[c.Body].excavate(info.Excavate); !ok {
+					continue
+				}
 			}
 			for _, a := range info.Cost {
 				t := c.Stock.Take(a.Resource, a.Tonnes)
@@ -448,14 +457,23 @@ func (w *World) construct(c *Colony) {
 
 // constructionYards returns the construction yards colony c works with,
 // counting staffing and power. Without yards, its own crews work as
-// BaseCrew yards.
-func (c *Colony) constructionYards() float64 {
+// BaseCrew yards. Ships in orbit with construction modules add theirs.
+func (w *World) constructionYards(c *Colony) float64 {
 	yards := 0.0
 	if i, ok := c.findFacility(ConstructionYard, 0); ok {
 		f := c.Facilities[i]
 		yards = float64(f.Count) * f.Staffed * c.powerFactor()
 	}
-	return max(yards, BaseCrew)
+	yards = max(yards, BaseCrew)
+	if c.Owner != 0 {
+		return yards
+	}
+	for i := range w.Ships {
+		if s := &w.Ships[i]; s.Stats.Yards > 0 && s.Trip == nil && s.Body == c.Body && (s.Crew > 0 || s.Stats.Automated) {
+			yards += s.Stats.Yards * w.ShipPower(s)
+		}
+	}
+	return yards
 }
 
 // projects returns how many projects yards (construction yards or
@@ -473,10 +491,15 @@ func yardSpeed(yards float64) float64 {
 	return math.Sqrt(yards)
 }
 
-// BuildDays returns how many days a project of work yard-days (or
-// shipyard-days) takes with yards working on it alone.
+// BuildDays returns how many days a project of work yard-days takes with yards working on it alone.
 func (w *World) BuildDays(work, yards float64) float64 {
 	return work / (yardSpeed(yards) * w.Modifier(ModConstruction))
+}
+
+// ShipBuildDays returns how many days a ship of work shipyard-days takes
+// with yards shipyards working on it alone.
+func (w *World) ShipBuildDays(work, yards float64) float64 {
+	return w.BuildDays(work, yards) / w.Modifier(ModShipbuilding)
 }
 
 // deleteIndices returns s without the elements whose index is in del.

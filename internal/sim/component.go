@@ -56,6 +56,8 @@ const (
 	CompLaserSail
 	CompPulsedFusionDrive
 	CompAntimatterDrive
+	CompConstructionModule
+	CompSelfHealingHull
 
 	NumComponents
 )
@@ -90,6 +92,9 @@ type Component struct {
 	Power           float64  // W it uses while working
 	Reactor         float64  // W a reactor makes anywhere
 	Solar           float64  // W a solar array makes in Earth's starlight (1 AU from the Sun)
+	Yards           float64  // construction yards it works as at a colony it orbits
+	Repair          float64  // share of the ship's hit points it restores per day
+	SelfCarried     bool     // has its own structure, so it needs no hull frames
 	Work            float64  // shipyard-days to build one; 0 means Mass at ShipDaysPerTonne
 }
 
@@ -125,7 +130,7 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Components, 2}, {Electronics, 4}}},
 	CompCargo: {Name: "cargo bay", Tech: NoTech, Mass: 5 * tonne, Cargo: 200 * tonne,
 		Cost: []Amount{{Alloys, 5}}},
-	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 8000,
+	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 8000, SelfCarried: true,
 		Cost: []Amount{{Alloys, 100}, {Components, 50}, {ConsumerGoods, 50}}},
 	CompRelay: {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Power: 20e3, Relay: true,
 		Cost: []Amount{{Electronics, 5}}},
@@ -195,7 +200,7 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 15}, {Components, 15}, {Electronics, 10}, {RareElements, 8}}},
 	// A plain welded tank for ships that carry a colony module's
 	// hundred-thousand-tonne kit: quick to build for its size.
-	CompBulkTank: {Name: "bulk propellant tank", Tech: NoTech, Mass: 100 * tonne, Propellant: 2000 * tonne, Work: 1,
+	CompBulkTank: {Name: "bulk propellant tank", Tech: NoTech, Mass: 100 * tonne, Propellant: 2000 * tonne, Work: 1, SelfCarried: true,
 		Cost: []Amount{{Alloys, 200}}},
 	CompLaserSail: {Name: "laser sail", Tech: TechLaserSails, Mass: 5 * tonne, Sail: true,
 		Cost: []Amount{{Alloys, 2}, {Components, 3}, {Electronics, 1}}},
@@ -206,6 +211,10 @@ var ShipComponents = [NumComponents]Component{
 	CompAntimatterDrive: {Name: "antimatter drive", Tech: TechAntimatterDrive, Mass: 80 * tonne, Crew: 6,
 		Thrust: 2e6, ExhaustVelocity: 1e6,
 		Cost: []Amount{{Alloys, 50}, {Components, 50}, {Electronics, 20}, {RareElements, 20}}},
+	CompConstructionModule: {Name: "ship construction module", Tech: TechOrbitalAssembly, Mass: 50 * tonne, Power: 200e3, Crew: 5, Yards: 0.1,
+		Cost: []Amount{{Alloys, 30}, {Components, 15}, {Electronics, 5}}},
+	CompSelfHealingHull: {Name: "self-healing hull", Tech: TechSelfHealingAlloys, Mass: 10 * tonne, HP: 50, Repair: 0.05,
+		Cost: []Amount{{Alloys, 10}, {Components, 3}, {RareElements, 1}}},
 }
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
@@ -252,6 +261,8 @@ type ClassStats struct {
 	PowerUse        float64               // W
 	Reactor         float64               // W made anywhere
 	Solar           float64               // W made in Earth's starlight
+	Yards           float64               // construction yards
+	Repair          float64               // share of its hit points it repairs per day
 	Cost            [NumResources]float64 // t
 	Work            float64               // shipyard-days: days one shipyard takes
 }
@@ -286,6 +297,8 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Tow = s.Tow || comp.Tow
 		s.Skim += comp.Skim * n
 		s.Refine += comp.Refine * n
+		s.Yards += comp.Yards * n
+		s.Repair = max(s.Repair, comp.Repair)
 		s.PowerUse += comp.Power * n
 		s.Reactor += comp.Reactor * n
 		s.Solar += comp.Solar * n
@@ -364,6 +377,32 @@ func (c *ShipClass) validate(w *World) error {
 		return fmt.Errorf("%s needs %.0f kW of power, has %.0f kW", c.Name, s.PowerUse/1e3, (s.Reactor+s.Solar)/1e3)
 	}
 	return nil
+}
+
+// framePayload is the dry mass one hull frame carries, kg.
+const framePayload = 125 * tonne
+
+// FramesNeeded returns how many hull frames class c needs to carry its
+// other components, except those with a structure of their own.
+func (w *World) FramesNeeded(c *ShipClass) int {
+	load := 0.0
+	for _, p := range c.Parts {
+		if comp := &ShipComponents[p.Component]; p.Component != CompHull && !comp.SelfCarried {
+			load += comp.Mass * float64(p.Count)
+		}
+	}
+	return max(1, int(math.Ceil(load/framePayload*w.Modifier(ModHullNeed)-1e-9)))
+}
+
+// Frames returns how many hull frames class c has.
+func (c *ShipClass) Frames() int {
+	n := 0
+	for _, p := range c.Parts {
+		if p.Component == CompHull {
+			n += p.Count
+		}
+	}
+	return n
 }
 
 // ComponentAvailable reports whether component t can be built.

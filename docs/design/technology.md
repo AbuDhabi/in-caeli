@@ -44,8 +44,8 @@ here.
 
 Decided (human): technologies beyond the cores are **missable**. Each
 field has a fixed **line** of technologies sorted by advancement, cores
-first (gravimetric sensors, which can be missed, come before the warp
-drive). When a field's accumulated points reach its **threshold**, a
+first (a few that can be missed come between them: gravimetric sensors in
+Physics; modular construction and carbon nanotubes in Engineering). When a field's accumulated points reach its **threshold**, a
 breakthrough happens:
 
 1. Subtract the threshold from the field's points.
@@ -215,7 +215,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   policy, unlock an action, modify a named number (mining, farming,
   industry, power, construction, research, gravity strain, solar power,
   survey speed, detection range, sublight drives, relays needed, small
-  relay range; values add up, so two +10% technologies give +20%). Loading
+  relay range, exhaust velocity, ship construction, hull frames needed,
+  spaceport loading; values add up, so two +10% technologies give +20%). Loading
   a save recomputes the sums, so changed effects reach old saves. Policies and actions, and
   components that are not in the ship component table, are names only
   until the milestones that use them.
@@ -226,16 +227,22 @@ The first pass (milestone M3), expanded with missable technologies, in
   [ships.md](ships.md#conflict)); the
   telescope, neutrino, gravitational wave and gravitational lens
   technologies each raise the detection range by a step (see
-  [galaxy.md](galaxy.md)). Every Physics technology has an effect; the
-  full list is in [tech-list.md](../tech-list.md).
+  [galaxy.md](galaxy.md)). Every Physics and Engineering technology
+  has an effect; the full list is in [tech-list.md](../tech-list.md).
 - Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
   astronomy and the solar gravitational lens add 50% each to the survey
   points of every ship.
 - Gravity adaptation (Biology, medicine; after gene therapy in the line) lowers
   the gravity strain modifier by 50%, and pantropy by 25% more (see
   [economy.md](economy.md#population)).
+- Engineering cores, in line order: orbital assembly, closed-loop life
+  support, automated mining, rotating habitats, asteroid capture (decision,
+  human). A save that had missed one of these gets it as its next
+  Engineering breakthrough.
 - Locked facilities: habitat modules (closed-loop life support), shipyards
-  (orbital assembly), defenses (kinetic interceptors), relay stations
+  (orbital assembly), automated mines (automated mining), inflatable
+  habitats, hollow asteroid habitats, arcologies and O'Neill cylinders (the
+  technologies of those names), defenses (kinetic interceptors), relay stations
   (entanglement relay), terraformers (atmospheric processors).
 - Starting technologies: the first core technology of each field's line
   is known from the start of a new game (`StartingTechs`): entanglement

@@ -23,6 +23,7 @@ type Trip struct {
 	FromX, FromY   float64 // m, relative to Frame
 	ToX, ToY       float64 // m, relative to Frame
 	Depart, Arrive Time
+	Origin         BodyID  // body it waits at while loading until Depart; 0 or NoBody when it left from space
 	Accel          float64 // m/s², constant (the planner ignores mass lost to burning)
 	Cruise         float64 // m/s, top speed
 	FTL            *FTL    // set for a trip to another system; then the fields above span the whole trip
@@ -144,7 +145,13 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	st := w.DriveStats(&s.Stats)
 	a := st.Acceleration(s.Propellant, cargo)
 	dv := tripDeltaVShare * st.DeltaV(s.Propellant, cargo)
-	p := w.ShipPlace(s, w.Time)
+	rock := s.Asteroid.Total() > 0
+	if rock {
+		// The rock throws out its own mass, slowly (decision, human).
+		a, dv = a/(rockSlowdown*rockSlowdown), dv/rockSlowdown
+	}
+	t0 := max(w.Time, s.ReadyAt)
+	p := w.ShipPlace(s, t0)
 	var tr Trip
 	var used float64
 	var err error
@@ -154,13 +161,22 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 			from = s.Trip.Frame
 		}
 		frame := w.commonFrame(from, target)
-		fx, fy := w.framePos(frame, w.Time)
-		tr, used, err = w.sublight(s, p.X-fx, p.Y-fy, w.Time, target, frame, a, dv)
+		fx, fy := w.framePos(frame, t0)
+		tr, used, err = w.sublight(s, p.X-fx, p.Y-fy, t0, target, frame, a, dv)
+	} else if rock {
+		return Trip{}, 0, fmt.Errorf("%s cannot take an asteroid through warp", s.Name)
 	} else {
-		tr, used, err = w.planFTL(s, p, target, a, dv, w.Time)
+		tr, used, err = w.planFTL(s, p, target, a, dv, t0)
 	}
 	if err != nil {
 		return Trip{}, 0, err
+	}
+	if rock {
+		used *= rockSlowdown // the ship pays what the trip costs without a rock
+	}
+	tr.Origin = s.Body
+	if s.Trip != nil && w.Time < s.Trip.Depart {
+		tr.Origin = s.Trip.Origin
 	}
 	// A ship may always head for a spaceport to restock, even if the crew
 	// goes hungry on the way.
@@ -223,6 +239,7 @@ func (w *World) moveShips() {
 		if s.Trip != nil && w.Time >= s.Trip.Arrive {
 			s.Body = s.Trip.Target
 			s.Trip = nil
+			w.deliverAsteroid(s)
 			w.visit(w.SystemOf(s.Body))
 			w.event(EventShipArrived, -1, false, "%s arrived at %s", s.Name, w.Bodies[s.Body].Name)
 		}
@@ -232,13 +249,13 @@ func (w *World) moveShips() {
 // DriveStats returns st with the thrust and exhaust velocity that known
 // technologies give its sublight drives.
 func (w *World) DriveStats(st *ClassStats) *ClassStats {
-	m := w.Modifier(ModDrive)
-	if m == 1 {
+	m, ve := w.Modifier(ModDrive), w.Modifier(ModExhaust)
+	if m == 1 && ve == 1 {
 		return st
 	}
 	c := *st
 	c.Thrust *= m
-	c.ExhaustVelocity *= m
+	c.ExhaustVelocity *= m * ve
 	return &c
 }
 

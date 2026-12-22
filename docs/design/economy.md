@@ -119,6 +119,10 @@ Generated per body (step 6 in [galaxy.md](galaxy.md#pipeline)):
   [ships.md](ships.md#survey)).
 - Deposits deplete. Large bodies have deposits that last centuries; small
   asteroids run out.
+- Captured asteroids (see [ships.md](ships.md#asteroid-capture)) add
+  deposits of access 1 to the body they are brought to, also of resources it
+  did not have. A body can thus hold two deposits of one resource; mines use
+  up the first in the list, which is the captured one.
 
 ## Colonies and installations
 
@@ -165,6 +169,11 @@ installation: it employs a million people.
 | construction yard | 1e6 | 50 | one construction project at a time | |
 | research lab, school | 1e6 | 50, 10 | 10, 1 research points per day | |
 | habitat module | 1e5 | 20 | housing for 1e6 people | |
+| automated mine | none | 100 | as a mine | the body's deposit |
+| inflatable habitat | 1e5 | 20 | housing for 1e6 people | |
+| hollow asteroid habitat | 1e5 | 20 | housing for 1e6 people | |
+| arcology | 5e5 | 150 | housing for 1e7 people | |
+| O'Neill cylinder | 6e6 | its own | housing for 5e7 people, 25 000 food | |
 | shipyard, spaceport, defense, administrative center | 1e6 | 50 to 100 | (later milestones) | |
 | compact habitat, farm, nuclear plant | 1/100 of the full one | 1/100 | 1/100: housing for 10 000, 40 food, 10 MW | as the full one |
 
@@ -183,6 +192,27 @@ and of rare elements, which electronics need, take a million tonnes a day;
 mines of fissiles and helium-3 a thousandth of that. Ships keep their real
 masses and costs, so they are cheap next to facilities; shipyard time
 limits them.
+
+Facilities from Engineering technologies (which ones: decision, human; the
+numbers are first-pass):
+
+- Automated mine: a mine without staff that uses 5 times the power and more
+  components and electronics to build. Construction automation builds it for
+  a short raw resource when a colony of a million people or more has no
+  free workers for a mine.
+- Inflatable habitat: houses as many as a habitat module for 1.5 instead of
+  8.75 million t of goods, in half the time.
+- Hollow asteroid habitat: only for colonies in an asteroid or comet belt.
+  It takes no goods, but 20 million t of the belt's unmined deposits, in
+  proportion to what is left of each. It cannot be moved.
+- Arcology: ten habitat modules' housing in one building, for 56.5 million t
+  and half the staff.
+- O'Neill cylinder: houses and feeds 50 million people and powers itself,
+  for 332 million t and 20 yard-years. It needs at least 0.1 of Earth's
+  starlight (about 3 AU from the Sun). Volcanic winters do not touch its
+  farms.
+- Housing automation builds hollow asteroid habitats in belts, else
+  inflatable habitats once known, else habitat modules.
 
 Compact facilities (decision, human): a compact habitat, compact farm and
 compact nuclear plant are separate facility types at 1/100 of the full one
@@ -290,9 +320,16 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   bound for that colony, logistics fetches it: an idle freighter at that
   colony brings its surplus, or an idle, empty one flies there from the
   capital.
+- Loading time (decision, human): goods and kits change place at once, but
+  the ship cannot leave until its loading time is over: 1 000 t a day per
+  staffed and powered spaceport, 100 t a day without one. Unloading counts
+  the same, and one after the other. Rotating skyhooks double the ports'
+  speed. Propellant, supplies and people take no time. Logistics counts the
+  loading in its trip estimate. A ship ordered away while loading shows its
+  departure in its details.
 - Moving facilities (decided, human): a freighter at one of the player's
   colonies can dismantle facilities into its hold and reassemble them at
-  any colony, free and instantly, in steps down to 1% of a facility. A
+  any colony, for free and only the loading time, in steps down to 1% of a facility. A
   dismantled facility takes its build cost in tonnes of hold space (a
   factory 7 050 000 t, beyond any freighter of the starting classes). Any facility may go anywhere, even where it cannot
   work (a mine on a body without the deposit). A colony counts facilities
@@ -371,10 +408,13 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   | relay station | 180 | 6 months |
   | farm | 365 | 1 year |
   | school | 545 | 1.5 years |
-  | factory, construction yard, research lab, habitat module, defense, administrative center | 730 | 2 years |
-  | mine, refinery, spaceport, laser sail station | 1 095 | 3 years |
+  | inflatable habitat | 365 | 1 year |
+  | factory, construction yard, research lab, habitat module, hollow asteroid habitat, defense, administrative center | 730 | 2 years |
+  | mine, automated mine, refinery, spaceport, laser sail station | 1 095 | 3 years |
   | solar plant | 730 | 2 years |
   | nuclear and renewable plant, shipyard, terraformer | 1 460 | 4 years |
+  | arcology | 2 920 | 8 years |
+  | O'Neill cylinder | 7 300 | 20 years |
 
 - Parallel yards (decided, human): yards mainly add parallel projects. The
   colony's yards (count times staffing and power) run one queue item per
@@ -385,7 +425,8 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   on one site get in each other's way). Construction technologies
   multiply the speed.
 - A colony without a yard builds one item at a time as if it had 0.1 of a
-  yard (a farm in 10 years), so new colonies should get a yard by freighter
+  yard (a farm in 10 years), plus 0.1 for each ship construction module in
+  orbit, so new colonies should get a yard by freighter
   (see [ships.md](ships.md)).
 - Construction automation keeps up to one item per yard queued (at least
   two), and counts the workers queued facilities will need against the
@@ -440,11 +481,14 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   Fractions of a person carry over to the next month, so a founding crew
   of a few dozen grows, slowly. A colony with nobody in it has no
   stability to lose and cannot secede.
+- Gravity strain in habitats (decision, human): a habitat colony has a
+  strain of ×1.65 on any world, lowered by the gravity strain modifier like
+  a settlement's, until rotating habitats remove it. Without help its
+  births fall below its deaths after a few prosperous years.
 - Gravity strain: in a settlement, surface gravity away from 1 g divides
   births and multiplies the 0.8% deaths by `1 + 0.15 × |log2 g|`: ×1.21
   on Mars (0.38 g), ×1.39 on the Moon (0.17 g), ×1.15 at 2 g. The gravity
-  adaptation technology halves the strain's excess. Habitats
-  are built to cope and feel none. F4 shows the strain on the society
+  adaptation technology halves the strain's excess. F4 shows the strain on the society
   line.
 - Pops have **needs** in order: food, shelter, safety, consumer goods.
   Unmet needs lower stability (see [politics.md](politics.md#stability-and-unrest)).

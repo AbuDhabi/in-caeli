@@ -5,8 +5,8 @@ them). "Core" technologies are always unlocked. Entries marked "(no effect
 yet)" unlock only a name: no code uses the policy, action or component.
 Output bonuses (+x%) are all in effect.
 
-Snapshot of `internal/sim/tech.go` at commit f4e83ca; the Physics list was
-revised after it and is implemented as written here.
+Snapshot of `internal/sim/tech.go` at commit f4e83ca; the Physics and
+Engineering lists were revised after it and are implemented as written here.
 
 ## Physics
 
@@ -41,7 +41,7 @@ revised after it and is implemented as written here.
 1. Orbital assembly (core): shipyard facility, ship construction module (miniature construction yard when in orbit).
 2. Closed-loop life support (core): habitat facility (1.65 gravity strain).
 3. Automated mining (core): +20% mining, automated mine facility (requires no staff, but still requires power).
-4. Modular construction : +25% construction capacity.
+4. Modular construction: +25% construction capacity.
 5. Carbon nanotube production: +10% industry.
 6. Rotating habitats (core): nullifies habitat gravity strain.
 7. Asteroid capture (core): allows towing (with tug component) asteroids/comets from belts to add unmined resources to body (even ones it did not have initially).

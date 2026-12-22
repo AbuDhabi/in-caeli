@@ -210,10 +210,19 @@ func (c LoadColonists) apply(w *World) error {
 // divides births and multiplies deaths in a settlement.
 const gravityHealth = 0.15
 
+// habitatStrain is the gravity strain in habitats before they spin.
+const habitatStrain = 1.65
+
 // GravityStrain returns what colony c's surface gravity divides births and
-// multiplies deaths by: 1 at 1 g. Only settlements feel it; habitats
-// are built to cope.
+// multiplies deaths by: 1 at 1 g. Habitat colonies have habitatStrain on
+// any world until rotating habitats give them full gravity.
 func (w *World) GravityStrain(c *Colony) float64 {
+	if c.Type == Habitat {
+		if w.Research.Known[TechSpinHabitats] {
+			return 1
+		}
+		return 1 + (habitatStrain-1)*max(0, w.Modifier(ModGravityStrain))
+	}
 	g := w.Bodies[c.Body].Gravity()
 	if c.Type != Settlement || !(g >= MinGravity && g <= MaxGravity) {
 		return 1

@@ -44,13 +44,30 @@ func (c AddBuildItem) apply(w *World) error {
 	if !w.FacilityAvailable(c.Type) {
 		return fmt.Errorf("%v needs a technology first", c.Type)
 	}
-	if c.Type == Mine && !w.Minable(col, c.Product) {
-		return fmt.Errorf("%s has no %v to mine", col.Name, c.Product)
-	}
-	if c.Type.IsPower() && w.PlantOutput(c.Type, col.Body) == 0 {
-		return fmt.Errorf("a %v would make no power on %s", c.Type, col.Name)
+	if err := w.SuitsSite(col, c.Type, c.Product); err != nil {
+		return err
 	}
 	col.Queue = append(col.Queue, BuildItem{Type: c.Type, Product: c.Product})
+	return nil
+}
+
+// cylinderLight is the least starlight (Earth's is 1) that runs an O'Neill
+// cylinder's farms and power: out to about 3 AU from the Sun.
+const cylinderLight = 0.1
+
+// SuitsSite reports why a facility of type t making p would be useless or
+// impossible at colony c's body, or nil.
+func (w *World) SuitsSite(c *Colony, t FacilityType, p Resource) error {
+	switch {
+	case t.IsMine() && !w.Minable(c, p):
+		return fmt.Errorf("%s has no %v to mine", c.Name, p)
+	case t.IsPower() && w.PlantOutput(t, c.Body) == 0:
+		return fmt.Errorf("a %v would make no power on %s", t, c.Name)
+	case Facilities[t].Excavate > 0 && !w.Bodies[c.Body].Kind.IsBelt():
+		return fmt.Errorf("a %v needs an asteroid or comet belt", t)
+	case t == ONeillCylinder && w.Starlight(c.Body) < cylinderLight:
+		return fmt.Errorf("%s has too little sunlight for an %v", c.Name, t)
+	}
 	return nil
 }
 

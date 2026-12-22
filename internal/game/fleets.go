@@ -171,6 +171,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		switch sh.Task.Kind {
 		case sim.TaskSkim:
 			label("  skimming helium-3")
+		case sim.TaskHaul:
+			label("  pushing an asteroid")
 		case sim.TaskSkimReturn:
 			label("  bringing helium-3 to " + w.Colonies[sh.Task.Colony].Name)
 		}
@@ -224,6 +226,9 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			if ours {
 				room := sh.Stats.Cargo/1000 - sh.Load()
 				for _, f := range col.Facilities {
+					if f.Type.Mass() == 0 {
+						continue // carved out of the belt
+					}
 					have := f.Count*100 + f.Parts
 					fit := int(math.Floor(room / f.Type.Mass() * 100))
 					facilitySteps(&its, row, itemName(f.Type, f.Product), fmt.Sprintf("%g", f.Amount()), min(have, fit), 1,
@@ -237,6 +242,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 							return sim.LoadFacility{Ship: sh.ID, Type: k.Type, Product: k.Product, Parts: -n}
 						})
 				}
+			}
+			if w.CanCapture(sh) == nil {
+				its = append(its, item{r: row(), text: "Capture an asteroid", cmd: sim.CaptureAsteroid{Ship: sh.ID}, tip: captureTip})
+			}
+			if sh.Asteroid.Total() > 0 {
+				its = append(its, item{r: row(), text: "Release the asteroid", cmd: sim.ReleaseAsteroid{Ship: sh.ID}, tip: "It stays in the belt."})
 			}
 			if t := w.Towed(sh); t != nil {
 				its = append(its, item{r: row(), text: "Release " + t.Name, cmd: sim.ReleaseTow{Tug: sh.ID}})
@@ -320,7 +331,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			continue
 		}
 		st := cl.Stats()
-		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.BuildDays(st.Work, float64(c.Count(sim.Shipyard, 0)))) + ")",
+		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.ShipBuildDays(st.Work, float64(c.Count(sim.Shipyard, 0)))) + ")",
 			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(w, &cl)})
 	}
 	for i, o := range c.ShipQueue {
@@ -351,6 +362,8 @@ const (
 	resettleAutoTip  = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
 	scrapTip         = "Flies to the nearest shipyard it can reach and is taken apart there for half its cost."
 )
+
+const captureTip = "Takes hold of a 100 million t rock. Send the ship to a body in this system: three quarters of the rock join its deposits, easy to mine.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 
 // classTip is the tooltip of a ship class's build button: its cost and
 // main numbers.

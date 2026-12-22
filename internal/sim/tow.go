@@ -54,6 +54,8 @@ func (w *World) CanTow(tug, target *Ship) error {
 		return fmt.Errorf("%s and %s are not in orbit of the same body", tug.Name, target.Name)
 	case w.Towed(tug) != nil || w.Tug(tug) != nil:
 		return fmt.Errorf("%s is already in a tow", tug.Name)
+	case tug.Asteroid.Total() > 0 || target.Asteroid.Total() > 0:
+		return fmt.Errorf("one of them pushes an asteroid")
 	case w.Towed(target) != nil || w.Tug(target) != nil:
 		return fmt.Errorf("%s is already in a tow", target.Name)
 	}

@@ -45,6 +45,7 @@ func (w *World) skimStep() {
 			s.Task = Task{}
 			if s.Body == c.Body && c.Owner == 0 {
 				he := s.Cargo[Helium3]
+				w.handle(s, c, s.Load())
 				for r, t := range s.Cargo {
 					c.Stock.Add(Resource(r), t)
 				}

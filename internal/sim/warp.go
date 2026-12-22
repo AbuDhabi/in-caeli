@@ -48,6 +48,9 @@ func (w *World) ShipPlace(s *Ship, t Time) Place {
 	if tr == nil {
 		return w.bodyPlace(s.Body, t)
 	}
+	if t < tr.Depart && tr.Origin > 0 {
+		return w.bodyPlace(tr.Origin, t)
+	}
 	f := tr.FTL
 	if f == nil {
 		sys := w.SystemOf(tr.Target)

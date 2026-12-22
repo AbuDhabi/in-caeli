@@ -32,6 +32,11 @@ const (
 	CompactNuclearPlant
 	CompactRelay // unpacked from a founding ship's relay, not a colony module
 	SailLaser    // pushes ships with a laser sail
+	AutomatedMine
+	InflatableHabitat
+	HollowAsteroid // a habitat carved out of a belt's rocks
+	Arcology
+	ONeillCylinder
 
 	NumFacilityTypes
 )
@@ -73,6 +78,8 @@ type FacilityInfo struct {
 	Output   float64    // MW a power plant makes at full staff where it is rated; see PlantOutput
 	Cost     []Amount   // goods taken when construction starts
 	Work     float64    // yard-days: days one construction yard takes to build one
+	Housing  float64    // people it houses
+	Excavate float64    // t of a belt's unmined deposits it is carved from; it cannot be moved
 	Category Category   // for the automation policy
 	Products []Resource // allowed products; empty for facilities without one
 	// Recipes by product, for facilities that make goods. Mines have no
@@ -132,7 +139,7 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 		Cost: []Amount{{Silicates, 1.75e6}, {Components, 500e3}, {Electronics, 200e3}}},
 	School: {Name: "school", Workers: 1e6, Power: 10, Work: 545, Category: CatResearch,
 		Cost: []Amount{{Silicates, 500e3}, {Components, 200e3}}},
-	HabitatModule: {Name: "habitat module", Workers: 1e5, Power: 20, Work: 730, Category: CatHousing,
+	HabitatModule: {Name: "habitat module", Workers: 1e5, Power: 20, Work: 730, Housing: HabitatCapacity, Category: CatHousing,
 		Cost: []Amount{{Silicates, 6.25e6}, {Alloys, 2e6}, {Components, 500e3}}},
 	Shipyard: {Name: "shipyard", Workers: 1e6, Power: 100, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
@@ -150,6 +157,19 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 		Cost: []Amount{{Silicates, 5e6}, {Alloys, 500e3}, {Components, 500e3}, {Electronics, 500e3}}},
 	SailLaser: {Name: "laser sail station", Workers: 1e5, Power: 500, Work: 1095, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 5e6}, {Alloys, 1e6}, {Components, 1e6}, {Electronics, 200e3}}},
+	// Needs no staff, but more power and electronics than a mine.
+	AutomatedMine: {Name: "automated mine", Power: 100, Work: 1095, Category: CatIndustry,
+		Cost: []Amount{{Silicates, 1.75e6}, {Alloys, 500e3}, {Components, 400e3}, {Electronics, 100e3}}, Products: rawProducts},
+	InflatableHabitat: {Name: "inflatable habitat", Workers: 1e5, Power: 20, Work: 365, Housing: HabitatCapacity, Category: CatHousing,
+		Cost: []Amount{{Silicates, 500e3}, {Alloys, 500e3}, {Components, 500e3}}},
+	HollowAsteroid: {Name: "hollow asteroid habitat", Workers: 1e5, Power: 20, Work: 730, Housing: HabitatCapacity, Category: CatHousing,
+		Excavate: 20e6},
+	Arcology: {Name: "arcology", Workers: 5e5, Power: 150, Work: 2920, Housing: 10 * HabitatCapacity, Category: CatHousing,
+		Cost: []Amount{{Silicates, 40e6}, {Alloys, 12e6}, {Components, 4e6}, {Electronics, 500e3}}},
+	// Its own mirrors power it, and its farms feed as many as it houses.
+	ONeillCylinder: {Name: "O'Neill cylinder", Workers: 6e6, Work: 7300, Housing: 50 * HabitatCapacity, Category: CatHousing,
+		Cost: []Amount{{Silicates, 250e6}, {Alloys, 60e6}, {Components, 20e6}, {Electronics, 2e6}}, Products: []Resource{Food},
+		Recipes: map[Resource]Recipe{Food: {Output: 50 * HabitatCapacity * FoodPerPerson}}},
 	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 }
@@ -178,6 +198,7 @@ func init() {
 		f.Power *= k
 		f.Output *= k
 		f.Work *= k
+		f.Housing *= k
 		f.Cost = scaleAmounts(f.Cost, k)
 		if f.Recipes != nil {
 			rs := map[Resource]Recipe{}
@@ -200,6 +221,9 @@ func scaleAmounts(as []Amount, k float64) []Amount {
 	}
 	return out
 }
+
+// IsMine reports whether f extracts its product from the body's deposits.
+func (f FacilityType) IsMine() bool { return f == Mine || f == AutomatedMine }
 
 // IsPower reports whether f is a power plant.
 func (f FacilityType) IsPower() bool { return Facilities[f].Output > 0 }

@@ -31,8 +31,9 @@ func staffBound(t FacilityType) bool {
 }
 
 // movable reports whether automated logistics may move facilities of type
-// t. The administrative center is the seat of government and stays.
-func movable(t FacilityType) bool { return t != AdminCenter }
+// t. The administrative center is the seat of government and stays, and a
+// hollowed asteroid is part of its belt.
+func movable(t FacilityType) bool { return t != AdminCenter && Facilities[t].Excavate == 0 }
 
 // autoTargets sets colony c's facility targets, unless the player set
 // them: a colony without free workers keeps the facilities of each
@@ -209,6 +210,7 @@ func (w *World) moveFacilities(from, to *Colony, t FacilityType, p Resource, wan
 		if !s.idleFreighter(from.Body) {
 			continue
 		}
+		ready := s.ReadyAt
 		for n := min(want-sent, int(100*s.Stats.Cargo/tonne/t.Mass())); n >= 1; n /= 2 {
 			if (LoadFacility{Ship: s.ID, Type: t, Product: p, Parts: n}).apply(w) != nil {
 				continue
@@ -220,6 +222,7 @@ func (w *World) moveFacilities(from, to *Colony, t FacilityType, p Resource, wan
 				break
 			}
 			(LoadFacility{Ship: s.ID, Type: t, Product: p, Parts: -n}).apply(w)
+			s.ReadyAt = ready
 		}
 	}
 	if sent > 0 {

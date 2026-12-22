@@ -307,18 +307,22 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 			"Share of full staff last day.", staffingTip, targetTip}}
 	deposits := w.Bodies[c.Body].Deposits
 	left := func(r sim.Resource) string {
+		t := 0.0
 		for _, d := range deposits {
 			if d.Resource == r {
-				return fmt.Sprintf("%s (%s)", icon(r), formatTonnes(d.Amount))
+				t += d.Amount
 			}
 		}
-		return icon(r) + " (none)"
+		if t == 0 {
+			return icon(r) + " (none)"
+		}
+		return fmt.Sprintf("%s (%s)", icon(r), formatTonnes(t))
 	}
 	mined := map[sim.Resource]bool{}
 	for _, f := range c.Facilities {
 		product := ""
 		switch {
-		case f.Type == sim.Mine:
+		case f.Type.IsMine():
 			product, mined[f.Product] = left(f.Product), true
 		case len(sim.Facilities[f.Type].Products) > 0:
 			product = icon(f.Product)
@@ -335,6 +339,7 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 	}
 	for _, d := range deposits {
 		if !mined[d.Resource] && d.Amount > 0 {
+			mined[d.Resource] = true
 			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", "", "", ""})
 		}
 	}
@@ -435,15 +440,12 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 				products = []sim.Resource{0}
 			}
 			for _, pr := range products {
-				if t == sim.Mine && !s.g.world.Minable(c, pr) {
+				if s.g.world.SuitsSite(c, t, pr) != nil {
 					continue
 				}
 				tip := facilityTip(t, pr)
 				if t.IsPower() {
 					mw := s.g.world.PlantOutput(t, c.Body)
-					if mw == 0 {
-						continue // would make no power here
-					}
 					tip += fmt.Sprintf("\nHere: %s MW before technology.", formatNumber(mw))
 				}
 				if t == sim.RelayStation || t == sim.CompactRelay {
@@ -610,7 +612,7 @@ func formatPercent(v float64) string {
 // Tooltips of the construction column.
 const (
 	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war. Higher: fewer workers, weaker defense."
-	gravityTip      = "Surface gravity away from 1 g divides births and multiplies deaths by this."
+	gravityTip      = "Divides births and multiplies deaths. Settlements: surface gravity away from 1 g. Habitats: ×1.65 on any world until rotating habitats are known, then none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues by the category weights below."
 	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have housing, food and stability."
 	queueTip        = "Built in order with the colony's construction points. An item takes its goods when it starts; one whose goods are missing waits and lets later items go first."
@@ -673,7 +675,7 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.School:           fmt.Sprintf("%g research point/day.", sim.SchoolPoints),
 	sim.HabitatModule:    fmt.Sprintf("Houses %s people.", formatPeople(sim.HabitatCapacity)),
 	sim.Shipyard:         "Builds one more ship at a time; spare shipyards join ships (n on one: √n times as fast). Scraps ships for half their cost.",
-	sim.Spaceport:        "Refuels, resupplies and repairs ships in orbit, from the colony's stock.",
+	sim.Spaceport:        fmt.Sprintf("Refuels, resupplies and repairs ships in orbit, from the colony's stock. Loads and unloads %s t/day; ships wait until it is done.", formatNumber(sim.PortLoading)),
 	sim.Defense:          "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
 	sim.AdminCenter:      "Seat of government. No other effect yet.",
 	sim.RelayStation:     fmt.Sprintf("With enough at the capital too, orders and reports here have no light lag. Reaches any distance. One serves %s people; with too few for the population, signals take an hour or more (people over people served, in hours), but never longer than light. Automation adds more once there is one.", formatPeople(sim.RelayPeople)),
@@ -684,7 +686,12 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 		formatNumber(sim.PowerOutput/sim.CompactScale)),
 	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's, and serves %s people. Comes from a founding ship's relay. With long-coherence entanglement it replaces the relay station: it reaches any distance and serves as many.",
 		sim.RelayRange, formatPeople(sim.RelayPeople/sim.CompactScale)),
-	sim.SailLaser: "Pushes ships with a laser sail: they use half the propellant to leave or reach this body. Needs staff and power.",
+	sim.AutomatedMine:     "A mine that needs no staff, only power.",
+	sim.InflatableHabitat: fmt.Sprintf("Houses %s people. Much cheaper and lighter than a habitat module.", formatPeople(sim.HabitatCapacity)),
+	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of %s of the belt's unmined deposits, with no other goods. Cannot be moved.", formatPeople(sim.HabitatCapacity), formatTonnes(sim.Facilities[sim.HollowAsteroid].Excavate)),
+	sim.Arcology:          fmt.Sprintf("Houses %s people with half the staff habitat modules need.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),
+	sim.ONeillCylinder:    fmt.Sprintf("Houses and feeds %s people and makes its own power. Needs sunlight: within about 3 AU of a star like the Sun.", formatPeople(int64(sim.Facilities[sim.ONeillCylinder].Housing))),
+	sim.SailLaser:         "Pushes ships with a laser sail: they use half the propellant to leave or reach this body. Needs staff and power.",
 }
 
 // costText lists amounts of goods, such as "200 alloys, 50 components".
@@ -717,7 +724,11 @@ func facilityTip(t sim.FacilityType, p sim.Resource) string {
 		run += fmt.Sprintf(", power %s MW", formatNumber(f.Power))
 	}
 	lines = append(lines, run+".")
-	lines = append(lines, fmt.Sprintf("Build: %s; %s with one yard.", amounts(f.Cost), formatBuildTime(f.Work)))
+	cost := amounts(f.Cost)
+	if f.Excavate > 0 {
+		cost = "no goods"
+	}
+	lines = append(lines, fmt.Sprintf("Build: %s; %s with one yard.", cost, formatBuildTime(f.Work)))
 	return strings.Join(lines, "\n")
 }
 

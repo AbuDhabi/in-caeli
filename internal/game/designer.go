@@ -120,12 +120,13 @@ const designAutoTip = "Suggests a \"Mk N\" of each class with every component sw
 
 // classLineTips explains the designer's numbers, by line prefix.
 var classLineTips = map[string]string{
-	"Delta-v":  "Total speed change the propellant allows: full with an empty hold, loaded with a full one. A trip may use half of it.",
-	"Accel.":   "Acceleration with full tanks and an empty hold; sets trip times.",
-	"Supplies": "Days the crew can go before restocking at a spaceport.",
-	"Warp":     "Light-years a day between systems, burning helium-3 warp fuel.",
-	"Power":    "Kilowatts the components use, and what reactors (anywhere) and solar arrays (at 1 AU from a Sun-like star) make. Farther out, solar arrays make less, and instruments, skimmers, refineries and weapons slow down.",
-	"Build":    "With one shipyard, before construction technologies. n shipyards on one ship build it √n times as fast.",
+	"Hull frames": "One frame carries 125 t of other components, more with kilometer-scale trusses. Colony modules and bulk tanks carry themselves.",
+	"Delta-v":     "Total speed change the propellant allows: full with an empty hold, loaded with a full one. A trip may use half of it.",
+	"Accel.":      "Acceleration with full tanks and an empty hold; sets trip times.",
+	"Supplies":    "Days the crew can go before restocking at a spaceport.",
+	"Warp":        "Light-years a day between systems, burning helium-3 warp fuel.",
+	"Power":       "Kilowatts the components use, and what reactors (anywhere) and solar arrays (at 1 AU from a Sun-like star) make. Farther out, solar arrays make less, and instruments, skimmers, refineries and weapons slow down.",
+	"Build":       "With one shipyard, before construction technologies. n shipyards on one ship build it √n times as fast.",
 }
 
 func retireTip(retired bool) string {
@@ -161,7 +162,10 @@ func componentTip(c *sim.Component) string {
 	add(c.Attack > 0, "Firepower %g.", c.Attack)
 	add(c.HP > 0, "Hull %g points.", c.HP)
 	add(c.Troops > 0, "Troops %g.", c.Troops)
-	add(c.Tow, "Can tow another ship.")
+	add(c.Tow, "Can tow another ship, and asteroids once asteroid capture is known.")
+	add(c.Yards > 0, "Works as %g construction yards for a colony of ours the ship orbits.", c.Yards)
+	add(c.Repair > 0, "Repairs %g%% of the ship's hull points a day, anywhere; more of them do not add up.", 100*c.Repair)
+	add(c.SelfCarried, "Needs no hull frames to carry it.")
 	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at access 1, into the warp fuel tanks first, then the hold; with a cargo bay the ship skims on its own.", c.Skim)
 	add(c.Power > 0, "Uses %g kW.", c.Power/1000)
 	add(c.Reactor > 0, "Makes %g kW anywhere.", c.Reactor/1000)
@@ -190,6 +194,7 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	st := w.DriveStats(&base)
 	ls := []string{
 		fmt.Sprintf("Dry mass    %.0f t", st.DryMass/1000),
+		fmt.Sprintf("Hull frames %d of %d needed", c.Frames(), w.FramesNeeded(c)),
 		fmt.Sprintf("Delta-v     %.1f km/s full, %.1f km/s loaded", st.DeltaV(st.Propellant, 0)/1e3, st.DeltaV(st.Propellant, st.Cargo)/1e3),
 		fmt.Sprintf("Accel.      %.2f m/s² full", st.Acceleration(st.Propellant, 0)),
 	}
@@ -212,6 +217,8 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	add(st.Survey > 0, "Survey      %g points a day", st.Survey)
 	add(st.Attack > 0, "Firepower   %.0f", st.Attack)
 	add(st.HP > 0, "Hull        %.0f points", st.HP)
+	add(st.Yards > 0, "Builds as   %g construction yards", st.Yards)
+	add(st.Repair > 0, "Self-repair %g%% a day", 100*st.Repair)
 	add(st.Troops > 0, "Troops      %.0f", st.Troops)
 	add(st.Skim > 0, "Skimming    %g t/day at access 1", st.Skim)
 	add(st.Refine > 0, "Refining    %g t/day at access 1", st.Refine)

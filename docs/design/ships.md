@@ -214,6 +214,23 @@ ship with people aboard costs labor and military loyalty.
   order travels with light lag like other ship orders.
 - Code: `internal/sim/tow.go`.
 
+## Asteroid capture
+
+Decided (human): after the asteroid capture technology, a ship with a tow
+rig can push rocks out of an asteroid or comet belt.
+
+- "Capture an asteroid" (F7), at a belt: takes a 100 million t rock, made of
+  the belt's deposits in proportion to what is left of each. "Release the
+  asteroid" puts it back.
+- The rock moves by throwing out its own mass, so a trip costs the ship
+  what it would cost without the rock, but takes 4 times as long. The
+  crew's supplies must last. It cannot go through warp.
+- On arrival at any body, three quarters of the rock join the body's
+  deposits at access 1 (see [economy.md](economy.md#deposits)).
+- Automation does not capture asteroids and gives a ship that pushes one no
+  other job.
+- Code: `internal/sim/asteroid.go`.
+
 ## Gas giant harvesting
 
 Decided (human): the gas giant harvesting technology (named helium-3
@@ -402,6 +419,19 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   and their compact kit), bulk propellant tank (2 000 t),
   entanglement relay, solar array, fission reactor, fusion reactor (see
   [ship power](#ship-power)). A class has exactly one kind of drive.
+- Hull frames (decision, human): a new design needs one hull frame per
+  125 t of its other components, not counting colony modules and bulk
+  tanks, which carry themselves. Kilometer-scale trusses cut the need by
+  25%. Suggested classes get the frames they need; classes and ships from
+  before the rule stay valid.
+- Ship construction module (orbital assembly; 50 t, 5 crew, 200 kW): in
+  orbit of one of the player's colonies it works as 0.1 of a construction
+  yard (decision, human), as much as a colony without a yard manages alone.
+- Self-healing hull (10 t, 50 hit points): the ship repairs 5% of its hit
+  points a day anywhere. More than one do not add up.
+- In-orbit additive manufacturing speeds up ship construction by 50%, on top
+  of construction technologies. Metastable metallic hydrogen gives sublight
+  drives 25% more exhaust velocity, on ships already built too.
 - Magnetic nozzles give every sublight drive, on ships already built too,
   50% more thrust and exhaust velocity (`World.DriveStats`), so ships that
   coast fly 50% faster on the same propellant.

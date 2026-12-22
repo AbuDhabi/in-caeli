@@ -100,9 +100,9 @@ func TestLines(t *testing.T) {
 				t.Errorf("%v line: %s twice, or from another field", f, Techs[id].Name)
 			}
 			seen[id], pos[id] = true, i
-			// Gravimetric sensors come before the warp drive but can be missed.
-			if i > 0 && Techs[id].Core && !Techs[line[i-1]].Core && line[i-1] != TechGravimetricSensors {
-				t.Errorf("%v line: core %s after a non-core technology", f, Techs[id].Name)
+			// A few that can be missed come between the cores.
+			if Techs[id].Core && i >= 7 {
+				t.Errorf("%v line: core %s only in place %d", f, Techs[id].Name, i+1)
 			}
 		}
 	}
@@ -113,8 +113,8 @@ func TestLines(t *testing.T) {
 
 func TestCoreFirst(t *testing.T) {
 	for seed := range uint64(20) {
-		order := runBreakthroughs(seed, LuckHarsh, Engineering, 4)
-		want := Lines[Engineering][:4]
+		order := runBreakthroughs(seed, LuckHarsh, Engineering, 3)
+		want := Lines[Engineering][:3]
 		if !slices.Equal(order, want) {
 			t.Fatalf("seed %d: first breakthroughs %v, want %v", seed, order, want)
 		}

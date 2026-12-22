@@ -196,6 +196,12 @@ func (w *World) migrate() {
 			}
 		}
 	}
+	// Technologies that have become core since the save cannot stay missed.
+	for id := range Techs {
+		if Techs[id].Core {
+			w.Research.Missed[id] = false
+		}
+	}
 	w.Research.sumModifiers() // technology effects change between versions
 	if !w.YardDays {
 		w.convertBuildProgress()
