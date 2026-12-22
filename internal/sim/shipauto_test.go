@@ -118,7 +118,7 @@ func TestSurveyRefuel(t *testing.T) {
 // ftlWorld is twoSystems with Mars surveyed, Far detected, and a full
 // Wayfarer at Earth. The home system has nothing left to survey, so the
 // automation looks across systems.
-func ftlWorld(t *testing.T, mode AutoMode) (*World, *Ship) {
+func ftlWorld(t testing.TB, mode AutoMode) (*World, *Ship) {
 	t.Helper()
 	w := twoSystems()
 	w.Surveys[2].Level = OrbitalSurvey
@@ -179,6 +179,16 @@ func TestSurveyFTLRefused(t *testing.T) {
 	w.surveyAutomation()
 	if s.Trip != nil {
 		t.Fatalf("sent without supplies for the round trip: %+v", s.Trip)
+	}
+
+	// Uncrewed, with a warp so slow that the warp alone takes more than
+	// maxUncrewedSurvey: refused before the system is generated.
+	w, s = ftlWorld(t, Automatic)
+	s.Crew, s.Stats.Automated = 0, true
+	s.Stats.WarpSpeed = w.SystemDistance(0, 1) / 400
+	w.surveyAutomation()
+	if s.Trip != nil || w.Systems[1].Generated {
+		t.Fatalf("uncrewed ship sent on a warp over a year: trip %v, generated %v", s.Trip, w.Systems[1].Generated)
 	}
 
 	// Direct checks: a full ship can survey and get back; a ship with
@@ -315,5 +325,28 @@ func TestRefuelGiantAbroadNeedsWarpFuel(t *testing.T) {
 	}
 	if _, ok := w.refuelGiant(s, w.surveyBase(s)); ok {
 		t.Error("refuelGiant offered a giant the ship cannot fly home from")
+	}
+}
+
+// BenchmarkSurveyFTLIdle is a day's survey automation with 20 idle
+// Wayfarers at the base whose supplies pass the cheap warp check but not
+// the planned round trip, so none is sent and each looks at every body.
+func BenchmarkSurveyFTLIdle(b *testing.B) {
+	w, _ := ftlWorld(b, Automatic)
+	for range 19 {
+		scout(w)
+	}
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		s.Propellant, s.Supplies = s.Stats.Propellant, 300*float64(s.Crew)
+	}
+	w.surveyAutomation()
+	for b.Loop() {
+		w.surveyAutomation()
+	}
+	for i := range w.Ships {
+		if w.Ships[i].Trip != nil {
+			b.Fatal("a ship was sent")
+		}
 	}
 }

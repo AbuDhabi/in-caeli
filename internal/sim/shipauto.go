@@ -36,6 +36,7 @@ func (w *World) surveyAutomation() {
 		return
 	}
 	claimed := map[BodyID]bool{}
+	ftl := map[ftlKey]bool{}
 	for _, s := range w.Ships {
 		if !s.isSurveyor() {
 			continue
@@ -82,7 +83,7 @@ func (w *World) surveyAutomation() {
 			continue
 		}
 		if s.Stats.WarpSpeed > 0 && base != nil {
-			if target, ok := w.nearestFTLTarget(s, claimed, base); ok {
+			if target, ok := w.nearestFTLTarget(s, claimed, base, ftl); ok {
 				claimed[target] = true
 				w.sendSurvey(s, target, a)
 				continue
@@ -220,6 +221,9 @@ func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 	if err != nil {
 		return false
 	}
+	if s.Crew == 0 && out.Arrive-out.Depart > maxUncrewedSurvey {
+		return false
+	}
 	if out.FTL != nil {
 		t.WarpFuel -= out.FTL.Fuel // what the outbound leg leaves
 	}
@@ -240,7 +244,7 @@ func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 		end = back.Arrive
 	}
 	if s.Crew == 0 {
-		return out.Arrive-out.Depart <= maxUncrewedSurvey
+		return true
 	}
 	return float64(end-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
 }
@@ -257,9 +261,13 @@ func (w *World) planReturnFTL(t *Ship, target BodyID, t0 Time, base *Colony) (Tr
 // nearestFTLTarget returns the first unsurveyed, unclaimed, non-star body
 // in a detected system other than s's that s can survey and get back from
 // (see canSurveyFTL), nearest system first. An ungenerated system is
-// generated only after cheap warp-fuel and supplies checks have passed,
+// generated only after cheap warp-fuel, supplies and warp-time checks have passed,
 // so automation does not generate the galaxy just to look at it.
-func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony) (BodyID, bool) {
+//
+// ftl remembers canSurveyFTL answers within one day's automation: idle
+// survey ships of one class wait together at the base, and each would
+// otherwise plan the same failing trips to every body in reach.
+func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony, ftl map[ftlKey]bool) (BodyID, bool) {
 	here := w.SystemOf(s.Body)
 	var ids []SystemID
 	for i := range w.Systems {
@@ -281,6 +289,12 @@ func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony)
 		if s.Crew > 0 && 2*math.Ceil(d/s.Stats.WarpSpeed)*supplyMargin > s.Supplies/float64(s.Crew) {
 			continue
 		}
+		// Without crew, the outbound leg may not exceed maxUncrewedSurvey,
+		// and the warp alone takes this long. Checked here so far systems
+		// are skipped without planning a trip to each of their bodies.
+		if s.Crew == 0 && Time(math.Ceil(d/s.Stats.WarpSpeed*float64(Day))) > maxUncrewedSurvey {
+			continue
+		}
 		if !w.Systems[id].Generated {
 			if err := w.EnsureSystem(id); err != nil {
 				continue
@@ -291,12 +305,35 @@ func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony)
 			if w.Bodies[b].Kind == KindStar || w.surveyDone(b) || claimed[b] {
 				continue
 			}
-			if w.canSurveyFTL(s, b, base) {
+			if w.canSurveyFTLMemo(s, b, base, ftl) {
 				return b, true
 			}
 		}
 	}
 	return NoBody, false
+}
+
+// ftlKey is what canSurveyFTL's answer depends on, for an idle ship that
+// neither tows nor is towed.
+type ftlKey struct {
+	body, target, base                    BodyID
+	stats                                 ClassStats
+	crew                                  int
+	supplies, propellant, warpFuel, cargo float64
+}
+
+// canSurveyFTLMemo is canSurveyFTL, with answers kept in ftl.
+func (w *World) canSurveyFTLMemo(s *Ship, target BodyID, base *Colony, ftl map[ftlKey]bool) bool {
+	if s.Towing != 0 || s.TowedBy != 0 {
+		return w.canSurveyFTL(s, target, base)
+	}
+	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.Supplies, s.Propellant, s.WarpFuel, s.Load()}
+	ok, seen := ftl[k]
+	if !seen {
+		ok = w.canSurveyFTL(s, target, base)
+		ftl[k] = ok
+	}
+	return ok
 }
 
 // nearestUnsurveyed returns the closest body to s that is not surveyed, not
