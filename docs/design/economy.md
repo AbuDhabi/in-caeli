@@ -127,8 +127,12 @@ A **colony** is anything the player builds on or around a body. Types:
 |------|------------|---------|
 | Settlement | yes, self-growing | home world, Mars colony |
 | Habitat | yes, needs life support | orbital station, domed city on an airless moon |
-| Outpost | crew only, no growth | mining base, research station |
-| Automated site | none | robotic mine, founded by a fully automated ship (needs automation technology) |
+
+Outposts (crew only, no growth) and automated sites (worked by robots)
+are retired (decision, human): a crew-founded colony is a settlement or a
+habitat whose crew breeds, and a fully automated ship founds an empty one.
+Old saves convert them to settlements or habitats by habitability; former
+automated sites lose their robots and keep their facilities.
 
 A colony has buildings (facilities). Each facility has a type, a count and a
 condition. Facility types (first pass): mine, refinery, factory, farm,
@@ -181,8 +185,11 @@ limits them.
 
 Compact facilities (decision, human): a compact habitat, compact farm and
 compact nuclear plant are separate facility types at 1/100 of the full one
-in workers, power, output, build cost and build work, sized for a colony
-module's 10 000 colonists. They come only in colony modules (see
+in workers, power, output, build cost and build work, sized for 10 000
+people: a colony module's 8 000 colonists, the founding ship's crew and
+some growth. A compact relay, 1/100 of a relay station, comes from a
+founding ship's entanglement relay and reaches only as far as a ship's
+relay (see [ships.md](ships.md#light-lag)). They come only in colony modules (see
 [ships.md](ships.md#as-implemented)) and cannot be built; a colony grows by
 building full facilities. Freighters can move them like any facility.
 
@@ -195,7 +202,7 @@ Production details:
   others. Rows of weight 0 then take what is left, in table order. Each
   facility that uses power also takes the power plant workers that power
   it (the colony's plant workers over its plants' capacity in MW, since
-  every plant is staffed to the same share), so a small colony (10 000 colonists are 0.4% of a farm's workers)
+  every plant is staffed to the same share), so a small colony (10 000 people are 0.4% of a farm's workers)
   still runs its farm with power (counting power technologies). If the
   plants cannot power every facility that gets staffed, each takes the
   same share of the plant workers it needs; that share is set so the
@@ -409,13 +416,16 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   many people a body supports without habitats: 2e8 people per point.
   A colony is a settlement while its world's habitability is 30 or more
   and a habitat below that; it changes type at the monthly step when
-  habitability crosses 30 (outposts and automated sites keep their type).
+  habitability crosses 30.
 - First-pass rates per year: births 3% × (1 − population / capacity),
   deaths 0.8% plus 50% × the share of food missing over the month.
+  Fractions of a person carry over to the next month, so a founding crew
+  of a few dozen grows, slowly. A colony with nobody in it has no
+  stability to lose and cannot secede.
 - Gravity strain: in a settlement, surface gravity away from 1 g divides
   births and multiplies the 0.8% deaths by `1 + 0.15 × |log2 g|`: ×1.21
   on Mars (0.38 g), ×1.39 on the Moon (0.17 g), ×1.15 at 2 g. The gravity
-  adaptation technology halves the strain's excess. Habitats and outposts
+  adaptation technology halves the strain's excess. Habitats
   are built to cope and feel none. F4 shows the strain on the society
   line.
 - Pops have **needs** in order: food, shelter, safety, consumer goods.

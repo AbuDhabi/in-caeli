@@ -30,6 +30,7 @@ const (
 	CompactHabitat
 	CompactFarm
 	CompactNuclearPlant
+	CompactRelay // unpacked from a founding ship's relay, not a colony module
 
 	NumFacilityTypes
 )
@@ -151,7 +152,7 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 }
 
 // CompactScale is how many compact facilities make one full one. A compact
-// habitat houses 10 000 people, a colony module's load.
+// habitat houses 10 000 people: a colony module's 8 000 colonists, the crew and some growth.
 const CompactScale = 100
 
 // compactOf lists the compact facility types and the full types they scale
@@ -160,6 +161,7 @@ var compactOf = [...][2]FacilityType{
 	{CompactHabitat, HabitatModule},
 	{CompactFarm, Farm},
 	{CompactNuclearPlant, NuclearPlant},
+	{CompactRelay, RelayStation},
 }
 
 // Compact facilities take workers, power, output, cost and build work at

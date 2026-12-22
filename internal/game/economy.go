@@ -669,12 +669,13 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Spaceport:        "Refuels, resupplies and repairs ships in orbit, from the colony's stock.",
 	sim.Defense:          "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
 	sim.AdminCenter:      "Seat of government. No other effect yet.",
-	sim.RelayStation:     "With one at the capital too, orders and reports here have no light lag.",
+	sim.RelayStation:     "With one at the capital too, orders and reports here have no light lag. Reaches any distance.",
 	sim.Terraformer:      "Works the terraforming option chosen on F4, using its inputs.",
 	sim.CompactHabitat:   fmt.Sprintf("Houses %s people. Comes only in colony modules.", formatPeople(sim.HabitatCapacity/sim.CompactScale)),
 	sim.CompactFarm:      fmt.Sprintf("Feeds %s people. Comes only in colony modules.", formatPeople(int64(sim.Facilities[sim.CompactFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
 	sim.CompactNuclearPlant: fmt.Sprintf("Supplies %s MW anywhere, burning fissiles like a nuclear plant. Comes only in colony modules.",
 		formatNumber(sim.PowerOutput/sim.CompactScale)),
+	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's. Comes only from a founding ship's relay.", sim.RelayRange),
 }
 
 // costText lists amounts of goods, such as "200 alloys, 50 components".

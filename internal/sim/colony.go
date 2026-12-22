@@ -11,8 +11,8 @@ type ColonyType uint8
 const (
 	Settlement ColonyType = iota
 	Habitat
-	Outpost
-	AutomatedSite
+	oldOutpost       // retired; saves are converted by migrateModuleFounding
+	oldAutomatedSite // retired; saves are converted by migrateModuleFounding
 )
 
 var colonyTypeNames = [...]string{"settlement", "habitat", "outpost", "automated site"}
@@ -45,6 +45,7 @@ type Pop struct {
 	Species string
 	Size    int64             // people
 	Needs   [NumNeeds]float64 // share of each need met last month, 0 to 1
+	Growth  float64           // people born less died that do not yet make a whole person, -0.5 to 0.5
 }
 
 // BuildItem is an entry in a construction queue.
@@ -198,7 +199,7 @@ var homeFacilities = []Facility{
 func (w *World) FoundHomeColony() ColonyID {
 	w.YardDays = true
 	w.PowerTypes = true
-	w.CompactKits = true
+	w.CompactKits, w.ModuleFounding = true, true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,

@@ -196,7 +196,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			from := len(its)
 			col := w.ColonyAt(sh.Body)
 			ours := col != nil && col.Owner == 0
-			if col == nil {
+			if col == nil && sh.Stats.Colonists > 0 { // only colony modules found colonies
 				its = append(its, item{r: row(), text: "Found colony here", cmd: sim.FoundColony{Ship: sh.ID}, tip: foundColonyTip})
 			}
 			if ours && sh.Colonists > 0 {
@@ -344,7 +344,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 // Tooltips of the fleets screen.
 const (
 	autoModesTip     = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists (or else its crew) the people. With colonists: a settlement at habitability 30 or more, else a habitat. Crew only: an outpost. A fully automated ship (no crew): an unmanned automated site. Each colony module unpacks a compact habitat, farm and nuclear plant for 10 000 people; facility kits in the hold are assembled."
+	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists and crew the people; a fully automated ship founds an empty colony. A settlement at habitability 30 or more, else a habitat. Each colony module unpacks a compact habitat, farm and nuclear plant for 10 000 people, a relay on board becomes a compact relay, and facility kits in the hold are assembled."
 	surveyAutoTip    = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a spaceport when low. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	logisticsAutoTip = "Idle freighters at the capital carry goods to colonies that will run short by the time they arrive.\n" + autoModesTip
 	defenseAutoTip   = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip

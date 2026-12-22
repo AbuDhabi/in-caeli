@@ -15,7 +15,7 @@ const SettlementHabitability = 30
 const kitFuelDays = 360
 
 // colonyKit is what each colony module unpacks: one compact habitat, farm
-// and nuclear plant, sized for its 10 000 colonists. The module weighs and
+// and nuclear plant, sized for its 8 000 colonists and the crew. The module weighs and
 // costs what they cost (decision, human), and takes their build work in
 // place of the per-tonne ship work.
 var colonyKit = []Facility{
@@ -44,13 +44,14 @@ func initColonyModule() {
 	}
 }
 
-// FoundColony uses a ship in orbit to found a colony on its body. A ship
-// with colonists founds a settlement on a habitable body and a habitat
-// elsewhere; a ship without colonists leaves its crew as an outpost; a
-// fully automated ship founds an unmanned automated site, worked by
-// robots. Each colony module unpacks its kit, the ship's cargo becomes the
-// colony's stock and its facility kits are assembled, and the ship is used
-// up.
+// FoundColony uses a ship in orbit to found a colony on its body. Only a
+// ship with a colony module can (decision, human). Its colonists and crew
+// settle there; a ship without colonists leaves its crew, and a fully
+// automated ship founds an empty colony that people can join later. The
+// colony is a settlement on a habitable body and a habitat elsewhere. Each
+// colony module unpacks its kit, a relay on board becomes a compact relay,
+// the ship's cargo becomes the colony's stock and its facility kits are
+// assembled, and the ship is used up.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -73,23 +74,14 @@ func (c FoundColony) apply(w *World) error {
 	if w.ColonyAt(s.Body) != nil {
 		return fmt.Errorf("%s already has a colony", body.Name)
 	}
-	if !s.Stats.Automated && s.Stats.Colonists == 0 && s.Stats.Passengers > 0 {
-		return fmt.Errorf("%s carries passengers between colonies and cannot found one", s.Name)
+	modules := int(s.Stats.Colonists / ShipComponents[CompColonyModule].Colonists)
+	if modules == 0 {
+		return fmt.Errorf("%s has no colony module", s.Name)
 	}
-	var people int64
-	typ := Outpost
-	switch {
-	case s.Stats.Automated:
-		typ = AutomatedSite
-	case s.Colonists > 0 && body.Habitability >= SettlementHabitability:
-		typ, people = Settlement, s.Colonists
-	case s.Colonists > 0:
-		typ, people = Habitat, s.Colonists
-	default:
-		people = int64(s.Crew)
-	}
-	if typ != AutomatedSite && people == 0 {
-		return fmt.Errorf("%s has nobody to found a colony with", s.Name)
+	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
+	typ := Habitat
+	if body.Habitability >= SettlementHabitability {
+		typ = Settlement
 	}
 	col := Colony{
 		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: typ,
@@ -100,15 +92,13 @@ func (c FoundColony) apply(w *World) error {
 	if people > 0 {
 		col.Pops = []Pop{{Species: "human", Size: people, Needs: [NumNeeds]float64{1, 1, 1, 1}}}
 	} else {
-		col.Stability = 100 // unmanned: no one to grow discontent
+		col.Stability = 100 // empty: no one to grow discontent
 	}
-	// Outposts and automated sites get only what the ship carries
-	// (decision, human): a colony module's kit, cargo and facility kits.
-	modules := int(s.Stats.Colonists / ShipComponents[CompColonyModule].Colonists)
 	for _, f := range colonyKit {
-		if modules > 0 {
-			col.addFacilities(f.Type, f.Product, f.Count*modules)
-		}
+		col.addFacilities(f.Type, f.Product, f.Count*modules)
+	}
+	if s.Stats.Relay {
+		col.addFacilities(CompactRelay, 0, 1)
 	}
 	col.Stock[Fissiles] += float64(modules) * kitFuelDays * FissionFuel / CompactScale // the kit's plant comes fuelled
 	unloadKits(s, &col)
@@ -118,13 +108,34 @@ func (c FoundColony) apply(w *World) error {
 		w.updateLife(col.Body)
 	}
 	w.removeShip(s.ID)
-	if typ == AutomatedSite {
-		w.event(EventColonyFounded, col.ID, false, "Founded an automated site on %s", body.Name)
+	if people == 0 {
+		w.event(EventColonyFounded, col.ID, false, "Founded an empty %v on %s", typ, body.Name)
 	} else {
 		w.event(EventColonyFounded, col.ID, false, "Founded a %v on %s, with %s",
 			typ, body.Name, formatPeople(people))
 	}
 	return nil
+}
+
+// migrateModuleFounding converts a save from before only colony modules
+// founded colonies: outposts and automated sites become settlements or
+// habitats by habitability, and built ships' colony modules carry 8 000
+// colonists in place of 10 000.
+func (w *World) migrateModuleFounding() {
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Type == oldOutpost || c.Type == oldAutomatedSite {
+			c.Type = Habitat
+			if w.Bodies[c.Body].Habitability >= SettlementHabitability {
+				c.Type = Settlement
+			}
+		}
+	}
+	const oldColonists = 10000
+	for i := range w.Ships {
+		st := &w.Ships[i].Stats
+		st.Colonists = st.Colonists / oldColonists * ShipComponents[CompColonyModule].Colonists
+	}
+	w.ModuleFounding = true
 }
 
 // removeShip deletes ship id.
@@ -200,8 +211,8 @@ func (c LoadColonists) apply(w *World) error {
 const gravityHealth = 0.15
 
 // GravityStrain returns what colony c's surface gravity divides births and
-// multiplies deaths by: 1 at 1 g. Only settlements feel it; habitats and
-// outposts are built to cope.
+// multiplies deaths by: 1 at 1 g. Only settlements feel it; habitats
+// are built to cope.
 func (w *World) GravityStrain(c *Colony) float64 {
 	g := w.Bodies[c.Body].Gravity()
 	if c.Type != Settlement || !(g >= MinGravity && g <= MaxGravity) {

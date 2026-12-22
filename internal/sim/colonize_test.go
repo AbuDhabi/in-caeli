@@ -20,41 +20,37 @@ func TestFoundColony(t *testing.T) {
 	cargo[Alloys] = 50
 	tests := []struct {
 		name         string
-		class        int
 		habitability int
+		colonists    bool
 		want         ColonyType
-		people       int64
 	}{
-		{"settlement", 2, 60, Settlement, 10000},
-		{"habitat", 2, 10, Habitat, 10000},
-		{"outpost", 1, 60, Outpost, -1}, // the freighter's crew
+		{"settlement", 60, true, Settlement},
+		{"habitat", 10, true, Habitat},
+		{"crew only", 60, false, Settlement},
 	}
 	for _, tt := range tests {
 		w := solarWorld()
 		w.Bodies[2].Habitability = tt.habitability
-		id := shipAtMars(w, tt.class, cargo)
-		crew := int64(w.Ship(id).Crew)
+		id := shipAtMars(w, 2, cargo)
+		s := w.Ship(id)
+		if !tt.colonists {
+			s.Colonists = 0
+		}
+		want := s.Colonists + int64(s.Crew) // the crew stays with the colonists
+		if tt.colonists && s.Colonists != 8000 {
+			t.Fatalf("%s: ark carries %d colonists", tt.name, s.Colonists)
+		}
 		if err := applyNow(w, FoundColony{Ship: id}); err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
 		c := w.ColonyAt(2)
-		want := tt.people
-		if want < 0 {
-			want = crew
-		}
-		if c == nil || c.Type != tt.want || c.Population() != want || c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Name != "Mars" {
+		if c == nil || c.Type != tt.want || c.Population() != want || want == 0 || c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Name != "Mars" {
 			t.Errorf("%s: colony %+v", tt.name, c)
 		}
 		if w.Ship(id) != nil {
 			t.Errorf("%s: ship not used up", tt.name)
 		}
-		// The colony module unpacks its compact kit; an outpost's
-		// freighter has none, so it gets nothing.
-		kit := 1
-		if tt.want == Outpost {
-			kit = 0
-		}
-		if c.Count(CompactHabitat, 0) != kit || c.Count(CompactFarm, Food) != kit || c.Count(CompactNuclearPlant, 0) != kit || len(c.Facilities) != 3*kit {
+		if c.Count(CompactHabitat, 0) != 1 || c.Count(CompactFarm, Food) != 1 || c.Count(CompactNuclearPlant, 0) != 1 || len(c.Facilities) != 3 {
 			t.Errorf("%s: facilities %+v", tt.name, c.Facilities)
 		}
 		for range 30 * 24 {
@@ -63,15 +59,25 @@ func TestFoundColony(t *testing.T) {
 	}
 }
 
-func TestFoundAutomatedSite(t *testing.T) {
+// Only a ship with a colony module founds a colony.
+func TestFoundColonyNeedsModule(t *testing.T) {
+	w := solarWorld()
+	id := shipAtMars(w, 1, Stockpile{Food: 100}) // a freighter
+	if applyNow(w, FoundColony{Ship: id}) == nil || w.ColonyAt(2) != nil {
+		t.Error("freighter founded a colony")
+	}
+}
+
+// A fully automated ship founds an empty colony: no people, no robots,
+// and it stays calm until people come.
+func TestFoundEmptyColony(t *testing.T) {
 	w := solarWorld()
 	w.learn(TechAutonomousProbes) // the automation core needs it
-	w.Bodies[2].Habitability = 60 // would be a settlement with colonists
+	w.Bodies[2].Habitability = 60
 	w.Bodies[2].Deposits = []Deposit{{Resource: Metals, Amount: 1e9, Access: 1}}
-	// A fully automated ship with a colony module: it takes nobody aboard.
 	w.Classes = append(w.Classes, ShipClass{Name: "Probe ark", Parts: []Part{
 		{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
-		{CompAutomationCore, 1}, {CompColonyModule, 1}, {CompCargo, 2},
+		{CompAutomationCore, 1}, {CompColonyModule, 1}, {CompCargo, 2}, {CompRelay, 1},
 	}})
 	id := shipAtMars(w, len(w.Classes)-1, Stockpile{Food: 100, Alloys: 50})
 	s := w.Ship(id)
@@ -83,22 +89,17 @@ func TestFoundAutomatedSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := w.ColonyAt(2)
-	if c == nil || c.Type != AutomatedSite || c.Population() != 0 || len(c.Pops) != 0 {
+	if c == nil || c.Type != Settlement || c.Population() != 0 || len(c.Pops) != 0 {
 		t.Fatalf("colony %+v", c)
 	}
-	if c.Stock[Food] != 100 || c.Stock[Alloys] != 50 || c.Count(CompactNuclearPlant, 0) != 1 || c.Count(Mine, Metals) != 1 {
-		t.Errorf("stock or facilities %+v %+v", c.Stock, c.Facilities)
-	}
-	if w.Ship(id) != nil {
-		t.Error("ship not used up")
+	if c.Count(CompactNuclearPlant, 0) != 1 || c.Count(Mine, Metals) != 1 || c.Count(CompactRelay, 0) != 1 {
+		t.Errorf("facilities %+v", c.Facilities)
 	}
 	for range 40 * 24 {
-		w.Tick() // the site runs unmanned, including monthly steps
+		w.Tick()
 	}
-	if c := w.ColonyAt(2); c.Type != AutomatedSite || c.Population() != 0 || c.Unrest != Calm || c.Stability != 100 {
-		t.Errorf("after 40 days: %+v unrest %v stability %v", c, c.Unrest, c.Stability)
-	} else if c.Stock[Metals] <= 0 {
-		t.Errorf("robot mine produced nothing: stock %+v", c.Stock)
+	if c := w.ColonyAt(2); c.Population() != 0 || c.Unrest != Calm || c.Stability != 100 || c.Stock[Metals] != 0 {
+		t.Errorf("after 40 days: %+v", c)
 	}
 }
 
@@ -111,18 +112,49 @@ func TestColonyKitPerModule(t *testing.T) {
 		{CompColonyModule, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 2},
 	}})
 	id := shipAtMars(w, len(w.Classes)-1, Stockpile{})
+	want := 16000 + int64(w.Ship(id).Crew)
 	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
 		t.Fatal(err)
 	}
 	c := w.ColonyAt(2)
-	if c.Population() != 20000 || c.Count(CompactHabitat, 0) != 2 || c.Count(CompactFarm, Food) != 2 || c.Count(CompactNuclearPlant, 0) != 2 {
+	if c.Population() != want || c.Count(CompactHabitat, 0) != 2 || c.Count(CompactFarm, Food) != 2 || c.Count(CompactNuclearPlant, 0) != 2 {
 		t.Errorf("%d people, facilities %+v", c.Population(), c.Facilities)
 	}
 	if want := 2 * kitFuelDays * FissionFuel / CompactScale; math.Abs(c.Stock[Fissiles]-want) > 1e-9*want {
 		t.Errorf("fissiles %g, want %g", c.Stock[Fissiles], want)
 	}
-	if c.capacity(w) < 20000 {
-		t.Errorf("houses %g of 20000", c.capacity(w))
+	if c.capacity(w) < float64(want) {
+		t.Errorf("houses %g of %d", c.capacity(w), want)
+	}
+}
+
+// A crew of a handful grows: fractions of a person carry over months.
+func TestSmallCrewGrows(t *testing.T) {
+	w, c := bareColony(20)
+	for range 10 * 12 {
+		w.grow(c)
+	}
+	if n := c.Population(); n <= 20 || n > 30 {
+		t.Errorf("20 people became %d in 10 years", n)
+	}
+}
+
+// Old saves: outposts and automated sites become settlements or habitats,
+// and built colony ships carry 8 000 colonists a module.
+func TestMigrateModuleFounding(t *testing.T) {
+	w := solarWorld()
+	w.Bodies[2].Habitability = 10
+	w.Colonies = append(w.Colonies,
+		Colony{ID: 1, Body: 2, Type: oldAutomatedSite},
+		Colony{ID: 2, Body: 1, Type: oldOutpost})
+	w.Ships = []Ship{{Stats: ClassStats{Colonists: 30000}}}
+	w.ModuleFounding = false
+	w.migrate()
+	if w.Colonies[1].Type != Habitat || w.Colonies[2].Type != Settlement {
+		t.Errorf("types %v %v", w.Colonies[1].Type, w.Colonies[2].Type)
+	}
+	if got := w.Ships[0].Stats.Colonists; got != 24000 {
+		t.Errorf("colonists %d", got)
 	}
 }
 

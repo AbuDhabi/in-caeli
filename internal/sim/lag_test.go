@@ -206,3 +206,42 @@ func TestRelayReportAge(t *testing.T) {
 		t.Errorf("report age %d s, want about %d (light time from the relay)", got, want)
 	}
 }
+
+// Ship relays and compact relays reach RelayRange; relay stations reach any
+// distance. Relays out of reach of each other connect through ones between.
+func TestRelayRange(t *testing.T) {
+	w := twoSystems()
+	w.Systems[1].X = 40 // ly, beyond RelayRange
+	w.Systems = append(w.Systems, System{ID: 2, Name: "Mid", X: 20, Star: w.Systems[0].Star})
+	w.EnsureSystem(1)
+	w.EnsureSystem(2)
+	far, mid := w.Systems[1].FirstBody+1, w.Systems[2].FirstBody+1
+	w.Colonies[0].addFacilities(RelayStation, 0, 1)
+
+	s := scout(w)
+	s.Body = far
+	if w.ShipReportAge(s) == 0 {
+		t.Error("ship relay 40 ly out is in contact")
+	}
+	link := scout(w)
+	link.Body = mid
+	if w.ShipReportAge(s) != 0 || w.ShipReportAge(link) != 0 {
+		t.Error("relay chain through a ship 20 ly out not in contact")
+	}
+	link.Body = far // both far out: neither reaches home
+	if w.ShipReportAge(s) == 0 {
+		t.Error("two far ship relays in contact without a link")
+	}
+
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: far, Name: "Far b"})
+	col := &w.Colonies[1]
+	col.addFacilities(CompactRelay, 0, 1)
+	age := func() Time { return w.ReportAge(w.bodyPlace(far, w.Time), col.relayReach()) }
+	if age() == 0 {
+		t.Error("compact relay 40 ly out is in contact")
+	}
+	col.addFacilities(RelayStation, 0, 1)
+	if age() != 0 || w.ShipReportAge(s) != 0 {
+		t.Error("relay station 40 ly out, or a ship relay beside it, not in contact")
+	}
+}

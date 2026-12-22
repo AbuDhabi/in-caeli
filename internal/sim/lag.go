@@ -4,22 +4,29 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 )
 
 // LightSecondsPerAU is how long light takes to cross 1 AU, in s.
 const LightSecondsPerAU = AU / SpeedOfLight
 
+// RelayRange is how far a ship's entanglement relay or a compact relay
+// reaches, ly. Relay stations reach any distance (decision, human).
+const RelayRange = 25.0
+
 // remote is a command that goes to a ship or colony away from the capital.
-// It travels at light speed unless both ends have an FTL relay. If the
-// capital has a relay station, every player relay retransmits it, so it
-// travels at light speed only from the relay nearest the target.
+// It travels at light speed unless both ends have an FTL relay in contact.
+// If the capital has a relay station, every player relay in contact with
+// it retransmits it, so it travels at light speed only from the relay
+// nearest the target.
 type remote interface {
 	Command
-	// destination returns where the order goes and whether that place has
-	// a relay. ok is false if the target does not exist; such a command is
-	// applied at once so it fails with a clear error.
-	destination(w *World) (p Place, relay, ok bool)
+	// destination returns where the order goes and how far a relay there
+	// reaches (m; 0 without one). ok is false if the target does not
+	// exist; such a command is applied at once so it fails with a clear
+	// error.
+	destination(w *World) (p Place, relay float64, ok bool)
 }
 
 // Order is a command on its way at light speed. The command is stored as
@@ -73,7 +80,7 @@ func (w *World) Apply(cmd Command) error {
 	if !ok {
 		return cmd.apply(w)
 	}
-	if p, relay, ok := r.destination(w); ok && p.Warp && !relay {
+	if p, relay, ok := r.destination(w); ok && p.Warp && relay == 0 {
 		return fmt.Errorf("out of contact in warp without a relay")
 	}
 	lag := w.orderLag(r)
@@ -89,7 +96,8 @@ func (w *World) Apply(cmd Command) error {
 }
 
 // orderLag returns the light travel time (s) to r's destination from the
-// capital or the nearest relay; 0 with a relay at both ends.
+// capital or the nearest relay in contact; 0 if a relay there is in
+// contact.
 func (w *World) orderLag(r remote) Time {
 	p, relay, ok := r.destination(w)
 	if !ok {
@@ -104,39 +112,98 @@ func lightTime(d float64) Time { return Time(math.Ceil(d / SpeedOfLight)) }
 // nextTick returns the first tick time at or after t.
 func nextTick(t Time) Time { return (t + Hour - 1) / Hour * Hour }
 
-// ReportAge returns how old the player's information about place p is:
-// the light time back to the capital or, if the capital has a relay
-// station, to the nearest player relay; 0 with relays at both ends.
-func (w *World) ReportAge(p Place, relay bool) Time {
+// ReportAge returns how old the player's information about place p is,
+// where a relay reaches relay m (0 without one): the light time back to
+// the capital or, if the capital has a relay station, to the nearest
+// player relay in contact with it; 0 if p's relay is in contact.
+func (w *World) ReportAge(p Place, relay float64) Time {
 	c := w.capital()
 	if c == nil {
 		return 0
 	}
-	if c.Count(RelayStation, 0) == 0 {
+	net := w.relayNet()
+	if net == nil {
 		return lightTime(distance(p, w.bodyPlace(c.Body, w.Time)))
 	}
-	if relay {
-		return 0
-	}
-	// ponytail: scans every ship and colony per call, a relay index if
-	// many ships make the map slow.
-	d := distance(p, w.bodyPlace(c.Body, w.Time))
-	for i := range w.Ships { // all the player's
-		if s := &w.Ships[i]; s.Stats.Relay {
-			d = min(d, distance(p, w.ShipPlace(s, w.Time)))
+	d := math.Inf(1)
+	for _, n := range net {
+		dn := distance(p, n.p)
+		if dn <= min(relay, n.r) {
+			return 0
 		}
-	}
-	for i := range w.Colonies {
-		if o := &w.Colonies[i]; o.Owner == 0 && o.Count(RelayStation, 0) > 0 {
-			d = min(d, distance(p, w.bodyPlace(o.Body, w.Time)))
-		}
+		d = min(d, dn)
 	}
 	return lightTime(d)
 }
 
+// relayNode is a player relay: where it is and how far it reaches, m.
+type relayNode struct {
+	p Place
+	r float64
+}
+
+// relayNet returns the player's relays in contact with the capital, the
+// capital first; nil if the capital has no relay station. Two relays are
+// in contact within the shorter one's reach, or through other relays in
+// contact.
+//
+// ponytail: rebuilt on every call, O(relays²); cache it per tick if many
+// relays make the map slow.
+func (w *World) relayNet() []relayNode {
+	c := w.capital()
+	if c == nil || c.Count(RelayStation, 0) == 0 {
+		return nil
+	}
+	net := []relayNode{{w.bodyPlace(c.Body, w.Time), math.Inf(1)}}
+	var rest []relayNode
+	for i := range w.Ships { // all the player's
+		if s := &w.Ships[i]; s.Stats.Relay {
+			rest = append(rest, relayNode{w.ShipPlace(s, w.Time), RelayRange * LightYear})
+		}
+	}
+	for i := range w.Colonies {
+		if o := &w.Colonies[i]; o.Owner == 0 && o != c {
+			if r := o.relayReach(); r > 0 {
+				rest = append(rest, relayNode{w.bodyPlace(o.Body, w.Time), r})
+			}
+		}
+	}
+	for i := 0; i < len(net); i++ {
+		for j := 0; j < len(rest); {
+			if distance(net[i].p, rest[j].p) <= min(net[i].r, rest[j].r) {
+				net = append(net, rest[j])
+				rest = slices.Delete(rest, j, j+1)
+			} else {
+				j++
+			}
+		}
+	}
+	return net
+}
+
+// relayReach returns how far colony c's relay reaches, m: any distance
+// with a relay station, RelayRange with only a compact relay, else 0.
+func (c *Colony) relayReach() float64 {
+	switch {
+	case c.Count(RelayStation, 0) > 0:
+		return math.Inf(1)
+	case c.Count(CompactRelay, 0) > 0:
+		return RelayRange * LightYear
+	}
+	return 0
+}
+
+// shipRelayReach returns how far ship s's relay reaches, m; 0 without one.
+func shipRelayReach(s *Ship) float64 {
+	if s.Stats.Relay {
+		return RelayRange * LightYear
+	}
+	return 0
+}
+
 // ShipReportAge returns how old the player's information about ship s is.
 func (w *World) ShipReportAge(s *Ship) Time {
-	return w.ReportAge(w.ShipPlace(s, w.Time), s.Stats.Relay)
+	return w.ReportAge(w.ShipPlace(s, w.Time), shipRelayReach(s))
 }
 
 // deliverOrders applies orders that have arrived. It runs every tick.
@@ -172,91 +239,91 @@ func (w *World) deliverOrders() {
 	w.Orders = w.Orders[:n]
 }
 
-func (c TowShip) destination(w *World) (Place, bool, bool)     { return w.shipDestination(c.Tug) }
-func (c ReleaseTow) destination(w *World) (Place, bool, bool)  { return w.shipDestination(c.Tug) }
-func (c ScrapShip) destination(w *World) (Place, bool, bool)   { return w.shipDestination(c.Ship) }
-func (c ScuttleShip) destination(w *World) (Place, bool, bool) { return w.shipDestination(c.Ship) }
-func (c SetShipManual) destination(w *World) (Place, bool, bool) {
+func (c TowShip) destination(w *World) (Place, float64, bool)     { return w.shipDestination(c.Tug) }
+func (c ReleaseTow) destination(w *World) (Place, float64, bool)  { return w.shipDestination(c.Tug) }
+func (c ScrapShip) destination(w *World) (Place, float64, bool)   { return w.shipDestination(c.Ship) }
+func (c ScuttleShip) destination(w *World) (Place, float64, bool) { return w.shipDestination(c.Ship) }
+func (c SetShipManual) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
 
-func (w *World) shipDestination(id ShipID) (Place, bool, bool) {
+func (w *World) shipDestination(id ShipID) (Place, float64, bool) {
 	s := w.Ship(id)
 	if s == nil {
-		return Place{}, false, false
+		return Place{}, 0, false
 	}
-	return w.ShipPlace(s, w.Time), s.Stats.Relay, true
+	return w.ShipPlace(s, w.Time), shipRelayReach(s), true
 }
 
-func (w *World) colonyDestination(id ColonyID) (Place, bool, bool) {
+func (w *World) colonyDestination(id ColonyID) (Place, float64, bool) {
 	c, err := w.colony(id)
 	if err != nil {
-		return Place{}, false, false
+		return Place{}, 0, false
 	}
-	return w.bodyPlace(c.Body, w.Time), c.Count(RelayStation, 0) > 0, true
+	return w.bodyPlace(c.Body, w.Time), c.relayReach(), true
 }
 
-func (c SetBioPolicy) destination(w *World) (Place, bool, bool) {
+func (c SetBioPolicy) destination(w *World) (Place, float64, bool) {
 	if int(c.Body) >= len(w.Bodies) || c.Body < 0 {
-		return Place{}, false, false
+		return Place{}, 0, false
 	}
-	return w.bodyPlace(c.Body, w.Time), false, true
+	return w.bodyPlace(c.Body, w.Time), 0, true
 }
-func (c SendToSystem) destination(w *World) (Place, bool, bool) {
+func (c SendToSystem) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c MoveShip) destination(w *World) (Place, bool, bool) {
+func (c MoveShip) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c FoundColony) destination(w *World) (Place, bool, bool) {
+func (c FoundColony) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c LoadCargo) destination(w *World) (Place, bool, bool) {
+func (c LoadCargo) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c LoadFacility) destination(w *World) (Place, bool, bool) {
+func (c LoadFacility) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c Settle) destination(w *World) (Place, bool, bool) {
+func (c Settle) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c LoadColonists) destination(w *World) (Place, bool, bool) {
+func (c LoadColonists) destination(w *World) (Place, float64, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c AddBuildItem) destination(w *World) (Place, bool, bool) {
+func (c AddBuildItem) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c RemoveBuildItem) destination(w *World) (Place, bool, bool) {
+func (c RemoveBuildItem) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c MoveBuildItem) destination(w *World) (Place, bool, bool) {
+func (c MoveBuildItem) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c AcceptProposal) destination(w *World) (Place, bool, bool) {
+func (c AcceptProposal) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetConstructionMode) destination(w *World) (Place, bool, bool) {
+func (c SetConstructionMode) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetConstructionPriority) destination(w *World) (Place, bool, bool) {
+func (c SetConstructionPriority) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetStaffMode) destination(w *World) (Place, bool, bool) {
+func (c SetStaffMode) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetStaffWeight) destination(w *World) (Place, bool, bool) {
+func (c SetStaffWeight) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetTargetMode) destination(w *World) (Place, bool, bool) {
+func (c SetTargetMode) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetFacilityTarget) destination(w *World) (Place, bool, bool) {
+func (c SetFacilityTarget) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c AddShipOrder) destination(w *World) (Place, bool, bool) {
+func (c AddShipOrder) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c RemoveShipOrder) destination(w *World) (Place, bool, bool) {
+func (c RemoveShipOrder) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
 

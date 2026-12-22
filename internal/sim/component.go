@@ -121,7 +121,7 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Components, 2}, {Electronics, 4}}},
 	CompCargo: {Name: "cargo bay", Tech: NoTech, Mass: 5 * tonne, Cargo: 200 * tonne,
 		Cost: []Amount{{Alloys, 5}}},
-	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 10000,
+	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 8000,
 		Cost: []Amount{{Alloys, 100}, {Components, 50}, {ConsumerGoods, 50}}},
 	CompRelay: {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Power: 20e3, Relay: true,
 		Cost: []Amount{{Electronics, 5}}},

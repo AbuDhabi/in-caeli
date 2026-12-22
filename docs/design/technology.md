@@ -136,7 +136,9 @@ start of its line. Two core chains matter most:
   be built at both ends, so new colonies and ships need relays (cheap,
   but not free). Every relay also retransmits: an order to a place without
   a relay goes instantly to the player relay nearest it and on at light
-  speed from there (see [ships.md](ships.md#light-lag)).
+  speed from there (see [ships.md](ships.md#light-lag)). Relay stations
+  reach any distance; ship relays, and the compact relays they leave at
+  colonies they found, reach 25 ly.
 - Upgrades (non-core, missable): more bandwidth (more ships/colonies per
   relay), smaller relays (fit on small ships), longer coherence (lower
   upkeep).

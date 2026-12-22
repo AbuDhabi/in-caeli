@@ -26,24 +26,8 @@ const (
 // share rho of the plant workers it needs. rho is found by iteration from
 // the share at full staff: a larger share staffs fewer facilities, which
 // need less power, until the plants power what is staffed.
-// robotWorkforce is the worker-equivalents an automated site's robots
-// supply, in place of people: enough to run a handful of facilities at
-// full staff (each needs 1e6 workers), with free workers left for
-// construction automation to build more.
-const robotWorkforce = 5e6
-
-// staffWorkers returns the workers available at share of the workforce:
-// the population for crewed colonies, the fixed robot workforce for
-// automated sites, which have no people.
-func (c *Colony) staffWorkers(share float64) float64 {
-	if c.Type == AutomatedSite {
-		return robotWorkforce
-	}
-	return float64(c.Population()) * share
-}
-
 func (c *Colony) staff(share, capacity float64) { // capacity: MW the plants make at full staff
-	workers := c.staffWorkers(share)
+	workers := float64(c.Population()) * share
 	plantFree := 0.0
 	for _, f := range c.Facilities {
 		if f.Type.IsPower() {
@@ -208,9 +192,6 @@ func (c *Colony) usefulStaff(f *Facility) float64 {
 		if c.Stock[in.Resource] <= 0 {
 			return 0
 		}
-	}
-	if c.Type == AutomatedSite {
-		return 1 // robots do not eat, so food and goods caps by population do not apply
 	}
 	per := map[Resource]float64{Food: FoodPerPerson, ConsumerGoods: GoodsPerPerson}[f.Product]
 	if per == 0 {
@@ -529,9 +510,6 @@ func ItemName(t FacilityType, p Resource) string {
 
 // grow runs the monthly population step for colony c.
 func (w *World) grow(c *Colony) {
-	if c.Type == AutomatedSite {
-		return // unmanned: nobody is born, dies or grows discontent
-	}
 	ratio := func(got, need float64) float64 {
 		if need == 0 {
 			return 1
@@ -555,7 +533,10 @@ func (w *World) grow(c *Colony) {
 		size := float64(p.Size)
 		births := size * birthRate * w.Fertility(c) / strain / 12 * max(0, 1-crowding)
 		deaths := size * (deathRate*strain + famineDeath*(1-food)) / 12
-		p.Size = max(0, p.Size+int64(math.Round(births-deaths)))
+		// Fractions carry over, so a small crew still grows, slowly.
+		change := births - deaths + p.Growth
+		n := math.Round(change)
+		p.Size, p.Growth = max(0, p.Size+int64(n)), change-n
 		p.Needs = [NumNeeds]float64{food, shelter, c.safety(), goods}
 	}
 	if c.Owner == 0 {

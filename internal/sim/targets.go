@@ -12,7 +12,7 @@ const minFreeWorkers = 1e6 // people
 // freeWorkers returns the workers of colony c that its facilities did not
 // take at the last production step.
 func (w *World) freeWorkers(c *Colony) float64 {
-	free := c.staffWorkers(w.workShare(c))
+	free := float64(c.Population()) * w.workShare(c)
 	for _, f := range c.Facilities {
 		free -= float64(Facilities[f.Type].Workers*int64(f.Count)) * f.Staffed
 	}

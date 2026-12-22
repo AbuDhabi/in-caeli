@@ -37,8 +37,6 @@ func TestSettle(t *testing.T) {
 		{SettlementHabitability, Habitat, Settlement},
 		{SettlementHabitability - 1, Settlement, Habitat},
 		{SettlementHabitability, Settlement, Settlement},
-		{0, Outpost, Outpost},
-		{90, Outpost, Outpost},
 	} {
 		w, c := bareColony(1e6)
 		w.Bodies[0].Habitability = tt.hab

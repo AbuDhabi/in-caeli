@@ -376,7 +376,8 @@ combat wait for later milestones (see the open questions in ships.md).
   survey, and survey time follows the sensor numbers.
 
 - [x] **M5.6 Colonization.** A colony ship founds a colony (settlement,
-  habitat or outpost by body) with its colonists and cargo; a construction
+  habitat or outpost by body; later only colony modules found colonies, see
+  ships.md) with its colonists and cargo; a construction
   ship adds facilities in place.
   Done when: tests show founding creates a colony of the right type with
   the ship's people and goods, and the ship is used up.

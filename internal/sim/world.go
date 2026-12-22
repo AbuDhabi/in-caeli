@@ -36,6 +36,10 @@ type World struct {
 	// colony ships carry bulk tanks; older saves get the new starting
 	// colony ships once.
 	CompactKits bool
+	// ModuleFounding is set when only colony modules found colonies and
+	// carry 8 000 colonists; older saves had outposts, automated sites and
+	// 10 000 colonists per module.
+	ModuleFounding bool
 
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1

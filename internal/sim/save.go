@@ -205,6 +205,9 @@ func (w *World) migrate() {
 	if !w.CompactKits {
 		w.migrateCompactKits()
 	}
+	if !w.ModuleFounding {
+		w.migrateModuleFounding()
+	}
 	for _, cl := range StartingClasses() {
 		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {
 			w.Classes = append(w.Classes, cl)

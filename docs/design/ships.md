@@ -120,8 +120,9 @@ Before FTL communication:
 - Automation on the ship or colony itself acts without delay, which makes
   automation valuable early.
 
-After FTL communication, objects with a relay have no delay. Every other
-relay retransmits: once the capital has a relay station, an order reaches
+After FTL communication, objects with a relay in contact have no delay
+(ship and compact colony relays reach 25 ly, relay stations any distance;
+see [As implemented](#as-implemented)). Every other relay retransmits: once the capital has a relay station, an order reaches
 all of the player's ships with a relay and colonies with a relay station
 at once, and light carries it from the one nearest the target. The
 arrival time is checked again every tick, so a relay ship that comes
@@ -394,7 +395,7 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   velocity, 300 kN), fusion drive (fusion drive technology; 200 km/s,
   400 kN), propellant tank (40 t), supply store (3 000 crew-days), crew
   quarters (10 berths), autonomous probe core (no crew), survey sensors,
-  survey telescope, cargo bay (200 t), colony module (10 000 colonists
+  survey telescope, cargo bay (200 t), colony module (8 000 colonists
   and their compact kit), bulk propellant tank (2 000 t),
   entanglement relay, solar array, fission reactor, fusion reactor (see
   [ship power](#ship-power)). A class has exactly one kind of drive.
@@ -431,18 +432,20 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   the home system is observed. A ship with survey instruments in orbit adds
   its survey points per day; 30 points complete an orbital survey, which
   shows the body's deposits. Landed surveys come with life (M8).
-- Colonization: a ship with colonists in orbit founds a settlement if the
-  body's habitability is 30 or more, else a habitat. A ship without
-  colonists leaves its crew as an outpost. A fully automated ship (no crew,
-  no colonists aboard) founds an unmanned automated site, worked by robots
-  (a fixed robot workforce; it has no population, stability or growth).
-  The ship's cargo becomes the colony's stock and its facility kits are
+- Colonization (decision, human): only a ship with a colony module founds
+  a colony, a settlement if the body's habitability is 30 or more, else a
+  habitat. Its colonists and its crew become the people, since the ship
+  is used up; a module carries 8 000 colonists so that, with the crew and
+  some growth, they fit its compact habitat. Without colonists, the crew
+  alone founds it and breeds, slowly. A fully automated ship (no crew)
+  founds an empty colony; colonists settled there later staff it. The
+  ship's cargo becomes the colony's stock and its facility kits are
   assembled. Each colony module unpacks a compact habitat, compact farm
   and compact nuclear plant (see
   [economy.md](economy.md#facility-table)) with 360 days of fissiles for
-  the plant, whatever kind of colony it founds. Nothing else comes free
-  (decision, human): an outpost or automated site founded without a
-  colony module gets only what the ship carries. The ship is used up.
+  the plant, and a ship with an entanglement relay leaves a compact relay.
+  Nothing else comes free. Fleets (F7) offers "Found colony here" only for
+  ships with a colony module.
 - Colony module mass (decision, human): the module weighs and costs what
   its compact kit costs, plus its own 100 t: about 133 kt, mostly
   silicates. Its build time is its own 100 t at the per-tonne rate plus
@@ -518,12 +521,17 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   and automation settings, apply at once. Automation acts without delay.
   The map draws ships where they were when the light now arriving left
   them; the details panel shows the age.
-- Relays: a ship with a relay component, or a colony with a relay station,
-  has no light lag if the capital has a relay station. Then every such
-  ship and colony also retransmits: lag and report age are the light time
-  from the nearest of them or the capital (`World.ReportAge`), and
-  `deliverOrders` moves a pending order's `DeliverAt` earlier every tick
-  if a relay is now nearer its target.
+- Relays: a ship with a relay component, or a colony with a relay station
+  or compact relay, has no light lag if the capital has a relay station
+  and the relay is in contact with it. Range (decision, human): relay
+  stations reach any distance; ship relays and compact relays reach 25 ly
+  (`RelayRange`). Two relays are in contact within the shorter reach of
+  the two, or through a chain of relays in contact (`World.relayNet`), so
+  two stations always are, and limited relays far out need a station or
+  limited relays between. Every relay in contact also retransmits: lag and
+  report age are the light time from the nearest of them or the capital
+  (`World.ReportAge`), and `deliverOrders` moves a pending order's
+  `DeliverAt` earlier every tick if a relay is now nearer its target.
 - Survey automation (Automatic by default): an idle survey ship at a
   surveyed body flies to the nearest reachable unsurveyed body that no
   other survey ship is heading for. Advised mode proposes the trips. A
