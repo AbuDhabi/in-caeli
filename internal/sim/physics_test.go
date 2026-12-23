@@ -140,17 +140,31 @@ func TestSumModifiers(t *testing.T) {
 	}
 }
 
-func TestSolarModifier(t *testing.T) {
+func TestPlantModifiers(t *testing.T) {
 	for _, tt := range []struct {
-		plant FacilityType
-		want  float64 // MW
-	}{{SolarPlant, 1100}, {RenewablePlant, 1000}} {
-		w := powerWorld()
-		c := &Colony{Body: 1}
-		c.addFacilities(tt.plant, 0, 1)
-		w.learn(TechPerovskiteSolar)
-		if got, _ := w.powerCapacity(c); !near(got, tt.want) {
-			t.Errorf("%v: %g MW, want %g", tt.plant, got, tt.want)
+		tech                      TechID
+		solar, renewable, nuclear float64 // MW
+	}{
+		{TechPerovskiteSolar, 1100, 1000, 1000},
+		{TechFusionReactor, 1000, 1000, 1250},
+		{TechAneutronicFusion, 1000, 1000, 1250},
+		{TechAntimatterCatalysis, 1000, 1000, 1300},
+		{TechSuperconductors, 1150, 1150, 1150},
+		{TechCasimirStorage, 1500, 1500, 1500},
+	} {
+		for _, p := range []struct {
+			t    FacilityType
+			n    int
+			want float64
+		}{{SolarPlant, 1, tt.solar}, {RenewablePlant, 1, tt.renewable}, {NuclearPlant, 1, tt.nuclear}, {CompactNuclearPlant, CompactScale, tt.nuclear}} {
+			w := powerWorld()
+			c := &Colony{Body: 1}
+			c.addFacilities(p.t, 0, p.n)
+			c.Stock[Fissiles] = 1e3
+			w.learn(tt.tech)
+			if got, _ := w.powerCapacity(c); !near(got, p.want) {
+				t.Errorf("%s, %v: %g MW, want %g", Techs[tt.tech].Name, p.t, got, p.want)
+			}
 		}
 	}
 }

@@ -68,20 +68,27 @@ func (w *World) PlantOutput(t FacilityType, id BodyID) float64 {
 // fusion reports whether nuclear plants run on fusion and need no fissiles.
 func (w *World) fusion() bool { return w.Research.Known[TechFusionReactor] }
 
+// plantModifier returns the technology multiplier of power plants of type t.
+func (w *World) plantModifier(t FacilityType) float64 {
+	m := w.Modifier(ModPower)
+	switch t {
+	case SolarPlant:
+		m += w.Modifier(ModSolar) - 1
+	case NuclearPlant, CompactNuclearPlant:
+		m += w.Modifier(ModNuclear) - 1
+	}
+	return m
+}
+
 // powerCapacity returns what colony c's power plants make at full staff
 // today, MW, with technology: nuclear plants only as far as the fissiles
 // in stock fuel them. nuclear is the nuclear part of it.
 func (w *World) powerCapacity(c *Colony) (total, nuclear float64) {
-	mod := w.Modifier(ModPower)
 	for _, f := range c.Facilities {
 		if !f.Type.IsPower() {
 			continue
 		}
-		m := mod
-		if f.Type == SolarPlant {
-			m += w.Modifier(ModSolar) - 1
-		}
-		mw := w.PlantOutput(f.Type, c.Body) * float64(f.Count) * m
+		mw := w.PlantOutput(f.Type, c.Body) * float64(f.Count) * w.plantModifier(f.Type)
 		if f.Type == NuclearPlant || f.Type == CompactNuclearPlant {
 			nuclear += mw
 		} else {
@@ -96,10 +103,11 @@ func (w *World) powerCapacity(c *Colony) (total, nuclear float64) {
 
 // bestPlant returns the power plant automation builds at colony c: a
 // renewable plant, else a solar plant, where it makes at least half what a
-// nuclear plant makes; else a nuclear plant.
+// nuclear plant makes, all with technology; else a nuclear plant.
 func (w *World) bestPlant(c *Colony) FacilityType {
+	output := func(t FacilityType) float64 { return w.PlantOutput(t, c.Body) * w.plantModifier(t) }
 	for _, t := range powerPlants {
-		if w.PlantOutput(t, c.Body) >= 0.5*PowerOutput || t == NuclearPlant {
+		if t == NuclearPlant || output(t) >= 0.5*output(NuclearPlant) {
 			return t
 		}
 	}

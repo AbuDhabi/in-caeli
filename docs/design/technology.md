@@ -216,7 +216,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   industry, power, construction, research, gravity strain, solar power,
   survey speed, detection range, sublight drives, relays needed, small
   relay range, exhaust velocity, ship construction, hull frames needed,
-  spaceport loading; values add up, so two +10% technologies give +20%). Loading
+  spaceport loading, nuclear power; values add up, so two +10%
+  technologies give +20%). Loading
   a save recomputes the sums, so changed effects reach old saves. Policies and actions, and
   components that are not in the ship component table, are names only
   until the milestones that use them.

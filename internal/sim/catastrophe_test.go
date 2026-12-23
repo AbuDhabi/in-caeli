@@ -263,7 +263,7 @@ func TestKnowledgeDecay(t *testing.T) {
 	w := testWorld()
 	w.learn(TechFusionReactor)
 	w.learn(TechAntimatterCatalysis)
-	power := w.Modifier(ModPower)
+	power := w.Modifier(ModNuclear)
 	w.Research.Daily = decayFloor - 1
 	for range decayAfter - 1 {
 		w.knowledgeDecay()
@@ -275,7 +275,7 @@ func TestKnowledgeDecay(t *testing.T) {
 	if w.Research.Known[TechAntimatterCatalysis] || !w.Research.Known[TechFusionReactor] || !w.Research.Forgotten[TechAntimatterCatalysis] {
 		t.Fatal("did not forget the latest technology, or cannot learn it again")
 	}
-	if got := w.Modifier(ModPower); math.Abs(got-(power-0.3)) > 1e-9 {
+	if got := w.Modifier(ModNuclear); math.Abs(got-(power-0.3)) > 1e-9 {
 		t.Errorf("power modifier %g after forgetting, want %g", got, power-0.3)
 	}
 	for range decayEveryMonth {

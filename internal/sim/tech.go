@@ -63,6 +63,7 @@ const (
 	ModShipbuilding                  // shipyard speed, on top of ModConstruction
 	ModHullNeed                      // hull frames a ship needs for its mass
 	ModLoading                       // loading and unloading speed of spaceports
+	ModNuclear                       // nuclear plant output, on top of ModPower
 
 	NumModifiers
 )
@@ -70,7 +71,7 @@ const (
 var modifierNames = [NumModifiers]string{"mining output", "farm output", "industry output",
 	"power output", "construction capacity", "research", "gravity strain", "solar power output", "survey speed", "detection range",
 	"sublight drives", "relays needed", "small relay range",
-	"exhaust velocity", "ship construction speed", "hull frames needed", "spaceport loading speed"}
+	"exhaust velocity", "ship construction speed", "hull frames needed", "spaceport loading speed", "nuclear power output"}
 
 func (m Modifier) String() string { return modifierNames[m] }
 
@@ -315,8 +316,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("FTL communication"), component("entanglement relay"), facility(RelayStation)},
 		Text:    "Stable entangled particle pairs carry information instantly between paired relay stations."},
 	{ID: TechFusionReactor, Name: "fusion reactor", Field: Physics, SubArea: "energy", Core: true,
-		Effects: []Effect{modify(ModPower, 0.25), component("fusion reactor"), action("nuclear plants burn no fissiles")},
-		Text:    "Magnetic confinement finally breaks even at commercial scale. Power plants produce 25% more, and nuclear plants run on fusion fuel instead of fissiles."},
+		Effects: []Effect{modify(ModNuclear, 0.25), component("fusion reactor"), action("nuclear plants burn no fissiles")},
+		Text:    "Magnetic confinement finally breaks even at commercial scale. Nuclear plants produce 25% more and run on fusion fuel instead of fissiles."},
 	{ID: TechFusionDrive, Name: "fusion drive", Field: Physics, SubArea: "propulsion", Core: true,
 		Effects: []Effect{component("fusion drive")},
 		Text:    "A fusion plasma exhaust gives ships high thrust and high exhaust velocity."},
@@ -342,8 +343,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModPower, 0.15), modify(ModIndustry, 0.25)},
 		Text:    "Lossless power lines and cheap strong magnets. Power output +15%, industry +25%."},
 	{ID: TechAntimatterCatalysis, Name: "antimatter catalysis", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModPower, 0.3)},
-		Text:    "Traces of antimatter ignite fusion in small reactors. Power output +30%. Containment failures are catastrophic."},
+		Effects: []Effect{modify(ModNuclear, 0.3)},
+		Text:    "Traces of antimatter ignite fusion in small reactors. Nuclear power output +30%. Containment failures are catastrophic."},
 
 	{ID: TechOrbitalAssembly, Name: "orbital assembly", Field: Engineering, SubArea: "spacecraft", Core: true,
 		Effects: []Effect{facility(Shipyard), component("ship construction module")},
@@ -523,8 +524,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("unlimited small relays"), facility(CompactRelay)},
 		Text:    "Entangled pairs that stay linked for years need no bulky upkeep. Compact and ship relays reach any distance, and relay stations are rebuilt as compact relays."},
 	{ID: TechAneutronicFusion, Name: "aneutronic fusion", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModPower, 0.25)},
-		Text:    "Proton-boron fusion makes almost no neutrons and turns straight into electricity. Power output +25%."},
+		Effects: []Effect{modify(ModNuclear, 0.25)},
+		Text:    "Proton-boron fusion makes almost no neutrons and turns straight into electricity. Nuclear power output +25%."},
 	{ID: TechShapedFieldWarp, Name: "shaped-field warp drive", Field: Physics, SubArea: "FTL",
 		Effects: []Effect{component("shaped-field warp drive")},
 		Text:    "A thinner, better-shaped warp bubble costs less energy for the same distortion. Shaped-field warp drives fly 0.25 light-years a day."},

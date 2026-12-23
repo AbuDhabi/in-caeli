@@ -81,8 +81,10 @@ Three kinds (decision, human), each 1e6 workers and rated 1 000 MW. Code:
   electronics; wind and hydro the most concrete and steel (wind about 460 t
   of steel and 870 m³ of concrete per average MW). Silicates stand for
   concrete and glass.
-- Technology power modifiers raise all three kinds; perovskite solar
-  cells raise only solar plants, by 10%.
+- Technology: superconductors and Casimir storage raise all three kinds.
+  Fusion reactor, aneutronic fusion and antimatter catalysis raise only
+  nuclear plants (compact ones too), perovskite solar cells only solar
+  plants.
 - The build list on F4 leaves out plants that would make no power at the
   colony, and the build command refuses them.
 
@@ -441,8 +443,9 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   under 105% of consumption, then a power plant if supply is under 105% of
   demand (each only while every existing farm or plant is at least 99%
   staffed: idle ones mean too few workers or a full stock). Free fuel first
-  (decision, human): a renewable plant where it makes at least half its
-  rating, else a solar plant where it does, else a nuclear plant; no
+  (decision, human): a renewable plant where it makes at least half of
+  what a nuclear plant would, both with technology, else a solar plant
+  where it does, else a nuclear plant; no
   nuclear plant while the colony is short of fissiles (the shortage builds
   a fissiles mine instead), then (if at least a million workers are free) a mine, refinery
   or factory for a short resource, then the policy: the category with the
