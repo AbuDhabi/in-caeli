@@ -60,7 +60,7 @@ func (w *World) categoryItem(c *Colony, k Category) BuildItem {
 // automate runs the daily construction automation for colony c.
 func (w *World) automate(c *Colony) {
 	a := &c.Construction
-	if a.Mode == Manual {
+	if a.Mode == Manual || c.Uprising != nil {
 		return
 	}
 	it, cat, ok := w.chooseBuild(c)

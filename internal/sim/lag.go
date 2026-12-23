@@ -78,6 +78,7 @@ var remoteTypes = map[string]func() remote{
 	"ScuttleShip":             func() remote { return &ScuttleShip{} },
 	"SetShipManual":           func() remote { return &SetShipManual{} },
 	"SetBombard":              func() remote { return &SetBombard{} },
+	"SetShutdown":             func() remote { return &SetShutdown{} },
 	"CaptureAsteroid":         func() remote { return &CaptureAsteroid{} },
 	"ReleaseAsteroid":         func() remote { return &ReleaseAsteroid{} },
 	"CloneShip":               func() remote { return &CloneShip{} },
@@ -455,6 +456,9 @@ func (c SetConstructionMode) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
 func (c SetConstructionPriority) destination(w *World) (Place, relayLink, bool) {
+	return w.colonyDestination(c.Colony)
+}
+func (c SetShutdown) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
 func (c SetStaffMode) destination(w *World) (Place, relayLink, bool) {

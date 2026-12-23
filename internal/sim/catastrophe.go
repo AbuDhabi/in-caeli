@@ -64,6 +64,9 @@ func (w *World) catastropheStep() {
 
 // accidents rolls the accident risk of each dangerous technology at c.
 func (w *World) accidents(c *Colony) {
+	if c.Uprising != nil {
+		return // one catastrophe at a time
+	}
 	for _, d := range dangerous {
 		n, hit := c.countBoth(d.Facility)
 		if !w.Research.Known[d.Tech] || n == 0 {
@@ -85,6 +88,8 @@ func (w *World) accidents(c *Colony) {
 			c.removeFacilities(hit, 1)
 			c.shock(accidentDeaths)
 			w.event(EventDisaster, c.ID, false, "%s: a %s accident destroyed a %v; %s dead", c.Name, cause, hit, formatPeople(accidentDeaths))
+		case d.Machines > 0:
+			w.startUprising(c, d.Tech, d.Facility, d.Machines, math.Pow(w.rand().Float64(), 2))
 		case x < accidentDevastate:
 			c.shock(c.Population() / 2)
 			for j := range c.Facilities {

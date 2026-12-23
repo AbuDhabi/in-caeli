@@ -189,10 +189,13 @@ const (
 	useMargin   = 1.1 // capped output is this times daily use
 )
 
-// usefulStaff caps the staffing of facility f: 0 when an input is out of
-// stock; for food and consumer goods, what colony c's people use, with a
+// usefulStaff caps the staffing of facility f: 0 when it is closed because
+// of an uprising or an input is out of stock; for food and consumer goods, what colony c's people use, with a
 // margin, when c has stockedDays of it; else 1.
 func (c *Colony) usefulStaff(f *Facility) float64 {
+	if u := c.Uprising; u != nil && u.Shutdown && f.Type.manned() == u.Source {
+		return 0
+	}
 	rec, ok := Facilities[f.Type].Recipes[f.Product]
 	if !ok || f.Count == 0 {
 		return 1

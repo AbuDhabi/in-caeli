@@ -97,6 +97,9 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		}
 		parts = append(parts, StabilityPart{"blockade", v})
 	}
+	if c.Uprising != nil {
+		parts = append(parts, StabilityPart{"machine uprising", -uprisingStability})
+	}
 	if w.policyOn(PolicyMobilization) {
 		parts = append(parts, StabilityPart{"total mobilization", -mobilizationStability})
 	}
@@ -161,8 +164,15 @@ func (w *World) stabilityStep() {
 	}
 }
 
-// outputFactor is the share of normal output colony c makes under unrest.
-func (c *Colony) outputFactor() float64 { return unrestOutput[c.Unrest] }
+// outputFactor is the share of normal output colony c makes under unrest,
+// and without what the machines of an uprising hold.
+func (c *Colony) outputFactor() float64 {
+	f := unrestOutput[c.Unrest]
+	if c.Uprising != nil {
+		f *= 1 - c.Uprising.Held
+	}
+	return f
+}
 
 // safety is the safety need met in colony c.
 func (c *Colony) safety() float64 { return unrestSafety[c.Unrest] }

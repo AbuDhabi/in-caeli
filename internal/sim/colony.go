@@ -79,6 +79,9 @@ type Colony struct {
 	LaserDamage    float64 // and for planetary laser batteries
 	GarrisonLoss   float64 // soldiers lost since the garrison last recovered
 
+	Uprising *Uprising // machines at war with the people here, or nil
+	Machines bool      // machines hold the colony and killed its people
+
 	Construction     Automation
 	StaffManual      bool                         // staffing weights are the player's; otherwise set daily (autoWeights)
 	TargetManual     bool                         // facility targets are the player's; otherwise set daily (autoTargets)

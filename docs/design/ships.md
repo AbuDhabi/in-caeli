@@ -451,7 +451,8 @@ armor. Code: `internal/sim/military.go`; policies are in
   share included). The garrison does not recover on such days, but only
   troops can take the colony. Each day and bombarded colony costs 1 relation
   with its polity, 0.2 with every other polity met, and 0.1 loyalty of labor
-  and of the clergy.
+  and of the clergy. The order also works against machines, see
+  [politics.md](politics.md#machine-uprisings).
 - **Suggested classes** upgrade weapons in the order kinetic interceptor,
   coilgun, laser battery, nuclear shaped charge, railgun, particle beam,
   X-ray laser warhead, relativistic kill vehicle, and armor in the order

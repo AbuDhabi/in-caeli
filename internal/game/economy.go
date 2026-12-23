@@ -298,6 +298,18 @@ func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
 	return its
 }
 
+// uprisingText returns the line and the tooltip about the uprising at c.
+func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
+	u := c.Uprising
+	return fmt.Sprintf("Uprising: machines hold %.0f%%", 100*u.Held),
+		fmt.Sprintf("%s, day %d. Strength: machines %s, ours %s (garrison and landed troops, with technology).\n"+
+			"What the machines hold makes nothing for us, and people die there. The longer it lasts, the more is destroyed.\n"+
+			"Ships with troops here join the fight. Armed ships here ordered to bombard kill machines, but civilians too.",
+			sim.Techs[u.Tech].Name, u.Days, formatNumber(u.Machines), formatNumber(w.UprisingDefense(c)))
+}
+
+const shutdownTip = "Closed ones make nothing, with or without staff, and the machines get no reinforcements from them."
+
 // facilityTable lists colony c's facilities, row i for c.Facilities[i].
 // Mines show what is left of their deposit, and deposits without a mine
 // get a row with 0 mines after them.
@@ -361,6 +373,15 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		needs := c.Pops[0].Needs
 		its[len(its)-3].tip = fmt.Sprintf("Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
 			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods])
+	}
+	if u := c.Uprising; u != nil {
+		text, tip := uprisingText(s.g.world, c)
+		its = append(its, item{r: row(), text: text, tip: tip, dim: true, clr: colorHardship})
+		shut := "Close"
+		if u.Shutdown {
+			shut = "Reopen"
+		}
+		its = append(its, item{r: row(), text: fmt.Sprintf("%s every %v", shut, u.Source), cmd: sim.SetShutdown{Colony: c.ID, On: !u.Shutdown}, tip: shutdownTip})
 	}
 	a := c.Construction
 	next := sim.AutoMode((int(a.Mode) + 1) % 3)

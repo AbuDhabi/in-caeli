@@ -61,11 +61,14 @@ func (s *speciesScreen) items() []item {
 		if pol.Contact == sim.NoContact || y > area.Y+area.H-rowH {
 			continue
 		}
+		if pol.Level == sim.MachineLevel && !pol.War {
+			continue // we took their world back
+		}
 		known++
 		for _, l := range polityLines(w, pol) {
 			its = append(its, item{r: row(), text: l, dim: true})
 		}
-		if pol.Contact == sim.Contacted {
+		if pol.Contact == sim.Contacted && pol.Level != sim.MachineLevel { // machines do not talk
 			r := row()
 			r.W = area.W / 4
 			if pol.War {
@@ -102,6 +105,9 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 	war := ""
 	if p.War {
 		war = fmt.Sprintf(" AT WAR: they lost %.0f points of forces, we lost %.0f.", p.Lost, p.Inflicted)
+	}
+	if p.Level == sim.MachineLevel {
+		return []string{fmt.Sprintf("%s: they rose and killed the people of %s. They make no peace; only landed troops end this war.", p.Name, w.Bodies[p.Home].Name)}
 	}
 	if p.Level < 4 {
 		return []string{fmt.Sprintf("%s: seceded human state, %v, %v toward us.%s", p.Name, p.Form, p.Attitude, war)}

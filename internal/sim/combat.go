@@ -159,9 +159,20 @@ func (w *World) battle(b BodyID) {
 }
 
 // garrison returns the soldiers defending colony c.
-func garrison(c *Colony) float64 {
-	return max(0, garrisonPerDef*float64(c.Count(Defense, 0))+militiaShare*float64(c.Population())-c.GarrisonLoss)
+func garrison(c *Colony) float64 { return max(0, fullGarrison(c)-c.GarrisonLoss) }
+
+// fullGarrison returns the garrison of colony c without losses.
+func fullGarrison(c *Colony) float64 {
+	g := garrisonPerDef*float64(c.Count(Defense, 0)) + militiaShare*float64(c.Population())
+	if c.Machines {
+		g += machineGarrison * float64(c.facilities())
+	}
+	return g
 }
+
+// Garrison returns the strength of the forces that hold colony c, before
+// technology.
+func (c *Colony) Garrison() float64 { return garrison(c) }
 
 // defenderFactor is the technology factor of colony c's owner.
 func (w *World) defenderFactor(c *Colony) float64 {
@@ -203,7 +214,7 @@ func (w *World) groundStep() {
 		}
 	}
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; w.bombard(c) {
+		if c := &w.Colonies[i]; w.uprisingStep(c) || w.bombard(c) {
 			fought[c.ID] = true
 		}
 	}
@@ -225,8 +236,7 @@ func (w *World) groundStep() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if !fought[c.ID] {
-			full := garrisonPerDef*float64(c.Count(Defense, 0)) + militiaShare*float64(c.Population())
-			c.GarrisonLoss = max(0, c.GarrisonLoss-garrisonRegain*full)
+			c.GarrisonLoss = max(0, c.GarrisonLoss-garrisonRegain*fullGarrison(c))
 		}
 	}
 }
@@ -248,8 +258,13 @@ func (w *World) capture(c *Colony, owner PolityID) {
 	old := c.Owner
 	c.Owner, c.GarrisonLoss, c.Blockaded = owner, 0, false
 	c.Queue, c.ShipQueue, c.Proposals = nil, nil, nil
+	c.Uprising, c.Machines = nil, false
 	if owner == 0 {
-		w.event(EventCombat, c.ID, false, "Our troops took %s from the %s", c.Name, w.polity(old).Name)
+		p := w.polity(old)
+		w.event(EventCombat, c.ID, false, "Our troops took %s from the %s", c.Name, p.Name)
+		if p.Level == MachineLevel {
+			w.endWar(p) // they had one world
+		}
 		return
 	}
 	p := w.polity(owner)

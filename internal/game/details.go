@@ -109,8 +109,14 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		line("Colony      yours, %v", c.Type)
 		line("Population  %s", formatPeople(c.Population()))
 		line("Facilities  %d", facilityCount(c))
+		if c.Uprising != nil {
+			line("Uprising    machines hold %.0f%%", 100*c.Uprising.Held)
+		}
 	default:
 		line("Colony      of %s", w.Polities[c.Owner-1].Name)
+		if c.Machines {
+			line("Garrison    machines, as strong as %s soldiers", formatNumber(c.Garrison()))
+		}
 	}
 }
 

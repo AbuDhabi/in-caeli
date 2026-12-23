@@ -377,7 +377,8 @@ const (
 )
 
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
-	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; labor and clergy loyalty −0.1."
+	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; labor and clergy loyalty −0.1.\n" +
+	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, wrecks a facility per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
 
 const captureTip = "Takes hold of a 100 million t rock. Send the ship to a body in this system: three quarters of the rock join its deposits, easy to mine.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 

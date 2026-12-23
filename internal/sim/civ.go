@@ -273,6 +273,9 @@ func (w *World) civStep() {
 	r := w.rand()
 	for i := range w.Polities {
 		p := &w.Polities[i]
+		if p.Level == MachineLevel {
+			continue // no politics and no change of mind
+		}
 		if p.Level >= 5 {
 			p.Population += int64(float64(p.Population) * popGrowth)
 		}

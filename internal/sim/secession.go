@@ -21,7 +21,7 @@ func (w *World) secessionStep() {
 		if c.Owner != 0 || c == capital || c.Population() == 0 {
 			continue // empty colonies cannot secede
 		}
-		if c.Unrest < SecessionStage {
+		if c.Unrest < SecessionStage || c.Uprising != nil {
 			c.SecedeMonths = 0
 			continue
 		}

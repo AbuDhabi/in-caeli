@@ -119,7 +119,7 @@ func (c OfferPeace) apply(w *World) error {
 	if p == nil || !p.War {
 		return fmt.Errorf("not at war with polity %d", c.Polity)
 	}
-	if p.Relation+peaceScoreWeight*warScore(p) < w.peaceLevel() {
+	if p.Level == MachineLevel || p.Relation+peaceScoreWeight*warScore(p) < w.peaceLevel() {
 		return fmt.Errorf("the %s refuse peace", p.Name)
 	}
 	w.endWar(p)

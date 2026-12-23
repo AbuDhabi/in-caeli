@@ -128,10 +128,22 @@ const (
 var dangerous = []struct {
 	Tech     TechID
 	Facility FacilityType
+	Machines float64 // strength per running facility of the strongest uprising; 0: severe accidents strike at once
 }{
-	{TechAntimatterCatalysis, NuclearPlant},
-	{TechSelfReplicators, Factory},
-	{TechStrongAI, ResearchLab},
+	{TechAntimatterCatalysis, NuclearPlant, 0},
+	{TechSelfReplicators, Factory, 6000},
+	{TechStrongAI, ResearchLab, 4000},
+}
+
+// machinesPer returns the strength per running facility of technology id's
+// strongest uprising.
+func machinesPer(id TechID) float64 {
+	for _, d := range dangerous {
+		if d.Tech == id {
+			return d.Machines
+		}
+	}
+	return 0
 }
 
 // PolicyAvailable reports whether policy p can be turned on.

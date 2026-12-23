@@ -170,12 +170,7 @@ func (w *World) bombard(c *Colony) bool {
 	if c.Owner == 0 || !w.polity(c.Owner).War || w.hostileAt(c.Body) || (c.Population() == 0 && garrison(c) == 0) {
 		return false
 	}
-	fire := 0.0 // firepower points
-	for i := range w.Ships {
-		if s := &w.Ships[i]; s.Bombard && s.Trip == nil && s.Body == c.Body && w.CanBombard(s) == nil {
-			fire += w.ShipFirepower(s) * w.ShipPower(s)
-		}
-	}
+	fire := w.bombardFire(c)
 	if fire == 0 {
 		return false
 	}
@@ -186,6 +181,9 @@ func (w *World) bombard(c *Colony) bool {
 	c.GarrisonLoss += soldiers
 	c.takePeople(int64(math.Round(soldiers)))
 	c.kill(int64(bombardCivilians * fire))
+	if c.Machines {
+		return true // nobody minds
+	}
 
 	for i := range w.Polities {
 		p := &w.Polities[i]
@@ -196,12 +194,29 @@ func (w *World) bombard(c *Colony) bool {
 			p.Relation = max(-100, p.Relation-bombardOthers)
 		}
 	}
+	w.bombardOutrage()
+	return true
+}
+
+// bombardFire returns the firepower of the player's ships ordered to
+// bombard at c.
+func (w *World) bombardFire(c *Colony) float64 {
+	fire := 0.0
+	for i := range w.Ships {
+		if s := &w.Ships[i]; s.Bombard && s.Trip == nil && s.Body == c.Body && w.CanBombard(s) == nil {
+			fire += w.ShipFirepower(s) * w.ShipPower(s)
+		}
+	}
+	return fire
+}
+
+// bombardOutrage is what a day of bombing people costs at home.
+func (w *World) bombardOutrage() {
 	if p := &w.Politics; p.Active() {
 		for _, k := range []FactionKind{Labor, Clergy} {
 			p.Factions[k].Loyalty = max(0, p.Factions[k].Loyalty-bombardLoyalty)
 		}
 	}
-	return true
 }
 
 // Deterred reports whether our ships are strong enough for the deterrence

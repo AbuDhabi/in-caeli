@@ -197,10 +197,12 @@ difficulty (rare 0.5, normal 1, frequent 2).
 - **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor
-  95% of the time (one facility lost, 100 000 dead), devastating 4.5%
-  (half the people and half of each facility lost) and world-ending 0.5%
+  95% of the time (one facility lost, 100 000 dead). The severe 5% depend on
+  the technology (decision, human): antimatter goes off at once, devastating
+  4.5% (half the people and half of each facility lost) or world-ending 0.5%
   (everyone dies, the facilities and stock are gone, habitability drops to
-  0 and native life dies). An accident cuts the colony's decadence by
+  0 and native life dies); strong AI and self-replicating machines start a
+  [machine uprising](#machine-uprisings) instead. An accident cuts the colony's decadence by
   twice the share of its people killed: a minor one barely, at a big
   colony, a devastating one to 0.
 - **Prosperity**: years in a row with every need at least 95% met (a
@@ -224,6 +226,51 @@ difficulty (rare 0.5, normal 1, frequent 2).
     unless the world has a thick or crushing atmosphere.
   - Supervolcano (rocky planets and super-Earths, 0.2% a year): farms
     make half as much for 3 years.
+
+### Machine uprisings
+
+A severe accident of strong AI or self-replicating machines is a war on the
+colony, not a single blow (decision, human). Either side can win, or both
+lose everything. Code: `internal/sim/uprising.go`; the numbers are to be
+tuned in play-testing. A colony has one uprising at a time and no other
+accidents meanwhile.
+
+- **Opening**: its strength is a random number x, the square of an even
+  roll from 0 to 1, so weak ones are common. It kills 30% x of the people
+  and wrecks 30% x of each facility. The machines start with x times 4 000
+  soldiers' worth per running research lab (strong AI) or 6 000 per running
+  factory (self-replicating machines), automated ones included; idle ones
+  make no machines.
+- **Fighting**, daily: the garrison (see
+  [ships.md](ships.md#as-implemented)) and the troops of the player's ships
+  there, times their technology factors, against the machines. Each side
+  loses 0.5% of the other's strength a day. The garrison regains 0.2% of its
+  full size from recruits; the machines gain 5% of their strongest opening
+  times the share of the colony they hold, which is their part of both
+  sides' strength.
+- **Damage**: a day kills 0.4% of the people times the share held, and
+  wrecks up to 0.5% of each facility, most when both sides hold half. Both
+  rise with time: doubled after 90 days, tripled after 180. What the
+  machines hold makes nothing for the player. The colony loses 20 stability,
+  does not secede, and its construction automation stops.
+- **The player's means**: ships with troops there join the fight by
+  themselves. Ships there with the bombardment order kill 10 machines and
+  100 civilians a day per point of firepower, wreck a facility per 1 000
+  points, and cost the loyalty that bombing aliens costs. An order on F4
+  closes the labs or factories the machines come from, automated ones too:
+  the machines get no reinforcements, the player none of the output.
+- **The end**: when the machines are gone, the colony goes on with what is
+  left. When the garrison and troops are gone, everyone left dies. The
+  machines then hold the world as a polity at war with the player, unless
+  less than a quarter of the facilities stand: then nothing is left of
+  either side, and the colony is empty but still the player's. Machines
+  build no fleets and make no peace; their garrison is 100 soldiers' worth
+  per facility. Landed troops can take the world back, and bombarding it has
+  no political price.
+- **Balance**, measured over 24 automatic games of 900 years, in which
+  nobody lands troops or bombards: 66 uprisings, 56 put down. With the
+  source closed from the first day, 83 of 91. They last from a day to about
+  half a year.
 
 ## Loss condition
 

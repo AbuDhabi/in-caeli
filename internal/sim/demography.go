@@ -72,7 +72,7 @@ func (w *World) updateSociety(c *Colony, needs [NumNeeds]float64) {
 	} else {
 		c.Prosperity = max(c.Prosperity-2.0/12, 0)
 	}
-	strife := w.Wars() > 0 || c.Blockaded
+	strife := w.Wars() > 0 || c.Blockaded || c.Uprising != nil
 	rise, limit := decadenceRise, w.decadenceLimit()
 	if w.policyOn(PolicyHeritage) {
 		rise *= heritageDecadence

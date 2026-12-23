@@ -107,20 +107,20 @@ func strike(c *Colony, n int, f func()) bool {
 
 func TestAccidents(t *testing.T) {
 	w, c := disasterWorld()
-	factories := c.countType(Factory)
+	reactors := c.countType(NuclearPlant)
 	if strike(c, 1000, func() { w.accidents(c) }) {
 		t.Fatal("accident without a dangerous technology")
 	}
-	w.learn(TechSelfReplicators)
+	w.learn(TechAntimatterCatalysis)
 	outcomes := map[string]int{}
 	for seed := range uint64(300) {
 		w, c = disasterWorld()
 		w.Seed, w.rng = seed, nil
-		w.learn(TechSelfReplicators)
+		w.learn(TechAntimatterCatalysis)
 		w.Disasters = DisastersFrequent
 		c.Stability = 10
 		c.Decadence = 0.5
-		plants := c.Count(NuclearPlant, 0)
+		factories := c.Count(Factory, Components)
 		if !strike(c, 100000, func() { w.accidents(c) }) {
 			t.Fatal("no accident in 100 000 months")
 		}
@@ -131,16 +131,16 @@ func TestAccidents(t *testing.T) {
 			}
 			outcomes["end"]++
 		case c.Population() == 1e7/2:
-			if got := c.Count(NuclearPlant, 0); got != plants-plants/2 {
-				t.Errorf("devastated: %d power plants of %d", got, plants)
+			if got := c.Count(Factory, Components); got != factories-factories/2 {
+				t.Errorf("devastated: %d factories of %d", got, factories)
 			}
 			if c.Decadence != 0 {
 				t.Errorf("devastated: decadence %g, want 0", c.Decadence)
 			}
 			outcomes["devastated"]++
 		default:
-			if c.Population() != 1e7-accidentDeaths || c.countType(Factory) != factories-1 {
-				t.Errorf("minor: %d people, %d factories", c.Population(), c.countType(Factory))
+			if c.Population() != 1e7-accidentDeaths || c.countType(NuclearPlant) != reactors-1 {
+				t.Errorf("minor: %d people, %d plants", c.Population(), c.countType(NuclearPlant))
 			}
 			if want := 0.5 * (1 - 2*accidentDeaths/1e7); math.Abs(c.Decadence-want) > 1e-12 {
 				t.Errorf("minor: decadence %g, want %g", c.Decadence, want)
@@ -156,8 +156,8 @@ func TestAccidents(t *testing.T) {
 func TestRiskFactors(t *testing.T) {
 	count := func(edit func(w *World, c *Colony)) int {
 		w, c := disasterWorld()
-		w.learn(TechSelfReplicators)
-		c.addFacilities(Factory, Components, 990) // 1000 factories: 20% a year
+		w.learn(TechAntimatterCatalysis)
+		c.addFacilities(NuclearPlant, 0, 1000-c.countType(NuclearPlant)) // 20% a year
 		edit(w, c)
 		n := 0
 		for range 12 * 2000 {
@@ -165,7 +165,7 @@ func TestRiskFactors(t *testing.T) {
 				n++
 				c.Pops[0].Size = 1e7
 				c.Facilities = nil
-				c.addFacilities(Factory, Components, 1000)
+				c.addFacilities(NuclearPlant, 0, 1000)
 			}
 		}
 		return n
