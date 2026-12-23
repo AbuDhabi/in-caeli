@@ -691,6 +691,7 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of %s of the belt's unmined deposits, with no other goods. Cannot be moved.", formatPeople(sim.HabitatCapacity), formatTonnes(sim.Facilities[sim.HollowAsteroid].Excavate)),
 	sim.Arcology:          fmt.Sprintf("Houses %s people with half the staff habitat modules need.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),
 	sim.ONeillCylinder:    fmt.Sprintf("Houses and feeds %s people and makes its own power. Needs sunlight: within about 3 AU of a star like the Sun.", formatPeople(int64(sim.Facilities[sim.ONeillCylinder].Housing))),
+	sim.FermentationPlant: fmt.Sprintf("Feeds %s people with a tenth of a farm's staff, but needs much power. Volcanic winters do not touch it.", formatPeople(int64(sim.Facilities[sim.FermentationPlant].Recipes[sim.Food].Output/sim.FoodPerPerson))),
 	sim.SailLaser:         "Pushes ships with a laser sail: they use half the propellant to leave or reach this body. Needs staff and power.",
 }
 

@@ -226,7 +226,7 @@ func (w *World) breakthrough(f Field) bool {
 // StartingTechs are known from the start: the first core technology of
 // each field's line, so ships can be built before the first breakthrough.
 var StartingTechs = []TechID{TechEntanglementRelay, TechOrbitalAssembly, TechIndustrialRobotics,
-	TechVerticalFarming, TechPlanetaryAdministration, TechKineticInterceptors}
+	TechXenobiology, TechPlanetaryAdministration, TechKineticInterceptors}
 
 // grantStartingTechs makes the starting technologies known without
 // breakthrough events or counting as breakthroughs.
@@ -276,6 +276,9 @@ func (w *World) learn(id TechID) {
 			r.Mods[e.Modifier] += e.Value
 		}
 	}
+	if id == TechRadioprotectiveGenes {
+		w.rateBodies()
+	}
 	w.event(EventBreakthrough, -1, false, "Breakthrough in %v: %s. %s", t.Field, t.Name, t.Text)
 }
 
@@ -315,6 +318,9 @@ func (w *World) forget(id TechID) {
 		if e.Kind == Modify {
 			r.Mods[e.Modifier] -= e.Value
 		}
+	}
+	if id == TechRadioprotectiveGenes {
+		w.rateBodies()
 	}
 	w.event(EventForgotten, -1, false, "Knowledge lost: %s. Too little research kept it alive.", t.Name)
 }

@@ -40,6 +40,13 @@ crew-days. Supplies run down every day away from a friendly colony or
 supply ship. A ship out of supplies loses crew and condition until it is
 resupplied. Automated ships need spare parts only, so they last longer.
 
+Colonists and passengers use as much as the crew, 0.5 kg of food a day,
+while their ship is away from a colony (decision, human). Colony modules
+and passenger cabins hold two years of supplies for the people they carry
+(decision, human); that is 2 920 t of a colony module's mass and 730 t of a
+cabin's 750 t. In cryo berths and cryo colony modules people sleep and use
+none.
+
 ## Ship power
 
 Code: `internal/sim/power.go`, `component.go`.
@@ -47,8 +54,8 @@ Code: `internal/sim/power.go`, `component.go`.
 - Components that work use power (decision, human: ships need power like
   colonies): crew quarters 30 kW (about 3 kW per person, as on the ISS),
   autonomous probe core 1 kW, survey sensors 10 kW, survey telescope 20 kW,
-  entanglement relay 20 kW, colony module 100 kW and passenger cabin 20 kW
-  (colonists and passengers travel in cold sleep), troop bay 50 kW,
+  entanglement relay 20 kW, colony module 100 kW, passenger cabin 20 kW
+  (their cryo versions the same), troop bay 50 kW,
   kinetic interceptor 20 kW, nuclear shaped charge 10 kW, coilgun 500 kW,
   laser battery 1 MW, helium-3 skimmer 200 kW, propellant refinery 1 MW
   (electrolysis). Drives, tanks, cargo bays, armor and the warp drive use
@@ -465,17 +472,19 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   acceleration is fixed at departure (the planner ignores the mass burned)
   and all propellant for the trip is burned at departure. A trip longer
   than the crew's supplies is refused, except a trip to one of the
-  player's colonies with a spaceport, where the ship can restock.
+  player's colonies with a spaceport, where the ship can restock, if no
+  colonists or passengers awake would go hungry on the way.
 - Ships at a colony do not use supplies; at a colony with a spaceport they
   refuel and resupply every day. A ship out of supplies loses 5% of its
-  crew per day (at least one person).
+  crew per day (at least one person), and 5% of the colonists and
+  passengers who are awake.
 - Survey: at the start the home world is at landed survey and the rest of
   the home system is observed. A ship with survey instruments in orbit adds
   its survey points per day; 30 points complete an orbital survey, which
   shows the body's deposits. Landed surveys come with life (M8).
 - Colonization (decision, human): only a ship with a colony module founds
-  a colony, a settlement if the body's habitability is 30 or more, else a
-  habitat. Its colonists and its crew become the people, since the ship
+  a colony, a settlement if the body's habitability is 30 or more (20 with
+  pantropy, see [economy.md](economy.md#population)), else a habitat. Its colonists and its crew become the people, since the ship
   is used up; a module carries 8 000 colonists so that, with the crew and
   some growth, they fit its compact habitat. Without colonists, the crew
   alone founds it and breeds, slowly. A fully automated ship (no crew)
@@ -488,8 +497,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   Nothing else comes free. Fleets (F7) offers "Found colony here" only for
   ships with a colony module.
 - Colony module mass (decision, human): the module weighs and costs what
-  its compact kit costs, plus its own 100 t: about 133 kt, mostly
-  silicates. Its build time is its own 100 t at the per-tonne rate plus
+  its compact kit costs, plus its own 100 t and, in mass only, 2 920 t of
+  supplies: about 136 kt, mostly silicates. Its build time is its own 100 t at the per-tonne rate plus
   the compact facilities' construction work (about 26 shipyard-days), not
   the per-tonne rate for the whole kit. The bulk propellant tank (no
   technology; 100 t, holds 2 000 t, one shipyard-day to build) lets colony
@@ -506,7 +515,14 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   "Settle colonists" and "Load colonists" at player colonies.
 - Passenger liners: the passenger cabin (no technology; 2 000 people)
   carries people between colonies but cannot found one. The Caravel
-  passenger liner (3 cabins, 6 000 people) is a starting class.
+  passenger liner (3 cabins, 6 000 people) is a starting class. A cabin
+  weighs 750 t, 730 t of it supplies, and like the colony module it needs
+  no hull frames, and no shipyard time for the supplies.
+- Cryogenic suspension unlocks cryo berths (20 t, 10 000 passengers) and
+  the cryo colony module (as the colony module, but without the supplies,
+  about 133 kt). Suggested classes swap cabins and colony modules for
+  them. Ships built before passengers used supplies keep theirs asleep,
+  and old saves get the new Caravel design.
 - Resettlement automation (Automatic in new games; old saves start in
   Manual): each colony is marked none, source or destination on F4. An
   idle liner at a source loads a full cabin load and flies to the nearest

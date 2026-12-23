@@ -11,11 +11,15 @@ const (
 	PolicySafety PolicyID = iota
 	PolicyPronatalism
 	PolicyWombs
+	PolicyLongevity
+	PolicySymbionts
+	PolicyAgeless
 
 	NumPolicies
 )
 
-var policyNames = [NumPolicies]string{"safety regulation", "pronatalism", "artificial wombs"}
+var policyNames = [NumPolicies]string{"safety regulation", "pronatalism", "artificial wombs",
+	"longevity treatments", "alien symbionts", "ageless citizens"}
 
 func (p PolicyID) String() string { return policyNames[p] }
 
@@ -53,6 +57,12 @@ func (w *World) PolicyAvailable(p PolicyID) bool {
 		return false
 	case PolicyWombs:
 		return w.Research.Known[TechArtificialWombs]
+	case PolicyLongevity:
+		return w.Research.Known[TechLongevity]
+	case PolicySymbionts:
+		return w.Research.Known[TechAlienSymbiosis]
+	case PolicyAgeless:
+		return w.Research.Known[TechNegligibleSenescence]
 	}
 	return p < NumPolicies
 }
@@ -87,6 +97,15 @@ func (w *World) policySatisfaction(k FactionKind) float64 {
 	}
 	if k == Clergy && w.policyOn(PolicyWombs) {
 		t -= wombsClergy
+	}
+	if k == Clergy && w.policyOn(PolicySymbionts) {
+		t -= symbiontClergy
+	}
+	if k == Clergy && w.policyOn(PolicyAgeless) {
+		t -= agelessClergy
+	}
+	if k == Labor && w.policyOn(PolicyAgeless) {
+		t += agelessLabor
 	}
 	return t
 }

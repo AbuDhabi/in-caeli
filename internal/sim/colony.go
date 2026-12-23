@@ -163,7 +163,7 @@ func (c *Colony) capacity(w *World) float64 {
 		n += Facilities[f.Type].Housing * float64(f.Count)
 	}
 	if c.Type == Settlement {
-		n += float64(w.Bodies[c.Body].Habitability) * settlementPerHab
+		n += float64(w.Bodies[c.Body].Habitability) * settlementPerHab * w.Modifier(ModOutdoors)
 	}
 	return n
 }
@@ -202,7 +202,7 @@ var homeFacilities = []Facility{
 func (w *World) FoundHomeColony() ColonyID {
 	w.YardDays = true
 	w.PowerTypes = true
-	w.CompactKits, w.ModuleFounding, w.RelayNeed = true, true, true
+	w.CompactKits, w.ModuleFounding, w.RelayNeed, w.AwakePassengers = true, true, true, true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,

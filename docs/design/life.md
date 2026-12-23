@@ -167,11 +167,20 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
   - Exploit: needs a colony there; 20 t of biomass per day per level,
     doubled for studied life with useful compounds; +4 for industrialists
     and -4 for scientists and the clergy per exploited biosphere (at most
-    12).
+    12). People eat biomass, processed, when their colony runs out of food
+    (decision, human). Gene drives double the biomass and remove the
+    anger of scientists and the clergy.
   - Sterilize: needs atmospheric processors; destroys the biosphere at
     once; scientists lose 20 satisfaction, the clergy 15. Terraforming a world
     with native life kills it the same way once the world has changed
     enough ([galaxy.md](galaxy.md#terraforming)).
+- Alien symbionts (policy, after alien symbiosis): colonies on worlds with
+  microbial life or more have 25% more births and 25% more farm output;
+  the clergy's satisfaction target -15. Prebiotic chemistry and the home
+  world's own life do not count, and the bonus ends if the life dies
+  (decision, human).
+- Xenopharmacology counts every biosphere ever studied, also one that has
+  died since.
 - Disease events from compatible life are not built (open question).
 
 ## Decisions (M9)

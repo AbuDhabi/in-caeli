@@ -37,6 +37,7 @@ const (
 	HollowAsteroid // a habitat carved out of a belt's rocks
 	Arcology
 	ONeillCylinder
+	FermentationPlant // food from volatiles, with few staff but much power
 
 	NumFacilityTypes
 )
@@ -170,6 +171,10 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 	ONeillCylinder: {Name: "O'Neill cylinder", Workers: 6e6, Work: 7300, Housing: 50 * HabitatCapacity, Category: CatHousing,
 		Cost: []Amount{{Silicates, 250e6}, {Alloys, 60e6}, {Components, 20e6}, {Electronics, 2e6}}, Products: []Resource{Food},
 		Recipes: map[Resource]Recipe{Food: {Output: 50 * HabitatCapacity * FoodPerPerson}}},
+	// Brews food in closed vats at about 10 kWh/kg, as gas fermentation does.
+	FermentationPlant: {Name: "fermentation plant", Workers: 1e5, Power: 1600, Work: 730, Category: CatIndustry,
+		Cost: []Amount{{Silicates, 500e3}, {Alloys, 300e3}, {Components, 300e3}, {Electronics, 20e3}}, Products: []Resource{Food},
+		Recipes: map[Resource]Recipe{Food: {Inputs: []Amount{{Volatiles, 8000}}, Output: 4000}}},
 	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 }

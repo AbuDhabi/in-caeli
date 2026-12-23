@@ -197,8 +197,11 @@ func (w *World) CanTerraform(c *Colony, o TerraformOption) error {
 			return fmt.Errorf("%s has water enough", b.Name)
 		}
 	case TerraformShield:
-		if b.MagneticField {
+		switch {
+		case b.MagneticField:
 			return fmt.Errorf("%s has its own magnetic field", b.Name)
+		case w.Research.Known[TechRadioprotectiveGenes]:
+			return fmt.Errorf("people's genes already protect them from radiation")
 		}
 	}
 	return nil
@@ -266,7 +269,7 @@ func (w *World) TerraformStatus(c *Colony, o TerraformOption) string {
 		}
 	case TerraformShield:
 		switch {
-		case b.MagneticField || b.atm() >= radiationAtm:
+		case b.MagneticField || b.atm() >= radiationAtm || w.Research.Known[TechRadioprotectiveGenes]:
 			s = "no need"
 		case t.Shield:
 			s = "upkeep"
@@ -402,7 +405,7 @@ func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64, res
 	}
 	t := b.startTerraform()
 	area := EarthRadius / b.Radius
-	d := info.Rate * scale * s * area * area / daysPerYear
+	d := info.Rate * w.Modifier(ModTerraforming) * scale * s * area * area / daysPerYear
 	switch o {
 	case TerraformGreenhouse, TerraformMirrors:
 		t.Warming = min(t.Warming+d, maxWarming)
@@ -471,11 +474,7 @@ func (w *World) terraformStep() {
 				b.Hydrosphere = HydroOceans
 			}
 		}
-		ocean := 0.0
-		if b.Hydrosphere == HydroOceans {
-			ocean = b.OceanCover
-		}
-		b.Habitability = Habitability(b.Kind, b.Gravity(), b.Temperature, b.atm(), b.Hydrosphere, ocean, b.Composition, b.Shielded())
+		w.rateBody(b)
 		if b.Biosphere >= Microbial && (math.Abs(b.Temperature-t.Temperature0) >= lifeKillWarming ||
 			b.Atmosphere != t.Atmosphere0 || b.Composition != t.Composition0 || b.Hydrosphere != t.Hydrosphere0) {
 			w.killBiosphere(BodyID(i), "was terraformed over")
@@ -598,7 +597,7 @@ type HabitabilityProblem struct {
 
 // HabitabilityProblems lists what keeps body b's habitability below 100,
 // worst first, following Habitability.
-func HabitabilityProblems(b *Body) []HabitabilityProblem {
+func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
 	switch b.Kind {
 	case KindSubNeptune, KindIceGiant, KindGasGiant:
 		return []HabitabilityProblem{{Text: "no solid surface", Penalty: 100}}
@@ -637,7 +636,7 @@ func HabitabilityProblems(b *Body) []HabitabilityProblem {
 			add(20*(b.OceanCover-0.8)/0.5, fmt.Sprintf("wet, %.0f%% ocean", 100*b.OceanCover))
 		}
 	}
-	if !b.Shielded() && atm < radiationAtm {
+	if !w.shielded(b) && atm < radiationAtm {
 		add(radiationPenalty, "radiation: no magnetic field")
 	}
 	slices.SortStableFunc(ps, func(a, b HabitabilityProblem) int { return b.Penalty - a.Penalty })

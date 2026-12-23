@@ -91,7 +91,7 @@ them). "Core" technologies are always unlocked. Human and AI curated.
 
 1. Xenobiology (core): study alien biospheres (surveys can identify life).
 2. Vertical farming: +20% farm output.
-3. Cryogenic suspension (core): cryo berths ship component (10,000 passengers; a passenger cabin of the same mass carries 2,000), cryo colony ship component (colonists do not require supplies).
+3. Cryogenic suspension (core): cryo berths ship component (10,000 passengers in 20 t; a passenger cabin carries 2,000 in 750 t, with two years of supplies for them), cryo colony module (its colonists do not use supplies on the way).
 4. Gene therapy: −15% deaths.
 5. Precision fermentation: fermentation plant facility (food from volatiles and power, with a tenth of a farm's staff; immune to volcanic winters).
 6. Atmospheric processors (core): terraformer facility and terraforming.
@@ -99,7 +99,7 @@ them). "Core" technologies are always unlocked. Human and AI curated.
 8. Tailored crops: +15% farm output.
 9. Gravity adaptation: −50% gravity strain.
 10. Biomining: +15% mining.
-11. Gene drives: +100% biomass from exploited biospheres, and exploiting them angers no one.
+11. Gene drives: +100% biomass from exploited biospheres (people eat it when food runs short), and exploiting them angers no one.
 12. Longevity treatments: longevity treatments policy (−30% deaths, −15% births).
 13. Artificial wombs: artificial wombs policy (fertility floor 50%, angers the clergy).
 14. Cultured meat: +20% farm output.

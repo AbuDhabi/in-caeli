@@ -23,7 +23,7 @@ Keep the list short. Each resource must have a clear role.
 | Rare elements | scattered, richer in some asteroids | electronics, advanced parts |
 | Fissiles | rocky bodies, rare | fission power, weapons |
 | Helium-3 | gas giants, regolith of airless bodies | fusion fuel (after fusion technology) |
-| Biomass | farms, habitable worlds | food |
+| Biomass | exploited alien life | eaten when a colony runs out of food, tonne for tonne |
 
 ### Processed goods (made in industry)
 
@@ -175,6 +175,7 @@ installation: it employs a million people.
 | inflatable habitat | 1e5 | 20 | housing for 1e6 people | |
 | hollow asteroid habitat | 1e5 | 20 | housing for 1e6 people | |
 | arcology | 5e5 | 150 | housing for 1e7 people | |
+| fermentation plant | 1e5 | 1 600 | 4 000 food | 8 000 volatiles |
 | O'Neill cylinder | 6e6 | its own | housing for 5e7 people, 25 000 food | |
 | shipyard, spaceport, defense, administrative center | 1e6 | 50 to 100 | (later milestones) | |
 | compact habitat, farm, nuclear plant | 1/100 of the full one | 1/100 | 1/100: housing for 10 000, 40 food, 10 MW | as the full one |
@@ -213,6 +214,13 @@ numbers are first-pass):
   for 332 million t and 20 yard-years. It needs at least 0.1 of Earth's
   starlight (about 3 AU from the Sun). Volcanic winters do not touch its
   farms.
+- Fermentation plant (after precision fermentation, a Biology technology;
+  decision, human): food from volatiles with a tenth of a farm's staff.
+  Its 1 600 MW are about 10 kWh per kg of food, as real gas fermentation
+  uses, so with its power plants it takes more workers than a farm until
+  power technology improves. Farm output technologies raise it, and
+  volcanic winters do not touch it. It costs 1.12 million t. Automation
+  never builds it.
 - Housing automation builds hollow asteroid habitats in belts, else
   inflatable habitats once known, else habitat modules.
 
@@ -229,7 +237,7 @@ building full facilities. Freighters can move them like any facility.
 
 Production details:
 
-- Workers are 40% of the population. Each facility row (type and product)
+- Workers are 40% of the population, 44% with neural regeneration. Each facility row (type and product)
   has a staffing weight, 0 or more. Rows with a weight share the workers:
   each is staffed to a share of its full staff proportional to its weight,
   up to what it can use, and what a capped row cannot use goes to the
@@ -262,7 +270,9 @@ Production details:
   use their output. Goods reserved for unpaid construction are off limits
   to factories, so a factory cannot starve the queue that would build more
   factories.
-- People eat 0.5 kg of food and use 1 kg of consumer goods per day.
+- People eat 0.5 kg of food and use 1 kg of consumer goods per day. When
+  food runs out they eat biomass instead. Freighters leave a colony its
+  biomass, as they do its food.
 - Ships parked at a colony that need more propellant or helium-3 than its
   stock holds make that a shortage, so construction automation builds a
   propellant refinery (or a helium-3 mine where the body allows one).
@@ -411,7 +421,7 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   | farm | 365 | 1 year |
   | school | 545 | 1.5 years |
   | inflatable habitat | 365 | 1 year |
-  | factory, construction yard, research lab, habitat module, hollow asteroid habitat, defense, administrative center | 730 | 2 years |
+  | factory, fermentation plant, construction yard, research lab, habitat module, hollow asteroid habitat, defense, administrative center | 730 | 2 years |
   | mine, automated mine, refinery, spaceport, laser sail station | 1 095 | 3 years |
   | solar plant | 730 | 2 years |
   | nuclear and renewable plant, shipyard, terraformer | 1 460 | 4 years |
@@ -475,12 +485,19 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   prosperity (falls as prosperity rises), policies, technology; death rate
   on food, health care, environment and violence.
 - Habitability (from [galaxy.md](galaxy.md#planet-properties)) limits how
-  many people a body supports without habitats: 2e8 people per point.
+  many people a body supports without habitats: 2e8 people per point, 25%
+  more with engineered soil ecosystems.
   A colony is a settlement while its world's habitability is 30 or more
   and a habitat below that; it changes type at the monthly step when
-  habitability crosses 30.
+  habitability crosses 30. Pantropy lowers the limit to 20, also for worlds
+  held at 29 by thin or thick air, but not for gravity outside 0.05 to
+  2.5 g. Habitat colonies that a technology lifts over the limit become
+  settlements at the next monthly step: they gain room but live in the
+  world's own gravity (decision, human).
 - First-pass rates per year: births 3% × (1 − population / capacity),
   deaths 0.8% plus 50% × the share of food missing over the month.
+  Medicine and policies cut the 0.8% (see
+  [technology.md](technology.md#as-implemented)).
   Fractions of a person carry over to the next month, so a founding crew
   of a few dozen grows, slowly. A colony with nobody in it has no
   stability to lose and cannot secede.

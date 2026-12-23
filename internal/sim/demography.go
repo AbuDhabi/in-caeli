@@ -25,6 +25,15 @@ func (w *World) Fertility(c *Colony) float64 {
 	if w.policyOn(PolicyPronatalism) {
 		f *= pronatalBirths
 	}
+	if w.policyOn(PolicyLongevity) {
+		f *= longevityBirths
+	}
+	if w.policyOn(PolicyAgeless) {
+		f *= agelessBirths
+	}
+	if w.symbiotic(c) {
+		f *= symbiontBirths
+	}
 	return f
 }
 
@@ -32,12 +41,13 @@ func (w *World) Fertility(c *Colony) float64 {
 // no longer make up for its deaths.
 func (w *World) BirthsBelowDeaths(c *Colony) bool {
 	st := w.GravityStrain(c)
-	return birthRate*w.Fertility(c)/st < deathRate*st
+	return birthRate*w.Fertility(c)/st < deathRate*w.deathFactor()*st
 }
 
 // workShare returns the share of colony c's people who work.
 func (w *World) workShare(c *Colony) float64 {
 	s := WorkforceShare * (1 - decadenceWork*c.Decadence)
+	s *= w.Modifier(ModWorkforce)
 	if w.policyOn(PolicyPronatalism) {
 		s *= pronatalWork
 	}

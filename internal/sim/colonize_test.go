@@ -159,7 +159,8 @@ func TestMigrateModuleFounding(t *testing.T) {
 }
 
 // The colony module weighs and costs its compact kit, which is 1/100 of a
-// full habitat, farm and nuclear plant, and takes the kit's build work.
+// full habitat, farm and nuclear plant, and takes the kit's build work. It
+// also weighs its supplies.
 func TestColonyModuleCarriesKit(t *testing.T) {
 	m := ShipComponents[CompColonyModule]
 	mass := 100.0 // t, the module itself
@@ -168,6 +169,8 @@ func TestColonyModuleCarriesKit(t *testing.T) {
 		mass += f.Mass() / CompactScale
 		work += Facilities[f].Work / CompactScale
 	}
+	kit := mass - 100
+	mass += 8000 * 730 * FoodPerPerson // two years of supplies, taken aboard at launch
 	if got := m.Mass / tonne; math.Abs(got-mass) > 1e-9*mass {
 		t.Errorf("mass %g t, want %g", got, mass)
 	}
@@ -178,7 +181,7 @@ func TestColonyModuleCarriesKit(t *testing.T) {
 	for _, a := range m.Cost {
 		cost += a.Tonnes
 	}
-	if want := mass - 100 + 200; math.Abs(cost-want) > 1e-9*want { // kit plus the module's own 200 t of goods
+	if want := kit + 200; math.Abs(cost-want) > 1e-9*want { // kit plus the module's own 200 t of goods
 		t.Errorf("cost %g t, want %g", cost, want)
 	}
 	if Facilities[CompactHabitat].Workers != Facilities[HabitatModule].Workers/CompactScale || Facilities[CompactNuclearPlant].Output != PowerOutput/CompactScale {

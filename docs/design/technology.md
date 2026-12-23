@@ -45,7 +45,8 @@ here.
 Decided (human): technologies beyond the cores are **missable**. Each
 field has a fixed **line** of technologies sorted by advancement, cores
 first (a few that can be missed come between them: gravimetric sensors in
-Physics; modular construction and carbon nanotubes in Engineering). When a field's accumulated points reach its **threshold**, a
+Physics; modular construction and carbon nanotubes in Engineering; vertical farming,
+gene therapy and precision fermentation in Biology). When a field's accumulated points reach its **threshold**, a
 breakthrough happens:
 
 1. Subtract the threshold from the field's points.
@@ -216,7 +217,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   industry, power, construction, research, gravity strain, solar power,
   survey speed, detection range, sublight drives, relays needed, small
   relay range, exhaust velocity, ship construction, hull frames needed,
-  spaceport loading, nuclear power; values add up, so two +10%
+  spaceport loading, nuclear power, terraforming speed, working share,
+  people living outside habitats; values add up, so two +10%
   technologies give +20%). Loading
   a save recomputes the sums, so changed effects reach old saves. Policies and actions, and
   components that are not in the ship component table, are names only
@@ -228,12 +230,23 @@ The first pass (milestone M3), expanded with missable technologies, in
   [ships.md](ships.md#conflict)); the
   telescope, neutrino, gravitational wave and gravitational lens
   technologies each raise the detection range by a step (see
-  [galaxy.md](galaxy.md)). Every Physics and Engineering technology
-  has an effect; the full list is in [tech-list.md](../tech-list.md).
+  [galaxy.md](galaxy.md)). Every Physics, Engineering and Biology
+  technology has an effect; the full list is in [tech-list.md](../tech-list.md).
 - Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
   astronomy and the solar gravitational lens add 50% each to the survey
   points of every ship.
-- Gravity adaptation (Biology, medicine; after gene therapy in the line) lowers
+- Biology cores, in line order: xenobiology, cryogenic suspension,
+  atmospheric processors (decision, human).
+- Death rates (decision, human): gene therapy and printed organs cut
+  deaths by 15% each, xenopharmacology by 5% per studied biosphere up to
+  25%, and the longevity and ageless policies by 30% and 75%. The cuts
+  multiply: each takes its share of the deaths the others leave, so deaths
+  never reach zero. They do not apply to famine. New cuts go into
+  `deathFactor` in `internal/sim/biology.go`.
+- Radioprotective genes remove the radiation penalty from every world's
+  habitability, and pantropy opens worlds from habitability 20 (see
+  [economy.md](economy.md#population)).
+- Gravity adaptation (Biology, medicine; after tailored crops in the line) lowers
   the gravity strain modifier by 50%, and pantropy by 25% more (see
   [economy.md](economy.md#population)).
 - Engineering cores, in line order: orbital assembly, closed-loop life
@@ -244,10 +257,11 @@ The first pass (milestone M3), expanded with missable technologies, in
   (orbital assembly), automated mines (automated mining), inflatable
   habitats, hollow asteroid habitats, arcologies and O'Neill cylinders (the
   technologies of those names), defenses (kinetic interceptors), relay stations
-  (entanglement relay), terraformers (atmospheric processors).
+  (entanglement relay), terraformers (atmospheric processors),
+  fermentation plants (precision fermentation).
 - Starting technologies: the first core technology of each field's line
   is known from the start of a new game (`StartingTechs`): entanglement
-  relay, orbital assembly, industrial robotics, vertical farming,
+  relay, orbital assembly, industrial robotics, xenobiology,
   planetary administration and kinetic interceptors. So the player can
   build a shipyard and ships right away. They are not breakthroughs and
   do not raise any field's threshold, and the loss summary does not count

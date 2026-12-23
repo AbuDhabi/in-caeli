@@ -197,6 +197,9 @@ var policyTips = [sim.NumPolicies]string{
 	sim.PolicySafety:      "Dangerous technology accidents ×0.5; their bonuses ×0.5. Industrialists target −10.",
 	sim.PolicyPronatalism: "Births ×1.5. Working share ×0.95.",
 	sim.PolicyWombs:       "Fertility at least 0.5. Clergy target −15.",
+	sim.PolicyLongevity:   "Deaths ×0.7. Births ×0.85.",
+	sim.PolicySymbionts:   "Colonies on worlds with alien life: births ×1.25, farm output ×1.25. Clergy target −15.",
+	sim.PolicyAgeless:     "Deaths ×0.25. Births ×0.5. Labor target +10, clergy target −20.",
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

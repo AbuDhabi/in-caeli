@@ -217,7 +217,8 @@ func (c RemoveShipOrder) apply(w *World) error {
 // repairPerDay is the share of a ship's hit points a spaceport restores per day.
 const repairPerDay = 0.1
 
-// crewLossPerDay is the share of the crew lost each day without supplies.
+// crewLossPerDay is the share of the crew, and of the colonists and
+// passengers awake, lost each day without supplies.
 const crewLossPerDay = 0.05
 
 // ColonyAt returns the first colony on body b, or nil.
@@ -231,8 +232,9 @@ func (w *World) ColonyAt(b BodyID) *Colony {
 }
 
 // supplyShips runs the daily supply step: ships at a colony with a
-// spaceport are serviced; crewed ships away from colonies use one crew-day
-// per crew member, and lose crew when supplies run out.
+// spaceport are serviced; ships away from colonies use one crew-day for
+// each of the crew and of the colonists and passengers who are awake, and
+// lose people when supplies run out.
 // Ships at a spaceport are also repaired, and self-healing hulls repair
 // themselves anywhere. Ships with a refinery or skimmer
 // at a giant harvest it.
@@ -254,19 +256,23 @@ func (w *World) supplyShips() {
 				continue
 			}
 		}
-		if s.Crew == 0 {
+		eat := float64(int64(s.Crew) + s.awake())
+		if eat == 0 {
 			continue
 		}
-		if s.Supplies >= float64(s.Crew) {
-			s.Supplies -= float64(s.Crew)
+		if s.Supplies >= eat {
+			s.Supplies -= eat
 			continue
 		}
 		if s.Supplies > 0 {
 			s.Supplies = 0
-			w.event(EventOutOfSupplies, -1, false, "%s is out of supplies; the crew is starving", s.Name)
+			w.event(EventOutOfSupplies, -1, false, "%s is out of supplies; the people aboard are starving", s.Name)
 		}
 		s.Crew -= max(1, int(float64(s.Crew)*crewLossPerDay))
 		s.Crew = max(s.Crew, 0)
+		if n := s.awake(); n > 0 {
+			s.Colonists -= max(1, int64(float64(n)*crewLossPerDay))
+		}
 	}
 }
 

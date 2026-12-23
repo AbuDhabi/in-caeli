@@ -164,6 +164,13 @@ difficulty (rare 0.5, normal 1, frequent 2).
   - Pronatalism: births x1.5; the working share x0.95.
   - Artificial wombs (after the technology): births never fall below half
     the base rate; the clergy's satisfaction target -15.
+  - Longevity treatments (after the technology): deaths x0.7, births
+    x0.85.
+  - Alien symbionts (after alien symbiosis): births and farm output x1.25
+    in colonies on worlds with alien life; the clergy's target -15.
+  - Ageless citizens (after negligible senescence): deaths x0.25, births
+    x0.5; labor's target +10, the clergy's -20. It can run together with
+    longevity treatments, and both count (decision, human).
 - **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor

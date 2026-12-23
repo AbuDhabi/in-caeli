@@ -157,15 +157,8 @@ func (w *World) migrate() {
 		b := &w.Bodies[i]
 		moon := b.Parent != NoBody && int(b.Parent) < len(w.Bodies) && w.Bodies[b.Parent].Kind != KindStar
 		b.MagneticField = NaturalField(b.Kind, b.Mass, moon, b.TidallyLocked)
-		// Habitability now counts radiation on unshielded worlds.
-		if b.Kind != KindStar && b.Kind != KindAsteroidBelt && b.Kind != KindCometBelt && b.Radius > 0 {
-			ocean := 0.0
-			if b.Hydrosphere == HydroOceans {
-				ocean = b.OceanCover
-			}
-			b.Habitability = Habitability(b.Kind, b.Gravity(), b.Temperature, b.atm(), b.Hydrosphere, ocean, b.Composition, b.Shielded())
-		}
 	}
+	w.rateBodies() // habitability counts radiation, and depends on technology
 	// Saves before weighted terraforming had one option per colony, in an
 	// older numbering with separate thicken and thin options.
 	for i := range w.Colonies {
@@ -217,6 +210,9 @@ func (w *World) migrate() {
 	}
 	if !w.RelayNeed {
 		w.migrateRelayNeed()
+	}
+	if !w.AwakePassengers {
+		w.migrateAwakePassengers()
 	}
 	for _, cl := range StartingClasses() {
 		if !slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return c.Name == cl.Name }) {

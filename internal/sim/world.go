@@ -43,6 +43,9 @@ type World struct {
 	// RelayNeed is set when a colony's relays serve a limited population;
 	// colonies of older saves get the relay stations they now need.
 	RelayNeed bool
+	// AwakePassengers is set when colonists and passengers use supplies on
+	// ships; ships of older saves keep theirs asleep.
+	AwakePassengers bool
 
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1

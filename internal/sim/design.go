@@ -97,6 +97,8 @@ var upgrades = [][]ComponentType{
 	{CompSurveySensors, CompSurveyTelescope},
 	{CompInterceptors, CompCoilgun, CompLaser, CompShapedCharge},
 	{CompWhipple, CompArmor},
+	{CompPassengerCabin, CompCryoBerths},
+	{CompColonyModule, CompCryoColonyModule},
 }
 
 // best returns the best known component in t's upgrade line, or t.

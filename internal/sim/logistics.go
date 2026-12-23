@@ -326,7 +326,7 @@ func (w *World) wanted(c *Colony) Resource {
 // surplus. Colonies keep their food, consumer goods, propellant and the
 // fissiles that fuel their nuclear plants.
 func backhauled(r Resource) bool {
-	return r != Food && r != ConsumerGoods && r != Propellant && r != Fissiles
+	return r != Food && r != Biomass && r != ConsumerGoods && r != Propellant && r != Fissiles
 }
 
 // freighterBound reports whether a freighter is delivering to colony c.
