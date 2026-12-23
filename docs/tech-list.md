@@ -92,7 +92,7 @@ The cuts of required staff multiply: all six leave facilities about 42% of their
 ## Biology
 
 1. Xenobiology (core): study alien biospheres (surveys can identify life).
-2. Vertical farming: +20% farm output.
+2. Vertical farming: self-contained farms (can be used on bodies with 0 habitability), +20% farm output.
 3. Cryogenic suspension (core): cryo berths ship component (10,000 passengers in 20 t; a passenger cabin carries 2,000 in 750 t, with two years of supplies for them), cryo colony module (its colonists do not use supplies on the way).
 4. Gene therapy: −15% deaths.
 5. Precision fermentation: fermentation plant facility (food from volatiles and power, with a tenth of a farm's staff; immune to volcanic winters).
