@@ -1,17 +1,12 @@
 # Technologies
 
 All 150 technologies, by field, in line order (the order breakthroughs reach
-them). "Core" technologies are always unlocked. Entries marked "(no effect
-yet)" unlock only a name: no code uses the policy, action or component.
-Output bonuses (+x%) are all in effect.
-
-Snapshot of `internal/sim/tech.go` at commit f4e83ca; the Physics and
-Engineering lists were revised after it and are implemented as written here.
+them). "Core" technologies are always unlocked. Human and AI curated.
 
 ## Physics
 
 1. Entanglement relay (core): FTL communication; relay ship component; relay station facility.
-2. Fusion reactor (core): +25% power; fusion reactor ship component; nuclear plants stop burning fissiles.
+2. Fusion reactor (core): +25% nuclear power; fusion reactor ship component; nuclear plants stop burning fissiles.
 3. Fusion drive (core): fusion drive component.
 4. Gravimetric sensors: +50% survey speed.
 5. Warp drive (core): warp drive ship component (warp speed 0.1), warp fuel tank ship component.
@@ -23,18 +18,18 @@ Engineering lists were revised after it and are implemented as written here.
 11. Laser sails: Laser sail facility, laser sail ship component; having both reduces propellant cost of acceleration and deceleration from/to body.
 12. Neutrino detectors: detection range +1, +50% survey speed.
 13. Tuned warp coils: tuned warp drive (warp speed 0.15).
-14. Room-temperature superconductors: +15% power, +25% industry.
+14. Room-temperature superconductors: +15% all power, +25% industry.
 15. Gravitational wave astronomy: detection range +1, +50% survey speed.
 16. Pulsed fusion propulsion: pulsed fusion drive ship component.
 17. Long-coherence entanglement: miniature relays and ship component relays no longer have limited range; standard size facilities converted to small (refund half the resource difference).
-18. Aneutronic fusion: +25% power.
+18. Aneutronic fusion: +25% nuclear power.
 19. Shaped-field warp drive: shaped-field warp drive (warp speed 0.25).
 20. Solar gravitational lens: detection range +1, +50% survey speed.
-21. Antimatter catalysis: +30% power. Dangerous: nuclear plant accidents; enables the safety regulation policy.
+21. Antimatter catalysis: +30% nuclear power. Dangerous: nuclear plant accidents; enables the safety regulation policy.
 22. Magnetic nozzles: non-warp drive speed +50%.
 23. Lattice warp fields: lattice warp drive (warp speed 0.4).
 24. Antimatter drive: antimatter drive ship component.
-25. Casimir cavity storage: +50% power.
+25. Casimir cavity storage: +50% all power.
 
 ## Engineering
 
@@ -66,112 +61,113 @@ Engineering lists were revised after it and are implemented as written here.
 
 ## Computing
 
-1. Industrial robotics (core): +15% industry.
-2. Planetary data networks (core): +10% research.
-3. Scientific machine learning (core): +10% research.
-4. Autonomous probes: autonomous probe core (uncrewed automated ships).
-5. Logistics optimization: +5% industry; "automated logistics planning" (no effect yet).
-6. Quantum cryptography: secure communications policy (no effect yet).
-7. Predictive maintenance: +5% power, +5% mining.
-8. Digital twins: +10% construction capacity.
-9. Delay-tolerant networking: +5% research.
-10. Neuromorphic processors: +10% research.
-11. Swarm robotics: +10% mining.
-12. Homomorphic encryption: private data commons policy (no effect yet).
-13. Exocortex implants: +10% research.
-14. Fault-tolerant quantum computing: +10% research.
-15. Robot scientists: +10% research.
-16. Zero-knowledge auditing: transparent ledgers policy (no effect yet).
-17. Molecular assemblers: +20% industry.
-18. Quantum internet: +5% research.
-19. Strong AI: +30% research. Dangerous: research lab accidents; enables the safety regulation policy.
-20. Self-replicating machines: +30% industry. Dangerous: factory accidents.
-21. Swarm intelligence: coordinated drone swarms (no effect yet).
-22. Whole-brain emulation: uploaded minds policy (no effect yet).
-23. Algorithmic administration: AI ministers policy (no effect yet).
-24. Post-quantum cryptanalysis: codebreaking (no effect yet).
-25. Reversible computing: +10% power.
+1. Autonomous probes (core): autonomous probe core (uncrewed automated ships).
+2. Planetary data networks: +10% research.
+3. Industrial robotics (core): automated factory facility (requires no staff, but 5 times the power), all facilities required staff -10%.
+4. Logistics optimization: +50% loading speed of spaceports.
+5. Automated power generation (core): automated power plants (all kinds, generate half the power but require no staff), all power +10%.
+6. Quantum cryptography: secure communications policy (coup chance −50%; scientists −5).
+7. Predictive maintenance: all facilities required staff -20%.
+8. Digital twins: +20% construction capacity.
+9. Delay-tolerant networking: −50% lag from too few relays.
+10. Neuromorphic processors: +20% research.
+11. Swarm robotics: automated construction yard facility (requires no staff, but 5 times the power), all facilities required staff -10%.
+12. Homomorphic encryption: private data commons policy (+10% research; industrialists −10).
+13. Exocortex implants: +25% research.
+14. Fault-tolerant quantum computing: +20% research.
+15. Robot scientists: automated research lab facility (requires no staff, but 5 times the power), all facilities required staff -10%.
+16. Zero-knowledge auditing: transparent ledgers policy (a corrupt leader costs no stability or satisfaction; industrialists −5).
+17. Molecular assemblers: +25% industry.
+18. Quantum internet: +2% research for each colony in relay contact with the capital, up to +20%.
+19. Strong AI: +50% research, all facilities required staff -20%. Dangerous: research lab accidents; enables the safety regulation policy.
+20. Self-replicating machines: +100% industry, von Neumann ship module (ships can clone themselves from raw resources in asteroid/comet belts). Dangerous: factory accidents.
+21. Swarm intelligence: drone swarm component (attack 50, no crew).
+22. Whole-brain emulation: uploaded minds policy (−25% deaths, +10% working share; clergy −20).
+23. Algorithmic administration: AI ministers policy (leader traits have no effect; scientists +10, labor −10), all facilities required staff -10%.
+24. Post-quantum cryptanalysis: codebreaking (+20% firepower against alien fleets; their targets and arrival dates are known when they set out).
+25. Reversible computing: facilities use 25% less power.
 
 ## Biology
 
-1. Vertical farming (core): +20% farm output.
-2. Gene therapy (core): public gene therapy policy (no effect yet).
-3. Synthetic photosynthesis (core): +25% farm output.
-4. Xenobiology: study alien biospheres (surveys can identify life).
-5. Tailored crops: +15% farm output.
-6. Gravity adaptation: −50% gravity strain.
-7. Biomining: +10% mining.
-8. Cryogenic suspension: cryo berths (no effect yet).
-9. Precision fermentation: +10% farm output.
-10. Gene drives: gene drives (no effect yet).
-11. Longevity treatments: longevity treatments policy (no effect yet).
-12. Artificial wombs: artificial wombs policy (fertility floor 50%, angers the clergy).
-13. Atmospheric processors: terraformer facility and terraforming.
-14. Cultured meat: +10% farm output.
-15. Radioprotective genes: radiation-hardened colonists policy (no effect yet).
-16. Printed organs: organ printing policy (no effect yet).
-17. Xenoprotein chemistry: +10% farm output.
-18. Pioneer microbes: seed pioneer microbes (no effect yet).
-19. Neural regeneration: neural repair policy (no effect yet).
-20. Xenopharmacology: xenopharmaceuticals policy (no effect yet).
-21. Engineered soil ecosystems: +10% farm output.
-22. Pantropy: −25% gravity strain.
-23. Biosphere design: designed ecosystems (no effect yet).
-24. Alien symbiosis: alien symbionts (no effect yet).
-25. Negligible senescence: ageless citizens policy (no effect yet).
+1. Xenobiology (core): study alien biospheres (surveys can identify life).
+2. Vertical farming: +20% farm output.
+3. Cryogenic suspension (core): cryo berths ship component (10,000 passengers; a passenger cabin of the same mass carries 2,000), cryo colony ship component (colonists do not require supplies).
+4. Gene therapy: −15% deaths.
+5. Precision fermentation: fermentation plant facility (food from volatiles and power, with a tenth of a farm's staff; immune to volcanic winters).
+6. Atmospheric processors (core): terraformer facility and terraforming.
+7. Synthetic photosynthesis: +25% farm output.
+8. Tailored crops: +15% farm output.
+9. Gravity adaptation: −50% gravity strain.
+10. Biomining: +15% mining.
+11. Gene drives: +100% biomass from exploited biospheres, and exploiting them angers no one.
+12. Longevity treatments: longevity treatments policy (−30% deaths, −15% births).
+13. Artificial wombs: artificial wombs policy (fertility floor 50%, angers the clergy).
+14. Cultured meat: +20% farm output.
+15. Radioprotective genes: worlds without a magnetic field or thick air lose no habitability to radiation.
+16. Printed organs: −15% deaths.
+17. Xenoprotein chemistry: +20% farm output.
+18. Pioneer microbes: +50% terraforming speed.
+19. Neural regeneration: +10% working share of the population.
+20. Xenopharmacology: −5% deaths for each studied biosphere, up to −25%.
+21. Engineered soil ecosystems: +25% farm output, +25% people a habitable world supports outside habitats.
+22. Pantropy: −25% gravity strain; people can live outside habitats from habitability 20 instead of 30.
+23. Biosphere design: +100% terraforming speed.
+24. Alien symbiosis: alien symbionts policy (colonies on living worlds: +25% births, +25% farm output; clergy −15).
+25. Negligible senescence: ageless citizens policy (−75% deaths, −50% births; labor +10, clergy −20).
 
 ## Society
 
-1. Planetary administration (core): colonial charters policy (no effect yet).
-2. Mass media analytics (core): state media policy (no effect yet).
-3. Predictive policing (core): predictive policing policy (no effect yet).
-4. Computational planning: +5% industry; five-year plans policy (no effect yet).
-5. Universal higher education: +10% research.
-6. Behavioral economics: nudge units policy (no effect yet).
-7. Federal charter: federation policy (no effect yet).
-8. Cultural preservation: heritage programs policy (no effect yet).
-9. Digital government: digital government policy (no effect yet).
-10. Citizens' assemblies: citizens' assemblies policy (no effect yet).
-11. Memetic engineering: memetic campaigns policy (no effect yet).
-12. Total surveillance: total surveillance policy (no effect yet).
-13. Universal basic income: basic income policy (no effect yet).
-14. Restorative justice: restorative justice policy (no effect yet).
-15. Prediction markets: +5% industry.
-16. Interstellar law: interstellar code policy (no effect yet).
-17. Frontier mythology: frontier myth policy (no effect yet).
-18. Social credit: social credit policy (no effect yet).
-19. Narrative warfare: narrative warfare policy (no effect yet).
-20. Chartered companies: chartered companies policy (no effect yet).
-21. Liquid democracy: liquid democracy policy (no effect yet).
-22. Xenosociology: contact protocols (no effect yet).
-23. Neural privacy law: cognitive liberty policy (no effect yet).
-24. Post-scarcity economics: +10% industry.
-25. Century planning: century plans policy (no effect yet).
+1. Planetary administration (core): administrative center facility (a colony with one has no stability penalty for distance from the capital).
+2. Mass media analytics: propaganda works 50% better.
+3. Predictive policing: predictive policing policy (defense installations police twice as well; labor −5).
+4. Computational planning: +10% industry; five-year plans policy (+25% construction capacity; consumer goods factories −20%).
+5. Universal higher education: schools give 3 research points instead of 1.
+6. Behavioral economics: people use 15% fewer consumer goods.
+7. Federal charter: federation policy (colonies +5 stability, colonists +10; military −10).
+8. Cultural preservation: heritage programs policy (decadence grows half as fast; clergy +5, scientists −5).
+9. Digital government: fatigue from government actions wears off twice as fast.
+10. Citizens' assemblies: citizens' assemblies policy (labor +10, colonists +10; industrialists −10, military −5).
+11. Memetic engineering: pleasing a faction with propaganda no longer costs the others' loyalty.
+12. Total surveillance: total surveillance policy (policing limit doubled, coup chance −50%; labor −10, scientists −10).
+13. Universal basic income: basic income policy (labor +15; +20% consumer goods use, −5% working share).
+14. Restorative justice: riots destroy no facilities, and stability recovers twice as fast.
+15. Prediction markets: +15% industry.
+16. Interstellar law: declaring war costs half the relation, and aliens accept peace sooner (threshold −70 instead of −40).
+17. Frontier mythology: frontier myth policy (colonies under 100 million people: +50% births; industrialists −5).
+18. Social credit: social credit policy (+10 stability in every colony; labor −5, scientists −10, clergy −5).
+19. Narrative warfare: alien relations settle 15 points higher.
+20. Chartered companies: chartered companies policy (+25% mining and industry outside the capital; colonists −15).
+21. Liquid democracy: liquid democracy policy (all factions +5 in a republic, reforms go twice as fast; military −10).
+22. Xenosociology: contact protocols (new contacts start 20 points friendlier; species traits known at first sight).
+23. Neural privacy law: cognitive liberty policy (scientists +15, labor +5; rules out total surveillance and social credit).
+24. Post-scarcity economics: +50% industry.
+25. Century planning: decadence never passes half its maximum; +25% construction capacity.
+
 
 ## Military
 
 1. Kinetic interceptors (core): defense facility; kinetic interceptor (attack 10).
-2. Space warfare doctrine (core): troop bay; standing navy policy (no effect yet).
-3. Composite armor (core): composite armor (HP 100).
+2. Space warfare doctrine (core): troop bay; standing navy policy (+25% ship firepower, military +10; −5% industry).
+3. Composite armor: composite armor (HP 100).
 4. Coilguns: coilgun (attack 25).
 5. High-energy lasers: laser battery (attack 30).
 6. Whipple shielding: Whipple shield (HP 40).
-7. Boarding doctrine: marine corps policy (no effect yet).
-8. Electronic warfare: ECM suite (no effect yet).
+7. Boarding doctrine: +50% strength of troops.
+8. Electronic warfare: ECM suite component (each −10% damage from enemy fleets at that body, up to −50%).
 9. Close-in laser defense: point defense laser (HP 60).
-10. Orbital minefields: lay minefields (no effect yet).
+10. Orbital minefields: minefield facility (requires no staff; deals 250 damage to an enemy fleet when it arrives and is used up).
 11. Nuclear shaped charges: nuclear shaped charge (attack 40).
 12. Railguns: railgun (attack 45).
 13. Reactive armor: reactive armor (HP 150).
 14. Droplet radiators: heat-sink armor (HP 70).
-15. Distributed command: distributed command policy (no effect yet).
-16. Kinetic bombardment: orbital bombardment (no effect yet).
-17. Ground-based laser batteries: planetary laser batteries (no effect yet).
+15. Distributed command: a blockade costs 10 stability instead of 20, and disloyalty of the military no longer weakens defenses.
+16. Kinetic bombardment: orbital bombardment (armed ships wear down the garrison of an enemy colony they orbit; kills civilians too).
+17. Ground-based laser batteries: planetary laser battery facility (attack 200, HP 500; a defense installation has 50 and 500).
 18. Particle beams: particle beam (attack 60).
 19. Boron nitride armor: boron nitride armor (HP 200).
-20. Deterrence doctrine: deterrence policy (no effect yet).
+20. Deterrence doctrine: deterrence policy (aliens declare war 75% less often while your ships have at least 1,000 firepower; relations settle 5 points lower).
 21. Bomb-pumped X-ray lasers: X-ray laser warhead (attack 70).
-22. Orbital fortresses: orbital fortresses (no effect yet).
+22. Orbital fortresses: orbital fortress facility (attack 500, HP 10,000; intercepts impactors like 5 defense installations).
 23. Plasma magnetospheres: magnetic shield (HP 120).
 24. Relativistic kinetic weapons: relativistic kill vehicle (attack 120).
-25. Total mobilization: total mobilization policy (no effect yet).
+25. Total mobilization: total mobilization policy (only during a war: +100% ship construction speed, +25% industry; −15 stability, half the consumer goods).
