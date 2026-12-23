@@ -220,9 +220,11 @@ The first pass (milestone M3), expanded with missable technologies, in
   survey speed, detection range, sublight drives, relays needed, small
   relay range, exhaust velocity, ship construction, hull frames needed,
   spaceport loading, nuclear power, consumer goods use, terraforming speed,
-  working share, people living outside habitats; values add up, so two +10%
-  technologies give +20%). Loading
-  a save recomputes the sums, so changed effects reach old saves. Policies and actions, and
+  working share, people living outside habitats). Percentages multiply
+  (decision, human), with each other and with those of policies: +100% twice
+  is ×4, -50% twice is ×0.25. Points and steps, such as detection range, add
+  up. Loading a save recomputes the modifiers, so changed effects reach old
+  saves. Policies and actions, and
   components that are not in the ship component table, are names only
   until the milestones that use them.
 - Missable upgrades that work now: tuned warp coils, shaped-field warp
@@ -250,7 +252,7 @@ The first pass (milestone M3), expanded with missable technologies, in
   habitability, and pantropy opens worlds from habitability 20 (see
   [economy.md](economy.md#population)).
 - Gravity adaptation (Biology, medicine; after tailored crops in the line) lowers
-  the gravity strain modifier by 50%, and pantropy by 25% more (see
+  the gravity strain modifier by 50%, and pantropy by 25% of the rest (see
   [economy.md](economy.md#population)).
 - Engineering cores, in line order: orbital assembly, closed-loop life
   support, automated mining, rotating habitats, asteroid capture (decision,

@@ -39,7 +39,7 @@ const (
 	UnlockComponent                   // ship component Name (used from M5)
 	UnlockPolicy                      // policy Name (used from M6)
 	UnlockAction                      // action Name
-	Modify                            // Modifier gets +Value (a share: 0.1 is +10%)
+	Modify                            // Modifier is multiplied by 1 + Value (a share: 0.1 is +10%)
 )
 
 // Modifier is a named number that technologies raise.

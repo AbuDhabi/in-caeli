@@ -41,7 +41,7 @@ type Research struct {
 	Forgotten     [NumTechs]bool // lost to knowledge decay; relearned without a roll
 	Luck          TechLuck
 	Auto          ResearchAutomation
-	Mods          [NumModifiers]float64 // sum of Modify effects of known technologies
+	Mods          [NumModifiers]float64 // combined Modify effects of known technologies, a share; see combineModifiers
 	Daily         float64               // research points of the last day
 	Learned       []TechID              // known technologies in the order learned
 	LowMonths     int                   // months in a row with research below decayFloor
@@ -59,10 +59,10 @@ func (r *Research) Threshold(f Field) float64 {
 	return BaseThreshold * math.Pow(ThresholdGrowth, float64(r.Breakthroughs[f]))
 }
 
-// Modifier returns the multiplier for m from known technologies, 1 +
-// bonuses, times those of the policies that are on.
+// Modifier returns the multiplier for m from known technologies and the
+// policies that are on. Percentages multiply (decision, human).
 func (w *World) Modifier(m Modifier) float64 {
-	mod := w.Research.Mods[m]
+	f := 1 + w.Research.Mods[m]
 	if w.policyOn(PolicySafety) {
 		// Safety regulation keeps only part of the dangerous technologies' bonuses.
 		for _, d := range dangerous {
@@ -71,12 +71,12 @@ func (w *World) Modifier(m Modifier) float64 {
 			}
 			for _, e := range Techs[d.Tech].Effects {
 				if e.Kind == Modify && e.Modifier == m {
-					mod -= (1 - safetyBonus) * e.Value
+					f *= (1 + safetyBonus*e.Value) / (1 + e.Value)
 				}
 			}
 		}
 	}
-	return (1 + mod) * w.policyFactor(m)
+	return f * w.policyFactor(m)
 }
 
 // FacilityAvailable reports whether facility type t can be built: a
@@ -239,24 +239,26 @@ func (w *World) grantStartingTechs() {
 		}
 		r.Known[id] = true
 		r.Learned = append(r.Learned, id)
-		for _, e := range Techs[id].Effects {
-			if e.Kind == Modify {
-				r.Mods[e.Modifier] += e.Value
-			}
-		}
 	}
+	r.combineModifiers()
 }
 
-// sumModifiers recomputes the modifier sums from the known technologies.
-func (r *Research) sumModifiers() {
+// combineModifiers recomputes the modifiers from the known technologies.
+// Percentages multiply: +20% twice is +44%, -50% twice is -75%. Detection
+// range counts steps, which add up.
+func (r *Research) combineModifiers() {
 	r.Mods = [NumModifiers]float64{}
 	for id, known := range r.Known {
 		if !known {
 			continue
 		}
 		for _, e := range Techs[id].Effects {
-			if e.Kind == Modify {
+			switch {
+			case e.Kind != Modify:
+			case e.Modifier == ModDetection:
 				r.Mods[e.Modifier] += e.Value
+			default:
+				r.Mods[e.Modifier] = (1+r.Mods[e.Modifier])*(1+e.Value) - 1
 			}
 		}
 	}
@@ -272,11 +274,7 @@ func (w *World) learn(id TechID) {
 	r.Forgotten[id] = false
 	r.Learned = append(r.Learned, id)
 	t := &Techs[id]
-	for _, e := range t.Effects {
-		if e.Kind == Modify {
-			r.Mods[e.Modifier] += e.Value
-		}
-	}
+	r.combineModifiers()
 	if id == TechRadioprotectiveGenes {
 		w.rateBodies()
 	}
@@ -315,11 +313,7 @@ func (w *World) forget(id TechID) {
 	r.Forgotten[id] = true
 	r.Learned = slices.DeleteFunc(r.Learned, func(t TechID) bool { return t == id })
 	t := &Techs[id]
-	for _, e := range t.Effects {
-		if e.Kind == Modify {
-			r.Mods[e.Modifier] -= e.Value
-		}
-	}
+	r.combineModifiers()
 	if id == TechRadioprotectiveGenes {
 		w.rateBodies()
 	}

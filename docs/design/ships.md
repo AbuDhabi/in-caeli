@@ -379,7 +379,8 @@ automation).
   Lancer warp gunship and the Legion warp troop ship; they are built once
   their technologies are known. Soldiers come from the colony's people.
 - Technology factor: the player's firepower and troops grow 10% per known
-  military technology; an alien polity's are 1 + lead/50 (at least 0.2).
+  military technology, multiplied together (x10.8 with all 25; decision,
+  human); an alien polity's are 1 + lead/50 (at least 0.2).
 - Fleets: a spacefaring or interstellar polity at war adds 10 firepower
   points a month per billion people to a reserve, and makes a fleet of 100
   firepower and 500 hit points from each 100 points, up to 10 fleets.

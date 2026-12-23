@@ -195,7 +195,7 @@ func (w *World) migrate() {
 			w.Research.Missed[id] = false
 		}
 	}
-	w.Research.sumModifiers() // technology effects change between versions
+	w.Research.combineModifiers() // technology effects change between versions
 	if !w.YardDays {
 		w.convertBuildProgress()
 	}

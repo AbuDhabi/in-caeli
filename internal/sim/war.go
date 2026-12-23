@@ -45,13 +45,13 @@ func (w *World) polity(id PolityID) *Polity {
 // alienFactor multiplies p's firepower and troops: its technology lead.
 func alienFactor(p *Polity) float64 { return max(0.2, 1+p.TechLead/50) }
 
-// PlayerFactor multiplies the player's firepower and troops: 10% per
-// known military technology.
+// PlayerFactor multiplies the player's firepower and troops: +10% per
+// known military technology, multiplied together (decision, human).
 func (w *World) PlayerFactor() float64 {
 	f := 1.0
 	for i := range Techs {
 		if Techs[i].Field == Military && w.Research.Known[i] {
-			f += 0.1
+			f *= 1.1
 		}
 	}
 	return f

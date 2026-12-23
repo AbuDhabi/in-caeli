@@ -127,15 +127,40 @@ func TestMigrateRelayNeed(t *testing.T) {
 	}
 }
 
-func TestSumModifiers(t *testing.T) {
+func TestCombineModifiers(t *testing.T) {
 	w := testWorld()
 	w.learn(TechCasimirStorage)
 	want := w.Research.Mods
 	w.Research.Mods[ModPower] = 0.1 // an older save's value
-	w.Research.sumModifiers()
+	w.Research.combineModifiers()
 	for m := range want {
 		if math.Abs(w.Research.Mods[m]-want[m]) > 1e-9 {
 			t.Errorf("%v %g, want %g", Modifier(m), w.Research.Mods[m], want[m])
+		}
+	}
+}
+
+// TestPercentagesMultiply checks the general rule for percentages, up and
+// down, across technologies, plant types and policies.
+func TestPercentagesMultiply(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		techs []TechID
+		got   func(*World) float64
+		want  float64
+	}{
+		{"two cuts", []TechID{TechGravityAdaptation, TechPantropy}, func(w *World) float64 { return w.Modifier(ModGravityStrain) }, 0.5 * 0.75},
+		{"two bonuses", []TechID{TechSuperconductors, TechPostScarcity}, func(w *World) float64 { return w.Modifier(ModIndustry) }, 1.25 * 1.5},
+		{"all power and nuclear power", []TechID{TechCasimirStorage, TechFusionReactor}, func(w *World) float64 { return w.plantModifier(NuclearPlant) }, 1.5 * 1.25},
+		{"steps add up", []TechID{TechNeutrinoDetectors, TechGravitationalWaves}, (*World).detectionSteps, 2},
+		{"military technologies", []TechID{TechCoilguns, TechLasers}, (*World).PlayerFactor, 1.1 * 1.1},
+	} {
+		w := &World{} // no other technology
+		for _, id := range tt.techs {
+			w.learn(id)
+		}
+		if got := tt.got(w); !near(got, tt.want) {
+			t.Errorf("%s: %g, want %g", tt.name, got, tt.want)
 		}
 	}
 }
@@ -183,7 +208,7 @@ func TestSurveyRate(t *testing.T) {
 		t.Error("gravimetric sensors raise the detection range")
 	}
 	w.learn(TechNeutrinoDetectors)
-	if w.detectionSteps() != 1 || !near(w.SurveyRate(s), 2) {
+	if w.detectionSteps() != 1 || !near(w.SurveyRate(s), 2.25) {
 		t.Errorf("detection +%g, survey rate %g", w.detectionSteps(), w.SurveyRate(s))
 	}
 }

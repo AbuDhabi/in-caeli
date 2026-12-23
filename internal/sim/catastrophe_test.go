@@ -21,7 +21,7 @@ func TestPolicies(t *testing.T) {
 	if err := applyNow(w, SetPolicy{Policy: PolicySafety, On: true}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := w.Modifier(ModIndustry), before-0.15; math.Abs(got-want) > 1e-9 {
+	if got, want := w.Modifier(ModIndustry), before/1.3*1.15; math.Abs(got-want) > 1e-9 {
 		t.Errorf("industry modifier %g under regulation, want %g", got, want)
 	}
 	if got := w.SatisfactionTarget(Industrialists); got != max(ind+Policies[PolicySafety].Satisfaction[Industrialists], 0) {
@@ -275,8 +275,8 @@ func TestKnowledgeDecay(t *testing.T) {
 	if w.Research.Known[TechAntimatterCatalysis] || !w.Research.Known[TechFusionReactor] || !w.Research.Forgotten[TechAntimatterCatalysis] {
 		t.Fatal("did not forget the latest technology, or cannot learn it again")
 	}
-	if got := w.Modifier(ModNuclear); math.Abs(got-(power-0.3)) > 1e-9 {
-		t.Errorf("power modifier %g after forgetting, want %g", got, power-0.3)
+	if got := w.Modifier(ModNuclear); math.Abs(got-power/1.3) > 1e-9 {
+		t.Errorf("power modifier %g after forgetting, want %g", got, power/1.3)
 	}
 	for range decayEveryMonth {
 		w.knowledgeDecay()

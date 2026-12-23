@@ -58,16 +58,18 @@ func TestBestPlant(t *testing.T) {
 }
 
 // TestBestPlantTechnology checks that automation counts technology: solar
-// power on Mars makes 71% of its rating, too little beside fusion.
+// power on Mars makes 71% of its rating, too little beside fusion; with
+// antimatter catalysis nuclear plants make twice what others do on Earth.
 func TestBestPlantTechnology(t *testing.T) {
 	w := powerWorld()
-	for _, id := range []TechID{TechFusionReactor, TechAneutronicFusion, TechAntimatterCatalysis} {
-		w.learn(id)
-	}
+	w.learn(TechFusionReactor)
+	w.learn(TechAneutronicFusion)
 	for _, tt := range []struct {
 		body BodyID
+		last TechID
 		want FacilityType
-	}{{1, RenewablePlant}, {2, NuclearPlant}} {
+	}{{1, TechFusionReactor, RenewablePlant}, {2, TechFusionReactor, NuclearPlant}, {1, TechAntimatterCatalysis, NuclearPlant}} {
+		w.learn(tt.last)
 		if got := w.bestPlant(&Colony{Body: tt.body}); got != tt.want {
 			t.Errorf("%s: %v, want %v", w.Bodies[tt.body].Name, got, tt.want)
 		}

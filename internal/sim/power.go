@@ -73,9 +73,9 @@ func (w *World) plantModifier(t FacilityType) float64 {
 	m := w.Modifier(ModPower)
 	switch t {
 	case SolarPlant:
-		m += w.Modifier(ModSolar) - 1
+		m *= w.Modifier(ModSolar)
 	case NuclearPlant, CompactNuclearPlant:
-		m += w.Modifier(ModNuclear) - 1
+		m *= w.Modifier(ModNuclear)
 	}
 	return m
 }
