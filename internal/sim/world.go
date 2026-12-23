@@ -87,6 +87,7 @@ func (w *World) Tick() {
 		}
 		w.researchStep()
 		w.supplyShips()
+		w.cloneStep()
 		w.surveyStep()
 		w.logisticsStep()
 		w.skimStep()

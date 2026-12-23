@@ -134,7 +134,7 @@ func (w *World) researchStep() {
 	for i := range w.Colonies {
 		total += w.Colonies[i].ResearchPoints
 	}
-	total *= w.Modifier(ModResearch)
+	total *= w.ResearchModifier()
 	r.Daily = total
 	shares := focusShares(r.Focus)
 	for f := range NumFields {
@@ -225,7 +225,7 @@ func (w *World) breakthrough(f Field) bool {
 
 // StartingTechs are known from the start: the first core technology of
 // each field's line, so ships can be built before the first breakthrough.
-var StartingTechs = []TechID{TechEntanglementRelay, TechOrbitalAssembly, TechIndustrialRobotics,
+var StartingTechs = []TechID{TechEntanglementRelay, TechOrbitalAssembly, TechAutonomousProbes,
 	TechVerticalFarming, TechPlanetaryAdministration, TechKineticInterceptors}
 
 // grantStartingTechs makes the starting technologies known without

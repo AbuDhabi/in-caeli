@@ -100,6 +100,9 @@ func (w *World) battle(b BodyID) {
 		ours += s.Stats.Attack * w.ShipPower(s)
 	}
 	ours *= w.PlayerFactor() * combatRate
+	if w.Codebreaking() {
+		ours *= codebreakerFactor
+	}
 
 	// Their fire: defense installations shield the ships.
 	dealt := 0.0

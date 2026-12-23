@@ -90,6 +90,8 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	for i := range w.Fleets {
 		if f := &w.Fleets[i]; f.Body == id {
 			line("Enemy       %s: %.0f hull, %.0f troops", f.Name, f.HP, f.Troops)
+		} else if f.Target == id && w.Codebreaking() {
+			line("Inbound     %s, arrives %v", f.Name, f.Arrive)
 		}
 	}
 	lifeLines(w, id, line)
@@ -198,6 +200,9 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	}
 	if st.Repair > 0 {
 		line("Self-repair %.0f%% a day", 100*st.Repair)
+	}
+	if s.Task.Kind == sim.TaskClone {
+		line("Copying     itself, %.0f%% done", 100*s.CloneProgress())
 	}
 	if st.Survey > 0 {
 		line("Survey      %g points per day", w.SurveyRate(s))

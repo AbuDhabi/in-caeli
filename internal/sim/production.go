@@ -20,7 +20,9 @@ const (
 // staffed to a share proportional to its weight, up to what it can use
 // (usefulStaff), and what a capped facility cannot use goes to the others.
 // Facilities of weight 0 then take what is left, in table order, and power
-// plants take any workers left after that.
+// plants take any workers left after that. Facilities without staff of
+// their own come first, unless their weight is 0: they only need the
+// workers of the plants that power them.
 //
 // If the plants cannot power everything staffed, each facility takes its
 // share rho of the plant workers it needs. rho is found by iteration from
@@ -36,7 +38,7 @@ func (c *Colony) staff(share, capacity float64) { // capacity: MW the plants mak
 	}
 	// Power plant workers each facility takes at full staff. Every plant
 	// is staffed to the same share, so a MW takes the colony's plant
-	// workers over its capacity.
+	// workers over its capacity, that of automated plants included.
 	perMW := float64(Facilities[NuclearPlant].Workers) / PowerOutput // workers per MW without plants
 	if capacity > 0 {
 		perMW = plantFree / capacity
@@ -78,6 +80,8 @@ func (c *Colony) staffShare(workers, rho float64, pw []float64, plantFree float6
 		d, u, w float64 // workers at full staff, staffing cap, weight
 	}
 	var weighted, rest []row
+	powerStaff := 0.0
+	left := workers
 	for i := range c.Facilities {
 		f := &c.Facilities[i]
 		if f.Type.IsPower() {
@@ -86,7 +90,11 @@ func (c *Colony) staffShare(workers, rho float64, pw []float64, plantFree float6
 		r := row{i, float64(Facilities[f.Type].Workers*int64(f.Count)) + rho*pw[i], c.usefulStaff(f), f.Weight}
 		switch {
 		case r.d == 0:
-			f.Staffed = 1
+			f.Staffed = r.u
+		case r.w > 0 && Facilities[f.Type].Workers == 0:
+			f.Staffed = max(0, min(r.u, left/r.d))
+			left -= f.Staffed * r.d
+			powerStaff += f.Staffed * rho * pw[i]
 		case r.w > 0:
 			weighted = append(weighted, r)
 		default:
@@ -98,8 +106,6 @@ func (c *Colony) staffShare(workers, rho float64, pw []float64, plantFree float6
 	slices.SortFunc(weighted, func(a, b row) int {
 		return cmp.Compare(a.u/a.w, b.u/b.w)
 	})
-	powerStaff := 0.0
-	left := workers
 	wsum := 0.0
 	for _, r := range weighted {
 		wsum += r.w * r.d
@@ -133,7 +139,10 @@ func (c *Colony) staffShare(workers, rho float64, pw []float64, plantFree float6
 	}
 	for i := range c.Facilities {
 		if f := &c.Facilities[i]; f.Type.IsPower() {
-			f.Staffed = min(1, (powerStaff+max(0, left))/plantFree)
+			f.Staffed = 1
+			if Facilities[f.Type].Workers > 0 {
+				f.Staffed = min(1, (powerStaff+max(0, left))/plantFree)
+			}
 		}
 	}
 }
@@ -222,20 +231,21 @@ func (w *World) produce(c *Colony) {
 	c.Short = [NumResources]bool{}
 	c.Produced, c.Consumed, c.Spent = Stockpile{}, Stockpile{}, Stockpile{}
 	c.ResearchPoints = 0
-	capacity, nuclear := w.powerCapacity(c)
-	c.staff(w.workShare(c), capacity)
+	// Workers who do more, or facilities that use less power, are as good
+	// as more workers or more capacity.
+	capacity, _ := w.powerCapacity(c)
+	use := w.Modifier(ModPowerUse)
+	c.staff(w.workShare(c)/w.StaffNeed(), capacity/use)
 
-	c.PowerSupply, c.PowerDemand = 0, 0
-	plantStaff := 0.0
+	c.PowerDemand = 0
 	for _, f := range c.Facilities {
-		if f.Type.IsPower() {
-			plantStaff = f.Staffed
-		} else {
-			c.PowerDemand += Facilities[f.Type].Power * float64(f.Count) * f.Staffed
+		if !f.Type.IsPower() {
+			c.PowerDemand += Facilities[f.Type].Power * use * float64(f.Count) * f.Staffed
 		}
 	}
-	c.PowerSupply = capacity * plantStaff
-	w.burnFission(c, nuclear*plantStaff)
+	supply, nuclear := w.powerMade(c, true)
+	c.PowerSupply = supply
+	w.burnFission(c, nuclear)
 	pf := c.powerFactor()
 
 	// Goods for queued construction that is not paid yet are reserved:
@@ -258,8 +268,8 @@ func (w *World) produce(c *Colony) {
 				scale *= w.LoyaltyOutput(Scientists)
 			}
 		}
-		switch f.Type {
-		case Mine, AutomatedMine:
+		switch f.Type.manned() {
+		case Mine:
 			if !w.Minable(c, f.Product) {
 				scale = 0
 			}
@@ -460,9 +470,11 @@ func (w *World) construct(c *Colony) {
 // BaseCrew yards. Ships in orbit with construction modules add theirs.
 func (w *World) constructionYards(c *Colony) float64 {
 	yards := 0.0
-	if i, ok := c.findFacility(ConstructionYard, 0); ok {
-		f := c.Facilities[i]
-		yards = float64(f.Count) * f.Staffed * c.powerFactor()
+	for _, t := range []FacilityType{ConstructionYard, AutomatedYard} {
+		if i, ok := c.findFacility(t, 0); ok {
+			f := c.Facilities[i]
+			yards += float64(f.Count) * f.Staffed * c.powerFactor()
+		}
 	}
 	yards = max(yards, BaseCrew)
 	if c.Owner != 0 {
@@ -555,7 +567,7 @@ func (w *World) grow(c *Colony) {
 		p := &c.Pops[i]
 		size := float64(p.Size)
 		births := size * birthRate * w.Fertility(c) / strain / 12 * max(0, 1-crowding)
-		deaths := size * (deathRate*strain + famineDeath*(1-food)) / 12
+		deaths := size * (deathRate*strain + famineDeath*(1-food)) / 12 * w.deathFactor()
 		// Fractions carry over, so a small crew still grows, slowly.
 		change := births - deaths + p.Growth
 		n := math.Round(change)

@@ -49,7 +49,7 @@ func (w *World) surveyAutomation() {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if !s.isSurveyor() || s.Manual || s.Task.Kind == TaskHaul || s.Trip != nil || !w.surveyDone(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+		if !s.isSurveyor() || s.Manual || s.Task.Kind == TaskHaul || s.Task.Kind == TaskClone || s.Trip != nil || !w.surveyDone(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
 			continue
 		}
 		home := w.restockColony(s)
@@ -390,7 +390,7 @@ func (w *World) defenseAutomation() {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if s.Stats.Attack == 0 || s.Manual || s.Task.Kind == TaskHaul || s.Trip != nil || w.hostileAt(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+		if s.Stats.Attack == 0 || s.Manual || s.Task.Kind == TaskHaul || s.Task.Kind == TaskClone || s.Trip != nil || w.hostileAt(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
 			continue
 		}
 		sx, sy := w.BodyPosition(s.Body, w.Time)

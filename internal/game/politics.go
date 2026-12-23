@@ -56,6 +56,9 @@ func (s *politicsScreen) items() []item {
 	if c := w.CoupChance(); c > 0 {
 		note(fmt.Sprintf("Coup risk %.1f%% a month", 100*c), "Military loyalty below 35, scaled by its power; up to double while a reform runs.")
 	}
+	if a := w.IdleAnger(); a > 0 {
+		note(fmt.Sprintf("Idle workers %.0f%%: labor target −%.0f", 100*w.Idle(), a), "Workers no facility needs, over all our colonies. Above 25%, labor's target falls by 0.4 per 1%.")
+	}
 	if gov.Progress > 0 {
 		note(fmt.Sprintf("Reform toward %v: %.0f%%", gov.Reform, gov.Progress), "At 100% the government changes form.")
 	}
@@ -68,7 +71,7 @@ func (s *politicsScreen) items() []item {
 		for _, t := range l.Traits {
 			ts = append(ts, t.String())
 		}
-		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i}, leaderTip(l.Traits, gov.Fatigue))
+		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i}, leaderTip(w, l.Traits, gov.Fatigue))
 	}
 	head("Push a reform (losers lose loyalty)")
 	for f := range sim.NumGovForms {
@@ -150,17 +153,20 @@ func fatigueNote(f float64) string {
 
 // leaderTip lists what a candidate's traits add to faction satisfaction
 // targets.
-func leaderTip(traits []sim.Trait, fatigue float64) string {
+func leaderTip(w *sim.World, traits []sim.Trait, fatigue float64) string {
 	var b strings.Builder
 	for _, t := range traits {
 		var parts []string
-		for k, v := range t.Satisfaction() {
+		for k, v := range w.TraitSatisfaction(t) {
 			if v != 0 {
 				parts = append(parts, fmt.Sprintf("%v %+.0f", sim.FactionKind(k), v))
 			}
 		}
+		if len(parts) == 0 {
+			parts = []string{"no effect"}
+		}
 		fmt.Fprintf(&b, "%v: %s", t, strings.Join(parts, ", "))
-		if t == sim.Corrupt {
+		if t == sim.Corrupt && w.CorruptionHurts() {
 			b.WriteString("; stability −5 in every colony")
 		}
 		b.WriteString("\n")
@@ -197,6 +203,11 @@ var policyTips = [sim.NumPolicies]string{
 	sim.PolicySafety:      "Dangerous technology accidents ×0.5; their bonuses ×0.5. Industrialists target −10.",
 	sim.PolicyPronatalism: "Births ×1.5. Working share ×0.95.",
 	sim.PolicyWombs:       "Fertility at least 0.5. Clergy target −15.",
+	sim.PolicySecureComms: "Coup risk ×0.5. Scientists target −5.",
+	sim.PolicyDataCommons: "Research +10%. Industrialists target −10.",
+	sim.PolicyLedgers:     "A corrupt leader costs no stability or satisfaction. Industrialists target −5.",
+	sim.PolicyUploads:     "Deaths ×0.75. Working share ×1.1. Clergy target −20.",
+	sim.PolicyMinisters:   "Leader traits have no effect. Scientists target +10, labor −10.",
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

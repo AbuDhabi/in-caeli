@@ -45,7 +45,8 @@ here.
 Decided (human): technologies beyond the cores are **missable**. Each
 field has a fixed **line** of technologies sorted by advancement, cores
 first (a few that can be missed come between them: gravimetric sensors in
-Physics; modular construction and carbon nanotubes in Engineering). When a field's accumulated points reach its **threshold**, a
+Physics; modular construction and carbon nanotubes in Engineering;
+planetary data networks and logistics optimization in Computing). When a field's accumulated points reach its **threshold**, a
 breakthrough happens:
 
 1. Subtract the threshold from the field's points.
@@ -207,8 +208,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   from the start and the warp drive arrives after about 18 years; full
   Physics focus is much faster. Tuned so that the home world alone, with
   research on Automatic and without decadence, falling fertility or
-  disasters, reaches the end of every line in about 500 years (450 to 570
-  over 12 seeds; research levels off near 30 000 points per day). In a
+  disasters, reaches the end of every line in about 430 years (340 to 500
+  over 12 seeds; research passes 40 000 points per day). In a
   real game the home population slowly falls, so it takes longer, and a
   home world that shrinks far enough may never finish.
 - Effect kinds: unlock a facility, unlock a ship component, unlock a
@@ -216,8 +217,9 @@ The first pass (milestone M3), expanded with missable technologies, in
   industry, power, construction, research, gravity strain, solar power,
   survey speed, detection range, sublight drives, relays needed, small
   relay range, exhaust velocity, ship construction, hull frames needed,
-  spaceport loading, nuclear power; values add up, so two +10%
-  technologies give +20%). Loading
+  spaceport loading, nuclear power, required staff, power use, relay lag;
+  values add up, so two +10% technologies give +20%, except cuts of the
+  required staff, which multiply (decision, human)). Loading
   a save recomputes the sums, so changed effects reach old saves. Policies and actions, and
   components that are not in the ship component table, are names only
   until the milestones that use them.
@@ -228,8 +230,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   [ships.md](ships.md#conflict)); the
   telescope, neutrino, gravitational wave and gravitational lens
   technologies each raise the detection range by a step (see
-  [galaxy.md](galaxy.md)). Every Physics and Engineering technology
-  has an effect; the full list is in [tech-list.md](../tech-list.md).
+  [galaxy.md](galaxy.md)). Every Physics, Engineering and Computing
+  technology has an effect; the full list is in [tech-list.md](../tech-list.md).
 - Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
   astronomy and the solar gravitational lens add 50% each to the survey
   points of every ship.
@@ -245,9 +247,21 @@ The first pass (milestone M3), expanded with missable technologies, in
   habitats, hollow asteroid habitats, arcologies and O'Neill cylinders (the
   technologies of those names), defenses (kinetic interceptors), relay stations
   (entanglement relay), terraformers (atmospheric processors).
+- Computing (which effects: decision, human; code in
+  `internal/sim/computing.go`): cores, in line order, are autonomous probes,
+  industrial robotics and automated power generation. The last took the
+  number of scientific machine learning, which is gone, so a save that knew
+  that knows automated power generation (decision, human). Automated
+  facilities and staff cuts are in [economy.md](economy.md#facility-table),
+  the five policies in [politics.md](politics.md#catastrophes-and-decay),
+  the von Neumann module, drone swarm and codebreaking in
+  [ships.md](ships.md#as-implemented). The quantum internet adds 2%
+  research for each colony other than the capital whose relays are in
+  contact with it, up to 20%. This bonus and the one of the private data
+  commons policy multiply the technologies' research bonus (decision, human).
 - Starting technologies: the first core technology of each field's line
   is known from the start of a new game (`StartingTechs`): entanglement
-  relay, orbital assembly, industrial robotics, vertical farming,
+  relay, orbital assembly, autonomous probes, vertical farming,
   planetary administration and kinetic interceptors. So the player can
   build a shipyard and ships right away. They are not breakthroughs and
   do not raise any field's threshold, and the loss summary does not count

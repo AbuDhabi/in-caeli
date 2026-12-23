@@ -92,7 +92,11 @@ func (w *World) CoupChance() float64 {
 	if g.Form == Junta || mil.Loyalty >= coupLoyalty {
 		return 0
 	}
-	return (coupLoyalty - mil.Loyalty) / 100 * mil.Power * 2 * (1 + reformCoupFactor*g.Progress/100)
+	chance := (coupLoyalty - mil.Loyalty) / 100 * mil.Power * 2 * (1 + reformCoupFactor*g.Progress/100)
+	if w.policyOn(PolicySecureComms) {
+		chance *= secureCoup
+	}
+	return chance
 }
 
 // meanStability returns the population-weighted mean stability of the

@@ -37,6 +37,13 @@ const (
 	HollowAsteroid // a habitat carved out of a belt's rocks
 	Arcology
 	ONeillCylinder
+	// Without staff; see automatedOf in computing.go.
+	AutomatedFactory
+	AutomatedLab
+	AutomatedYard
+	AutomatedNuclearPlant
+	AutomatedSolarPlant
+	AutomatedRenewablePlant
 
 	NumFacilityTypes
 )

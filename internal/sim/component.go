@@ -58,6 +58,8 @@ const (
 	CompAntimatterDrive
 	CompConstructionModule
 	CompSelfHealingHull
+	CompVonNeumann
+	CompDroneSwarm
 
 	NumComponents
 )
@@ -94,6 +96,7 @@ type Component struct {
 	Solar           float64  // W a solar array makes in Earth's starlight (1 AU from the Sun)
 	Yards           float64  // construction yards it works as at a colony it orbits
 	Repair          float64  // share of the ship's hit points it restores per day
+	Replicate       float64  // shipyards it works as when the ship copies itself
 	SelfCarried     bool     // has its own structure, so it needs no hull frames
 	Work            float64  // shipyard-days to build one; 0 means Mass at ShipDaysPerTonne
 }
@@ -215,6 +218,11 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 30}, {Components, 15}, {Electronics, 5}}},
 	CompSelfHealingHull: {Name: "self-healing hull", Tech: TechSelfHealingAlloys, Mass: 10 * tonne, HP: 50, Repair: 0.05,
 		Cost: []Amount{{Alloys, 10}, {Components, 3}, {RareElements, 1}}},
+	// Copies its ship as fast as a ship construction module would build it.
+	CompVonNeumann: {Name: "von Neumann module", Tech: TechSelfReplicators, Mass: 50 * tonne, Power: 200e3, Replicate: 0.1,
+		Cost: []Amount{{Alloys, 25}, {Components, 20}, {Electronics, 10}}},
+	CompDroneSwarm: {Name: "drone swarm", Tech: TechSwarmIntelligence, Mass: 20 * tonne, Power: 200e3, Attack: 50,
+		Cost: []Amount{{Alloys, 5}, {Components, 12}, {Electronics, 12}}},
 }
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
@@ -263,6 +271,7 @@ type ClassStats struct {
 	Solar           float64               // W made in Earth's starlight
 	Yards           float64               // construction yards
 	Repair          float64               // share of its hit points it repairs per day
+	Replicate       float64               // shipyards it works as to copy itself
 	Cost            [NumResources]float64 // t
 	Work            float64               // shipyard-days: days one shipyard takes
 }
@@ -299,6 +308,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Refine += comp.Refine * n
 		s.Yards += comp.Yards * n
 		s.Repair = max(s.Repair, comp.Repair)
+		s.Replicate += comp.Replicate * n
 		s.PowerUse += comp.Power * n
 		s.Reactor += comp.Reactor * n
 		s.Solar += comp.Solar * n

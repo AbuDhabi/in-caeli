@@ -97,7 +97,7 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})
 	}
 	for _, tr := range p.Government.Leader.Traits {
-		if tr == Corrupt {
+		if tr == Corrupt && w.CorruptionHurts() {
 			parts = append(parts, StabilityPart{"corrupt leader", -5})
 		}
 	}

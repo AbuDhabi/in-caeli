@@ -49,7 +49,7 @@ func (w *World) Starlight(id BodyID) float64 {
 func (w *World) PlantOutput(t FacilityType, id BodyID) float64 {
 	b := &w.Bodies[id]
 	rated := Facilities[t].Output
-	switch t {
+	switch t.manned() {
 	case SolarPlant:
 		return rated * w.Starlight(id) * math.Exp(-airDimming*(b.atm()-1))
 	case RenewablePlant:
@@ -71,7 +71,7 @@ func (w *World) fusion() bool { return w.Research.Known[TechFusionReactor] }
 // plantModifier returns the technology multiplier of power plants of type t.
 func (w *World) plantModifier(t FacilityType) float64 {
 	m := w.Modifier(ModPower)
-	switch t {
+	switch t.manned() {
 	case SolarPlant:
 		m += w.Modifier(ModSolar) - 1
 	case NuclearPlant, CompactNuclearPlant:
@@ -83,20 +83,32 @@ func (w *World) plantModifier(t FacilityType) float64 {
 // powerCapacity returns what colony c's power plants make at full staff
 // today, MW, with technology: nuclear plants only as far as the fissiles
 // in stock fuel them. nuclear is the nuclear part of it.
-func (w *World) powerCapacity(c *Colony) (total, nuclear float64) {
+func (w *World) powerCapacity(c *Colony) (total, nuclear float64) { return w.powerMade(c, false) }
+
+// powerMade returns the same as powerCapacity, or with staffed, what the
+// plants make at their present staff.
+func (w *World) powerMade(c *Colony, staffed bool) (total, nuclear float64) {
+	full := 0.0 // nuclear MW at full staff
 	for _, f := range c.Facilities {
 		if !f.Type.IsPower() {
 			continue
 		}
 		mw := w.PlantOutput(f.Type, c.Body) * float64(f.Count) * w.plantModifier(f.Type)
-		if f.Type == NuclearPlant || f.Type == CompactNuclearPlant {
+		isNuclear := f.Type.manned() == NuclearPlant || f.Type == CompactNuclearPlant
+		if isNuclear {
+			full += mw
+		}
+		if staffed {
+			mw *= f.Staffed
+		}
+		if isNuclear {
 			nuclear += mw
 		} else {
 			total += mw
 		}
 	}
-	if !w.fusion() {
-		nuclear = min(nuclear, c.Stock[Fissiles]/FissionFuel*PowerOutput)
+	if fuel := c.Stock[Fissiles] / FissionFuel * PowerOutput; !w.fusion() && full > fuel {
+		nuclear *= fuel / full
 	}
 	return total + nuclear, nuclear
 }
@@ -119,7 +131,7 @@ func (w *World) bestPlant(c *Colony) FacilityType {
 // the demand that solar and renewable plants leave. Before fusion, plants
 // short of fuel make fissiles a shortage.
 func (w *World) burnFission(c *Colony, nuclear float64) {
-	n := float64(c.Count(NuclearPlant, 0)) + float64(c.Count(CompactNuclearPlant, 0))/CompactScale
+	n := float64(c.Count(NuclearPlant, 0)) + float64(c.Count(CompactNuclearPlant, 0))/CompactScale + float64(c.Count(AutomatedNuclearPlant, 0))*automatedOutput
 	if n == 0 || w.fusion() {
 		return
 	}

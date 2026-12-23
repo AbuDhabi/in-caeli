@@ -191,6 +191,9 @@ func (w *World) sendFleets() {
 		d := w.SystemDistance(f.System, sys)
 		f.Body, f.Target, f.System = NoBody, best.Body, sys
 		f.Arrive = w.Time + Time(math.Ceil(d/fleetSpeed*float64(Day)/float64(Hour)))*Hour
+		if w.Codebreaking() {
+			w.event(EventCombat, best.ID, false, "Decoded orders: a %s is on its way to %s and arrives on %v", f.Name, w.Bodies[f.Target].Name, f.Arrive)
+		}
 	}
 }
 

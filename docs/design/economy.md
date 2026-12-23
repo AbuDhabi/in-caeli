@@ -172,6 +172,8 @@ installation: it employs a million people.
 | research lab, school | 1e6 | 50, 10 | 10, 1 research points per day | |
 | habitat module | 1e5 | 20 | housing for 1e6 people | |
 | automated mine | none | 100 | as a mine | the body's deposit |
+| automated factory, research lab, construction yard | none | 400, 250, 250 | as the full one | as the full one |
+| automated nuclear, solar, renewable plant | none | +500 rated | power | nuclear: fissiles |
 | inflatable habitat | 1e5 | 20 | housing for 1e6 people | |
 | hollow asteroid habitat | 1e5 | 20 | housing for 1e6 people | |
 | arcology | 5e5 | 150 | housing for 1e7 people | |
@@ -216,6 +218,26 @@ numbers are first-pass):
 - Housing automation builds hollow asteroid habitats in belts, else
   inflatable habitats once known, else habitat modules.
 
+Facilities from Computing technologies (which ones: decision, human; the
+build costs are first-pass):
+
+- Automated factory (industrial robotics), research lab (robot scientists)
+  and construction yard (swarm robotics) do the same as the ones with
+  staff, for 5 times the power. Automated nuclear, solar and renewable
+  plants (automated power generation) make half the power, nuclear ones for
+  half the fissiles. All cost twice the components and 100 000 t more
+  electronics, and carry the accident risks of the ones with staff. No
+  faction runs them, so disloyalty does not lower their output.
+- Construction automation builds them only when a colony of a million
+  people or more has less than a million free workers (decision, human):
+  automated plants while power is short, also when the plants there lack
+  staff; an automated mine or factory for a shortage; automated consumer
+  goods factories and research labs for the policy, while the ones there are
+  in full use. It never builds construction yards of either kind.
+- Required staff: six technologies cut the staff of every facility by 10 or
+  20% each. The cuts multiply (decision, human), so all six leave about
+  42%. Reversible computing cuts the power facilities use by 25%.
+
 Compact facilities (decision, human): a compact habitat, compact farm and
 compact nuclear plant are separate facility types at 1/100 of the full one
 in workers, power, output, build cost and build work, sized for 10 000
@@ -251,7 +273,9 @@ Production details:
   in stock 0.5, everything else 1. Manual keeps the player's weights,
   starting from the automatic ones; changing a weight switches to manual.
   A labor shortage thus idles mostly the low-weight rows, but every
-  weighted row keeps some staff.
+  weighted row keeps some staff. Facilities without staff of their own come
+  before all others, unless their weight is 0: they only need the plant
+  workers for their power.
 - Facilities take only workers they can use. A colony with 90 days of food
   or consumer goods in stock staffs its farms or goods factories for 1.1
   times what its people use, not more. A factory or refinery with an input

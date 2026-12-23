@@ -21,7 +21,7 @@ func TestPolicies(t *testing.T) {
 	if err := applyNow(w, SetPolicy{Policy: PolicySafety, On: true}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := w.Modifier(ModIndustry), before-0.15; math.Abs(got-want) > 1e-9 {
+	if got, want := w.Modifier(ModIndustry), before-0.5; math.Abs(got-want) > 1e-9 {
 		t.Errorf("industry modifier %g under regulation, want %g", got, want)
 	}
 	if got := w.SatisfactionTarget(Industrialists); got != max(ind-safetyIndustry, 0) {

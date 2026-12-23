@@ -79,6 +79,7 @@ var remoteTypes = map[string]func() remote{
 	"SetShipManual":           func() remote { return &SetShipManual{} },
 	"CaptureAsteroid":         func() remote { return &CaptureAsteroid{} },
 	"ReleaseAsteroid":         func() remote { return &ReleaseAsteroid{} },
+	"CloneShip":               func() remote { return &CloneShip{} },
 }
 
 func typeName(c Command) string {
@@ -228,7 +229,7 @@ func (w *World) relayShort(c *Colony) bool { return float64(c.Population()) > w.
 
 // RelayLag returns how long signals wait at colony c for too few relays:
 // one hour times its people over the people its relays serve, to the nearest
-// hour; 0 with enough relays, or none (decision, human).
+// hour, before technology; 0 with enough relays, or none (decision, human).
 // TODO: too few relays should also have political consequences; see the
 // open questions in docs/design/politics.md.
 func (w *World) RelayLag(c *Colony) Time {
@@ -236,7 +237,7 @@ func (w *World) RelayLag(c *Colony) Time {
 	if served == 0 || !w.relayShort(c) {
 		return 0
 	}
-	return Time(math.Round(float64(c.Population())/served)) * Hour
+	return Time(math.Round(float64(c.Population())/served) * float64(Hour) * w.Modifier(ModRelayLag))
 }
 
 // relayServed returns how many people colony c's relays serve.
@@ -388,6 +389,7 @@ func (c CaptureAsteroid) destination(w *World) (Place, relayLink, bool) {
 func (c ReleaseAsteroid) destination(w *World) (Place, relayLink, bool) {
 	return w.shipDestination(c.Ship)
 }
+func (c CloneShip) destination(w *World) (Place, relayLink, bool) { return w.shipDestination(c.Ship) }
 func (c SetShipManual) destination(w *World) (Place, relayLink, bool) {
 	return w.shipDestination(c.Ship)
 }

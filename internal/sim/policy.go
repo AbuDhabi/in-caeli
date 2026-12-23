@@ -11,11 +11,17 @@ const (
 	PolicySafety PolicyID = iota
 	PolicyPronatalism
 	PolicyWombs
+	PolicySecureComms
+	PolicyDataCommons
+	PolicyLedgers
+	PolicyUploads
+	PolicyMinisters
 
 	NumPolicies
 )
 
-var policyNames = [NumPolicies]string{"safety regulation", "pronatalism", "artificial wombs"}
+var policyNames = [NumPolicies]string{"safety regulation", "pronatalism", "artificial wombs",
+	"secure communications", "private data commons", "transparent ledgers", "uploaded minds", "AI ministers"}
 
 func (p PolicyID) String() string { return policyNames[p] }
 
@@ -53,6 +59,16 @@ func (w *World) PolicyAvailable(p PolicyID) bool {
 		return false
 	case PolicyWombs:
 		return w.Research.Known[TechArtificialWombs]
+	case PolicySecureComms:
+		return w.Research.Known[TechQuantumCryptography]
+	case PolicyDataCommons:
+		return w.Research.Known[TechHomomorphicEncryption]
+	case PolicyLedgers:
+		return w.Research.Known[TechZeroKnowledge]
+	case PolicyUploads:
+		return w.Research.Known[TechBrainEmulation]
+	case PolicyMinisters:
+		return w.Research.Known[TechAlgorithmicAdministration]
 	}
 	return p < NumPolicies
 }
@@ -88,5 +104,5 @@ func (w *World) policySatisfaction(k FactionKind) float64 {
 	if k == Clergy && w.policyOn(PolicyWombs) {
 		t -= wombsClergy
 	}
-	return t
+	return t + w.computingSatisfaction(k)
 }

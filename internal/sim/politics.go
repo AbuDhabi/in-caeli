@@ -95,10 +95,6 @@ var traitSatisfaction = [NumTraits][NumFactionKinds]float64{
 	Corrupt:        {Industrialists: 5, Labor: -10, Colonists: -5},
 }
 
-// Satisfaction returns what trait t adds to each faction's satisfaction
-// target.
-func (t Trait) Satisfaction() [NumFactionKinds]float64 { return traitSatisfaction[t] }
-
 // Leader is the head of the visible government.
 type Leader struct {
 	Name   string
@@ -256,7 +252,7 @@ func (w *World) SatisfactionTarget(k FactionKind) float64 {
 	var t float64
 	switch k {
 	case Labor:
-		t = 100 * w.needsMet(false)
+		t = 100*w.needsMet(false) - w.IdleAnger()
 	case Industrialists:
 		t = 80
 		if c := w.capital(); c != nil {
@@ -276,7 +272,7 @@ func (w *World) SatisfactionTarget(k FactionKind) float64 {
 		t = 100 * w.needsMet(true)
 	}
 	for _, tr := range w.Politics.Government.Leader.Traits {
-		t += traitSatisfaction[tr][k]
+		t += w.TraitSatisfaction(tr)[k]
 	}
 	t += w.bioSatisfaction(k)
 	t += w.policySatisfaction(k)
