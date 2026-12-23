@@ -86,9 +86,9 @@ missed ones and ones not reached yet as empty slots in their places.
 `difficulty.tech_luck` sets the base unlock chance: `harsh` 35%, `normal`
 50%, `kind` 65%, `all` 100%, so under `all` nothing is missed and every
 technology is eventually learned. The guarantee of half holds at every setting. Over
-300 seeds that research everything, the share of all 150 technologies
-known at the end is about 57% under `harsh`, 60% under `normal` and 70%
-under `kind`; never below 85 of 150.
+400 seeds that research everything, the share of all 150 technologies
+known at the end is about 56% under `harsh`, 59% under `normal` and 69%
+under `kind`; never below 83 of 150.
 
 ### Hints
 
@@ -211,7 +211,7 @@ The first pass (milestone M3), expanded with missable technologies, in
   from the start and the warp drive arrives after about 18 years; full
   Physics focus is much faster. Tuned so that the home world alone, with
   research on Automatic and without decadence, falling fertility or
-  disasters, reaches the end of every line in about 430 years (340 to 500
+  disasters, reaches the end of every line in about 450 years (340 to 540
   over 12 seeds; research passes 40 000 points per day). In a
   real game the home population slowly falls, so it takes longer, and a
   home world that shrinks far enough may never finish.
