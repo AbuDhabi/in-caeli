@@ -128,15 +128,15 @@ const (
 var dangerous = []struct {
 	Tech     TechID
 	Facility FacilityType
-	Machines float64 // strength per running facility of the strongest uprising; 0: severe accidents strike at once
+	Machines float64 // strength per running facility of the strongest uprising, before technology; 0: severe accidents strike at once
 }{
 	{TechAntimatterCatalysis, NuclearPlant, 0},
-	{TechSelfReplicators, Factory, 6000},
-	{TechStrongAI, ResearchLab, 4000},
+	{TechSelfReplicators, Factory, 3500},
+	{TechStrongAI, ResearchLab, 2400},
 }
 
 // machinesPer returns the strength per running facility of technology id's
-// strongest uprising.
+// strongest uprising, before technology.
 func machinesPer(id TechID) float64 {
 	for _, d := range dangerous {
 		if d.Tech == id {

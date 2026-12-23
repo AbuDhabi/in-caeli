@@ -196,7 +196,8 @@ difficulty (rare 0.5, normal 1, frequent 2).
     included, have no effect; scientists +10, labor -10.
 - **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
   machines factories, strong AI research labs: 0.02% a year per such
-  facility, doubled in a colony below 50 stability. An accident is minor
+  facility that runs (idle ones are safe, half-staffed ones count half),
+  doubled in a colony below 50 stability. An accident is minor
   95% of the time (one facility lost, 100 000 dead). The severe 5% depend on
   the technology (decision, human): antimatter goes off at once, devastating
   4.5% (half the people and half of each facility lost) or world-ending 0.5%
@@ -213,7 +214,9 @@ difficulty (rare 0.5, normal 1, frequent 2).
 - **Decadence** (0 to 1, per colony): rises over 20 years while
   prosperity is 10 or more and there is no war or blockade (40 under
   heritage programs; at most to 0.5 with century planning); falls over 5
-  years in hardship (a need below 80%), war or blockade. It lowers the
+  years in hardship (a need below 80%), war or blockade, and by as much as
+  a month of that on each day of ground combat at the colony, against
+  machines or landed aliens (decision, human). It lowers the
   working share by up to 25% and defense firepower by up to 50%. F4 hints
   at it ("driven", "comfortable", "complacent", "decadent") and says when
   births are below deaths.
@@ -237,10 +240,12 @@ accidents meanwhile.
 
 - **Opening**: its strength is a random number x, the square of an even
   roll from 0 to 1, so weak ones are common. It kills 30% x of the people
-  and wrecks 30% x of each facility. The machines start with x times 4 000
-  soldiers' worth per running research lab (strong AI) or 6 000 per running
+  and wrecks 30% x of each facility. The machines start with x times 2 400
+  soldiers' worth per running research lab (strong AI) or 3 500 per running
   factory (self-replicating machines), automated ones included; idle ones
-  make no machines.
+  make no machines. That is multiplied by the player's technology factor
+  ([ships.md](ships.md#as-implemented)): the machines know our weapons, so
+  military technology does not decide the war (decision, human).
 - **Fighting**, daily: the garrison (see
   [ships.md](ships.md#as-implemented)) and the troops of the player's ships
   there, times their technology factors, against the machines. Each side
@@ -268,9 +273,11 @@ accidents meanwhile.
   per facility. Landed troops can take the world back, and bombarding it has
   no political price.
 - **Balance**, measured over 24 automatic games of 900 years, in which
-  nobody lands troops or bombards: 66 uprisings, 56 put down. With the
-  source closed from the first day, 83 of 91. They last from a day to about
-  half a year.
+  nobody lands troops or bombards: 29 uprisings, 19 put down, 10 home worlds
+  lost. With the source closed from the first day: 36, 27 and 9. They last
+  up to about four months. On a developed world (1 082 labs, technology
+  factor 5.6), strong AI wins from x of about 0.6, or 0.9 with the labs
+  closed.
 
 ## Loss condition
 

@@ -71,9 +71,10 @@ func (w *World) wreck(c *Colony, share float64) {
 }
 
 // startUprising has machines rise at c. x, from 0 to 1, is how strong the
-// opening is.
+// opening is. The machines know our weapons, so they fight with our
+// technology factor (decision, human).
 func (w *World) startUprising(c *Colony, tech TechID, source FacilityType, perFacility, x float64) {
-	u := &Uprising{Tech: tech, Source: source, Machines: max(1, perFacility*c.running(source)*x), People: c.Population(), Facilities: c.facilities()}
+	u := &Uprising{Tech: tech, Source: source, Machines: max(1, perFacility*w.PlayerFactor()*c.running(source)*x), People: c.Population(), Facilities: c.facilities()}
 	dead := int64(openingDeaths * x * float64(u.People))
 	c.shock(dead)
 	w.wreck(c, openingWreck*x)
@@ -114,6 +115,7 @@ func (w *World) uprisingStep(c *Colony) bool {
 		return false
 	}
 	u.Days++
+	c.battle()
 	c.GarrisonLoss = max(0, c.GarrisonLoss-recruitRate*fullGarrison(c))
 	soldiers, ours := garrison(c), w.UprisingDefense(c)
 	ships := w.uprisingTroops(c)
@@ -134,7 +136,7 @@ func (w *World) uprisingStep(c *Colony) bool {
 	}
 
 	if !u.Shutdown {
-		u.Machines += machineBuild * machinesPer(u.Tech) * c.running(u.Source) * u.Held
+		u.Machines += machineBuild * machinesPer(u.Tech) * w.PlayerFactor() * c.running(u.Source) * u.Held
 	}
 	u.Machines -= uprisingRate * ours
 

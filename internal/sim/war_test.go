@@ -2,6 +2,7 @@ package sim
 
 import (
 	"bytes"
+	"math"
 	"testing"
 )
 
@@ -159,6 +160,20 @@ func TestInvasion(t *testing.T) {
 	}
 	if StabilityParts := w.StabilityBreakdown(&w.Colonies[0]); len(StabilityParts) < 4 {
 		t.Errorf("no war or blockade stability parts: %v", StabilityParts)
+	}
+}
+
+// TestInvasionLowersDecadence checks that a day of landings counts once,
+// however many fleets land.
+func TestInvasionLowersDecadence(t *testing.T) {
+	w, _ := warWorld()
+	c := &w.Colonies[0]
+	c.Decadence = 1
+	f := Fleet{Polity: 1, Attack: 1, HP: 1, Troops: 1, Body: w.Home, Target: NoBody}
+	w.Fleets = []Fleet{f, f}
+	w.groundStep()
+	if want := 1 - decadenceBattle; c.Owner != 0 || math.Abs(c.Decadence-want) > 1e-9*want {
+		t.Errorf("owner %d, decadence %g, want %g", c.Owner, c.Decadence, want)
 	}
 }
 

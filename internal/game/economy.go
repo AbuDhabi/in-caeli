@@ -636,7 +636,7 @@ func formatPercent(v float64) string {
 // formatNumber formats v rounded to an integer with thousands separators.
 // Tooltips of the construction column.
 const (
-	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war. Higher: fewer workers, weaker defense."
+	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war, fastest during ground combat here. Higher: fewer workers, weaker defense."
 	gravityTip      = "Divides births and multiplies deaths. Settlements: surface gravity away from 1 g. Habitats: ×1.65 on any world until rotating habitats are known, then none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues by the category weights below."
 	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have housing, food and stability."

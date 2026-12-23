@@ -208,6 +208,9 @@ func (w *World) groundStep() {
 		if c == nil || defs > 0 || w.armedAt(f.Body) {
 			continue
 		}
+		if !fought[c.ID] { // once a day, however many fleets land
+			c.battle()
+		}
 		fought[c.ID] = true
 		if w.invade(c, &f.Troops, alienFactor(w.polity(f.Polity))) {
 			w.capture(c, f.Polity)

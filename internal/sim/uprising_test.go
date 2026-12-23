@@ -2,6 +2,7 @@ package sim
 
 import (
 	"bytes"
+	"math"
 	"strings"
 	"testing"
 )
@@ -16,9 +17,7 @@ func uprisingWorld(seed uint64) (*World, *Colony) {
 	c.Facilities = nil
 	c.addFacilities(Factory, Components, 100)
 	c.addFacilities(ResearchLab, 0, 100)
-	for i := range c.Facilities {
-		c.Facilities[i].Staffed = 1
-	}
+	staff(c)
 	return w, c
 }
 
@@ -74,6 +73,36 @@ func TestUprisingWon(t *testing.T) {
 	fight(t, w, c)
 	if c.Uprising != nil || c.Machines || c.Owner != 0 || c.Population() < 5e8 {
 		t.Errorf("weak uprising: owner %d, %d people", c.Owner, c.Population())
+	}
+}
+
+// TestTechnologyArmsBothSides checks that military technology does not
+// change who holds what at the start.
+func TestTechnologyArmsBothSides(t *testing.T) {
+	held := func(techs bool) float64 {
+		w, c := uprisingWorld(1)
+		for i := range Techs {
+			if techs && Techs[i].Field == Military {
+				w.Research.Known[i] = true
+			}
+		}
+		w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.5)
+		return c.Uprising.Held
+	}
+	if before, after := held(false), held(true); math.Abs(after-before) > 1e-9*before {
+		t.Errorf("machines hold %g without military technology, %g with all of it", before, after)
+	}
+}
+
+func TestUprisingLowersDecadence(t *testing.T) {
+	w, c := uprisingWorld(1)
+	w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.8)
+	c.Decadence = 1
+	for range 6 {
+		w.uprisingStep(c)
+	}
+	if want := 1 - 6*decadenceBattle; math.Abs(c.Decadence-want) > 1e-9*want {
+		t.Errorf("decadence %g after 6 days, want %g", c.Decadence, want)
 	}
 }
 

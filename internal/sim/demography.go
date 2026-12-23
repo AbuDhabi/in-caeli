@@ -11,6 +11,7 @@ const (
 	decadenceRiseFrom = 10              // prosperity years from which decadence grows
 	decadenceRise     = 1.0 / (20 * 12) // per month
 	decadenceFall     = 1.0 / (5 * 12)  // per month
+	decadenceBattle   = 1.0 / 60        // per day of ground combat at the colony: as much as a month of war
 	decadenceWork     = 0.25            // working share lost at full decadence
 	decadenceDefense  = 0.5             // defense firepower lost at full decadence
 )
@@ -86,6 +87,10 @@ func (w *World) updateSociety(c *Colony, needs [NumNeeds]float64) {
 		c.Decadence = min(c.Decadence+rise, limit)
 	}
 }
+
+// battle lowers c's decadence for a day of ground combat there (decision,
+// human).
+func (c *Colony) battle() { c.Decadence = max(0, c.Decadence-decadenceBattle) }
 
 // SocietyHint describes colony c's decadence in words.
 func SocietyHint(c *Colony) string {

@@ -24,7 +24,7 @@ func (d Disasters) String() string { return disasterNames[d] }
 
 // Yearly chances and effects.
 const (
-	accidentRisk      = 0.0002 // per dangerous facility per year
+	accidentRisk      = 0.0002 // per running dangerous facility per year
 	unstableRisk      = 2      // risk multiplier below 50 stability
 	unstableBelow     = 50
 	accidentMinor     = 0.95  // share of accidents that are minor
@@ -68,11 +68,11 @@ func (w *World) accidents(c *Colony) {
 		return // one catastrophe at a time
 	}
 	for _, d := range dangerous {
-		n, hit := c.countBoth(d.Facility)
+		n := c.running(d.Facility)
 		if !w.Research.Known[d.Tech] || n == 0 {
 			continue
 		}
-		risk := accidentRisk * float64(n)
+		risk := accidentRisk * n
 		if c.Stability < unstableBelow {
 			risk *= unstableRisk
 		}
@@ -82,6 +82,7 @@ func (w *World) accidents(c *Colony) {
 		if !w.chance(risk) {
 			continue
 		}
+		_, hit := c.countBoth(d.Facility)
 		cause := Techs[d.Tech].Name
 		switch x := w.rand().Float64(); {
 		case x < accidentMinor:

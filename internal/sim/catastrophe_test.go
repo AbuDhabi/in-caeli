@@ -90,7 +90,15 @@ func disasterWorld() (*World, *Colony) {
 	c.Stability = 80
 	c.addFacilities(NuclearPlant, 0, 10)
 	c.addFacilities(Factory, Components, 10)
+	staff(c)
 	return w, c
+}
+
+// staff puts every facility of c to work.
+func staff(c *Colony) {
+	for i := range c.Facilities {
+		c.Facilities[i].Staffed = 1
+	}
 }
 
 // strike runs f until it changes c's population, at most n times.
@@ -153,11 +161,25 @@ func TestAccidents(t *testing.T) {
 	}
 }
 
+// TestIdleFacilitiesAreSafe checks that only running facilities risk
+// accidents.
+func TestIdleFacilitiesAreSafe(t *testing.T) {
+	w, c := disasterWorld()
+	w.learn(TechAntimatterCatalysis)
+	for i := range c.Facilities {
+		c.Facilities[i].Staffed = 0
+	}
+	if strike(c, 100000, func() { w.accidents(c) }) {
+		t.Error("an idle plant had an accident")
+	}
+}
+
 func TestRiskFactors(t *testing.T) {
 	count := func(edit func(w *World, c *Colony)) int {
 		w, c := disasterWorld()
 		w.learn(TechAntimatterCatalysis)
 		c.addFacilities(NuclearPlant, 0, 1000-c.countType(NuclearPlant)) // 20% a year
+		staff(c)
 		edit(w, c)
 		n := 0
 		for range 12 * 2000 {
@@ -166,6 +188,7 @@ func TestRiskFactors(t *testing.T) {
 				c.Pops[0].Size = 1e7
 				c.Facilities = nil
 				c.addFacilities(NuclearPlant, 0, 1000)
+				staff(c)
 			}
 		}
 		return n

@@ -180,6 +180,7 @@ func TestAutomatedAccidents(t *testing.T) {
 	w, c := disasterWorld()
 	c.removeFacilities(Factory, c.countType(Factory))
 	c.addFacilities(AutomatedFactory, Components, 1000)
+	staff(c)
 	w.learn(TechSelfReplicators)
 	if !strike(c, 100000, func() { w.accidents(c) }) {
 		t.Error("automated factories have no accidents")
