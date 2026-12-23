@@ -74,6 +74,7 @@ type Colony struct {
 	SecedeMonths int // months in a row in the secession stage
 
 	Blockaded      bool    // an enemy fleet is in orbit; set daily
+	Barren         bool    // the body has habitability 0, so farms are of no use; set daily
 	DefenseDamage  float64 // points of damage taken by defense installations since the last one fell
 	FortressDamage float64 // the same for orbital fortresses
 	LaserDamage    float64 // and for planetary laser batteries
@@ -208,7 +209,7 @@ var homeFacilities = []Facility{
 func (w *World) FoundHomeColony() ColonyID {
 	w.YardDays = true
 	w.PowerTypes = true
-	w.CompactKits, w.ModuleFounding, w.RelayNeed, w.AwakePassengers = true, true, true, true
+	w.CompactKits, w.ModuleFounding, w.RelayNeed, w.AwakePassengers, w.EnclosedFarms = true, true, true, true, true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,

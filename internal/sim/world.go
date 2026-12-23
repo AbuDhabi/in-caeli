@@ -46,6 +46,9 @@ type World struct {
 	// AwakePassengers is set when colonists and passengers use supplies on
 	// ships; ships of older saves keep theirs asleep.
 	AwakePassengers bool
+	// EnclosedFarms is set when farms need habitability above 0. Farms in
+	// older saves that lack it become self-contained on loading.
+	EnclosedFarms bool
 
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1

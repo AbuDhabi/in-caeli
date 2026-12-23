@@ -163,7 +163,8 @@ installation: it employs a million people.
 
 | Facility | Workers | Power (MW) | Makes | From |
 |----------|---------|------------|-------|------|
-| farm | 1e6 | 10 | 4 000 food | (nothing; a farm includes its processing) |
+| farm | 1e6 | 10 | 4 000 food | (nothing; a farm includes its processing; needs habitability 1 or more) |
+| self-contained farm | 1e6 | 50 | 4 000 food | (nothing; enclosed, works at habitability 0 and in volcanic winters) |
 | nuclear, solar, renewable plant | 1e6 | +1 000 rated | power; see [power plants](#power-plants) | nuclear: fissiles |
 | mine | 1e6 | 20 | 1 000 000 / access of one raw resource (fissiles, helium-3: 1 000) | the body's deposit |
 | refinery | 1e6 | 100 | 500 000 alloys / 500 000 propellant | 1 000 000 metals / 1 000 000 volatiles |
@@ -234,6 +235,17 @@ numbers are first-pass):
   power technology improves. Farm output technologies raise it, and
   volcanic winters do not touch it. It costs 1.12 million t. Automation
   never builds it.
+- Self-contained farm (after vertical farming, a core Biology technology):
+  a farm that is enclosed, so it works on bodies with habitability 0 and
+  in volcanic winters, like an O'Neill cylinder's farms. It has the same
+  staff, output, cost and build work as a farm, but uses 5 times its
+  power for lights and climate control. Basic farms use the local
+  environment, so at habitability 0 they stand idle, without staff, and
+  cannot be built. Compact farms work there: they are part of an enclosed
+  colony module, whose colonists would starve otherwise (decision, human).
+  Farms on such bodies in saves from before this rule become
+  self-contained ones. Construction automation builds self-contained
+  farms instead of farms where habitability is 0.
 - Housing automation builds hollow asteroid habitats in belts, else
   inflatable habitats once known, else habitat modules.
 

@@ -689,7 +689,8 @@ const atmStep = 0.25
 
 // facilityRoles says what each facility type does, beyond its recipe.
 var facilityRoles = [sim.NumFacilityTypes]string{
-	sim.Farm: fmt.Sprintf("Feeds %s people.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
+	sim.Farm:              fmt.Sprintf("Feeds %s people. Needs habitability 1 or more.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
+	sim.SelfContainedFarm: fmt.Sprintf("Feeds %s people. Works on bodies with habitability 0, and volcanic winters do not touch it. Needs 5 times a farm's power for lights and climate control.", formatPeople(int64(sim.Facilities[sim.SelfContainedFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
 	sim.NuclearPlant: fmt.Sprintf("Supplies %s MW anywhere. Burns %.2f t fissiles a day at full output until fusion reactors are known; runs only for the demand solar and renewable plants leave. Too little power slows every facility.",
 		formatNumber(sim.PowerOutput), sim.FissionFuel),
 	sim.SolarPlant:       fmt.Sprintf("Supplies %s MW in Earth's surface sunlight, more without air, less farther from the star or under thick air. No fuel.", formatNumber(sim.PowerOutput)),
@@ -706,7 +707,7 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.RelayStation:     fmt.Sprintf("With enough at the capital too, orders and reports here have no light lag. Reaches any distance. One serves %s people; with too few for the population, signals take an hour or more (people over people served, in hours), but never longer than light. Automation adds more once there is one.", formatPeople(sim.RelayPeople)),
 	sim.Terraformer:      "Works the terraforming option chosen on F4, using its inputs.",
 	sim.CompactHabitat:   fmt.Sprintf("Houses %s people. Comes only in colony modules.", formatPeople(sim.HabitatCapacity/sim.CompactScale)),
-	sim.CompactFarm:      fmt.Sprintf("Feeds %s people. Comes only in colony modules.", formatPeople(int64(sim.Facilities[sim.CompactFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
+	sim.CompactFarm:      fmt.Sprintf("Feeds %s people, at habitability 0 too. Comes only in colony modules.", formatPeople(int64(sim.Facilities[sim.CompactFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
 	sim.CompactNuclearPlant: fmt.Sprintf("Supplies %s MW anywhere, burning fissiles like a nuclear plant. Comes only in colony modules.",
 		formatNumber(sim.PowerOutput/sim.CompactScale)),
 	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's, and serves %s people. Comes from a founding ship's relay. With long-coherence entanglement it replaces the relay station: it reaches any distance and serves as many.",

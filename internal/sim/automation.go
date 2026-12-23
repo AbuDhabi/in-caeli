@@ -110,8 +110,13 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 		}
 		return true
 	}
-	if need := float64(c.Population()) * FoodPerPerson; c.Produced[Food] < need*1.05 && busy(Farm, Food) {
-		return fix(Farm, Food)
+	farm := Farm
+	if w.Bodies[c.Body].Habitability == 0 {
+		farm = SelfContainedFarm // others need a habitable body
+	}
+	if need := float64(c.Population()) * FoodPerPerson; c.Produced[Food] < need*1.05 && busy(farm, Food) &&
+		(farm == Farm || w.FacilityAvailable(farm)) {
+		return fix(farm, Food)
 	}
 	// More nuclear plants do not help while those there lack fuel: the
 	// shortage below builds a fissiles mine instead.

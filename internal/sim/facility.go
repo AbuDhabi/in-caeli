@@ -48,6 +48,7 @@ const (
 	AutomatedNuclearPlant
 	AutomatedSolarPlant
 	AutomatedRenewablePlant
+	SelfContainedFarm // enclosed farm: works at habitability 0, for 5 times a farm's power
 
 	NumFacilityTypes
 )
@@ -193,6 +194,10 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 		Cost: []Amount{{Alloys, 500e3}, {Components, 500e3}, {Electronics, 200e3}}},
 	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
+	// Like a farm, but enclosed: lights and climate control use 5 times its power.
+	SelfContainedFarm: {Name: "self-contained farm", Workers: 1e6, Power: 50, Work: 365, Category: CatIndustry,
+		Cost: []Amount{{Silicates, 750e3}, {Alloys, 100e3}, {Components, 200e3}}, Products: []Resource{Food},
+		Recipes: map[Resource]Recipe{Food: {Output: 4000}}},
 }
 
 // CompactScale is how many compact facilities make one full one. A compact

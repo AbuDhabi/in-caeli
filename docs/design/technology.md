@@ -46,8 +46,8 @@ Decided (human): technologies beyond the cores are **missable**. Each
 field has a fixed **line** of technologies sorted by advancement, cores
 first (a few that can be missed come between them: gravimetric sensors in
 Physics; modular construction and carbon nanotubes in Engineering;
-planetary data networks and logistics optimization in Computing; vertical farming,
-gene therapy and precision fermentation in Biology). In Society only planetary
+planetary data networks and logistics optimization in Computing; gene therapy
+and precision fermentation in Biology). In Society only planetary
 administration is core. When a field's accumulated points reach its **threshold**, a
 breakthrough happens:
 
@@ -242,8 +242,10 @@ The first pass (milestone M3), expanded with missable technologies, in
 - Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
   astronomy and the solar gravitational lens add 50% each to the survey
   points of every ship.
-- Biology cores, in line order: xenobiology, cryogenic suspension,
-  atmospheric processors (decision, human).
+- Biology cores, in line order: xenobiology, vertical farming,
+  cryogenic suspension, atmospheric processors (decision, human). Vertical
+  farming unlocks self-contained farms, which work at habitability 0,
+  and raises farm output by 20%.
 - Death rates (decision, human): gene therapy and printed organs cut
   deaths by 15% each, xenopharmacology by 5% per studied biosphere up to
   25%, and the longevity and ageless policies by 30% and 75%. The cuts
@@ -265,7 +267,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   habitats, hollow asteroid habitats, arcologies and O'Neill cylinders (the
   technologies of those names), defenses (kinetic interceptors), relay stations
   (entanglement relay), terraformers (atmospheric processors), administrative
-  centers (planetary administration), fermentation plants (precision
+  centers (planetary administration), self-contained farms (vertical
+  farming), fermentation plants (precision
   fermentation), minefields, planetary laser batteries and orbital
   fortresses (orbital minefields, ground-based laser batteries, orbital
   fortresses).

@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // Rules of the Biology technologies. See docs/tech-list.md#biology.
 
 const (
@@ -117,6 +119,31 @@ func (s *Ship) SupplyDays() float64 { return s.Supplies / float64(int64(s.Crew)+
 // SupplyDays returns how many days full supplies last a full ship.
 func (s *ClassStats) SupplyDays() float64 {
 	return s.Supplies / float64(int64(s.Crew)+s.PeopleCapacity()-s.Asleep)
+}
+
+// migrateFarms converts a save from before farms needed habitability: those
+// on bodies without any, built or queued, become self-contained farms, or
+// their colonies would starve. Both kinds cost the same.
+func (w *World) migrateFarms() {
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if w.Bodies[c.Body].Habitability > 0 {
+			continue
+		}
+		for j := range c.Queue {
+			if c.Queue[j].Type == Farm {
+				c.Queue[j].Type = SelfContainedFarm
+			}
+		}
+		if j, ok := c.findFacility(Farm, Food); ok {
+			old := c.Facilities[j]
+			c.Facilities = slices.Delete(c.Facilities, j, j+1)
+			c.addParts(SelfContainedFarm, Food, 100*old.Count+old.Parts)
+			f := &c.Facilities[c.row(SelfContainedFarm, Food)]
+			f.Staffed, f.Weight, f.Target = old.Staffed, old.Weight, old.Target
+		}
+	}
+	w.EnclosedFarms = true
 }
 
 // migrateAwakePassengers converts a save from before colonists and

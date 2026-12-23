@@ -69,6 +69,8 @@ func (w *World) SuitsSite(c *Colony, t FacilityType, p Resource) error {
 		return fmt.Errorf("%s needs only one %v", c.Name, t)
 	case t == ONeillCylinder && w.Starlight(c.Body) < cylinderLight:
 		return fmt.Errorf("%s has too little sunlight for an %v", c.Name, t)
+	case t == Farm && w.Bodies[c.Body].Habitability == 0:
+		return fmt.Errorf("%s has no habitability for a %v", c.Name, t)
 	}
 	return nil
 }

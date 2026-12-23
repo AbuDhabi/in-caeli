@@ -12,6 +12,7 @@ func livingWorld(pop int64) (*World, *Colony) {
 	w := solarWorld()
 	mars := &w.Bodies[2]
 	mars.Radius, mars.Mass = 0.53*EarthRadius, 0.107*EarthMass
+	mars.Habitability = 10 // basic farms need habitability 1 or more
 	mars.Biosphere, mars.Life = Microbial, &Life{Compounds: true}
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 2, Name: "Mars", Type: Habitat, Stability: 70,
 		Pops: []Pop{{Species: "human", Size: pop}}, Construction: Automation{Mode: Manual}})
@@ -146,6 +147,117 @@ func TestFermentationPlant(t *testing.T) {
 		if !near(c.Produced[Food], tt.food) || !near(c.Stock[Volatiles], tt.left) {
 			t.Errorf("%s: %g t of food, %g t of volatiles left, want %g and %g", tt.name, c.Produced[Food], c.Stock[Volatiles], tt.food, tt.left)
 		}
+	}
+}
+
+func TestSelfContainedFarm(t *testing.T) {
+	if !Techs[TechVerticalFarming].Core || (&World{}).FacilityAvailable(SelfContainedFarm) {
+		t.Error("vertical farming is not core, or self-contained farms are available without it")
+	}
+	for _, tt := range []struct {
+		name     string
+		facility FacilityType
+		hab      int
+		winter   bool
+		vertical bool
+		want     float64
+	}{
+		{"farm at habitability 95", Farm, 95, false, false, 4000},
+		{"farm at habitability 0", Farm, 0, false, false, 0},
+		{"compact farm at habitability 0", CompactFarm, 0, false, false, 40},
+		{"self-contained farm at habitability 0", SelfContainedFarm, 0, false, false, 4000},
+		{"self-contained farm in a volcanic winter", SelfContainedFarm, 0, true, false, 4000},
+		{"self-contained farm with vertical farming", SelfContainedFarm, 0, false, true, 4800},
+	} {
+		w, c := bareColony(1e8, Facility{Type: tt.facility, Product: Food, Count: 1}, Facility{Type: NuclearPlant, Count: 2})
+		w.Bodies[0].Habitability = tt.hab
+		c.Stock[Fissiles] = 1e3
+		if tt.winter {
+			c.FoodCutUntil = Year
+		}
+		if tt.vertical {
+			w.learn(TechVerticalFarming)
+		}
+		w.produce(c)
+		if !near(c.Produced[Food], tt.want) {
+			t.Errorf("%s: %g t of food, want %g", tt.name, c.Produced[Food], tt.want)
+		}
+	}
+	// Building: a basic farm is refused at habitability 0, a self-contained
+	// farm only needs its technology.
+	w, c := bareColony(1e8)
+	w.Bodies[0].Habitability = 0
+	if err := w.SuitsSite(c, Farm, Food); err == nil {
+		t.Error("a farm suits a body with habitability 0")
+	}
+	if err := w.SuitsSite(c, SelfContainedFarm, Food); err != nil {
+		t.Errorf("a self-contained farm does not suit habitability 0: %v", err)
+	}
+	if err := w.Apply(AddBuildItem{Type: SelfContainedFarm, Product: Food}); err == nil {
+		t.Error("a self-contained farm is built before vertical farming")
+	}
+	w.learn(TechVerticalFarming)
+	if err := w.Apply(AddBuildItem{Type: SelfContainedFarm, Product: Food}); err != nil {
+		t.Errorf("a self-contained farm is not built after vertical farming: %v", err)
+	}
+	if err := w.Apply(AddBuildItem{Type: Farm, Product: Food}); err == nil {
+		t.Error("a farm is built on habitability 0 after vertical farming")
+	}
+}
+
+// TestBarrenFarmsAreIdle checks that farms without a habitable body leave
+// their workers and power to others.
+func TestBarrenFarmsAreIdle(t *testing.T) {
+	w, c := bareColony(1e7, Facility{Type: Farm, Product: Food, Count: 5}, Facility{Type: ResearchLab, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
+	w.Bodies[0].Habitability = 0
+	w.produce(c)
+	if farm, lab := c.Facilities[0], c.running(ResearchLab); farm.Type != Farm || farm.Staffed != 0 || lab != 1 {
+		t.Errorf("farm %+v, labs running %g", farm, lab)
+	}
+}
+
+func TestAutomationFeedsBarrenColony(t *testing.T) {
+	for _, tt := range []struct {
+		hab  int
+		tech bool
+		want FacilityType
+	}{{95, true, Farm}, {0, true, SelfContainedFarm}, {0, false, NumFacilityTypes}} {
+		w, c := bareColony(1e8, Facility{Type: NuclearPlant, Count: 5})
+		w.Bodies[0].Habitability = tt.hab
+		if tt.tech {
+			w.learn(TechVerticalFarming)
+		}
+		w.produce(c)
+		it, _, ok := w.chooseBuild(c)
+		if tt.want == NumFacilityTypes {
+			if ok && it.Product == Food {
+				t.Errorf("without the technology: chose %v", it.Type)
+			}
+		} else if !ok || it.Type != tt.want {
+			t.Errorf("habitability %d: chose %v, want %v", tt.hab, it.Type, tt.want)
+		}
+	}
+}
+
+func TestMigrateFarms(t *testing.T) {
+	w, c := bareColony(1e6, Facility{Type: Farm, Product: Food, Count: 2}, Facility{Type: CompactFarm, Product: Food, Count: 1})
+	c.Facilities[0].Parts, c.Facilities[0].Weight = 50, 7
+	c.Queue = []BuildItem{{Type: Farm, Product: Food, Paid: true, Progress: 9}}
+	w.migrateFarms()
+	if c.Count(Farm, Food) != 2 || c.Queue[0].Type != Farm {
+		t.Error("farms on a habitable body changed")
+	}
+	w.EnclosedFarms, w.Bodies[0].Habitability = false, 0
+	w.migrateFarms()
+	f := c.Facilities[len(c.Facilities)-1]
+	if f.Type != SelfContainedFarm || f.Count != 2 || f.Parts != 50 || f.Weight != 7 || c.countType(Farm) != 0 || c.countType(CompactFarm) != 1 {
+		t.Errorf("facilities %+v", c.Facilities)
+	}
+	if q := c.Queue[0]; q.Type != SelfContainedFarm || !q.Paid || q.Progress != 9 {
+		t.Errorf("queue %+v", q)
+	}
+	if !w.EnclosedFarms {
+		t.Error("would migrate again")
 	}
 }
 

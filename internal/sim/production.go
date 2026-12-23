@@ -190,10 +190,13 @@ const (
 )
 
 // usefulStaff caps the staffing of facility f: 0 when it is closed because
-// of an uprising or an input is out of stock; for food and consumer goods, what colony c's people use, with a
+// of an uprising, a farm lacks a habitable body or an input is out of stock; for food and consumer goods, what colony c's people use, with a
 // margin, when c has stockedDays of it; else 1.
 func (c *Colony) usefulStaff(f *Facility) float64 {
 	if u := c.Uprising; u != nil && u.Shutdown && f.Type.manned() == u.Source {
+		return 0
+	}
+	if c.Barren && f.Type == Farm {
 		return 0
 	}
 	rec, ok := Facilities[f.Type].Recipes[f.Product]
@@ -232,6 +235,7 @@ func (c *Colony) powerFactor() float64 {
 // facility output, then consumption by people.
 func (w *World) produce(c *Colony) {
 	old := c.Short
+	c.Barren = w.Bodies[c.Body].Habitability == 0
 	if !c.StaffManual {
 		c.autoWeights(old, c.Consumed, c.Produced)
 	}
@@ -325,7 +329,7 @@ func (w *World) produce(c *Colony) {
 			if w.symbiotic(c) {
 				out *= symbiontFood
 			}
-			if w.Time < c.FoodCutUntil && f.Type != ONeillCylinder && f.Type != FermentationPlant { // these need no open sky
+			if w.Time < c.FoodCutUntil && f.Type != ONeillCylinder && f.Type != FermentationPlant && f.Type != SelfContainedFarm { // these need no open sky
 				out *= volcanicFood
 			}
 		} else {

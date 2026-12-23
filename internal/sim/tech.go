@@ -418,9 +418,9 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModStaff, -0.2)},
 		Text:    "Machines report wear before they fail. Every facility needs 20% less staff."},
 
-	{ID: TechVerticalFarming, Name: "vertical farming", Field: Biology, SubArea: "agriculture",
-		Effects: []Effect{modify(ModFarming, 0.2)},
-		Text:    "Stacked, lit, climate-controlled farms. Farm output +20%."},
+	{ID: TechVerticalFarming, Name: "vertical farming", Field: Biology, SubArea: "agriculture", Core: true,
+		Effects: []Effect{facility(SelfContainedFarm), modify(ModFarming, 0.2)},
+		Text:    "Stacked, lit, climate-controlled farms. Self-contained farms can be built on bodies with habitability 0. Farm output +20%."},
 	{ID: TechGeneTherapy, Name: "gene therapy", Field: Biology, SubArea: "medicine",
 		Effects: []Effect{action("fewer deaths")},
 		Text:    "Inherited diseases can be cured. Deaths -15%."},
