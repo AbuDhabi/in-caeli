@@ -95,8 +95,8 @@ func (c RetireClass) apply(w *World) error {
 var upgrades = [][]ComponentType{
 	{CompThermalRocket, CompFusionDrive, CompPulsedFusionDrive, CompAntimatterDrive},
 	{CompSurveySensors, CompSurveyTelescope},
-	{CompInterceptors, CompCoilgun, CompLaser, CompShapedCharge},
-	{CompWhipple, CompArmor},
+	{CompInterceptors, CompCoilgun, CompLaser, CompShapedCharge, CompRailgun, CompParticleBeam, CompXRayLaser, CompKillVehicle},
+	{CompWhipple, CompArmor, CompReactiveArmor, CompBoronNitrideArmor},
 	{CompPassengerCabin, CompCryoBerths},
 	{CompColonyModule, CompCryoColonyModule},
 }

@@ -33,6 +33,7 @@ type Ship struct {
 	ReadyAt    Time      // loading or unloading ends; it cannot depart before
 	Asteroid   Stockpile // the captured rock it pushes, t
 	Manual     bool      // automation gives it no new jobs; false keeps old saves automatic
+	Bombard    bool      // it bombards enemy colonies it orbits
 }
 
 // Kit is a dismantled facility, or part of one, in a ship's hold.

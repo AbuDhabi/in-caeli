@@ -234,9 +234,10 @@ The first pass (milestone M3), expanded with missable technologies, in
   [ships.md](ships.md#conflict)); the
   telescope, neutrino, gravitational wave and gravitational lens
   technologies each raise the detection range by a step (see
-  [galaxy.md](galaxy.md)). Every Physics, Engineering, Biology and Society
-  technology has an effect (Society: see
-  [politics.md](politics.md#society-technologies-and-policies)); the full list is in [tech-list.md](../tech-list.md).
+  [galaxy.md](galaxy.md)). Every Physics, Engineering, Biology, Society and
+  Military technology has an effect (Society: see
+  [politics.md](politics.md#society-technologies-and-policies); Military: see
+  [ships.md](ships.md#military-technologies)); the full list is in [tech-list.md](../tech-list.md).
 - Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
   astronomy and the solar gravitational lens add 50% each to the survey
   points of every ship.
@@ -264,7 +265,11 @@ The first pass (milestone M3), expanded with missable technologies, in
   technologies of those names), defenses (kinetic interceptors), relay stations
   (entanglement relay), terraformers (atmospheric processors), administrative
   centers (planetary administration), fermentation plants (precision
-  fermentation).
+  fermentation), minefields, planetary laser batteries and orbital
+  fortresses (orbital minefields, ground-based laser batteries, orbital
+  fortresses).
+- Military cores: kinetic interceptors and space warfare doctrine (decision,
+  human). Composite armor can be missed.
 - Starting technologies: the first core technology of each field's line
   is known from the start of a new game (`StartingTechs`): entanglement
   relay, orbital assembly, industrial robotics, xenobiology,

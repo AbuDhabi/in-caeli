@@ -333,7 +333,11 @@ func (w *World) produce(c *Colony) {
 		use       float64 // t
 	}{{Food, &c.FoodNeed, &c.FoodGot, FoodPerPerson * float64(c.Population())}, {ConsumerGoods, &c.GoodsNeed, &c.GoodsGot, c.goodsUse()}} {
 		need := n.use
-		got := c.Stock.Take(n.r, need)
+		want := need // t they may take
+		if n.r == ConsumerGoods {
+			want *= w.goodsRation(c)
+		}
+		got := c.Stock.Take(n.r, want)
 		c.Consumed[n.r] += got
 		if n.r == Food && got < need { // processed biomass fills the gap
 			b := c.Stock.Take(Biomass, need-got)
@@ -342,7 +346,7 @@ func (w *World) produce(c *Colony) {
 		}
 		*n.need += need
 		*n.got += got
-		if got < need {
+		if got < want {
 			c.Short[n.r] = true
 		}
 	}

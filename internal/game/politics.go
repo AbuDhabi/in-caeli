@@ -256,6 +256,9 @@ var policyEffects = [sim.NumPolicies]string{
 	sim.PolicyLongevity:          "Deaths ×0.7. Births ×0.85.",
 	sim.PolicySymbionts:          "Colonies on worlds with alien life: births ×1.25, farm output ×1.25.",
 	sim.PolicyAgeless:            "Deaths ×0.25. Births ×0.5.",
+	sim.PolicyNavy:               "Ship firepower ×1.25. Industry output ×0.95.",
+	sim.PolicyDeterrence:         "Aliens declare war 75% less often while our ships have 1,000 firepower or more in all. Relations settle 5 lower.",
+	sim.PolicyMobilization:       "Ship construction speed ×2, industry output ×1.25. Stability −15 everywhere; people get at most half the consumer goods they want. Ends with the last war.",
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

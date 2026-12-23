@@ -29,6 +29,9 @@ const (
 	PolicyLongevity
 	PolicySymbionts
 	PolicyAgeless
+	PolicyNavy
+	PolicyDeterrence
+	PolicyMobilization // only while at war
 
 	NumPolicies
 )
@@ -84,6 +87,12 @@ var Policies = [NumPolicies]PolicyInfo{
 		Satisfaction: [NumFactionKinds]float64{Clergy: -15}},
 	PolicyAgeless: {Name: "ageless citizens", Techs: []TechID{TechNegligibleSenescence},
 		Satisfaction: [NumFactionKinds]float64{Labor: 10, Clergy: -20}},
+	PolicyNavy: {Name: "standing navy", Techs: []TechID{TechMilitaryDoctrine},
+		Satisfaction: [NumFactionKinds]float64{MilitaryFaction: 10},
+		Effects:      []Effect{modify(ModIndustry, -0.05)}},
+	PolicyDeterrence: {Name: "deterrence", Techs: []TechID{TechDeterrence}},
+	PolicyMobilization: {Name: "total mobilization", Techs: []TechID{TechTotalMobilization},
+		Effects: []Effect{modify(ModIndustry, 0.25), modify(ModShipbuilding, 1)}},
 }
 
 func (p PolicyID) String() string { return Policies[p].Name }
@@ -110,7 +119,7 @@ var dangerous = []struct {
 
 // PolicyAvailable reports whether policy p can be turned on.
 func (w *World) PolicyAvailable(p PolicyID) bool {
-	if p >= NumPolicies {
+	if p >= NumPolicies || (p == PolicyMobilization && w.Wars() == 0) {
 		return false
 	}
 	techs := Policies[p].Techs
@@ -129,6 +138,9 @@ func (c SetPolicy) apply(w *World) error {
 		return fmt.Errorf("unknown policy %d", c.Policy)
 	}
 	if c.On && !w.PolicyAvailable(c.Policy) {
+		if c.Policy == PolicyMobilization && w.Research.Known[TechTotalMobilization] {
+			return fmt.Errorf("%v needs a war", c.Policy)
+		}
 		return fmt.Errorf("%v needs a technology first", c.Policy)
 	}
 	w.Policies[c.Policy] = c.On

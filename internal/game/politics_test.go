@@ -37,6 +37,7 @@ func TestPolicyList(t *testing.T) {
 	for i := range g.world.Research.Known {
 		g.world.Research.Known[i] = true
 	}
+	g.world.Polities = append(g.world.Polities, sim.Polity{War: true}) // for total mobilization
 	s := &politicsScreen{g: g}
 	seen := map[sim.PolicyID]bool{}
 	for row := range int(sim.NumPolicies) {

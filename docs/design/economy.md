@@ -179,6 +179,9 @@ installation: it employs a million people.
 | O'Neill cylinder | 6e6 | its own | housing for 5e7 people, 25 000 food | |
 | shipyard, spaceport, defense | 1e6 | 50 to 100 | (later milestones) | |
 | administrative center | 1e6 | 20 | no stability penalty for distance from the capital; one per colony | |
+| planetary laser battery | 1e6 | 500 | fights fleets, see [ships.md](ships.md#military-technologies) | |
+| orbital fortress | 5e6 | 500 | the same | |
+| minefield | none | none | the same; used up | |
 | compact habitat, farm, nuclear plant | 1/100 of the full one | 1/100 | 1/100: housing for 10 000, 40 food, 10 MW | as the full one |
 
 Mines and factories choose a product when built; `mine (metals)` and
@@ -196,6 +199,13 @@ and of rare elements, which electronics need, take a million tonnes a day;
 mines of fissiles and helium-3 a thousandth of that. Ships keep their real
 masses and costs, so they are cheap next to facilities; shipyard time
 limits them.
+
+Facilities from Military technologies (decision, human), costs in t:
+
+- Planetary laser battery: 7.5 M silicates, 2 M alloys, 2 M components, 1 M
+  electronics.
+- Orbital fortress: 30 M alloys, 10 M components, 2 M electronics.
+- Minefield: 500 000 alloys, 500 000 components, 200 000 electronics.
 
 Facilities from Engineering technologies (which ones: decision, human; the
 numbers are first-pass):
@@ -419,15 +429,16 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 
   | Facility | Yard-days | About |
   |----------|-----------|-------|
-  | relay station | 180 | 6 months |
+  | relay station, minefield | 180 | 6 months |
   | farm | 365 | 1 year |
   | school | 545 | 1.5 years |
   | inflatable habitat | 365 | 1 year |
   | factory, fermentation plant, construction yard, research lab, habitat module, hollow asteroid habitat, defense, administrative center | 730 | 2 years |
-  | mine, automated mine, refinery, spaceport, laser sail station | 1 095 | 3 years |
+  | mine, automated mine, refinery, spaceport, laser sail station, planetary laser battery | 1 095 | 3 years |
   | solar plant | 730 | 2 years |
   | nuclear and renewable plant, shipyard, terraformer | 1 460 | 4 years |
   | arcology | 2 920 | 8 years |
+  | orbital fortress | 3 650 | 10 years |
   | O'Neill cylinder | 7 300 | 20 years |
 
 - Parallel yards (decided, human): yards mainly add parallel projects. The

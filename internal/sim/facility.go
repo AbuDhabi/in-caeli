@@ -38,6 +38,9 @@ const (
 	Arcology
 	ONeillCylinder
 	FermentationPlant // food from volatiles, with few staff but much power
+	LaserBattery
+	OrbitalFortress
+	Minefield // used up by the fleet it hits
 
 	NumFacilityTypes
 )
@@ -175,6 +178,12 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 	FermentationPlant: {Name: "fermentation plant", Workers: 1e5, Power: 1600, Work: 730, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 500e3}, {Alloys, 300e3}, {Components, 300e3}, {Electronics, 20e3}}, Products: []Resource{Food},
 		Recipes: map[Resource]Recipe{Food: {Inputs: []Amount{{Volatiles, 8000}}, Output: 4000}}},
+	LaserBattery: {Name: "planetary laser battery", Workers: 1e6, Power: 500, Work: 1095, Category: CatMilitary,
+		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 2e6}, {Electronics, 1e6}}},
+	OrbitalFortress: {Name: "orbital fortress", Workers: 5e6, Power: 500, Work: 3650, Category: CatMilitary,
+		Cost: []Amount{{Alloys, 30e6}, {Components, 10e6}, {Electronics, 2e6}}},
+	Minefield: {Name: "minefield", Work: 180, Category: CatMilitary,
+		Cost: []Amount{{Alloys, 500e3}, {Components, 500e3}, {Electronics, 200e3}}},
 	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 }

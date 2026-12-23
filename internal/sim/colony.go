@@ -73,9 +73,11 @@ type Colony struct {
 	Unrest       UnrestStage
 	SecedeMonths int // months in a row in the secession stage
 
-	Blockaded     bool    // an enemy fleet is in orbit; set daily
-	DefenseDamage float64 // points of damage taken by defense installations since the last one fell
-	GarrisonLoss  float64 // soldiers lost since the garrison last recovered
+	Blockaded      bool    // an enemy fleet is in orbit; set daily
+	DefenseDamage  float64 // points of damage taken by defense installations since the last one fell
+	FortressDamage float64 // the same for orbital fortresses
+	LaserDamage    float64 // and for planetary laser batteries
+	GarrisonLoss   float64 // soldiers lost since the garrison last recovered
 
 	Construction     Automation
 	StaffManual      bool                         // staffing weights are the player's; otherwise set daily (autoWeights)
