@@ -38,7 +38,8 @@ Code: `internal/sim`. Movement runs every hourly tick.
 Crewed ships carry **supplies** (food, water, air, spare parts), counted in
 crew-days. Supplies run down every day away from a friendly colony or
 supply ship. A ship out of supplies loses crew and condition until it is
-resupplied. Automated ships need spare parts only, so they last longer.
+resupplied. Automated ships have no crew to supply, but the colonists or
+passengers they carry eat like any others (decision, human).
 
 Colonists and passengers use as much as the crew, 0.5 kg of food a day,
 while their ship is away from a colony (decision, human). Colony modules
@@ -531,7 +532,7 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
 - A trip uses at most half the ship's delta-v, so it can come back. The
   acceleration is fixed at departure (the planner ignores the mass burned)
   and all propellant for the trip is burned at departure. A trip longer
-  than the crew's supplies is refused, except a trip to one of the
+  than the supplies of the people aboard is refused, except a trip to one of the
   player's colonies with a spaceport, where the ship can restock, if no
   colonists or passengers awake would go hungry on the way.
 - Ships at a colony do not use supplies; at a colony with a spaceport they
@@ -547,8 +548,10 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   pantropy, see [economy.md](economy.md#population)), else a habitat. Its colonists and its crew become the people, since the ship
   is used up; a module carries 8 000 colonists so that, with the crew and
   some growth, they fit its compact habitat. Without colonists, the crew
-  alone founds it and breeds, slowly. A fully automated ship (no crew)
-  founds an empty colony; colonists settled there later staff it. The
+  alone founds it and breeds, slowly. An automated ship has no crew, but
+  takes colonists aboard when built, like any colony ship; the player can
+  unload them first (Settle, F7), and it then founds an empty colony, which
+  colonists settled there later staff (decision, human). The
   ship's cargo becomes the colony's stock and its facility kits are
   assembled. Each colony module unpacks a compact habitat, compact farm
   and compact nuclear plant (see

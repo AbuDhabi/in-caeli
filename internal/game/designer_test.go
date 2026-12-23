@@ -22,6 +22,19 @@ func TestSetPart(t *testing.T) {
 	}
 }
 
+// An automated ship needs supplies only for the people it can carry.
+func TestAutomatedClassSupplies(t *testing.T) {
+	cl := sim.ShipClass{Name: "Probe ark", Parts: []sim.Part{{Component: sim.CompHull, Count: 1}, {Component: sim.CompThermalRocket, Count: 1},
+		{Component: sim.CompTank, Count: 1}, {Component: sim.CompAutomationCore, Count: 1}}}
+	if ls := strings.Join(classLines(&sim.World{}, &cl), "\n"); strings.Contains(ls, "Supplies") {
+		t.Errorf("supplies without people in\n%s", ls)
+	}
+	setPart(&cl, sim.CompColonyModule, 1)
+	if ls := strings.Join(classLines(&sim.World{}, &cl), "\n"); !strings.Contains(ls, "Supplies    730 days") {
+		t.Errorf("no supplies for the colonists in\n%s", ls)
+	}
+}
+
 func TestClassLines(t *testing.T) {
 	cl := sim.StartingClasses()[1] // Mule freighter
 	ls := strings.Join(classLines(&sim.World{}, &cl), "\n")

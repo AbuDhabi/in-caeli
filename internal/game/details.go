@@ -177,9 +177,11 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Automated, no crew")
 	case s.Crew > 0:
 		line("Crew        %d", s.Crew)
-		line("Supplies    %.0f days", s.SupplyDays())
 	default:
 		line("Crew        none (lost)")
+	}
+	if s.Eaters() > 0 {
+		line("Supplies    %.0f days", s.SupplyDays())
 	}
 	switch {
 	case st.Passengers > 0:

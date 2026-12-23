@@ -112,14 +112,20 @@ func (w *World) rateBodies() {
 // those who do not fit its cryo berths.
 func (s *Ship) awake() int64 { return max(0, s.Colonists-s.Stats.Asleep) }
 
-// SupplyDays returns how many days s's supplies last the people aboard.
-// The ship must have some.
-func (s *Ship) SupplyDays() float64 { return s.Supplies / float64(int64(s.Crew)+s.awake()) }
+// Eaters returns how many people aboard s use supplies. An automated ship
+// has some too when it carries colonists or passengers awake.
+func (s *Ship) Eaters() int64 { return int64(s.Crew) + s.awake() }
 
-// SupplyDays returns how many days full supplies last a full ship.
-func (s *ClassStats) SupplyDays() float64 {
-	return s.Supplies / float64(int64(s.Crew)+s.PeopleCapacity()-s.Asleep)
-}
+// SupplyDays returns how many days s's supplies last the people aboard.
+// The ship must have eaters.
+func (s *Ship) SupplyDays() float64 { return s.Supplies / float64(s.Eaters()) }
+
+// Eaters returns how many people use supplies on a full ship.
+func (s *ClassStats) Eaters() int64 { return int64(s.Crew) + s.PeopleCapacity() - s.Asleep }
+
+// SupplyDays returns how many days full supplies last a full ship, which
+// must have eaters.
+func (s *ClassStats) SupplyDays() float64 { return s.Supplies / float64(s.Eaters()) }
 
 // migrateFarms converts a save from before farms needed habitability: those
 // on bodies without any, built or queued, become self-contained farms, or

@@ -129,16 +129,14 @@ func (c *Colony) canPayStock(cost [NumResources]float64) bool {
 }
 
 // launch adds a new ship of class cl at colony c, crewed and supplied from
-// its population and stock. A fully automated ship takes nobody aboard,
-// not even the people its colony module or troop bays could carry.
+// its population and stock. An automated ship has no crew, but takes the
+// colonists and troops it can carry like any other (decision, human).
 func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
 	w.NextShip++
 	sh := Ship{ID: w.NextShip, Name: shipName(cl.Name, w.NextShip), Class: cl.Name, Stats: s, Body: c.Body}
 	sh.Crew = int(c.takePeople(int64(s.Crew)))
-	if !s.Automated {
-		sh.Colonists = c.takePeople(s.Colonists)
-		sh.Troops = float64(c.takePeople(int64(s.Troops)))
-	}
+	sh.Colonists = c.takePeople(s.Colonists)
+	sh.Troops = float64(c.takePeople(int64(s.Troops)))
 	sh.HP = s.HP
 	w.Ships = append(w.Ships, sh)
 	w.service(&w.Ships[len(w.Ships)-1], c)
@@ -152,12 +150,13 @@ func shipName(class string, id ShipID) string {
 }
 
 // service refuels and resupplies ship s from colony c's stock. Supplies are
-// food: one crew-day is one person's daily food.
+// food: one crew-day is one person's daily food. An automated ship that can
+// carry people awake takes them before anyone is aboard.
 func (w *World) service(s *Ship, c *Colony) {
 	need := (s.Stats.Propellant - s.Propellant) / tonne
 	s.Propellant += c.Stock.Take(Propellant, need) * tonne
 	s.WarpFuel += c.Stock.Take(Helium3, s.Stats.WarpFuel-s.WarpFuel)
-	if s.Crew > 0 {
+	if s.Crew > 0 || s.Stats.Eaters() > 0 {
 		need = (s.Stats.Supplies - s.Supplies) * FoodPerPerson
 		s.Supplies += c.Stock.Take(Food, need) / FoodPerPerson
 	}
@@ -263,7 +262,7 @@ func (w *World) supplyShips() {
 				continue
 			}
 		}
-		eat := float64(int64(s.Crew) + s.awake())
+		eat := float64(s.Eaters())
 		if eat == 0 {
 			continue
 		}

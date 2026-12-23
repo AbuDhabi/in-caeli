@@ -205,9 +205,9 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 		ls = append(ls, "Automated, no crew")
 	} else {
 		ls = append(ls, fmt.Sprintf("Crew        %d (berths %d)", st.Crew, st.Berths))
-		if st.Crew > 0 {
-			ls = append(ls, fmt.Sprintf("Supplies    %.0f days", st.SupplyDays()))
-		}
+	}
+	if st.Eaters() > 0 {
+		ls = append(ls, fmt.Sprintf("Supplies    %.0f days", st.SupplyDays()))
 	}
 	add := func(ok bool, format string, v any) {
 		if ok {

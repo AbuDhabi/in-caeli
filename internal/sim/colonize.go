@@ -50,8 +50,8 @@ func initColonyModule() {
 
 // FoundColony uses a ship in orbit to found a colony on its body. Only a
 // ship with a colony module can (decision, human). Its colonists and crew
-// settle there; a ship without colonists leaves its crew, and a fully
-// automated ship founds an empty colony that people can join later. The
+// settle there; a ship without colonists leaves its crew, and an automated
+// ship without colonists founds an empty colony that people can join later. The
 // colony is a settlement on a habitable body and a habitat elsewhere. Each
 // colony module unpacks its kit, a relay on board becomes a compact relay,
 // the ship's cargo becomes the colony's stock and its facility kits are
@@ -195,9 +195,6 @@ func (c LoadColonists) apply(w *World) error {
 	col := w.ColonyAt(s.Body)
 	if s.Trip != nil || col == nil || col.Owner != 0 {
 		return fmt.Errorf("%s is not at one of our colonies", s.Name)
-	}
-	if s.Stats.Automated {
-		return fmt.Errorf("%s is fully automated and carries no people", s.Name)
 	}
 	room := s.Stats.PeopleCapacity() - s.Colonists
 	if room <= 0 {

@@ -68,8 +68,9 @@ func TestFoundColonyNeedsModule(t *testing.T) {
 	}
 }
 
-// A fully automated ship founds an empty colony: no people, no robots,
-// and it stays calm until people come.
+// An automated colony ship takes colonists and their supplies by default.
+// Unloaded, it founds an empty colony: no people, no robots, and it stays
+// calm until people come.
 func TestFoundEmptyColony(t *testing.T) {
 	w := solarWorld()
 	w.learn(TechAutonomousProbes) // the automation core needs it
@@ -82,9 +83,14 @@ func TestFoundEmptyColony(t *testing.T) {
 	id := shipAtMars(w, len(w.Classes)-1, Stockpile{Food: 100, Alloys: 50})
 	s := w.Ship(id)
 	s.Kits = []Kit{{Mine, Metals, 100}} // a mine carried in the hold
-	if !s.Stats.Automated || s.Colonists != 0 || s.Crew != 0 {
-		t.Fatalf("automated ship launched with people: stats %+v colonists %d crew %d", s.Stats, s.Colonists, s.Crew)
+	if !s.Stats.Automated || s.Colonists != 8000 || s.Crew != 0 || !near(s.SupplyDays(), passengerDays) {
+		t.Fatalf("automated ship launched with %d colonists, %d crew, %g days of supplies", s.Colonists, s.Crew, s.SupplyDays())
 	}
+	s.Body = w.Home // unload at home
+	if err := applyNow(w, Settle{Ship: id}); err != nil {
+		t.Fatal(err)
+	}
+	s.Body = 2
 	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +106,35 @@ func TestFoundEmptyColony(t *testing.T) {
 	}
 	if c := w.ColonyAt(2); c.Population() != 0 || c.Unrest != Calm || c.Stability != 100 || c.Stock[Metals] != 0 {
 		t.Errorf("after 40 days: %+v", c)
+	}
+}
+
+// Automated ships with people aboard may not outlast their supplies, but
+// empty ones may.
+func TestAutomatedShipsFeedPeople(t *testing.T) {
+	w := solarWorld()
+	w.learn(TechAutonomousProbes)
+	cl := ShipClass{Name: "Probe liner", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 100},
+		{CompAutomationCore, 1}, {CompPassengerCabin, 1}, {CompFissionReactor, 1}}}
+	w.launch(&w.Colonies[0], &cl, cl.Stats())
+	s := &w.Ships[0]
+	if !near(s.Supplies, s.Stats.Supplies) {
+		t.Errorf("%g of %g crew-days aboard", s.Supplies, s.Stats.Supplies)
+	}
+	if err := (LoadColonists{Ship: s.ID}).apply(w); err != nil || s.Colonists != 2000 {
+		t.Fatalf("%d passengers: %v", s.Colonists, err)
+	}
+	s.Supplies = 2000 * 2000 // days enough for this slow ship
+	if _, _, err := w.PlanTrip(s, 2); err != nil {
+		t.Errorf("supplied passengers stay: %v", err)
+	}
+	s.Supplies = 0
+	if _, _, err := w.PlanTrip(s, 2); err == nil {
+		t.Error("passengers leave without supplies")
+	}
+	s.Colonists = 0
+	if _, _, err := w.PlanTrip(s, 2); err != nil {
+		t.Errorf("an empty automated ship needs supplies: %v", err)
 	}
 }
 
