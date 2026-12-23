@@ -309,7 +309,10 @@ func (w *World) produce(c *Colony) {
 		out := rec.Output * scale * s
 		if f.Product == Food {
 			out *= w.Modifier(ModFarming)
-			if w.Time < c.FoodCutUntil && f.Type != ONeillCylinder { // its farms have their own sky
+			if w.symbiotic(c) {
+				out *= symbiontFood
+			}
+			if w.Time < c.FoodCutUntil && f.Type != ONeillCylinder && f.Type != FermentationPlant { // these need no open sky
 				out *= volcanicFood
 			}
 		} else {
@@ -332,6 +335,11 @@ func (w *World) produce(c *Colony) {
 		need := n.use
 		got := c.Stock.Take(n.r, need)
 		c.Consumed[n.r] += got
+		if n.r == Food && got < need { // processed biomass fills the gap
+			b := c.Stock.Take(Biomass, need-got)
+			c.Consumed[Biomass] += b
+			got += b
+		}
 		*n.need += need
 		*n.got += got
 		if got < need {
@@ -562,7 +570,7 @@ func (w *World) grow(c *Colony) {
 		p := &c.Pops[i]
 		size := float64(p.Size)
 		births := size * birthRate * w.Fertility(c) / strain / 12 * max(0, 1-crowding)
-		deaths := size * (deathRate*strain + famineDeath*(1-food)) / 12
+		deaths := size * (deathRate*w.deathFactor()*strain + famineDeath*(1-food)) / 12
 		// Fractions carry over, so a small crew still grows, slowly.
 		change := births - deaths + p.Growth
 		n := math.Round(change)

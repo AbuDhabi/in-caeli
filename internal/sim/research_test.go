@@ -307,7 +307,7 @@ func TestEffects(t *testing.T) {
 		name string
 	}{
 		{UnlockComponent, TechFusionDrive, "fusion drive"},
-		{UnlockPolicy, TechGeneTherapy, "public gene therapy"},
+		{UnlockPolicy, TechLongevity, "longevity treatments"},
 		{UnlockAction, TechEntanglementRelay, "FTL communication"},
 	} {
 		w := &World{}

@@ -123,7 +123,7 @@ var classLineTips = map[string]string{
 	"Hull frames": "One frame carries 125 t of other components, more with kilometer-scale trusses. Colony modules and bulk tanks carry themselves.",
 	"Delta-v":     "Total speed change the propellant allows: full with an empty hold, loaded with a full one. A trip may use half of it.",
 	"Accel.":      "Acceleration with full tanks and an empty hold; sets trip times.",
-	"Supplies":    "Days the crew can go before restocking at a spaceport.",
+	"Supplies":    "Days the crew and a full load of colonists or passengers can go before restocking at a spaceport. People in cryo modules use none.",
 	"Warp":        "Light-years a day between systems, burning helium-3 warp fuel.",
 	"Power":       "Kilowatts the components use, and what reactors (anywhere) and solar arrays (at 1 AU from a Sun-like star) make. Farther out, solar arrays make less, and instruments, skimmers, refineries and weapons slow down.",
 	"Build":       "With one shipyard, before construction technologies. n shipyards on one ship build it √n times as fast.",
@@ -155,6 +155,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Cargo > 0, "Cargo %g t.", c.Cargo/1000)
 	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
 	add(c.Passengers > 0, "Passengers %d, between colonies only.", c.Passengers)
+	add(c.Cryo, "They sleep and use no supplies.")
 	add(c.Relay, "FTL communication.")
 	add(c.Sail, "Halves the propellant for leaving or reaching a body with a laser sail station of ours.")
 	add(c.WarpSpeed > 0, "Warp %g ly/day.", c.WarpSpeed)
@@ -203,7 +204,7 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	} else {
 		ls = append(ls, fmt.Sprintf("Crew        %d (berths %d)", st.Crew, st.Berths))
 		if st.Crew > 0 {
-			ls = append(ls, fmt.Sprintf("Supplies    %.0f days", st.Supplies/float64(st.Crew)))
+			ls = append(ls, fmt.Sprintf("Supplies    %.0f days", st.SupplyDays()))
 		}
 	}
 	add := func(ok bool, format string, v any) {

@@ -18,13 +18,13 @@ import (
 
 var (
 	surveyFilters = []string{"any", "unsurveyed", "orbital+", "landed"}
-	habFilters    = []int{0, 1, sim.SettlementHabitability} // minimum habitability
+	habFilters    = []string{"any", "≥1", "settlement"}
 	// Deposit filters: any, any known deposit, then one raw resource each.
 	numDepositFilters = 2 + int(sim.Biomass) + 1
 	listColumns       = ui.Table{Columns: []string{"Name", "Kind", "Survey", "Hab.", "Deposits"},
 		Widths: []float64{3, 1.6, 1.4, 0.6, 3},
 		Tips: []string{"Click an arrow to collapse or expand a system.", "", "Observed: orbit and size. Orbital: deposits, life hints. Landed: deposit details, confirmed life.",
-			fmt.Sprintf("Habitability 0 to 100; settlements need %d.", sim.SettlementHabitability), "Known deposits."}}
+			fmt.Sprintf("Habitability 0 to 100; settlements need %d, less with pantropy.", sim.SettlementHabitability), "Known deposits."}}
 )
 
 // listFilter is the galaxy list's filter state.
@@ -48,7 +48,8 @@ func (f listFilter) match(w *sim.World, id sim.BodyID) bool {
 	case f.survey == 1 && lv >= sim.OrbitalSurvey,
 		f.survey == 2 && lv < sim.OrbitalSurvey,
 		f.survey == 3 && lv != sim.LandedSurvey,
-		b.Habitability < habFilters[f.hab]:
+		f.hab == 1 && b.Habitability < 1,
+		f.hab == 2 && !w.Livable(b):
 		return false
 	}
 	if f.deposit == 0 {
@@ -198,17 +199,13 @@ func (m *galaxyMap) listItems() []item {
 	case f.deposit > 1:
 		dep = sim.Resource(f.deposit - 2).String()
 	}
-	hab := "any"
-	if f.hab > 0 {
-		hab = fmt.Sprintf("≥%d", habFilters[f.hab])
-	}
 	return []item{
 		{r: bar[0], text: "Map", tip: "Back to the map (L)", do: m.toggleList},
 		{r: bar[1], text: "Survey: " + surveyFilters[f.survey], on: f.survey > 0,
 			tip: "Survey level; orbital+ = deposits known",
 			do:  func() { f.survey = (f.survey + 1) % len(surveyFilters) }},
-		{r: bar[2], text: "Hab.: " + hab, on: f.hab > 0,
-			tip: fmt.Sprintf("Minimum habitability; settlements need %d", sim.SettlementHabitability),
+		{r: bar[2], text: "Hab.: " + habFilters[f.hab], on: f.hab > 0,
+			tip: fmt.Sprintf("Minimum habitability; settlements need %d", m.g.world.SettlementMinimum()),
 			do:  func() { f.hab = (f.hab + 1) % len(habFilters) }},
 		{r: bar[3], text: "Deposit: " + dep, on: f.deposit > 0,
 			tip: "Known deposits: any, or one resource",

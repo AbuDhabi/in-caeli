@@ -253,6 +253,9 @@ var policyEffects = [sim.NumPolicies]string{
 	sim.PolicySocialCredit:       "Every colony: stability +10.",
 	sim.PolicyCharteredCompanies: "Mining and industry output +25% outside the capital.",
 	sim.PolicyLiquidDemocracy:    "In a republic every faction's satisfaction target +5. Reforms progress ×2.",
+	sim.PolicyLongevity:          "Deaths ×0.7. Births ×0.85.",
+	sim.PolicySymbionts:          "Colonies on worlds with alien life: births ×1.25, farm output ×1.25.",
+	sim.PolicyAgeless:            "Deaths ×0.25. Births ×0.5.",
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

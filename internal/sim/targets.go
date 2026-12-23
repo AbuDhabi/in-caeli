@@ -24,7 +24,7 @@ func (w *World) freeWorkers(c *Colony) float64 {
 // Housing, defenses, shipyards, spaceports and the like keep their count.
 func staffBound(t FacilityType) bool {
 	switch t {
-	case Farm, NuclearPlant, SolarPlant, RenewablePlant, Mine, Refinery, Factory, ConstructionYard, ResearchLab, School, Terraformer:
+	case Farm, NuclearPlant, SolarPlant, RenewablePlant, Mine, Refinery, Factory, ConstructionYard, ResearchLab, School, Terraformer, FermentationPlant:
 		return true
 	}
 	return false

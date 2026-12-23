@@ -58,6 +58,8 @@ const (
 	CompAntimatterDrive
 	CompConstructionModule
 	CompSelfHealingHull
+	CompCryoBerths
+	CompCryoColonyModule
 
 	NumComponents
 )
@@ -79,6 +81,7 @@ type Component struct {
 	Cargo           float64  // kg of goods it holds
 	Colonists       int64    // people it carries to a new colony
 	Passengers      int64    // people it carries between colonies; cannot found one
+	Cryo            bool     // its colonists or passengers sleep and use no supplies
 	Relay           bool     // FTL communication
 	Sail            bool     // laser sail stations push the ship
 	WarpSpeed       float64  // ly/day
@@ -130,7 +133,7 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Components, 2}, {Electronics, 4}}},
 	CompCargo: {Name: "cargo bay", Tech: NoTech, Mass: 5 * tonne, Cargo: 200 * tonne,
 		Cost: []Amount{{Alloys, 5}}},
-	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 8000, SelfCarried: true,
+	CompColonyModule: {Name: "colony module", Tech: NoTech, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 8000, Supplies: 8000 * passengerDays, SelfCarried: true,
 		Cost: []Amount{{Alloys, 100}, {Components, 50}, {ConsumerGoods, 50}}},
 	CompRelay: {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Power: 20e3, Relay: true,
 		Cost: []Amount{{Electronics, 5}}},
@@ -150,7 +153,9 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 20}}},
 	CompWhipple: {Name: "Whipple shield", Tech: TechWhippleShielding, Mass: 5 * tonne, HP: 40,
 		Cost: []Amount{{Alloys, 5}}},
-	CompPassengerCabin: {Name: "passenger cabin", Tech: NoTech, Mass: 20 * tonne, Power: 20e3, Crew: 1, Passengers: 2000,
+	// 20 t of cabin and 730 t of supplies, which take no shipyard work.
+	CompPassengerCabin: {Name: "passenger cabin", Tech: NoTech, Mass: (20 + 2000*passengerDays*FoodPerPerson) * tonne, Power: 20e3, Crew: 1,
+		Passengers: 2000, Supplies: 2000 * passengerDays, SelfCarried: true, Work: 20 * ShipDaysPerTonne,
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 5}}},
 	CompTroopBay: {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 20 * tonne, Power: 50e3, Crew: 1, Troops: 1000,
 		Cost: []Amount{{Alloys, 15}, {Components, 5}, {ConsumerGoods, 2}}},
@@ -215,7 +220,15 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 30}, {Components, 15}, {Electronics, 5}}},
 	CompSelfHealingHull: {Name: "self-healing hull", Tech: TechSelfHealingAlloys, Mass: 10 * tonne, HP: 50, Repair: 0.05,
 		Cost: []Amount{{Alloys, 10}, {Components, 3}, {RareElements, 1}}},
+	CompCryoBerths: {Name: "cryo berths", Tech: TechCryoSuspension, Mass: 20 * tonne, Power: 20e3, Crew: 1, Passengers: 10000, Cryo: true,
+		Cost: []Amount{{Alloys, 15}, {Components, 10}, {Electronics, 5}}},
+	CompCryoColonyModule: {Name: "cryo colony module", Tech: TechCryoSuspension, Mass: 100 * tonne, Power: 100e3, Crew: 2, Colonists: 8000, Cryo: true, SelfCarried: true,
+		Cost: []Amount{{Alloys, 100}, {Components, 60}, {Electronics, 20}}},
 }
+
+// passengerDays is the days of supplies colony modules and passenger cabins
+// hold for the people they carry.
+const passengerDays = 730
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
 // mass: one shipyard builds a 100 t ship in a year, about what crewed
@@ -248,6 +261,7 @@ type ClassStats struct {
 	Cargo           float64 // kg capacity
 	Colonists       int64
 	Passengers      int64
+	Asleep          int64 // of the colonists and passengers it can carry, those who use no supplies
 	Relay           bool
 	Sail            bool
 	WarpSpeed       float64 // ly/day; 0 without a warp drive
@@ -287,6 +301,9 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Cargo += comp.Cargo * n
 		s.Colonists += comp.Colonists * int64(p.Count)
 		s.Passengers += comp.Passengers * int64(p.Count)
+		if comp.Cryo {
+			s.Asleep += (comp.Colonists + comp.Passengers) * int64(p.Count)
+		}
 		s.Relay = s.Relay || comp.Relay
 		s.Sail = s.Sail || comp.Sail
 		s.WarpSpeed = max(s.WarpSpeed, comp.WarpSpeed)
@@ -441,7 +458,7 @@ func StartingClasses() []ShipClass {
 		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompBulkTank, 30},
 			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColonyModule, 1}, {CompCargo, 2},
 			{CompQuarters, 2}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
-		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
+		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompBulkTank, 10},
 			{CompPassengerCabin, 3}, {CompQuarters, 1}, {CompSupplies, 2}, {CompSolarArray, 1}}},
 		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
 			{CompInterceptors, 3}, {CompArmor, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},

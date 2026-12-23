@@ -204,12 +204,16 @@ func (w *World) bioCount(p BioPolicy) int {
 
 // bioSatisfaction is how the treatment of alien life moves faction k's
 // satisfaction target: scientists and clergy like protection and dislike
-// exploitation; industrialists like exploitation.
+// exploitation, until gene drives make it harmless; industrialists like
+// exploitation.
 func (w *World) bioSatisfaction(k FactionKind) float64 {
 	prot := min(float64(bioFactionEach*w.bioCount(BioProtect)), bioFactionMax)
 	expl := min(float64(bioFactionEach*w.bioCount(BioExploit)), bioFactionMax)
 	switch k {
 	case Scientists, Clergy:
+		if w.Research.Known[TechGeneDrives] {
+			return prot
+		}
 		return prot - expl
 	case Industrialists:
 		return expl
@@ -235,6 +239,9 @@ func (w *World) lifeProduction(c *Colony) {
 		t := exploitYield * level
 		if sv.Life == LifeStudied && b.Life != nil && b.Life.Compounds {
 			t *= compoundsFactor
+		}
+		if w.Research.Known[TechGeneDrives] {
+			t *= geneDriveYield
 		}
 		c.Stock.Add(Biomass, t)
 		c.Produced[Biomass] += t

@@ -26,6 +26,9 @@ const (
 	PolicyCharteredCompanies
 	PolicyLiquidDemocracy
 	PolicyCognitiveLiberty
+	PolicyLongevity
+	PolicySymbionts
+	PolicyAgeless
 
 	NumPolicies
 )
@@ -76,6 +79,11 @@ var Policies = [NumPolicies]PolicyInfo{
 	PolicyCognitiveLiberty: {Name: "cognitive liberty", Techs: []TechID{TechNeuralPrivacy},
 		Satisfaction: [NumFactionKinds]float64{Scientists: 15, Labor: 5},
 		Excludes:     []PolicyID{PolicySurveillance, PolicySocialCredit}},
+	PolicyLongevity: {Name: "longevity treatments", Techs: []TechID{TechLongevity}},
+	PolicySymbionts: {Name: "alien symbionts", Techs: []TechID{TechAlienSymbiosis},
+		Satisfaction: [NumFactionKinds]float64{Clergy: -15}},
+	PolicyAgeless: {Name: "ageless citizens", Techs: []TechID{TechNegligibleSenescence},
+		Satisfaction: [NumFactionKinds]float64{Labor: 10, Clergy: -20}},
 }
 
 func (p PolicyID) String() string { return Policies[p].Name }

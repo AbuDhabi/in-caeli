@@ -295,7 +295,9 @@ Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
   power) is split among its active options in proportion to their
   weights. Rates are per terraformer per year at full staff and power, for
   an Earth-sized world; they scale with Earth's surface area over the
-  world's, so a small moon changes faster.
+  world's, so a small moon changes faster. Pioneer microbes make every
+  option but the magnetic shield 50% faster, and biosphere design twice as
+  fast, on the same goods per day.
 
 | Option | Kind | Change per terraformer-year | Limit | Needs | Daily goods per terraformer |
 |---|---|---|---|---|---|
@@ -318,6 +320,9 @@ Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
   out as too slow to matter.
 - The projected shield holds on a day when it got the work it needs; it
   fails the day its terraformers stop.
+- Once radioprotective genes are known, radiation costs no habitability
+  anywhere and the shield option stops working, so it uses no goods
+  (decision, human).
 - Temperature is the world's equilibrium temperature, plus the greenhouse
   warming of its pressure class, plus quick warming. Changing the
   pressure class changes the temperature. Water is liquid (oceans)

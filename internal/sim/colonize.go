@@ -7,7 +7,7 @@ import (
 )
 
 // SettlementHabitability is the lowest habitability where colonists live
-// outside habitats and the colony grows on its own.
+// outside habitats and the colony grows on its own, before pantropy.
 const SettlementHabitability = 30
 
 // kitFuelDays is the days of fissiles a nuclear plant comes with: a
@@ -24,21 +24,25 @@ var colonyKit = []Facility{
 	{Type: CompactNuclearPlant, Count: 1},
 }
 
-// initColonyModule adds the kit's mass, cost and build work to the colony
-// module. It runs after the compact facilities are set up.
+// initColonyModule adds the kit's mass, cost and build work, and the mass
+// of the supplies on board, to the colony modules. It runs after the
+// compact facilities are set up.
 func initColonyModule() {
-	m := &ShipComponents[CompColonyModule]
-	m.Work = m.Mass / tonne * ShipDaysPerTonne
-	for _, f := range colonyKit {
-		info := &Facilities[f.Type]
-		m.Mass += f.Type.Mass() * tonne
-		m.Work += info.Work
-		for _, a := range info.Cost {
-			i := slices.IndexFunc(m.Cost, func(b Amount) bool { return b.Resource == a.Resource })
-			if i < 0 {
-				m.Cost = append(m.Cost, a)
-			} else {
-				m.Cost[i].Tonnes += a.Tonnes
+	for _, t := range []ComponentType{CompColonyModule, CompCryoColonyModule} {
+		m := &ShipComponents[t]
+		m.Work = m.Mass / tonne * ShipDaysPerTonne
+		m.Mass += m.Supplies * FoodPerPerson * tonne
+		for _, f := range colonyKit {
+			info := &Facilities[f.Type]
+			m.Mass += f.Type.Mass() * tonne
+			m.Work += info.Work
+			for _, a := range info.Cost {
+				i := slices.IndexFunc(m.Cost, func(b Amount) bool { return b.Resource == a.Resource })
+				if i < 0 {
+					m.Cost = append(m.Cost, a)
+				} else {
+					m.Cost[i].Tonnes += a.Tonnes
+				}
 			}
 		}
 	}
@@ -80,7 +84,7 @@ func (c FoundColony) apply(w *World) error {
 	}
 	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
 	typ := Habitat
-	if body.Habitability >= SettlementHabitability {
+	if w.Livable(body) {
 		typ = Settlement
 	}
 	col := Colony{
@@ -125,7 +129,7 @@ func (w *World) migrateModuleFounding() {
 	for i := range w.Colonies {
 		if c := &w.Colonies[i]; c.Type == oldOutpost || c.Type == oldAutomatedSite {
 			c.Type = Habitat
-			if w.Bodies[c.Body].Habitability >= SettlementHabitability {
+			if w.Livable(&w.Bodies[c.Body]) {
 				c.Type = Settlement
 			}
 		}
@@ -230,15 +234,15 @@ func (w *World) GravityStrain(c *Colony) float64 {
 	return 1 + gravityHealth*math.Abs(math.Log2(g))*max(0, w.Modifier(ModGravityStrain))
 }
 
-// settle makes colony c a settlement when its world's habitability reaches
-// SettlementHabitability, and a habitat when it falls below. Other types
-// stay as they are.
+// settle makes colony c a settlement when people can live outside habitats
+// on its world, and a habitat when they no longer can. Other types stay as
+// they are.
 func (w *World) settle(c *Colony) {
 	if c.Type != Settlement && c.Type != Habitat {
 		return
 	}
 	typ := Habitat
-	if w.Bodies[c.Body].Habitability >= SettlementHabitability {
+	if w.Livable(&w.Bodies[c.Body]) {
 		typ = Settlement
 	}
 	if typ == c.Type {

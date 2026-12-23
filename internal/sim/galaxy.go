@@ -143,6 +143,9 @@ func (w *World) EnsureSystem(id SystemID) error {
 			b.Parent += first
 		}
 		b.System = id
+		if w.Research.Known[TechRadioprotectiveGenes] {
+			w.rateBody(&b)
+		}
 		w.Bodies = append(w.Bodies, b)
 		if len(w.Surveys) > 0 {
 			w.Surveys = append(w.Surveys, Survey{Level: Observed})

@@ -266,7 +266,7 @@ func TestHabitabilityProblems(t *testing.T) {
 	mars := Body{Kind: KindRocky, Mass: 0.107 * EarthMass, Radius: 0.532 * EarthRadius, Temperature: 210,
 		Pressure: 0.006 * StandardAtmosphere, Atmosphere: AtmTrace, Composition: "CO₂", Hydrosphere: HydroIce}
 	got := map[string]HabitabilityProblem{}
-	for _, p := range HabitabilityProblems(&mars) {
+	for _, p := range (&World{}).HabitabilityProblems(&mars) {
 		got[p.Text[:4]] = p
 	}
 	for _, k := range []string{"cold", "thin", "wate", "radi"} {
@@ -280,7 +280,7 @@ func TestHabitabilityProblems(t *testing.T) {
 	ceres := mars
 	ceres.Mass, ceres.Radius = 1.6e-4*EarthMass, 0.074*EarthRadius
 	got = map[string]HabitabilityProblem{}
-	for _, p := range HabitabilityProblems(&ceres) {
+	for _, p := range (&World{}).HabitabilityProblems(&ceres) {
 		got[p.Text[:4]] = p
 	}
 	if got["grav"].Cap != 29 {
@@ -289,10 +289,10 @@ func TestHabitabilityProblems(t *testing.T) {
 
 	earth := Body{Kind: KindRocky, Mass: EarthMass, Radius: EarthRadius, Temperature: 288, Pressure: StandardAtmosphere,
 		Atmosphere: AtmEarthlike, Composition: oxygenComp, Hydrosphere: HydroOceans, OceanCover: 0.7}
-	if ps := HabitabilityProblems(&earth); len(ps) != 0 {
+	if ps := (&World{}).HabitabilityProblems(&earth); len(ps) != 0 {
 		t.Errorf("Earth: %+v", ps)
 	}
-	if ps := HabitabilityProblems(&Body{Kind: KindGasGiant}); len(ps) != 1 {
+	if ps := (&World{}).HabitabilityProblems(&Body{Kind: KindGasGiant}); len(ps) != 1 {
 		t.Errorf("gas giant: %+v", ps)
 	}
 }

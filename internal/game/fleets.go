@@ -355,7 +355,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 // Tooltips of the fleets screen.
 const (
 	autoModesTip     = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists and crew the people; a fully automated ship founds an empty colony. A settlement at habitability 30 or more, else a habitat. Each colony module unpacks a compact habitat, farm and nuclear plant for 10 000 people, a relay on board becomes a compact relay, and facility kits in the hold are assembled."
+	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists and crew the people; a fully automated ship founds an empty colony. A settlement at habitability 30 or more (20 with pantropy, unless gravity is extreme), else a habitat. Each colony module, cryo or not, unpacks a compact habitat, farm and nuclear plant for 10 000 people, a relay on board becomes a compact relay, and facility kits in the hold are assembled."
 	surveyAutoTip    = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a spaceport when low. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	logisticsAutoTip = "Idle freighters at the capital carry goods to colonies that will run short by the time they arrive.\n" + autoModesTip
 	defenseAutoTip   = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip

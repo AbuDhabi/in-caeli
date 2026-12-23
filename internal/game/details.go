@@ -74,7 +74,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Too small or hot to hold air")
 	}
 	line("Habitability %d", b.Habitability)
-	for _, pr := range sim.HabitabilityProblems(b) {
+	for _, pr := range w.HabitabilityProblems(b) {
 		if pr.Cap > 0 {
 			line("  %s: max %d", pr.Text, pr.Cap)
 		} else {
@@ -169,7 +169,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Automated, no crew")
 	case s.Crew > 0:
 		line("Crew        %d", s.Crew)
-		line("Supplies    %.0f days", s.Supplies/float64(s.Crew))
+		line("Supplies    %.0f days", s.SupplyDays())
 	default:
 		line("Crew        none (lost)")
 	}
