@@ -77,6 +77,7 @@ var remoteTypes = map[string]func() remote{
 	"ScrapShip":               func() remote { return &ScrapShip{} },
 	"ScuttleShip":             func() remote { return &ScuttleShip{} },
 	"SetShipManual":           func() remote { return &SetShipManual{} },
+	"SetBombard":              func() remote { return &SetBombard{} },
 	"CaptureAsteroid":         func() remote { return &CaptureAsteroid{} },
 	"ReleaseAsteroid":         func() remote { return &ReleaseAsteroid{} },
 }
@@ -391,6 +392,7 @@ func (c ReleaseAsteroid) destination(w *World) (Place, relayLink, bool) {
 func (c SetShipManual) destination(w *World) (Place, relayLink, bool) {
 	return w.shipDestination(c.Ship)
 }
+func (c SetBombard) destination(w *World) (Place, relayLink, bool) { return w.shipDestination(c.Ship) }
 
 func (w *World) shipDestination(id ShipID) (Place, relayLink, bool) {
 	s := w.Ship(id)

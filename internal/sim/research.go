@@ -59,7 +59,8 @@ func (r *Research) Threshold(f Field) float64 {
 	return BaseThreshold * math.Pow(ThresholdGrowth, float64(r.Breakthroughs[f]))
 }
 
-// Modifier returns the multiplier for m from known technologies, 1 + bonuses.
+// Modifier returns the multiplier for m from known technologies, 1 +
+// bonuses, times that of the policies.
 func (w *World) Modifier(m Modifier) float64 {
 	mod := w.Research.Mods[m]
 	if w.policyOn(PolicySafety) {
@@ -75,7 +76,7 @@ func (w *World) Modifier(m Modifier) float64 {
 			}
 		}
 	}
-	return 1 + mod
+	return (1 + mod) * w.policyFactor(m)
 }
 
 // FacilityAvailable reports whether facility type t can be built: a

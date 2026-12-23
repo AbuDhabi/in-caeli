@@ -91,7 +91,14 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		parts = append(parts, StabilityPart{"at war", -min(warStability*float64(n), 2*warStability)})
 	}
 	if c.Blockaded {
-		parts = append(parts, StabilityPart{"blockade", -blockadeStability})
+		v := -float64(blockadeStability)
+		if w.Research.Known[TechDistributedCommand] {
+			v = -blockadePrepared
+		}
+		parts = append(parts, StabilityPart{"blockade", v})
+	}
+	if w.policyOn(PolicyMobilization) {
+		parts = append(parts, StabilityPart{"total mobilization", -mobilizationStability})
 	}
 	if c != w.capital() {
 		parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})

@@ -58,6 +58,7 @@ const (
 	CompAntimatterDrive
 	CompConstructionModule
 	CompSelfHealingHull
+	CompECM
 
 	NumComponents
 )
@@ -85,6 +86,7 @@ type Component struct {
 	WarpFuel        float64  // t of helium-3 it holds
 	Attack          float64  // firepower points; see docs/design/ships.md#conflict
 	HP              float64  // damage it absorbs, points
+	Jamming         float64  // share of enemy fleets' damage it stops at the body it orbits
 	Troops          float64  // soldiers it carries
 	Tow             bool     // can take another ship in tow
 	Skim            float64  // t/day of helium-3 it scoops from a giant at access 1
@@ -215,6 +217,8 @@ var ShipComponents = [NumComponents]Component{
 		Cost: []Amount{{Alloys, 30}, {Components, 15}, {Electronics, 5}}},
 	CompSelfHealingHull: {Name: "self-healing hull", Tech: TechSelfHealingAlloys, Mass: 10 * tonne, HP: 50, Repair: 0.05,
 		Cost: []Amount{{Alloys, 10}, {Components, 3}, {RareElements, 1}}},
+	CompECM: {Name: "ECM suite", Tech: TechElectronicWarfare, Mass: 5 * tonne, Power: 500e3, Crew: 1, Jamming: 0.1,
+		Cost: []Amount{{Components, 2}, {Electronics, 6}}},
 }
 
 // ShipDaysPerTonne is the shipyard-days to build one tonne of dry ship
@@ -254,6 +258,7 @@ type ClassStats struct {
 	WarpFuel        float64 // t of helium-3 capacity
 	Attack          float64 // firepower points
 	HP              float64 // damage it absorbs, points
+	Jamming         float64 // share of enemy fleets' damage it stops
 	Troops          float64 // soldiers carried
 	Tow             bool
 	Skim            float64               // t/day of helium-3 at access 1
@@ -293,6 +298,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.WarpFuel += comp.WarpFuel * n
 		s.Attack += comp.Attack * n
 		s.HP += comp.HP * n
+		s.Jamming = 1 - (1-s.Jamming)*math.Pow(1-comp.Jamming, n)
 		s.Troops += comp.Troops * n
 		s.Tow = s.Tow || comp.Tow
 		s.Skim += comp.Skim * n
@@ -443,8 +449,8 @@ func StartingClasses() []ShipClass {
 			{CompQuarters, 2}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
 		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
 			{CompPassengerCabin, 3}, {CompQuarters, 1}, {CompSupplies, 2}, {CompSolarArray, 1}}},
-		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30},
-			{CompInterceptors, 3}, {CompArmor, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
+		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 2}, {CompTank, 30},
+			{CompInterceptors, 3}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
 		{Name: "Lancer warp gunship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
 			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompCoilgun, 4}, {CompArmor, 3},
 			{CompQuarters, 3}, {CompSupplies, 3}, {CompFusionReactor, 1}}},

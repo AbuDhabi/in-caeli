@@ -168,6 +168,13 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		its = append(its, item{r: row(), text: auto, cmd: sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual},
 			tip: "Off: automation gives this ship no new jobs. It finishes its current one."})
+		if w.CanBombard(sh) == nil {
+			bombard := "Bombard: off"
+			if sh.Bombard {
+				bombard = "Bombard: on"
+			}
+			its = append(its, item{r: row(), text: bombard, cmd: sim.SetBombard{Ship: sh.ID, On: !sh.Bombard}, tip: bombardTip})
+		}
 		switch sh.Task.Kind {
 		case sim.TaskSkim:
 			label("  skimming helium-3")
@@ -362,6 +369,9 @@ const (
 	resettleAutoTip  = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
 	scrapTip         = "Flies to the nearest shipyard it can reach and is taken apart there for half its cost."
 )
+
+const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
+	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; labor and clergy loyalty −0.1."
 
 const captureTip = "Takes hold of a 100 million t rock. Send the ship to a body in this system: three quarters of the rock join its deposits, easy to mine.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 

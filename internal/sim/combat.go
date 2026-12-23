@@ -39,16 +39,21 @@ func (w *World) armedAt(b BodyID) bool {
 	return false
 }
 
-// playerDefenses returns the defense installations of a player colony on b.
+// playerDefenses returns a player colony on b and how many facilities that
+// fight fleets it has.
 func (w *World) playerDefenses(b BodyID) (*Colony, int) {
 	if c := w.ColonyAt(b); c != nil && c.Owner == 0 {
-		return c, c.Count(Defense, 0)
+		n := 0
+		for _, e := range emplacements {
+			n += c.Count(e.Type, 0)
+		}
+		return c, n
 	}
 	return nil, 0
 }
 
 // combatStep runs every tick: fleets arrive, and at every body where
-// fleets at war meet the player's ships or defense installations, both
+// fleets at war meet the player's ships or defenses, both
 // sides fire for one hour (Lanchester: each side's damage is its
 // firepower, so numbers count twice: more guns, and more hit points).
 func (w *World) combatStep() {
@@ -57,6 +62,7 @@ func (w *World) combatStep() {
 		if f.Target != NoBody && w.Time >= f.Arrive {
 			f.Body, f.Target = f.Target, NoBody
 			w.event(EventCombat, -1, false, "A %s arrived at %s", f.Name, w.Bodies[f.Body].Name)
+			w.mineFleet(f)
 		}
 	}
 	var bodies []BodyID
@@ -92,27 +98,30 @@ func (w *World) battle(b BodyID) {
 			alien += f.Attack * alienFactor(w.polity(f.Polity)) * combatRate
 		}
 	}
-	ours := float64(defs) * defenseAttack * w.LoyaltyOutput(MilitaryFaction)
+	ours := 0.0
 	if c != nil {
-		ours *= 1 - decadenceDefense*c.Decadence
+		ours = w.emplacementAttack(c)
 	}
 	for _, s := range ships {
-		ours += s.Stats.Attack * w.ShipPower(s)
+		ours += s.Stats.Attack * w.ShipPower(s) * w.navyFactor()
 	}
 	ours *= w.PlayerFactor() * combatRate
 
-	// Their fire: defense installations shield the ships.
+	// Their fire: the colony's defenses shield the ships.
 	dealt := 0.0
-	d := alien
-	for c != nil && d > 0 && c.Count(Defense, 0) > 0 {
-		take := min(d, defenseHP-c.DefenseDamage)
-		c.DefenseDamage += take
-		d -= take
-		dealt += take
-		if c.DefenseDamage >= defenseHP {
-			c.DefenseDamage = 0
-			c.addFacilities(Defense, 0, -1)
-			w.event(EventCombat, c.ID, false, "%s: a defense installation was destroyed", c.Name)
+	d := alien * (1 - w.jamming(ships))
+	for _, e := range emplacements {
+		for c != nil && d > 0 && c.Count(e.Type, 0) > 0 {
+			damage := c.emplacementDamage(e.Type)
+			take := min(d, e.HP-*damage)
+			*damage += take
+			d -= take
+			dealt += take
+			if *damage >= e.HP {
+				*damage = 0
+				c.addFacilities(e.Type, 0, -1)
+				w.event(EventCombat, c.ID, false, "%s: %s was destroyed", c.Name, e.Name)
+			}
 		}
 	}
 	for _, s := range ships {
@@ -162,9 +171,9 @@ func (w *World) defenderFactor(c *Colony) float64 {
 	return 1
 }
 
-// groundStep runs daily: it marks blockaded colonies, lands troops on
-// enemy colonies without defending ships or installations, and lets quiet
-// garrisons recover.
+// groundStep runs daily: it marks blockaded colonies, bombards enemy
+// colonies, lands troops on those without defending ships or defenses, and
+// lets quiet garrisons recover.
 func (w *World) groundStep() {
 	fought := map[ColonyID]bool{}
 	for i := range w.Colonies {
@@ -190,6 +199,11 @@ func (w *World) groundStep() {
 			w.capture(c, f.Polity)
 		}
 	}
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; w.bombard(c) {
+			fought[c.ID] = true
+		}
+	}
 	// Player invasions of enemy colonies.
 	for i := range w.Ships {
 		s := &w.Ships[i]
@@ -201,7 +215,7 @@ func (w *World) groundStep() {
 			continue
 		}
 		fought[c.ID] = true
-		if w.invade(c, &s.Troops, w.PlayerFactor()) {
+		if w.invade(c, &s.Troops, w.troopFactor()) {
 			w.capture(c, 0)
 		}
 	}

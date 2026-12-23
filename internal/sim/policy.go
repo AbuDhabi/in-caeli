@@ -11,11 +11,15 @@ const (
 	PolicySafety PolicyID = iota
 	PolicyPronatalism
 	PolicyWombs
+	PolicyNavy
+	PolicyDeterrence
+	PolicyMobilization // only while at war
 
 	NumPolicies
 )
 
-var policyNames = [NumPolicies]string{"safety regulation", "pronatalism", "artificial wombs"}
+var policyNames = [NumPolicies]string{"safety regulation", "pronatalism", "artificial wombs",
+	"standing navy", "deterrence", "total mobilization"}
 
 func (p PolicyID) String() string { return policyNames[p] }
 
@@ -53,6 +57,12 @@ func (w *World) PolicyAvailable(p PolicyID) bool {
 		return false
 	case PolicyWombs:
 		return w.Research.Known[TechArtificialWombs]
+	case PolicyNavy:
+		return w.Research.Known[TechMilitaryDoctrine]
+	case PolicyDeterrence:
+		return w.Research.Known[TechDeterrence]
+	case PolicyMobilization:
+		return w.Research.Known[TechTotalMobilization] && w.Wars() > 0
 	}
 	return p < NumPolicies
 }
@@ -68,6 +78,9 @@ func (c SetPolicy) apply(w *World) error {
 		return fmt.Errorf("unknown policy %d", c.Policy)
 	}
 	if c.On && !w.PolicyAvailable(c.Policy) {
+		if c.Policy == PolicyMobilization && w.Research.Known[TechTotalMobilization] {
+			return fmt.Errorf("%v needs a war", c.Policy)
+		}
 		return fmt.Errorf("%v needs a technology first", c.Policy)
 	}
 	w.Policies[c.Policy] = c.On
@@ -87,6 +100,9 @@ func (w *World) policySatisfaction(k FactionKind) float64 {
 	}
 	if k == Clergy && w.policyOn(PolicyWombs) {
 		t -= wombsClergy
+	}
+	if k == MilitaryFaction && w.policyOn(PolicyNavy) {
+		t += navyMilitary
 	}
 	return t
 }

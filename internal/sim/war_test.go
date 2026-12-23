@@ -31,14 +31,14 @@ func warship(w *World, cl int) *Ship {
 func TestWarshipStats(t *testing.T) {
 	w := solarWorld()
 	st := w.Classes[sentinel].Stats()
-	if st.Attack != 30 || st.HP != 300 {
+	if st.Attack != 30 || st.HP != 200 {
 		t.Errorf("Sentinel: attack %g, HP %g", st.Attack, st.HP)
 	}
 	if w.Classes[legion].Stats().Troops != 2000 {
 		t.Error("Legion troops")
 	}
-	if err := applyNow(w, AddShipOrder{Colony: 0, Class: sentinel}); err == nil {
-		t.Error("built a Sentinel without weapon technology")
+	if err := applyNow(w, AddShipOrder{Colony: 0, Class: legion}); err == nil {
+		t.Error("built a Legion without its technologies")
 	}
 	s := warship(w, legion)
 	if s.Troops != 2000 || s.HP != s.Stats.HP {
@@ -107,7 +107,7 @@ func TestBattle(t *testing.T) {
 			t.Errorf("%d Sentinels: fleets %d, ships %d", tc.ships, len(w.Fleets), len(w.Ships))
 		}
 	}
-	// Five ships with Lanchester losses: the first ship takes the damage
+	// Five ships with Lanchester losses: two ships take the damage
 	// while the fleet lives (500 HP / (5 x 30) = 4 hours, 400 damage).
 	w, p := warWorld()
 	for range 5 {
@@ -117,7 +117,7 @@ func TestBattle(t *testing.T) {
 	for range 10 {
 		w.combatStep()
 	}
-	if len(w.Ships) != 4 || p.Lost != 500 || p.Inflicted != 400 {
+	if len(w.Ships) != 3 || p.Lost != 500 || p.Inflicted != 400 {
 		t.Errorf("ships %d, lost %g, inflicted %g", len(w.Ships), p.Lost, p.Inflicted)
 	}
 }

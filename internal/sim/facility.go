@@ -37,6 +37,9 @@ const (
 	HollowAsteroid // a habitat carved out of a belt's rocks
 	Arcology
 	ONeillCylinder
+	LaserBattery
+	OrbitalFortress
+	Minefield // used up by the fleet it hits
 
 	NumFacilityTypes
 )
@@ -170,6 +173,12 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 	ONeillCylinder: {Name: "O'Neill cylinder", Workers: 6e6, Work: 7300, Housing: 50 * HabitatCapacity, Category: CatHousing,
 		Cost: []Amount{{Silicates, 250e6}, {Alloys, 60e6}, {Components, 20e6}, {Electronics, 2e6}}, Products: []Resource{Food},
 		Recipes: map[Resource]Recipe{Food: {Output: 50 * HabitatCapacity * FoodPerPerson}}},
+	LaserBattery: {Name: "planetary laser battery", Workers: 1e6, Power: 500, Work: 1095, Category: CatMilitary,
+		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 2e6}, {Electronics, 1e6}}},
+	OrbitalFortress: {Name: "orbital fortress", Workers: 5e6, Power: 500, Work: 3650, Category: CatMilitary,
+		Cost: []Amount{{Alloys, 30e6}, {Components, 10e6}, {Electronics, 2e6}}},
+	Minefield: {Name: "minefield", Work: 180, Category: CatMilitary,
+		Cost: []Amount{{Alloys, 500e3}, {Components, 500e3}, {Electronics, 200e3}}},
 	RenewablePlant: {Name: "renewable plant", Workers: 1e6, Output: PowerOutput, Work: 1460, Category: CatIndustry,
 		Cost: []Amount{{Silicates, 7.5e6}, {Alloys, 2e6}, {Components, 1e6}}},
 }

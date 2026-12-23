@@ -114,7 +114,7 @@ func (w *World) endWorld(c *Colony, cause string) {
 func (w *World) naturalDisasters(c *Colony) {
 	b := &w.Bodies[c.Body]
 	if w.chance(impactChance) {
-		defs := c.Count(Defense, 0)
+		defs := c.Count(Defense, 0) + fortressIntercept*c.Count(OrbitalFortress, 0)
 		intercept := min(1-math.Pow(1-interceptEach, float64(defs)), interceptMax)
 		if w.rand().Float64() < intercept {
 			w.event(EventDisaster, c.ID, false, "%s: defenses intercepted an incoming impactor", c.Name)

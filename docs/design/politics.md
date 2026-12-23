@@ -164,6 +164,16 @@ difficulty (rare 0.5, normal 1, frequent 2).
   - Pronatalism: births x1.5; the working share x0.95.
   - Artificial wombs (after the technology): births never fall below half
     the base rate; the clergy's satisfaction target -15.
+  - Standing navy (after space warfare doctrine): firepower of ships x1.25;
+    the military's satisfaction target +10; industry output x0.95.
+  - Deterrence (after deterrence doctrine): alien polities declare war 75%
+    less often while the player's armed ships, wherever they are, have at
+    least 1 000 firepower in all, counting technology and the standing navy;
+    relations with aliens settle 5 points lower.
+  - Total mobilization (after the technology, only during a war): ship
+    construction speed x2, industry output x1.25; stability -15 in every
+    colony, and people get at most half of the consumer goods they want, so
+    that need is at most 50% met. It switches off when the last war ends.
 - **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor
@@ -186,8 +196,8 @@ difficulty (rare 0.5, normal 1, frequent 2).
   births are below deaths.
 - **Natural disasters**:
   - Impact (any colony, 0.2% a year): each defense installation
-    intercepts with 20% (at most 95% in all); otherwise 5% of the people
-    and 10% of each facility are lost.
+    intercepts with 20%, an orbital fortress like 5 of them (at most 95% in
+    all); otherwise 5% of the people and 10% of each facility are lost.
   - Stellar flare (colonies in red dwarf systems, 2% a year): 10% of the
     power plants of the kind the colony has most of (at least one) and half the electronics stock are lost,
     unless the world has a thick or crushing atmosphere.
@@ -251,7 +261,8 @@ could ignore orders; M11 removed them (a misreading of the sketch).
   satisfaction each month. The government's support is the coalition's
   power-weighted loyalty. Below loyalty 50 a faction's facilities lose
   output, down to half at 0: factories and refineries (industrialists),
-  research labs (scientists), defense installations' firepower (military).
+  research labs (scientists), defense installations' firepower (military,
+  until distributed command is known).
 - **Stability:** half of the size-weighted faction satisfaction, half of
   living conditions, up to +10 from defense installations, -0.2 per point
   of size-weighted loyalty below 50, -5 away from the capital, -5 under a

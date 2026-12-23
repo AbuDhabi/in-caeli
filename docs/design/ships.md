@@ -49,9 +49,9 @@ Code: `internal/sim/power.go`, `component.go`.
   autonomous probe core 1 kW, survey sensors 10 kW, survey telescope 20 kW,
   entanglement relay 20 kW, colony module 100 kW and passenger cabin 20 kW
   (colonists and passengers travel in cold sleep), troop bay 50 kW,
-  kinetic interceptor 20 kW, nuclear shaped charge 10 kW, coilgun 500 kW,
-  laser battery 1 MW, helium-3 skimmer 200 kW, propellant refinery 1 MW
-  (electrolysis). Drives, tanks, cargo bays, armor and the warp drive use
+  kinetic interceptor 20 kW, nuclear shaped charge 10 kW, coilgun and ECM
+  suite 500 kW, laser battery 1 MW, helium-3 skimmer 200 kW, propellant
+  refinery 1 MW (electrolysis). Drives, tanks, cargo bays, armor and the warp drive use
   none of it (a fusion drive powers itself; the warp drive burns helium-3).
 - Power sources:
 
@@ -366,9 +366,10 @@ automation).
   particle beam (60), X-ray laser warhead (70), relativistic kill vehicle
   (120), point defense laser (60 hit points: it stops hits rather than
   dealing them), heat-sink armor (70, from droplet radiators), reactive
-  armor (150), magnetic shield (120) and boron nitride armor (200). Their
-  mass, power and cost are in `component.go`. Starting classes
-  add the Sentinel frigate (in-system, 30 firepower, 300 hit points), the
+  armor (150), magnetic shield (120), boron nitride armor (200) and the ECM
+  suite. Their mass, power and cost are in `component.go`. Starting classes
+  add the Sentinel frigate (in-system, 30 firepower, 200 hit points,
+  without armor, so it can be built from the start), the
   Lancer warp gunship and the Legion warp troop ship; they are built once
   their technologies are known. Soldiers come from the colony's people.
 - Technology factor: the player's firepower and troops grow 10% per known
@@ -385,7 +386,8 @@ automation).
   ships; unarmed ships are targets too. Destroyed ships are gone; damaged
   ships are repaired 10% a day at a spaceport.
 - Blockade: a colony with an enemy fleet in orbit is blockaded: logistics
-  skips it, its spaceport serves no ships, and its stability drops 20.
+  skips it, its spaceport serves no ships, and its stability drops 20 (10
+  with distributed command).
   Every war costs every colony 5 stability (at most 10).
 - Invasion: troops land when the defender has no armed ship and no
   defense installation at the colony. The garrison is 2 000 soldiers per
@@ -404,6 +406,44 @@ automation).
   nearest blockaded player colony in their system. Advised proposes the
   trips.
 - Old saves get the new starting classes and hit points for their ships.
+
+### Military technologies
+
+Decisions (human) on the technologies that do more than add a weapon or
+armor. Code: `internal/sim/military.go`; policies are in
+[politics.md](politics.md#catastrophes-and-decay), costs in
+[economy.md](economy.md#facility-table).
+
+- **Defenses of a colony** fight in this order of taking hits, all before
+  the ships: orbital fortresses (500 firepower, 10 000 hit points each),
+  planetary laser batteries (200 and 500), defense installations (50 and
+  500). Any of them keeps enemy troops from landing. Only defense
+  installations give a garrison and policing, and only their firepower falls
+  with decadence and a disloyal military; distributed command ends the
+  latter. An orbital fortress intercepts impactors like 5 defense
+  installations. Construction automation builds only defense installations.
+- **Minefields** go off when a fleet at war with the player arrives, 250
+  damage each, one after another until the fleet is destroyed or none is
+  left. The ones not needed wait for the next fleet. They keep no troops
+  from landing.
+- **ECM suites** (5 t, 500 kW, 1 crew) each cut the damage enemy fleets deal
+  at the body they orbit, to ships and defenses alike, by 10%. The cuts
+  multiply (two suites let 81% through) and stop at half.
+- **Boarding doctrine** multiplies the strength of the player's landing
+  troops by 1.5, on top of the technology factor. Garrisons are unchanged.
+- **Orbital bombardment** is an order per ship, off at first. An armed ship
+  with the order that orbits a colony of a polity at war with the player,
+  with no enemy fleet there, kills 10 soldiers of the garrison and 100
+  civilians a day per point of firepower (technology, navy policy and power
+  share included). The garrison does not recover on such days, but only
+  troops can take the colony. Each day and bombarded colony costs 1 relation
+  with its polity, 0.2 with every other polity met, and 0.1 loyalty of labor
+  and of the clergy.
+- **Suggested classes** upgrade weapons in the order kinetic interceptor,
+  coilgun, laser battery, nuclear shaped charge, railgun, particle beam,
+  X-ray laser warhead, relativistic kill vehicle, and armor in the order
+  Whipple shield, composite, reactive, boron nitride. Point defense,
+  heat-sink armor, magnetic shields and ECM suites are left to the player.
 
 ## As implemented
 

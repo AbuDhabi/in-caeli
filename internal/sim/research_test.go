@@ -27,8 +27,8 @@ func TestTechTable(t *testing.T) {
 				core++
 			}
 		}
-		if core < 3 || core > 6 {
-			t.Errorf("%v has %d core technologies, want 3 to 6", f, core)
+		if core < 2 || core > 6 {
+			t.Errorf("%v has %d core technologies, want 2 to 6", f, core)
 		}
 	}
 }

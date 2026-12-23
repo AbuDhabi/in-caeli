@@ -323,11 +323,15 @@ func (w *World) produce(c *Colony) {
 		perPerson float64
 	}{{Food, &c.FoodNeed, &c.FoodGot, FoodPerPerson}, {ConsumerGoods, &c.GoodsNeed, &c.GoodsGot, GoodsPerPerson}} {
 		need := pop * n.perPerson
-		got := c.Stock.Take(n.r, need)
+		want := need // t they may take
+		if n.r == ConsumerGoods {
+			want *= w.goodsRation(c)
+		}
+		got := c.Stock.Take(n.r, want)
 		c.Consumed[n.r] += got
 		*n.need += need
 		*n.got += got
-		if got < need {
+		if got < want {
 			c.Short[n.r] = true
 		}
 	}

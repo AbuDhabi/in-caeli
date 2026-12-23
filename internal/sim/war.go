@@ -86,6 +86,10 @@ func (w *World) endWar(p *Polity) {
 		}
 	}
 	w.Fleets = kept
+	if w.Wars() == 0 && w.Policies[PolicyMobilization] {
+		w.Policies[PolicyMobilization] = false
+		w.event(EventWar, -1, false, "The last war is over: total mobilization ends")
+	}
 }
 
 // DeclareWar declares war on a polity the player has met.
@@ -127,13 +131,17 @@ func (c OfferPeace) apply(w *World) error {
 // build fleets and send them, and may make peace.
 func (w *World) warStep() {
 	r := w.rand()
+	declare := declareChance * declareFactors[w.Aliens]
+	if w.policyOn(PolicyDeterrence) && w.Deterred() {
+		declare *= deterrenceWar
+	}
 	for i := range w.Polities {
 		p := &w.Polities[i]
 		if p.Contact != Contacted || p.Level < 6 {
 			continue
 		}
 		if !p.War {
-			if p.Attitude == Hostile && r.Float64() < declareChance*declareFactors[w.Aliens]*(1+0.5*float64(p.Species.Psych[Risk])) {
+			if p.Attitude == Hostile && r.Float64() < declare*(1+0.5*float64(p.Species.Psych[Risk])) {
 				w.startWar(p)
 				w.event(EventWar, -1, false, "The %s declared war on us", p.Name)
 			}

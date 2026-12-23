@@ -138,7 +138,7 @@ const (
 
 // baseRelation is where a polity's relation with the player settles: from
 // its xenophobia and sociality, minus a penalty when its territory is near
-// the player's and it is driven to expand.
+// the player's and it is driven to expand, and one for deterrence.
 func (w *World) baseRelation(p *Polity) float64 {
 	if p.Level < 4 {
 		return -20 // a seceded colony
@@ -147,6 +147,9 @@ func (w *World) baseRelation(p *Polity) float64 {
 	r := -15*float64(ps[Xenophobia]) + 5*float64(ps[Sociality])
 	if ps[Expansion] > 0 && w.nearestPlayerSystem(p) < expandRange {
 		r -= 10 * float64(ps[Expansion])
+	}
+	if w.policyOn(PolicyDeterrence) {
+		r -= deterrenceRelation
 	}
 	return r
 }

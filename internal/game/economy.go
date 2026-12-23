@@ -691,6 +691,9 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of %s of the belt's unmined deposits, with no other goods. Cannot be moved.", formatPeople(sim.HabitatCapacity), formatTonnes(sim.Facilities[sim.HollowAsteroid].Excavate)),
 	sim.Arcology:          fmt.Sprintf("Houses %s people with half the staff habitat modules need.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),
 	sim.ONeillCylinder:    fmt.Sprintf("Houses and feeds %s people and makes its own power. Needs sunlight: within about 3 AU of a star like the Sun.", formatPeople(int64(sim.Facilities[sim.ONeillCylinder].Housing))),
+	sim.LaserBattery:      "Fights alien fleets at this body with firepower 200 and 500 hit points (a defense installation: 50 and 500). No enemy troops land while it stands. No garrison or policing.",
+	sim.OrbitalFortress:   "Fights alien fleets at this body with firepower 500 and 10,000 hit points, and is hit before anything else. No enemy troops land while it stands. Intercepts impactors like 5 defense installations. No garrison or policing.",
+	sim.Minefield:         "Deals 250 damage to an enemy fleet when it arrives and is used up. Only as many go off as it takes to destroy the fleet.",
 	sim.SailLaser:         "Pushes ships with a laser sail: they use half the propellant to leave or reach this body. Needs staff and power.",
 }
 

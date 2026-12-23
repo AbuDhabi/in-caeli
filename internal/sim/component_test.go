@@ -112,8 +112,8 @@ func TestClassAvailable(t *testing.T) {
 		{name: "Wayfarer scout"},
 		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive, TechWarpDrive, TechEntanglementRelay}, want: true},
 		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive}},
-		{name: "Sentinel frigate"},
-		{name: "Sentinel frigate", techs: []TechID{TechKineticInterceptors, TechCompositeArmor}, want: true},
+		{name: "Sentinel frigate", want: true},
+		{name: "Lancer warp gunship", techs: []TechID{TechFusionReactor, TechFusionDrive, TechWarpDrive, TechCoilguns}},
 	}
 
 	for _, tc := range tests {

@@ -122,7 +122,7 @@ mining output`), unlock an action. Keep effect kinds few and general.
 
 ## Core technologies
 
-Core technologies form the guaranteed backbone. Each field has 3 to 5 at the
+Core technologies form the guaranteed backbone. Each field has 2 to 5 at the
 start of its line. Two core chains matter most:
 
 ### FTL communication ("entanglement relay")
@@ -193,7 +193,7 @@ lanes.
 The first pass (milestone M3), expanded with missable technologies, in
 `internal/sim/tech.go` and `internal/sim/research.go`:
 
-- 150 technologies, 25 per field, 3 to 5 core per field. Core chain in
+- 150 technologies, 25 per field, 2 to 5 core per field. Core chain in
   Physics, in line order: entanglement relay, fusion reactor, fusion
   drive, warp drive, gas giant harvesting. Gravimetric sensors, fourth in
   the line, are not core (decision, human).
@@ -228,8 +228,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   [ships.md](ships.md#conflict)); the
   telescope, neutrino, gravitational wave and gravitational lens
   technologies each raise the detection range by a step (see
-  [galaxy.md](galaxy.md)). Every Physics and Engineering technology
-  has an effect; the full list is in [tech-list.md](../tech-list.md).
+  [galaxy.md](galaxy.md)). Every Physics, Engineering and Military
+  technology has an effect; the full list is in [tech-list.md](../tech-list.md).
 - Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
   astronomy and the solar gravitational lens add 50% each to the survey
   points of every ship.
@@ -244,7 +244,11 @@ The first pass (milestone M3), expanded with missable technologies, in
   (orbital assembly), automated mines (automated mining), inflatable
   habitats, hollow asteroid habitats, arcologies and O'Neill cylinders (the
   technologies of those names), defenses (kinetic interceptors), relay stations
-  (entanglement relay), terraformers (atmospheric processors).
+  (entanglement relay), terraformers (atmospheric processors), minefields,
+  planetary laser batteries and orbital fortresses (orbital minefields,
+  ground-based laser batteries, orbital fortresses).
+- Military cores: kinetic interceptors and space warfare doctrine (decision,
+  human). Composite armor can be missed.
 - Starting technologies: the first core technology of each field's line
   is known from the start of a new game (`StartingTechs`): entanglement
   relay, orbital assembly, industrial robotics, vertical farming,

@@ -215,7 +215,10 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Hull        %.0f of %.0f points", s.HP, st.HP)
 	}
 	if st.Attack > 0 {
-		line("Firepower   %.0f", st.Attack*w.PlayerFactor())
+		line("Firepower   %.0f", w.ShipFirepower(s))
+	}
+	if st.Jamming > 0 {
+		line("Jamming     %.0f%% of enemy damage", 100*min(st.Jamming, 0.5))
 	}
 	if st.Troops > 0 {
 		line("Troops      %.0f", s.Troops)
