@@ -65,7 +65,7 @@ func (w *World) catastropheStep() {
 // accidents rolls the accident risk of each dangerous technology at c.
 func (w *World) accidents(c *Colony) {
 	for _, d := range dangerous {
-		n := c.countType(d.Facility)
+		n, hit := c.countBoth(d.Facility)
 		if !w.Research.Known[d.Tech] || n == 0 {
 			continue
 		}
@@ -82,9 +82,9 @@ func (w *World) accidents(c *Colony) {
 		cause := Techs[d.Tech].Name
 		switch x := w.rand().Float64(); {
 		case x < accidentMinor:
-			c.removeFacilities(d.Facility, 1)
+			c.removeFacilities(hit, 1)
 			c.shock(accidentDeaths)
-			w.event(EventDisaster, c.ID, false, "%s: a %s accident destroyed a %v; %s dead", c.Name, cause, d.Facility, formatPeople(accidentDeaths))
+			w.event(EventDisaster, c.ID, false, "%s: a %s accident destroyed a %v; %s dead", c.Name, cause, hit, formatPeople(accidentDeaths))
 		case x < accidentDevastate:
 			c.shock(c.Population() / 2)
 			for j := range c.Facilities {
@@ -132,7 +132,7 @@ func (w *World) naturalDisasters(c *Colony) {
 		} else {
 			t := NuclearPlant // the kind of plant the colony has most of
 			for _, p := range powerPlants {
-				if c.Count(p, 0) > c.Count(t, 0) {
+				if _, p = c.countBoth(p); c.Count(p, 0) > c.Count(t, 0) {
 					t = p
 				}
 			}

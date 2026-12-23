@@ -41,6 +41,13 @@ const (
 	LaserBattery
 	OrbitalFortress
 	Minefield // used up by the fleet it hits
+	// Without staff; see automatedOf in computing.go.
+	AutomatedFactory
+	AutomatedLab
+	AutomatedYard
+	AutomatedNuclearPlant
+	AutomatedSolarPlant
+	AutomatedRenewablePlant
 
 	NumFacilityTypes
 )

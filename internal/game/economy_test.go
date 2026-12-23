@@ -58,12 +58,22 @@ func TestFacilityTip(t *testing.T) {
 		{sim.Factory, sim.Electronics, []string{"Makes 100,000 t/day electronics from 200,000 silicates, 20,000 rare elements.", "Staff 1.00 million, power 80 MW.", "Build: 5,000,000 silicates, 1,000,000 alloys, 1,000,000 components, 50,000 electronics; 2.0 years with one yard."}},
 		{sim.Farm, sim.Food, []string{"Makes 4,000 t/day food.", "Feeds"}},
 		{sim.HabitatModule, 0, []string{"Houses"}},
+		{sim.AutomatedFactory, sim.Components, []string{"Makes 400,000 t/day components", "Staff 0, power 400 MW."}},
+		{sim.AutomatedNuclearPlant, 0, []string{"Supplies 500 MW", "Staff 0"}},
 	} {
 		got := facilityTip(tt.t, tt.p)
 		for _, w := range tt.want {
 			if !strings.Contains(got, w) {
 				t.Errorf("%v: %q lacks %q", tt.t, got, w)
 			}
+		}
+	}
+}
+
+func TestTipsComplete(t *testing.T) {
+	for f := range sim.NumFacilityTypes {
+		if facilityRoles[f] == "" && len(sim.Facilities[f].Recipes) == 0 {
+			t.Errorf("%v has no tooltip text", f)
 		}
 	}
 }

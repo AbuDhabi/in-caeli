@@ -393,6 +393,9 @@ automation).
   defense installation has 50 firepower and 500 hit points and shields the
   ships; unarmed ships are targets too. Destroyed ships are gone; damaged
   ships are repaired 10% a day at a spaceport.
+- Codebreaking (post-quantum cryptanalysis): 20% more firepower against
+  alien fleets, and when one sets out, the event log names its target and
+  arrival date; the target's body details show them until it arrives.
 - Blockade: a colony with an enemy fleet in orbit is blockaded: logistics
   skips it, its spaceport serves no ships, and its stability drops 20 (10
   with distributed command).
@@ -477,6 +480,19 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
 - Ship construction module (orbital assembly; 50 t, 5 crew, 200 kW): in
   orbit of one of the player's colonies it works as 0.1 of a construction
   yard (decision, human), as much as a colony without a yard manages alone.
+- Von Neumann module (self-replicating machines; 50 t, no crew, 200 kW): a
+  ship with it and an autonomous probe core, at an asteroid or comet belt,
+  copies itself on the order "Copy itself" (F7), one order per copy
+  (decision, human). The copy is made of the belt's unmined deposits, in
+  proportion to what is left of each: the raw resources its parts and a full
+  load of propellant take to make, about 2 t per tonne. It takes as long as
+  a ship construction module would need to build the ship: a tenth of a
+  shipyard, so about 10 years per 100 t before construction and ship
+  construction technologies. The copy has no cargo or helium-3. A ship that
+  leaves loses the unfinished copy. Nothing but the belt limits how many
+  ships do this at once (decision, human). Automation does not order copies
+  and gives a ship at work on one no other job.
+- Drone swarm (swarm intelligence; 20 t, firepower 50, no crew, 200 kW).
 - Self-healing hull (10 t, 50 hit points): the ship repairs 5% of its hit
   points a day anywhere. More than one do not add up.
 - In-orbit additive manufacturing speeds up ship construction by 50%, on top
@@ -635,7 +651,8 @@ The first pass (milestone M5), in `internal/sim` (`component.go`,
   `DeliverAt` earlier every tick if a relay is now nearer its target.
 - Relay lag (decision, human): a colony with too few relays for its people
   (see [economy.md](economy.md#facility-table)) delays signals by its
-  people over the people its relays serve, in hours, to the nearest hour.
+  people over the people its relays serve, in hours, to the nearest hour;
+  half that with delay-tolerant networking.
   The capital's relay lag applies to every order and report that goes by
   relay, a colony's to its own; the longer of the two counts. Where light
   from the capital is faster, light lag applies instead

@@ -59,6 +59,9 @@ func (s *politicsScreen) items() (its []item, top float64) {
 	if c := w.CoupChance(); c > 0 {
 		note(fmt.Sprintf("Coup risk %.1f%% a month", 100*c), "Military loyalty below 35, scaled by its power; up to double while a reform runs.")
 	}
+	if a := w.IdleAnger(); a > 0 {
+		note(fmt.Sprintf("Idle workers %.0f%%: labor target −%.0f", 100*w.Idle(), a), "Workers no facility needs, over all our colonies. Above 25%, labor's target falls by 0.4 per 1%.")
+	}
 	if gov.Progress > 0 {
 		note(fmt.Sprintf("Reform toward %v: %.0f%%", gov.Reform, gov.Progress), "At 100% the government changes form.")
 	}
@@ -71,7 +74,7 @@ func (s *politicsScreen) items() (its []item, top float64) {
 		for _, t := range l.Traits {
 			ts = append(ts, t.String())
 		}
-		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i}, leaderTip(l.Traits, gov.Fatigue, w.FatigueDecay()))
+		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i}, leaderTip(w, l.Traits, gov.Fatigue))
 	}
 	head("Push a reform (losers lose loyalty)")
 	for f := range sim.NumGovForms {
@@ -193,22 +196,25 @@ func fatigueNote(f, decay float64) string {
 
 // leaderTip lists what a candidate's traits add to faction satisfaction
 // targets.
-func leaderTip(traits []sim.Trait, fatigue, decay float64) string {
+func leaderTip(w *sim.World, traits []sim.Trait, fatigue float64) string {
 	var b strings.Builder
 	for _, t := range traits {
 		var parts []string
-		for k, v := range t.Satisfaction() {
+		for k, v := range w.TraitSatisfaction(t) {
 			if v != 0 {
 				parts = append(parts, fmt.Sprintf("%v %+.0f", sim.FactionKind(k), v))
 			}
 		}
+		if len(parts) == 0 {
+			parts = []string{"no effect"}
+		}
 		fmt.Fprintf(&b, "%v: %s", t, strings.Join(parts, ", "))
-		if t == sim.Corrupt {
+		if t == sim.Corrupt && w.CorruptionHurts() {
 			b.WriteString("; stability −5 in every colony")
 		}
 		b.WriteString("\n")
 	}
-	return b.String() + "Coalition: loyalty −10 × (1 + fatigue).\n" + fatigueNote(fatigue, decay)
+	return b.String() + "Coalition: loyalty −10 × (1 + fatigue).\n" + fatigueNote(fatigue, w.FatigueDecay())
 }
 
 // reformTip names the factions a reform angers. step is the progress of
@@ -259,6 +265,11 @@ var policyEffects = [sim.NumPolicies]string{
 	sim.PolicyNavy:               "Ship firepower ×1.25. Industry output ×0.95.",
 	sim.PolicyDeterrence:         "Aliens declare war 75% less often while our ships have 1,000 firepower or more in all. Relations settle 5 lower.",
 	sim.PolicyMobilization:       "Ship construction speed ×2, industry output ×1.25. Stability −15 everywhere; people get at most half the consumer goods they want. Ends with the last war.",
+	sim.PolicySecureComms:        "Coup chance ×0.5.",
+	sim.PolicyDataCommons:        "Research +10%.",
+	sim.PolicyLedgers:            "A corrupt leader costs no stability or satisfaction.",
+	sim.PolicyUploads:            "Deaths ×0.75. Working share ×1.1.",
+	sim.PolicyMinisters:          "Leader traits have no effect.",
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }

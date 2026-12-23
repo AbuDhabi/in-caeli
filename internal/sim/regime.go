@@ -96,6 +96,9 @@ func (w *World) CoupChance() float64 {
 	if w.policyOn(PolicySurveillance) {
 		chance *= surveillanceCoup
 	}
+	if w.policyOn(PolicySecureComms) {
+		chance *= secureCoup
+	}
 	return chance
 }
 

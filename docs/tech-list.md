@@ -61,6 +61,8 @@ them). "Core" technologies are always unlocked. Human and AI curated.
 
 ## Computing
 
+The cuts of required staff multiply: all six leave facilities about 42% of their staff.
+
 1. Autonomous probes (core): autonomous probe core (uncrewed automated ships).
 2. Planetary data networks: +10% research.
 3. Industrial robotics (core): automated factory facility (requires no staff, but 5 times the power), all facilities required staff -10%.

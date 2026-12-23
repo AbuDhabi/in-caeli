@@ -448,6 +448,10 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 					mw := s.g.world.PlantOutput(t, c.Body)
 					tip += fmt.Sprintf("\nHere: %s MW before technology.", formatNumber(mw))
 				}
+				if staff, use := s.g.world.StaffNeed(), s.g.world.Modifier(sim.ModPowerUse); staff < 1 || use < 1 {
+					f := &sim.Facilities[t]
+					tip += fmt.Sprintf("\nWith technology: staff %s, power %s MW.", formatPeople(int64(float64(f.Workers)*staff)), formatNumber(f.Power*use))
+				}
 				if t == sim.RelayStation || t == sim.CompactRelay {
 					n := s.g.world.RelayServes(t)
 					tip += fmt.Sprintf("\nNow: one serves %s people; %s needs %.0f.", formatPeople(int64(n)), c.Name, math.Ceil(float64(c.Population())/n))
@@ -686,7 +690,16 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 		formatNumber(sim.PowerOutput/sim.CompactScale)),
 	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's, and serves %s people. Comes from a founding ship's relay. With long-coherence entanglement it replaces the relay station: it reaches any distance and serves as many.",
 		sim.RelayRange, formatPeople(sim.RelayPeople/sim.CompactScale)),
-	sim.AutomatedMine:     "A mine that needs no staff, only power.",
+	sim.AutomatedMine:    "A mine that needs no staff, only power.",
+	sim.AutomatedFactory: "A factory that needs no staff, but 5 times the power.",
+	sim.AutomatedLab:     fmt.Sprintf("%g research points/day without staff, for 5 times the power.", sim.LabPoints),
+	sim.AutomatedYard:    "A construction yard that needs no staff, but 5 times the power.",
+	sim.AutomatedNuclearPlant: fmt.Sprintf("Supplies %s MW anywhere without staff: half of a nuclear plant, for half the fuel.",
+		formatNumber(sim.Facilities[sim.AutomatedNuclearPlant].Output)),
+	sim.AutomatedSolarPlant: fmt.Sprintf("Supplies %s MW in Earth's surface sunlight without staff: half of a solar plant.",
+		formatNumber(sim.Facilities[sim.AutomatedSolarPlant].Output)),
+	sim.AutomatedRenewablePlant: fmt.Sprintf("Wind and hydro without staff: supplies %s MW on Earth, half of a renewable plant.",
+		formatNumber(sim.Facilities[sim.AutomatedRenewablePlant].Output)),
 	sim.InflatableHabitat: fmt.Sprintf("Houses %s people. Much cheaper and lighter than a habitat module.", formatPeople(sim.HabitatCapacity)),
 	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of %s of the belt's unmined deposits, with no other goods. Cannot be moved.", formatPeople(sim.HabitatCapacity), formatTonnes(sim.Facilities[sim.HollowAsteroid].Excavate)),
 	sim.Arcology:          fmt.Sprintf("Houses %s people with half the staff habitat modules need.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),

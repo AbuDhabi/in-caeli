@@ -42,6 +42,7 @@ const (
 	TaskSkim                // a skimmer flying to or scooping helium-3 at a giant
 	TaskSkimReturn          // a skimmer bringing helium-3 to Colony's spaceport
 	TaskHaul                // pushing a captured asteroid
+	TaskClone               // building a copy of itself at a belt
 )
 
 // Task is an automated ship's current job.

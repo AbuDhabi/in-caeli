@@ -9,6 +9,7 @@ const (
 	xenoDrugsMax   = 0.25
 	longevityCut   = 0.3
 	agelessCut     = 0.75
+	uploadCut      = 0.25
 
 	longevityBirths = 0.85 // birth multipliers
 	agelessBirths   = 0.5
@@ -38,6 +39,7 @@ func (w *World) deathFactor() float64 {
 	}
 	cut(w.policyOn(PolicyLongevity), longevityCut)
 	cut(w.policyOn(PolicyAgeless), agelessCut)
+	cut(w.policyOn(PolicyUploads), uploadCut)
 	return f
 }
 

@@ -183,6 +183,17 @@ difficulty (rare 0.5, normal 1, frequent 2).
     construction speed x2, industry output x1.25; stability -15 in every
     colony, and people get at most half of the consumer goods they want, so
     that need is at most 50% met. It switches off when the last war ends.
+  - Secure communications (quantum cryptography): coup chance halved;
+    scientists -5.
+  - Private data commons (homomorphic encryption): research +10%;
+    industrialists -10.
+  - Transparent ledgers (zero-knowledge auditing): a corrupt leader costs no
+    stability or satisfaction, but still pleases industrialists (+5;
+    decision, human); industrialists -5.
+  - Uploaded minds (whole-brain emulation): deaths x0.75, the working share
+    x1.1; the clergy -20.
+  - AI ministers (algorithmic administration): leader traits, corruption
+    included, have no effect; scientists +10, labor -10.
 - **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor
@@ -261,12 +272,17 @@ could ignore orders; M11 removed them (a misreading of the sketch).
   are the residents of other colonies. Power is size times a per-form
   multiplier, normalized. The winning coalition is the most powerful
   factions until they hold more than half the power.
-- **Demands:** labor wants needs met at home, colonists in the colonies,
+- **Demands:** labor wants needs met at home and work (see unemployment
+  below), colonists want needs met in the colonies,
   industrialists no shortages, the military military research and defense
   installations, scientists research in physics, computing and biology,
   the clergy little biology. Satisfaction closes 20% of the gap to its
   target each month. Leader traits (hawk, dove, technophile,
   traditionalist, populist, elitist, reformer, corrupt) shift targets.
+- **Unemployment** (decision, human): the idle share is the workers no
+  facility needs over all the player's workers. Above 25%, labor's
+  satisfaction target falls by 0.4 per 1%, by at most 30. A new home world
+  has about 45% idle workers, so it starts about 8 points lower.
 - **Loyalty:** each faction's loyalty closes 10% of the gap to its
   satisfaction each month. The government's support is the coalition's
   power-weighted loyalty. Below loyalty 50 a faction's facilities lose

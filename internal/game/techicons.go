@@ -185,13 +185,9 @@ func drawTechIcon(img *ebiten.Image, id sim.TechID) {
 		circle(light, 0.82, 0.22, 0.08)
 		vector.StrokeLine(img, 0.18*s, 0.22*s, 0.42*s, 0.48*s, 0.05*s, rgb(dark), true)
 		vector.StrokeLine(img, 0.82*s, 0.22*s, 0.58*s, 0.48*s, 0.05*s, rgb(dark), true)
-	case sim.TechMachineLearning: // a small neural net
-		vector.StrokeLine(img, 0.28*s, 0.72*s, 0.5*s, 0.24*s, 0.05*s, rgb(dark), true)
-		vector.StrokeLine(img, 0.72*s, 0.72*s, 0.5*s, 0.24*s, 0.05*s, rgb(dark), true)
-		vector.StrokeLine(img, 0.28*s, 0.72*s, 0.72*s, 0.72*s, 0.05*s, rgb(dark), true)
-		circle(base, 0.25, 0.75, 0.1)
-		circle(base, 0.75, 0.75, 0.1)
-		circle(light, 0.5, 0.2, 0.1)
+	case sim.TechAutomatedPower: // a lightning bolt inside a control loop
+		vector.StrokeCircle(img, 0.5*s, 0.5*s, 0.38*s, 0.07*s, rgb(base), true)
+		poly(light, 0.56, 0.2, 0.34, 0.54, 0.48, 0.54, 0.44, 0.8, 0.66, 0.46, 0.52, 0.46)
 	case sim.TechAutonomousProbes: // a probe with solar panels
 		circle(base, 0.5, 0.5, 0.15)
 		poly(light, 0.1, 0.42, 0.34, 0.42, 0.34, 0.58, 0.1, 0.58)

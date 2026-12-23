@@ -32,6 +32,7 @@ type Ship struct {
 	TowedBy    ShipID    // ship towing this one, or 0
 	ReadyAt    Time      // loading or unloading ends; it cannot depart before
 	Asteroid   Stockpile // the captured rock it pushes, t
+	Cloned     float64   // shipyard-days done on a copy of itself
 	Manual     bool      // automation gives it no new jobs; false keeps old saves automatic
 	Bombard    bool      // it bombards enemy colonies it orbits
 }
@@ -132,8 +133,7 @@ func (c *Colony) canPayStock(cost [NumResources]float64) bool {
 // not even the people its colony module or troop bays could carry.
 func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
 	w.NextShip++
-	name, _, _ := strings.Cut(cl.Name, " ")
-	sh := Ship{ID: w.NextShip, Name: fmt.Sprintf("%s %d", name, w.NextShip), Class: cl.Name, Stats: s, Body: c.Body}
+	sh := Ship{ID: w.NextShip, Name: shipName(cl.Name, w.NextShip), Class: cl.Name, Stats: s, Body: c.Body}
 	sh.Crew = int(c.takePeople(int64(s.Crew)))
 	if !s.Automated {
 		sh.Colonists = c.takePeople(s.Colonists)
@@ -143,6 +143,12 @@ func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
 	w.Ships = append(w.Ships, sh)
 	w.service(&w.Ships[len(w.Ships)-1], c)
 	w.event(EventShipBuilt, c.ID, false, "%s: launched %s (%s)", c.Name, sh.Name, cl.Name)
+}
+
+// shipName names ship id after the first word of its class.
+func shipName(class string, id ShipID) string {
+	name, _, _ := strings.Cut(class, " ")
+	return fmt.Sprintf("%s %d", name, id)
 }
 
 // service refuels and resupplies ship s from colony c's stock. Supplies are

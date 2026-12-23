@@ -174,7 +174,7 @@ func TestFacilityTable(t *testing.T) {
 			t.Errorf("facility %d: name %q missing or duplicate", ft, f.Name)
 		}
 		names[f.Name] = true
-		if (f.Workers <= 0 && ft != AutomatedMine && ft != Minefield) || f.Work <= 0 || f.Power < 0 || (len(f.Cost) == 0) != (f.Excavate > 0) {
+		if (f.Workers <= 0) != (ft.manned() != ft || ft == Minefield) || f.Work <= 0 || f.Power < 0 || (len(f.Cost) == 0) != (f.Excavate > 0) {
 			t.Errorf("%s: workers %d, work %g, power %g, cost %v", f.Name, f.Workers, f.Work, f.Power, f.Cost)
 		}
 		for _, p := range f.Products {

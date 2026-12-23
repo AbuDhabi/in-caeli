@@ -32,6 +32,11 @@ const (
 	PolicyNavy
 	PolicyDeterrence
 	PolicyMobilization // only while at war
+	PolicySecureComms
+	PolicyDataCommons
+	PolicyLedgers
+	PolicyUploads
+	PolicyMinisters
 
 	NumPolicies
 )
@@ -93,6 +98,18 @@ var Policies = [NumPolicies]PolicyInfo{
 	PolicyDeterrence: {Name: "deterrence", Techs: []TechID{TechDeterrence}},
 	PolicyMobilization: {Name: "total mobilization", Techs: []TechID{TechTotalMobilization},
 		Effects: []Effect{modify(ModIndustry, 0.25), modify(ModShipbuilding, 1)}},
+	PolicySecureComms: {Name: "secure communications", Techs: []TechID{TechQuantumCryptography},
+		Satisfaction: [NumFactionKinds]float64{Scientists: -5}},
+	PolicyDataCommons: {Name: "private data commons", Techs: []TechID{TechHomomorphicEncryption},
+		Satisfaction: [NumFactionKinds]float64{Industrialists: -10},
+		Effects:      []Effect{modify(ModResearch, 0.1)}},
+	PolicyLedgers: {Name: "transparent ledgers", Techs: []TechID{TechZeroKnowledge},
+		Satisfaction: [NumFactionKinds]float64{Industrialists: -5}},
+	PolicyUploads: {Name: "uploaded minds", Techs: []TechID{TechBrainEmulation},
+		Satisfaction: [NumFactionKinds]float64{Clergy: -20},
+		Effects:      []Effect{modify(ModWorkforce, 0.1)}},
+	PolicyMinisters: {Name: "AI ministers", Techs: []TechID{TechAlgorithmicAdministration},
+		Satisfaction: [NumFactionKinds]float64{Scientists: 10, Labor: -10}},
 }
 
 func (p PolicyID) String() string { return Policies[p].Name }

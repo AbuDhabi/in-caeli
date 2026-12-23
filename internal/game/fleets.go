@@ -180,6 +180,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			label("  skimming helium-3")
 		case sim.TaskHaul:
 			label("  pushing an asteroid")
+		case sim.TaskClone:
+			label(fmt.Sprintf("  copying itself: %.0f%%", 100*sh.CloneProgress()))
 		case sim.TaskSkimReturn:
 			label("  bringing helium-3 to " + w.Colonies[sh.Task.Colony].Name)
 		}
@@ -252,6 +254,10 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			}
 			if w.CanCapture(sh) == nil {
 				its = append(its, item{r: row(), text: "Capture an asteroid", cmd: sim.CaptureAsteroid{Ship: sh.ID}, tip: captureTip})
+			}
+			if w.CanClone(sh) == nil {
+				its = append(its, item{r: row(), text: "Copy itself (" + formatBuildTime(w.CloneDays(sh)) + ")", cmd: sim.CloneShip{Ship: sh.ID},
+					tip: fmt.Sprintf(cloneTip, formatTonnes(sh.Stats.CloneRaw()))})
 			}
 			if sh.Asteroid.Total() > 0 {
 				its = append(its, item{r: row(), text: "Release the asteroid", cmd: sim.ReleaseAsteroid{Ship: sh.ID}, tip: "It stays in the belt."})
@@ -375,6 +381,8 @@ const bombardTip = "On: whenever it orbits a colony of a polity we are at war wi
 
 const captureTip = "Takes hold of a 100 million t rock. Send the ship to a body in this system: three quarters of the rock join its deposits, easy to mine.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 
+const cloneTip = "Builds one more ship of this class from %s of the belt's unmined deposits, with full propellant tanks but no cargo or helium-3.\nThe ship must stay here until it is done; if it leaves, the unfinished copy is lost."
+
 // classTip is the tooltip of a ship class's build button: its cost and
 // main numbers.
 func classTip(w *sim.World, cl *sim.ShipClass) string {
@@ -411,6 +419,9 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 	}
 	if st.Refine > 0 {
 		lines = append(lines, "Refines propellant at giants.")
+	}
+	if st.Replicate > 0 {
+		lines = append(lines, "Copies itself at belts.")
 	}
 	if st.WarpSpeed > 0 {
 		lines = append(lines, "Warp drive.")

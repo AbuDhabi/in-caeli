@@ -116,45 +116,53 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	// More nuclear plants do not help while those there lack fuel: the
 	// shortage below builds a fissiles mine instead.
 	plantsBusy := busy(NuclearPlant, 0) && busy(SolarPlant, 0) && busy(RenewablePlant, 0)
-	if p := w.bestPlant(c); c.PowerSupply < c.PowerDemand*1.05 && plantsBusy && !(p == NuclearPlant && c.Short[Fissiles]) {
-		return fix(p, 0)
+	free, need := w.freeWorkers(c), w.StaffNeed()
+	for _, q := range c.Queue {
+		free -= float64(Facilities[q.Type].Workers) * need // workers the queue will need
+	}
+	short := free < minFreeWorkers
+	// pick returns what to build for facility type t: t itself, or its
+	// version without staff when workers are short. ok is false if there is
+	// none. Small colonies cannot use the industrial ones.
+	pick := func(t FacilityType) (_ FacilityType, ok bool) {
+		if !short {
+			return t, true
+		}
+		a, ok := w.automated(t)
+		return a, ok && c.Population() >= minFreeWorkers
+	}
+	if p := w.bestPlant(c); c.PowerSupply < c.PowerDemand*1.05 && !(p == NuclearPlant && c.Short[Fissiles]) {
+		if a, ok := pick(p); ok && a != p {
+			return fix(a, 0)
+		}
+		if plantsBusy {
+			return fix(p, 0)
+		}
 	}
 	if t, ok := w.relayWanted(c); ok && !queued(t, 0) {
 		return fix(t, 0)
 	}
-	free := w.freeWorkers(c)
-	for _, q := range c.Queue {
-		free -= float64(Facilities[q.Type].Workers) // workers the queue will need
-	}
-	if free < minFreeWorkers {
-		// No workers for anything else, but automated mines need none.
-		// Small colonies cannot use an industrial mine.
-		if c.Population() >= minFreeWorkers && w.FacilityAvailable(AutomatedMine) {
-			for r := range NumResources {
-				if c.Short[r] && r.IsRaw() && w.Minable(c, r) && !queued(Mine, r) && !queued(AutomatedMine, r) {
-					return fix(AutomatedMine, r)
-				}
-			}
-		}
-		return BuildItem{}, 0, false
-	}
 	for r := range NumResources {
-		if !c.Short[r] {
+		if !c.Short[r] || r == Food || r.IsRaw() && !w.Minable(c, r) {
 			continue
 		}
+		t := Factory
 		switch {
 		case r.IsRaw():
-			if w.Minable(c, r) {
-				return fix(Mine, r)
-			}
+			t = Mine
 		case r == Alloys || r == Propellant:
-			return fix(Refinery, r)
-		case r != Food:
-			return fix(Factory, r)
+			t = Refinery
+		}
+		a, ok := pick(t)
+		if !short {
+			return fix(t, r)
+		}
+		if ok && !queued(t, r) && !queued(a, r) {
+			return fix(a, r)
 		}
 	}
 
-	if w.wantsAdminCenter(c) {
+	if !short && w.wantsAdminCenter(c) {
 		return fix(AdminCenter, 0)
 	}
 
@@ -165,6 +173,11 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 		if !w.FacilityAvailable(categoryFacility[k].Type) {
 			continue
 		}
+		// Workers no longer limit automated facilities, so stop at the ones
+		// that are of use.
+		if t, ok := pick(categoryFacility[k].Type); !ok || short && !busy(t, categoryFacility[k].Product) {
+			continue
+		}
 		if s := prio[k] / float64(1+a.Built[k]); s > bestScore {
 			best, bestScore = k, s
 		}
@@ -173,6 +186,9 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 		return BuildItem{}, 0, false
 	}
 	it = w.categoryItem(c, best)
+	if short {
+		it.Type, _ = pick(it.Type)
+	}
 	if !w.FacilityAvailable(it.Type) {
 		return BuildItem{}, 0, false
 	}

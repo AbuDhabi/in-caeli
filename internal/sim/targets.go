@@ -12,9 +12,9 @@ const minFreeWorkers = 1e6 // people
 // freeWorkers returns the workers of colony c that its facilities did not
 // take at the last production step.
 func (w *World) freeWorkers(c *Colony) float64 {
-	free := float64(c.Population()) * w.workShare(c)
+	free, need := float64(c.Population())*w.workShare(c), w.StaffNeed()
 	for _, f := range c.Facilities {
-		free -= float64(Facilities[f.Type].Workers*int64(f.Count)) * f.Staffed
+		free -= float64(Facilities[f.Type].Workers*int64(f.Count)) * f.Staffed * need
 	}
 	return free
 }
@@ -58,7 +58,7 @@ func (w *World) autoTargets(c *Colony) {
 			f.Target = min(f.Count, w.habitatsNeeded(c))
 		}
 	}
-	if free && c.Count(ConstructionYard, 0) == 0 {
+	if free && c.Count(ConstructionYard, 0)+c.Count(AutomatedYard, 0) == 0 {
 		c.Facilities[c.row(ConstructionYard, 0)].Target = 1
 	}
 }
