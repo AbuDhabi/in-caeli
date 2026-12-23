@@ -440,8 +440,10 @@ func (g *Game) updateRename() {
 		return
 	}
 	its := g.renameItems()
-	g.updateName(id, renameBody(id), its)
+	// Clicks first: updateName marks the rename a click starts as shown, or
+	// Update would cancel it at once.
 	g.updateItems(its)
+	g.updateName(id, renameBody(id), its)
 }
 
 // dieRune is the random-name button's label: a die face, drawn through the

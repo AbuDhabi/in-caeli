@@ -1,9 +1,12 @@
 package game
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/AbuDhabi/in-caeli/internal/gen"
 	"github.com/AbuDhabi/in-caeli/internal/sim"
+	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
 
 func TestStepColony(t *testing.T) {
@@ -57,5 +60,33 @@ func TestClicks(t *testing.T) {
 				t.Errorf("%s: click %d: got %v, want %v", tt.name, i, got, k.want)
 			}
 		}
+	}
+}
+
+// A click on Rename opens the name box and keeps it open.
+func TestClickRename(t *testing.T) {
+	g := &Game{scale: 1, frame: layoutFrame(1280, 720, 1), world: gen.NewWorld(1, gen.DefaultOptions())}
+	fonts, err := ui.LoadFonts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.p = ui.Painter{Fonts: fonts, Scale: 1}
+	g.selected = g.world.Systems[g.world.HomeSystem()].FirstBody
+	its := g.renameItems()
+	i := slices.IndexFunc(its, func(it item) bool { return it.text == "Rename" })
+	if i < 0 {
+		t.Fatal("no Rename button")
+	}
+	r := its[i].r
+	g.in = ui.Input{X: r.X + r.W/2, Y: r.Y + r.H/2, Pressed: true}
+	g.updateRename()
+	if g.renaming != any(g.selected) || !g.nameShown {
+		t.Fatalf("after the click: renaming %v, name shown %v", g.renaming, g.nameShown)
+	}
+	g.in.Pressed, g.nameShown = false, false
+	g.updates++
+	g.updateRename()
+	if !g.typing || !g.nameShown || g.newName != g.world.Bodies[g.selected].Name {
+		t.Errorf("next Update: typing %v, name shown %v, text %q", g.typing, g.nameShown, g.newName)
 	}
 }
