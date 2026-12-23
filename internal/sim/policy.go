@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Empire-wide policies. See docs/design/politics.md#catastrophes-and-decay.
 
@@ -11,23 +14,79 @@ const (
 	PolicySafety PolicyID = iota
 	PolicyPronatalism
 	PolicyWombs
+	PolicyPredictivePolicing
+	PolicyFiveYearPlans
+	PolicyFederation
+	PolicyHeritage
+	PolicyAssemblies
+	PolicySurveillance
+	PolicyBasicIncome
+	PolicyFrontierMyth
+	PolicySocialCredit
+	PolicyCharteredCompanies
+	PolicyLiquidDemocracy
+	PolicyCognitiveLiberty
 
 	NumPolicies
 )
 
-var policyNames = [NumPolicies]string{"safety regulation", "pronatalism", "artificial wombs"}
+// PolicyInfo describes a policy. Effects that are not listed here are in
+// the rules they change, behind policyOn.
+type PolicyInfo struct {
+	Name         string
+	Techs        []TechID                 // any one of them makes it available; empty: always
+	Satisfaction [NumFactionKinds]float64 // added to the factions' satisfaction targets
+	Effects      []Effect                 // Modify effects while it is on
+	Excludes     []PolicyID               // switched off when it is turned on; listed on both sides
+}
 
-func (p PolicyID) String() string { return policyNames[p] }
+// Policies is the policy table, indexed by PolicyID.
+var Policies = [NumPolicies]PolicyInfo{
+	PolicySafety: {Name: "safety regulation", Techs: []TechID{TechAntimatterCatalysis, TechSelfReplicators, TechStrongAI},
+		Satisfaction: [NumFactionKinds]float64{Industrialists: -10}},
+	PolicyPronatalism: {Name: "pronatalism"},
+	PolicyWombs: {Name: "artificial wombs", Techs: []TechID{TechArtificialWombs},
+		Satisfaction: [NumFactionKinds]float64{Clergy: -15}},
+	PolicyPredictivePolicing: {Name: "predictive policing", Techs: []TechID{TechPredictivePolicing},
+		Satisfaction: [NumFactionKinds]float64{Labor: -5}},
+	PolicyFiveYearPlans: {Name: "five-year plans", Techs: []TechID{TechPlannedEconomy},
+		Effects: []Effect{modify(ModConstruction, 0.25)}},
+	PolicyFederation: {Name: "federation", Techs: []TechID{TechFederalCharter},
+		Satisfaction: [NumFactionKinds]float64{Colonists: 10, MilitaryFaction: -10}},
+	PolicyHeritage: {Name: "heritage programs", Techs: []TechID{TechCulturalPreservation},
+		Satisfaction: [NumFactionKinds]float64{Clergy: 5, Scientists: -5}},
+	PolicyAssemblies: {Name: "citizens' assemblies", Techs: []TechID{TechCitizensAssemblies},
+		Satisfaction: [NumFactionKinds]float64{Labor: 10, Colonists: 10, Industrialists: -10, MilitaryFaction: -5}},
+	PolicySurveillance: {Name: "total surveillance", Techs: []TechID{TechSurveillanceState},
+		Satisfaction: [NumFactionKinds]float64{Labor: -10, Scientists: -10},
+		Excludes:     []PolicyID{PolicyCognitiveLiberty}},
+	PolicyBasicIncome: {Name: "basic income", Techs: []TechID{TechBasicIncome},
+		Satisfaction: [NumFactionKinds]float64{Labor: 15},
+		Effects:      []Effect{modify(ModGoodsUse, 0.2)}},
+	PolicyFrontierMyth: {Name: "frontier myth", Techs: []TechID{TechFrontierMythology},
+		Satisfaction: [NumFactionKinds]float64{Industrialists: -5}},
+	PolicySocialCredit: {Name: "social credit", Techs: []TechID{TechSocialCredit},
+		Satisfaction: [NumFactionKinds]float64{Labor: -5, Scientists: -10, Clergy: -5},
+		Excludes:     []PolicyID{PolicyCognitiveLiberty}},
+	PolicyCharteredCompanies: {Name: "chartered companies", Techs: []TechID{TechCharteredCompanies},
+		Satisfaction: [NumFactionKinds]float64{Colonists: -15}},
+	// In a republic every faction gets liquidRepublic more.
+	PolicyLiquidDemocracy: {Name: "liquid democracy", Techs: []TechID{TechLiquidDemocracy},
+		Satisfaction: [NumFactionKinds]float64{MilitaryFaction: -10}},
+	PolicyCognitiveLiberty: {Name: "cognitive liberty", Techs: []TechID{TechNeuralPrivacy},
+		Satisfaction: [NumFactionKinds]float64{Scientists: 15, Labor: 5},
+		Excludes:     []PolicyID{PolicySurveillance, PolicySocialCredit}},
+}
+
+func (p PolicyID) String() string { return Policies[p].Name }
 
 // Policy effects.
 const (
 	safetyRisk     = 0.5  // accident risk multiplier under safety regulation
 	safetyBonus    = 0.5  // share of the dangerous technologies' bonuses kept under it
-	safetyIndustry = 10   // industrialists' satisfaction target lost under it
 	pronatalBirths = 1.5  // birth multiplier under pronatalism
 	pronatalWork   = 0.95 // working share multiplier under it
 	wombsFertility = 0.5  // lowest fertility with artificial wombs
-	wombsClergy    = 15   // the clergy's satisfaction target lost with them
 )
 
 // dangerous maps each dangerous technology to the facility type it puts at
@@ -43,21 +102,15 @@ var dangerous = []struct {
 
 // PolicyAvailable reports whether policy p can be turned on.
 func (w *World) PolicyAvailable(p PolicyID) bool {
-	switch p {
-	case PolicySafety:
-		for _, d := range dangerous {
-			if w.Research.Known[d.Tech] {
-				return true
-			}
-		}
+	if p >= NumPolicies {
 		return false
-	case PolicyWombs:
-		return w.Research.Known[TechArtificialWombs]
 	}
-	return p < NumPolicies
+	techs := Policies[p].Techs
+	return len(techs) == 0 || slices.ContainsFunc(techs, func(t TechID) bool { return w.Research.Known[t] })
 }
 
-// SetPolicy turns a policy on or off.
+// SetPolicy turns a policy on or off. Turning one on switches off those it
+// excludes.
 type SetPolicy struct {
 	Policy PolicyID
 	On     bool
@@ -71,6 +124,11 @@ func (c SetPolicy) apply(w *World) error {
 		return fmt.Errorf("%v needs a technology first", c.Policy)
 	}
 	w.Policies[c.Policy] = c.On
+	if c.On {
+		for _, p := range Policies[c.Policy].Excludes {
+			w.Policies[p] = false
+		}
+	}
 	return nil
 }
 
@@ -82,11 +140,30 @@ func (w *World) policyOn(p PolicyID) bool { return w.Policies[p] && w.PolicyAvai
 // satisfaction target.
 func (w *World) policySatisfaction(k FactionKind) float64 {
 	t := 0.0
-	if k == Industrialists && w.policyOn(PolicySafety) {
-		t -= safetyIndustry
+	for p := range NumPolicies {
+		if w.policyOn(p) {
+			t += Policies[p].Satisfaction[k]
+		}
 	}
-	if k == Clergy && w.policyOn(PolicyWombs) {
-		t -= wombsClergy
+	if w.policyOn(PolicyLiquidDemocracy) && w.Politics.Government.Form == Republic {
+		t += liquidRepublic
 	}
 	return t
+}
+
+// policyFactor returns the policies' multiplier for modifier m. Percentages
+// multiply: +20% twice is ×1.44.
+func (w *World) policyFactor(m Modifier) float64 {
+	v := 1.0
+	for p := range NumPolicies {
+		if !w.policyOn(p) {
+			continue
+		}
+		for _, e := range Policies[p].Effects {
+			if e.Modifier == m {
+				v *= 1 + e.Value
+			}
+		}
+	}
+	return v
 }

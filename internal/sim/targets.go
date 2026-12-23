@@ -30,9 +30,9 @@ func staffBound(t FacilityType) bool {
 	return false
 }
 
-// movable reports whether automated logistics may move facilities of type
-// t. The administrative center is the seat of government and stays, and a
-// hollowed asteroid is part of its belt.
+// movable reports whether freighters may move facilities of type t. The
+// administrative center is the seat of government and stays, and a hollowed
+// asteroid is part of its belt.
 func movable(t FacilityType) bool { return t != AdminCenter && Facilities[t].Excavate == 0 }
 
 // autoTargets sets colony c's facility targets, unless the player set

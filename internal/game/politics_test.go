@@ -1,0 +1,71 @@
+package game
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/AbuDhabi/in-caeli/internal/gen"
+	"github.com/AbuDhabi/in-caeli/internal/sim"
+	"github.com/AbuDhabi/in-caeli/internal/ui"
+)
+
+func TestPolicyTip(t *testing.T) {
+	for _, tt := range []struct {
+		id   sim.PolicyID
+		want string
+	}{
+		{sim.PolicyWombs, "Fertility at least 0.5.\nSatisfaction targets: clergy -15."},
+		{sim.PolicyPronatalism, "Births ×1.5. Working share ×0.95."},
+		{sim.PolicyCognitiveLiberty, "Satisfaction targets: labor +5, scientists +15.\nTurning it on switches off total surveillance and social credit."},
+	} {
+		if got := policyTip(tt.id); got != tt.want {
+			t.Errorf("%v: tip %q, want %q", tt.id, got, tt.want)
+		}
+	}
+	for id := range sim.NumPolicies {
+		if policyTip(id) == "" {
+			t.Errorf("%v has no tooltip", id)
+		}
+	}
+}
+
+// Every policy can be reached by scrolling, inside the main view.
+func TestPolicyList(t *testing.T) {
+	g := &Game{scale: 1, frame: layoutFrame(1280, 720, 1), world: gen.NewWorld(1, gen.DefaultOptions())}
+	g.p = ui.Painter{Scale: 1}
+	for i := range g.world.Research.Known {
+		g.world.Research.Known[i] = true
+	}
+	s := &politicsScreen{g: g}
+	seen := map[sim.PolicyID]bool{}
+	for row := range int(sim.NumPolicies) {
+		s.scroll = float64(row)
+		its, _ := s.items()
+		for _, it := range its {
+			if c, ok := it.cmd.(sim.SetPolicy); ok && it.r.Y+it.r.H <= g.frame.main.Y+g.frame.main.H {
+				seen[c.Policy] = true
+			}
+		}
+	}
+	for id := range sim.NumPolicies {
+		if !seen[id] {
+			t.Errorf("%v is never shown", id)
+		}
+	}
+}
+
+func TestSpeciesTraitsAtFirstSight(t *testing.T) {
+	w := &sim.World{Systems: make([]sim.System, 1)}
+	p := &sim.Polity{Contact: sim.Found, Level: 5}
+	traits := traitText(p)
+	shown := func() bool {
+		return slices.ContainsFunc(polityLines(w, p), func(l string) bool { return strings.Contains(l, traits) })
+	}
+	if shown() {
+		t.Error("traits shown before contact")
+	}
+	if w.Research.Known[sim.TechXenosociology] = true; !shown() {
+		t.Error("xenosociology does not show the traits")
+	}
+}

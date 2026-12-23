@@ -82,7 +82,7 @@ func (w *World) automate(c *Colony) {
 }
 
 // chooseBuild picks the next item to build: first fixes for food, power and
-// shortages, then the policy category with the highest weight per item
+// shortages, then an administrative center outside the capital, then the policy category with the highest weight per item
 // already built. cat is NumCategories for fixes.
 func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	if len(c.Queue) >= max(minAutoQueue, projects(w.constructionYards(c))) {
@@ -152,6 +152,10 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 		case r != Food:
 			return fix(Factory, r)
 		}
+	}
+
+	if w.wantsAdminCenter(c) {
+		return fix(AdminCenter, 0)
 	}
 
 	a := &c.Construction

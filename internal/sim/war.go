@@ -100,7 +100,7 @@ func (c DeclareWar) apply(w *World) error {
 		return fmt.Errorf("already at war with the %s", p.Name)
 	}
 	w.startWar(p)
-	p.Relation = max(-100, p.Relation-WarRelationCost)
+	p.Relation = max(-100, p.Relation-w.WarCost())
 	p.Attitude = attitudeFor(p.Relation)
 	w.event(EventWar, -1, false, "We declared war on the %s", p.Name)
 	return nil
@@ -115,7 +115,7 @@ func (c OfferPeace) apply(w *World) error {
 	if p == nil || !p.War {
 		return fmt.Errorf("not at war with polity %d", c.Polity)
 	}
-	if p.Relation+peaceScoreWeight*warScore(p) < peaceThreshold {
+	if p.Relation+peaceScoreWeight*warScore(p) < w.peaceLevel() {
 		return fmt.Errorf("the %s refuse peace", p.Name)
 	}
 	w.endWar(p)

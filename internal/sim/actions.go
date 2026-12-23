@@ -54,12 +54,12 @@ func (c Propaganda) apply(w *World) error {
 	if err != nil {
 		return err
 	}
-	d := propagandaShift * effect(f.Fatigue)
+	d := w.PropagandaShift() * effect(f.Fatigue)
 	side := backlash(f.Fatigue)
 	if c.Up {
 		for k := range p.Factions {
 			if o := &p.Factions[k]; o.Kind != f.Kind {
-				o.loseLoyalty(favoritismAnger * side)
+				o.loseLoyalty(w.FavoritismAnger() * side)
 			}
 		}
 	} else {
@@ -109,7 +109,7 @@ func (c Reform) apply(w *World) error {
 	for _, k := range p.ReformLosers(c.Form) {
 		p.Factions[k].loseLoyalty(reformAnger * side)
 	}
-	g.Progress += reformStep * effect(g.Fatigue)
+	g.Progress += w.ReformStep() * effect(g.Fatigue)
 	g.Fatigue++
 	if g.Progress >= 100 {
 		w.changeRegime(c.Form, "reforms")

@@ -49,7 +49,7 @@ const (
 	livingWeight      = 0.5 // of living conditions (0 to 100)
 	policingPer       = 2.0 // stability per defense installation
 	policingMax       = 10
-	colonyDistrust    = 5   // colonies far from the capital start less loyal
+	colonyDistrust    = 5   // colonies far from the capital start less loyal; an administrative center prevents it
 	disloyalLevel     = 50  // factions less loyal than this weigh on stability
 	disloyalWeight    = 0.2 // stability lost per point of size-weighted disloyalty
 	warStability      = 5   // stability lost per war, at most two wars' worth
@@ -76,7 +76,7 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 	parts := []StabilityPart{
 		{"faction satisfaction", factionWeight * sat},
 		{"living conditions", livingWeight * 100 * living},
-		{"policing", min(policingPer*float64(c.Count(Defense, 0)), policingMax)},
+		{"policing", w.policing(c)},
 	}
 	if p.Active() {
 		disloyal := 0.0
@@ -94,7 +94,15 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		parts = append(parts, StabilityPart{"blockade", -blockadeStability})
 	}
 	if c != w.capital() {
-		parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})
+		if c.Count(AdminCenter, 0) == 0 {
+			parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})
+		}
+		if w.policyOn(PolicyFederation) {
+			parts = append(parts, StabilityPart{"federation", federationBonus})
+		}
+	}
+	if w.policyOn(PolicySocialCredit) {
+		parts = append(parts, StabilityPart{"social credit", socialCreditBonus})
 	}
 	for _, tr := range p.Government.Leader.Traits {
 		if tr == Corrupt {
@@ -124,18 +132,23 @@ const stabilityPull = 0.3
 // stabilityStep moves each player colony's stability toward its target and
 // sets its unrest stage.
 func (w *World) stabilityStep() {
+	restorative := w.Research.Known[TechRestorativeJustice]
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != 0 || c.Population() == 0 {
 			continue // empty: no stability to lose
 		}
-		c.Stability += stabilityPull * (w.StabilityTarget(c) - c.Stability)
+		change := stabilityPull * (w.StabilityTarget(c) - c.Stability)
+		if change > 0 && restorative {
+			change *= restorativePull
+		}
+		c.Stability += change
 		old := c.Unrest
 		c.Unrest = stageFor(c.Stability)
 		if c.Unrest > old {
 			w.event(EventUnrest, c.ID, false, "%s: %v (stability %.0f)", c.Name, c.Unrest, c.Stability)
 		}
-		if c.Unrest >= Riots {
+		if c.Unrest >= Riots && !restorative {
 			c.riotDamage(w)
 		}
 	}

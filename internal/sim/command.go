@@ -65,6 +65,8 @@ func (w *World) SuitsSite(c *Colony, t FacilityType, p Resource) error {
 		return fmt.Errorf("a %v would make no power on %s", t, c.Name)
 	case Facilities[t].Excavate > 0 && !w.Bodies[c.Body].Kind.IsBelt():
 		return fmt.Errorf("a %v needs an asteroid or comet belt", t)
+	case t == AdminCenter && (c.Count(t, 0) > 0 || slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return it.Type == t })):
+		return fmt.Errorf("%s needs only one %v", c.Name, t)
 	case t == ONeillCylinder && w.Starlight(c.Body) < cylinderLight:
 		return fmt.Errorf("%s has too little sunlight for an %v", c.Name, t)
 	}

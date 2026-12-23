@@ -45,7 +45,8 @@ here.
 Decided (human): technologies beyond the cores are **missable**. Each
 field has a fixed **line** of technologies sorted by advancement, cores
 first (a few that can be missed come between them: gravimetric sensors in
-Physics; modular construction and carbon nanotubes in Engineering). When a field's accumulated points reach its **threshold**, a
+Physics; modular construction and carbon nanotubes in Engineering). In
+Society only planetary administration is core. When a field's accumulated points reach its **threshold**, a
 breakthrough happens:
 
 1. Subtract the threshold from the field's points.
@@ -122,7 +123,7 @@ mining output`), unlock an action. Keep effect kinds few and general.
 
 ## Core technologies
 
-Core technologies form the guaranteed backbone. Each field has 3 to 5 at the
+Core technologies form the guaranteed backbone. Each field has 1 to 5 at the
 start of its line. Two core chains matter most:
 
 ### FTL communication ("entanglement relay")
@@ -193,13 +194,14 @@ lanes.
 The first pass (milestone M3), expanded with missable technologies, in
 `internal/sim/tech.go` and `internal/sim/research.go`:
 
-- 150 technologies, 25 per field, 3 to 5 core per field. Core chain in
+- 150 technologies, 25 per field, 1 to 5 core per field. Core chain in
   Physics, in line order: entanglement relay, fusion reactor, fusion
   drive, warp drive, gas giant harvesting. Gravimetric sensors, fourth in
   the line, are not core (decision, human).
 - Technology IDs keep their numbers across versions; technologies added
   later are appended to the table, and `Lines` holds the order.
-- Research points: 10 per research lab and 1 per school per day, scaled by
+- Research points: 10 per research lab and 1 per school (3 with universal
+  higher education) per day, scaled by
   staffing and power, times the research modifier.
 - Base threshold 270 000 points, ×1.3 per breakthrough, so the last
   technology in a line costs about 500 times the first. With the starting
@@ -216,7 +218,7 @@ The first pass (milestone M3), expanded with missable technologies, in
   industry, power, construction, research, gravity strain, solar power,
   survey speed, detection range, sublight drives, relays needed, small
   relay range, exhaust velocity, ship construction, hull frames needed,
-  spaceport loading, nuclear power; values add up, so two +10%
+  spaceport loading, nuclear power, consumer goods use; values add up, so two +10%
   technologies give +20%). Loading
   a save recomputes the sums, so changed effects reach old saves. Policies and actions, and
   components that are not in the ship component table, are names only
@@ -228,8 +230,9 @@ The first pass (milestone M3), expanded with missable technologies, in
   [ships.md](ships.md#conflict)); the
   telescope, neutrino, gravitational wave and gravitational lens
   technologies each raise the detection range by a step (see
-  [galaxy.md](galaxy.md)). Every Physics and Engineering technology
-  has an effect; the full list is in [tech-list.md](../tech-list.md).
+  [galaxy.md](galaxy.md)). Every Physics, Engineering and Society
+  technology has an effect (Society: see
+  [politics.md](politics.md#society-technologies-and-policies)); the full list is in [tech-list.md](../tech-list.md).
 - Survey speed: gravimetric sensors, neutrino detectors, gravitational wave
   astronomy and the solar gravitational lens add 50% each to the survey
   points of every ship.
@@ -244,7 +247,8 @@ The first pass (milestone M3), expanded with missable technologies, in
   (orbital assembly), automated mines (automated mining), inflatable
   habitats, hollow asteroid habitats, arcologies and O'Neill cylinders (the
   technologies of those names), defenses (kinetic interceptors), relay stations
-  (entanglement relay), terraformers (atmospheric processors).
+  (entanglement relay), terraformers (atmospheric processors), administrative
+  centers (planetary administration).
 - Starting technologies: the first core technology of each field's line
   is known from the start of a new game (`StartingTechs`): entanglement
   relay, orbital assembly, industrial robotics, vertical farming,

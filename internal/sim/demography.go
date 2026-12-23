@@ -25,6 +25,9 @@ func (w *World) Fertility(c *Colony) float64 {
 	if w.policyOn(PolicyPronatalism) {
 		f *= pronatalBirths
 	}
+	if w.policyOn(PolicyFrontierMyth) && c.Population() < frontierPeople {
+		f *= frontierBirths
+	}
 	return f
 }
 
@@ -40,6 +43,9 @@ func (w *World) workShare(c *Colony) float64 {
 	s := WorkforceShare * (1 - decadenceWork*c.Decadence)
 	if w.policyOn(PolicyPronatalism) {
 		s *= pronatalWork
+	}
+	if w.policyOn(PolicyBasicIncome) {
+		s *= basicIncomeWork
 	}
 	return s
 }
@@ -57,11 +63,17 @@ func (w *World) updateSociety(c *Colony, needs [NumNeeds]float64) {
 		c.Prosperity = max(c.Prosperity-2.0/12, 0)
 	}
 	strife := w.Wars() > 0 || c.Blockaded
+	rise, limit := decadenceRise, w.decadenceLimit()
+	if w.policyOn(PolicyHeritage) {
+		rise *= heritageDecadence
+	}
 	switch {
 	case low < hardshipNeeds || strife:
 		c.Decadence = max(c.Decadence-decadenceFall, 0)
+	case c.Decadence > limit: // from before century planning
+		c.Decadence = max(c.Decadence-decadenceFall, limit)
 	case c.Prosperity >= decadenceRiseFrom:
-		c.Decadence = min(c.Decadence+decadenceRise, 1)
+		c.Decadence = min(c.Decadence+rise, limit)
 	}
 }
 

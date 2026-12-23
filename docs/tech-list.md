@@ -132,10 +132,10 @@ them). "Core" technologies are always unlocked. Human and AI curated.
 13. Universal basic income: basic income policy (labor +15; +20% consumer goods use, −5% working share).
 14. Restorative justice: riots destroy no facilities, and stability recovers twice as fast.
 15. Prediction markets: +15% industry.
-16. Interstellar law: declaring war costs half the relation, and aliens accept peace sooner (threshold −70 instead of −40).
+16. Interstellar law: declaring war costs half the relation, and aliens and seceded colonies accept peace sooner (threshold −70 instead of −40).
 17. Frontier mythology: frontier myth policy (colonies under 100 million people: +50% births; industrialists −5).
 18. Social credit: social credit policy (+10 stability in every colony; labor −5, scientists −10, clergy −5).
-19. Narrative warfare: alien relations settle 15 points higher.
+19. Narrative warfare: relations with aliens and seceded colonies settle 15 points higher.
 20. Chartered companies: chartered companies policy (+25% mining and industry outside the capital; colonists −15).
 21. Liquid democracy: liquid democracy policy (all factions +5 in a republic, reforms go twice as fast; military −10).
 22. Xenosociology: contact protocols (new contacts start 20 points friendlier; species traits known at first sight).

@@ -24,7 +24,7 @@ func TestPolicies(t *testing.T) {
 	if got, want := w.Modifier(ModIndustry), before-0.15; math.Abs(got-want) > 1e-9 {
 		t.Errorf("industry modifier %g under regulation, want %g", got, want)
 	}
-	if got := w.SatisfactionTarget(Industrialists); got != max(ind-safetyIndustry, 0) {
+	if got := w.SatisfactionTarget(Industrialists); got != max(ind+Policies[PolicySafety].Satisfaction[Industrialists], 0) {
 		t.Errorf("industrialists' target %g, was %g", got, ind)
 	}
 
@@ -44,7 +44,7 @@ func TestPolicies(t *testing.T) {
 	if w.Fertility(c) != wombsFertility || w.BirthsBelowDeaths(c) {
 		t.Errorf("wombs: fertility %g", w.Fertility(c))
 	}
-	if got := w.SatisfactionTarget(Clergy); got != max(cl-wombsClergy, 0) {
+	if got := w.SatisfactionTarget(Clergy); got != max(cl+Policies[PolicyWombs].Satisfaction[Clergy], 0) {
 		t.Errorf("clergy target %g, was %g", got, cl)
 	}
 	// A forgotten technology turns its policy off in effect.

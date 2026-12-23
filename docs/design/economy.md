@@ -169,14 +169,15 @@ installation: it employs a million people.
 | refinery | 1e6 | 100 | 500 000 alloys / 500 000 propellant | 1 000 000 metals / 1 000 000 volatiles |
 | factory | 1e6 | 80 | 400 000 components / 100 000 electronics / 40 000 consumer goods | 400 000 metals + 400 000 silicates + 10 000 rare / 200 000 silicates + 20 000 rare / 10 000 components |
 | construction yard | 1e6 | 50 | one construction project at a time | |
-| research lab, school | 1e6 | 50, 10 | 10, 1 research points per day | |
+| research lab, school | 1e6 | 50, 10 | 10, 1 research points per day (schools 3 with universal higher education) | |
 | habitat module | 1e5 | 20 | housing for 1e6 people | |
 | automated mine | none | 100 | as a mine | the body's deposit |
 | inflatable habitat | 1e5 | 20 | housing for 1e6 people | |
 | hollow asteroid habitat | 1e5 | 20 | housing for 1e6 people | |
 | arcology | 5e5 | 150 | housing for 1e7 people | |
 | O'Neill cylinder | 6e6 | its own | housing for 5e7 people, 25 000 food | |
-| shipyard, spaceport, defense, administrative center | 1e6 | 50 to 100 | (later milestones) | |
+| shipyard, spaceport, defense | 1e6 | 50 to 100 | (later milestones) | |
+| administrative center | 1e6 | 20 | no stability penalty for distance from the capital; one per colony | |
 | compact habitat, farm, nuclear plant | 1/100 of the full one | 1/100 | 1/100: housing for 10 000, 40 food, 10 MW | as the full one |
 
 Mines and factories choose a product when built; `mine (metals)` and
@@ -262,7 +263,8 @@ Production details:
   use their output. Goods reserved for unpaid construction are off limits
   to factories, so a factory cannot starve the queue that would build more
   factories.
-- People eat 0.5 kg of food and use 1 kg of consumer goods per day.
+- People eat 0.5 kg of food and use 1 kg of consumer goods per day
+  (behavioral economics -15%, basic income +20%).
 - Ships parked at a colony that need more propellant or helium-3 than its
   stock holds make that a shortage, so construction automation builds a
   propellant refinery (or a helium-3 mine where the body allows one).
@@ -448,7 +450,8 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
   where it does, else a nuclear plant; no
   nuclear plant while the colony is short of fissiles (the shortage builds
   a fissiles mine instead), then (if at least a million workers are free) a mine, refinery
-  or factory for a short resource, then the policy: the category with the
+  or factory for a short resource, then an administrative center at a
+  colony other than the capital that has none, then the policy: the category with the
   highest weight divided by (1 + items the policy built in it). Industry
   builds consumer goods factories, housing habitat modules, research labs,
   defense defenses. Default weights: industry 3, housing 0, research 1,

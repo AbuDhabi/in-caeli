@@ -71,7 +71,7 @@ func (s *speciesScreen) items() []item {
 			if pol.War {
 				its = append(its, item{r: r, text: "Offer peace", cmd: sim.OfferPeace{Polity: pol.ID}, tip: "Accepted if their relation with us, plus how the war goes for them, is good enough."})
 			} else {
-				its = append(its, item{r: r, text: "Declare war", cmd: sim.DeclareWar{Polity: pol.ID}, tip: fmt.Sprintf("Relation -%d. If they have starships, their fleets may attack our colonies.", sim.WarRelationCost)})
+				its = append(its, item{r: r, text: "Declare war", cmd: sim.DeclareWar{Polity: pol.ID}, tip: fmt.Sprintf("Relation -%.0f. If they have starships, their fleets may attack our colonies.", w.WarCost())})
 			}
 		}
 	}
@@ -108,17 +108,26 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 	}
 	head := fmt.Sprintf("%s (%s): %s, home %s", p.Name, p.Species.Name, sim.LevelName(p.Level), w.Systems[p.HomeSystem].Name)
 	if p.Contact == sim.Found {
-		return []string{head + ". They do not know of us.", "  " + p.Species.Description}
-	}
-	var traits []string
-	for i, v := range p.Species.Psych {
-		traits = append(traits, sim.PsychText(i, v))
+		lines := []string{head + ". They do not know of us.", "  " + p.Species.Description}
+		if w.TraitsKnown(p) {
+			lines = append(lines, "  "+traitText(p))
+		}
+		return lines
 	}
 	return []string{
 		fmt.Sprintf("%s. %v, %s, %v toward us.%s", head, p.Form, plural(len(p.Systems), "system"), p.Attitude, war),
 		"  " + p.Species.Description,
-		"  " + strings.Join(traits, ", "),
+		"  " + traitText(p),
 	}
+}
+
+// traitText describes the psychology of p's species.
+func traitText(p *sim.Polity) string {
+	var traits []string
+	for i, v := range p.Species.Psych {
+		traits = append(traits, sim.PsychText(i, v))
+	}
+	return strings.Join(traits, ", ")
 }
 
 // plural returns "1 system" or "3 systems".

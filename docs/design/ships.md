@@ -395,9 +395,11 @@ automation).
   recovers 10% a day without fighting. A colony whose garrison falls
   changes owner. A player ship with troops in orbit of a colony of a
   polity at war (a seceded colony, or one the aliens took) invades it.
-- War and peace: declaring war costs 30 relation. A hostile spacefaring
+- War and peace: declaring war costs 30 relation (15 with interstellar
+  law). A hostile spacefaring
   polity declares war with a 5% chance a month (more if bold). Peace is
-  accepted when relation + 50 x war score is at least -40, where the war
+  accepted when relation + 50 x war score is at least -40 (-70 with
+  interstellar law), where the war
   score is (their losses - ours) / (sum + 1); a polity makes peace on its
   own at relation -10 or a score above 0.5. Peace removes its fleets.
 - Defense automation (Automatic by default): idle armed ships fly to the

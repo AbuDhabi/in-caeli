@@ -9,7 +9,7 @@ import (
 // Research rates and thresholds. See docs/design/technology.md.
 const (
 	LabPoints       = 10.0   // research points per lab per day at full staff and power
-	SchoolPoints    = 1.0    // research points per school per day
+	SchoolPoints    = 1.0    // research points per school per day; see World.SchoolPoints
 	BaseThreshold   = 270000 // points for a field's first breakthrough
 	ThresholdGrowth = 1.30   // each breakthrough raises the field's threshold by this factor
 	MaxFocus        = 10     // focus weights run from 0 to MaxFocus
@@ -59,7 +59,8 @@ func (r *Research) Threshold(f Field) float64 {
 	return BaseThreshold * math.Pow(ThresholdGrowth, float64(r.Breakthroughs[f]))
 }
 
-// Modifier returns the multiplier for m from known technologies, 1 + bonuses.
+// Modifier returns the multiplier for m from known technologies, 1 +
+// bonuses, times those of the policies that are on.
 func (w *World) Modifier(m Modifier) float64 {
 	mod := w.Research.Mods[m]
 	if w.policyOn(PolicySafety) {
@@ -75,7 +76,7 @@ func (w *World) Modifier(m Modifier) float64 {
 			}
 		}
 	}
-	return 1 + mod
+	return (1 + mod) * w.policyFactor(m)
 }
 
 // FacilityAvailable reports whether facility type t can be built: a

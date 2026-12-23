@@ -164,6 +164,8 @@ difficulty (rare 0.5, normal 1, frequent 2).
   - Pronatalism: births x1.5; the working share x0.95.
   - Artificial wombs (after the technology): births never fall below half
     the base rate; the clergy's satisfaction target -15.
+  - The policies of the Society technologies: see
+    [below](#society-technologies-and-policies).
 - **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
   machines factories, strong AI research labs: 0.02% a year per such
   facility, doubled in a colony below 50 stability. An accident is minor
@@ -179,7 +181,8 @@ difficulty (rare 0.5, normal 1, frequent 2).
   below deaths (0.8%) after about 45 prosperous years, sooner in a crowded
   colony (a crowded home world starts shrinking after about 25).
 - **Decadence** (0 to 1, per colony): rises over 20 years while
-  prosperity is 10 or more and there is no war or blockade; falls over 5
+  prosperity is 10 or more and there is no war or blockade (40 under
+  heritage programs; at most to 0.5 with century planning); falls over 5
   years in hardship (a need below 80%), war or blockade. It lowers the
   working share by up to 25% and defense firepower by up to 50%. F4 hints
   at it ("driven", "comfortable", "complacent", "decadent") and says when
@@ -255,7 +258,8 @@ could ignore orders; M11 removed them (a misreading of the sketch).
 - **Stability:** half of the size-weighted faction satisfaction, half of
   living conditions, up to +10 from defense installations, -0.2 per point
   of size-weighted loyalty below 50, -5 away from the capital, -5 under a
-  corrupt leader. It closes 30% of the gap each
+  corrupt leader; policies and administrative centers change it (see
+  below). It closes 30% of the gap each
   month. Stages: strikes below 50, riots below 35 (one facility destroyed
   per month), insurgency below 20, secession below 10. Output drops to
   90%, 75%, 50% and 30%; the safety need falls with it.
@@ -287,3 +291,59 @@ could ignore orders; M11 removed them (a misreading of the sketch).
   for 3 months becomes a passive computer polity. The game is lost when
   the player has no population; the end screen shows years, peak
   population, technologies and systems.
+
+## Society technologies and policies
+
+Code: `internal/sim/society.go` (numbers and small rules) and `policy.go`
+(the `Policies` table: the technologies that make a policy available, its
+satisfaction changes, its modifiers and the policies it excludes). The
+list is in [tech-list.md](../tech-list.md#society).
+
+Policies, off until the player turns them on. Politics automation never
+changes them. Percentages multiply, with each other and with those of
+technologies (decision, human): +20% and -15% make x1.02. Points, such as
+stability and satisfaction, add up; satisfaction numbers shift the
+factions' targets.
+
+| Policy | Effect | Satisfaction |
+|--------|--------|--------------|
+| Predictive policing | 4 stability per defense installation instead of 2, same limit | labor -5 |
+| Five-year plans | construction capacity +25%; consumer goods output x0.8 | |
+| Federation | +5 stability in colonies other than the capital | colonists +10, military -10 |
+| Heritage programs | decadence grows half as fast | clergy +5, scientists -5 |
+| Citizens' assemblies | | labor +10, colonists +10, industrialists -10, military -5 |
+| Total surveillance | policing limit 20 instead of 10; coup chance x0.5 | labor -10, scientists -10 |
+| Basic income | consumer goods use +20%; working share x0.95 | labor +15 |
+| Frontier myth | births x1.5 in colonies under 100 million people | industrialists -5 |
+| Social credit | +10 stability in every colony | labor -5, scientists -10, clergy -5 |
+| Chartered companies | mining and industry output +25% outside the capital | colonists -15 |
+| Liquid democracy | a reform push makes twice the progress | military -10; in a republic every faction +5 |
+| Cognitive liberty | rules out total surveillance and social credit | scientists +15, labor +5 |
+
+Technologies that work without a policy:
+
+- Administrative center (planetary administration, known from the start):
+  a colony with one has no penalty for its distance from the capital,
+  whether or not it is staffed.
+- Mass media analytics: propaganda moves satisfaction by 22.5 instead of 15.
+- Memetic engineering: pleasing a faction costs the others no loyalty.
+- Digital government: fatigue falls by 1/6 a month instead of 1/12.
+- Restorative justice: riots destroy nothing, and a colony below its
+  stability target closes 60% of the gap each month. Falls keep their pace.
+- Interstellar law: declaring war costs 15 relation instead of 30, and
+  peace is accepted at -70 instead of -40.
+- Narrative warfare: relations settle 15 points higher.
+- Xenosociology: a new contact starts 20 points above where the relation
+  settles, and the species' traits show as soon as the player finds it.
+- Century planning: decadence never passes 0.5.
+
+Decisions (human):
+
+- A colony has at most one administrative center, and it cannot be moved.
+  The home world starts with one. Construction automation queues one at
+  every other colony with a million free workers.
+- Turning on cognitive liberty switches off total surveillance and social
+  credit, and turning on either of those switches off cognitive liberty.
+- A colony past half decadence when century planning arrives falls to half
+  at the normal pace of hardship (0.2 a year).
+- Interstellar law and narrative warfare also apply to seceded colonies.

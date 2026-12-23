@@ -193,11 +193,15 @@ func (c *Colony) usefulStaff(f *Facility) float64 {
 			return 0
 		}
 	}
-	per := map[Resource]float64{Food: FoodPerPerson, ConsumerGoods: GoodsPerPerson}[f.Product]
-	if per == 0 {
+	use := 0.0
+	switch f.Product {
+	case Food:
+		use = FoodPerPerson * float64(c.Population())
+	case ConsumerGoods:
+		use = c.goodsUse()
+	default:
 		return 1
 	}
-	use := per * float64(c.Population())
 	if c.Stock[f.Product] < stockedDays*use {
 		return 1
 	}
@@ -222,6 +226,7 @@ func (w *World) produce(c *Colony) {
 	c.Short = [NumResources]bool{}
 	c.Produced, c.Consumed, c.Spent = Stockpile{}, Stockpile{}, Stockpile{}
 	c.ResearchPoints = 0
+	c.GoodsChange = w.Modifier(ModGoodsUse) - 1
 	capacity, nuclear := w.powerCapacity(c)
 	c.staff(w.workShare(c), capacity)
 
@@ -263,13 +268,13 @@ func (w *World) produce(c *Colony) {
 			if !w.Minable(c, f.Product) {
 				scale = 0
 			}
-			c.mine(body, f.Product, scale*w.Modifier(ModMining))
+			c.mine(body, f.Product, scale*w.Modifier(ModMining)*w.charterFactor(c))
 			continue
 		case ResearchLab:
 			c.ResearchPoints += LabPoints * scale
 			continue
 		case School:
-			c.ResearchPoints += SchoolPoints * scale
+			c.ResearchPoints += w.SchoolPoints() * scale
 			continue
 		case Terraformer:
 			if c.Owner == 0 {
@@ -308,7 +313,10 @@ func (w *World) produce(c *Colony) {
 				out *= volcanicFood
 			}
 		} else {
-			out *= w.Modifier(ModIndustry)
+			out *= w.Modifier(ModIndustry) * w.charterFactor(c)
+			if f.Product == ConsumerGoods && w.policyOn(PolicyFiveYearPlans) {
+				out *= planGoods
+			}
 		}
 		c.Stock.Add(f.Product, out)
 		c.Produced[f.Product] += out
@@ -316,13 +324,12 @@ func (w *World) produce(c *Colony) {
 
 	w.lifeProduction(c)
 
-	pop := float64(c.Population())
 	for _, n := range []struct {
 		r         Resource
 		need, got *float64
-		perPerson float64
-	}{{Food, &c.FoodNeed, &c.FoodGot, FoodPerPerson}, {ConsumerGoods, &c.GoodsNeed, &c.GoodsGot, GoodsPerPerson}} {
-		need := pop * n.perPerson
+		use       float64 // t
+	}{{Food, &c.FoodNeed, &c.FoodGot, FoodPerPerson * float64(c.Population())}, {ConsumerGoods, &c.GoodsNeed, &c.GoodsGot, c.goodsUse()}} {
+		need := n.use
 		got := c.Stock.Take(n.r, need)
 		c.Consumed[n.r] += got
 		*n.need += need

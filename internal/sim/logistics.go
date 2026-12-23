@@ -257,7 +257,7 @@ func (c *Colony) netUse(r Resource) float64 {
 	case Food:
 		use = max(use, float64(c.Population())*FoodPerPerson)
 	case ConsumerGoods:
-		use = max(use, float64(c.Population())*GoodsPerPerson)
+		use = max(use, c.goodsUse())
 	}
 	return max(0, use-c.Produced[r])
 }
@@ -485,8 +485,8 @@ func (c LoadFacility) apply(w *World) error {
 		return fmt.Errorf("unknown facility %d/%d", c.Type, c.Product)
 	}
 	name := ItemName(c.Type, c.Product)
-	if Facilities[c.Type].Excavate > 0 {
-		return fmt.Errorf("a %s cannot be moved", name)
+	if c.Parts > 0 && !movable(c.Type) {
+		return fmt.Errorf("%s: cannot be moved", name)
 	}
 	k := slices.IndexFunc(s.Kits, func(k Kit) bool { return k.Type == c.Type && k.Product == c.Product })
 	switch {

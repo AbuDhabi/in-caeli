@@ -331,10 +331,10 @@ func (w *World) politicsStep() {
 		f := &p.Factions[k]
 		f.Satisfaction += satisfactionPull * (w.SatisfactionTarget(FactionKind(k)) - f.Satisfaction)
 		f.Loyalty += loyaltyPull * (f.Satisfaction - f.Loyalty)
-		f.Fatigue = max(f.Fatigue-fatigueDecay, 0)
+		f.Fatigue = max(f.Fatigue-w.FatigueDecay(), 0)
 	}
 	g := &p.Government
-	g.Fatigue = max(g.Fatigue-fatigueDecay, 0)
+	g.Fatigue = max(g.Fatigue-w.FatigueDecay(), 0)
 	w.updateSupport()
 	w.stabilityStep()
 	w.regimeStep()

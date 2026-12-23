@@ -211,9 +211,11 @@ Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
   up are met when a player ship is in one of their systems; level 7 also
   when their territory is within 10 ly of a player colony.
 - Attitude: a relation of -15 x xenophobia + 5 x sociality, minus 10 x
-  expansion when their territory is within 20 ly of the player's; 20 and
+  expansion when their territory is within 20 ly of the player's, plus 15
+  with narrative warfare; 20 and
   up friendly, -10 neutral, -30 wary, below hostile. The relation drifts
-  toward that value each month.
+  toward that value each month. With xenosociology a new contact starts 20
+  points above it.
 - Alien AI (monthly): industrial and later civilizations grow 0.1% a
   month; interstellar ones claim the nearest free system within 20 ly
   every 30 years, halved per expansion point; stability walks randomly and

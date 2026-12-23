@@ -138,13 +138,17 @@ const (
 
 // baseRelation is where a polity's relation with the player settles: from
 // its xenophobia and sociality, minus a penalty when its territory is near
-// the player's and it is driven to expand.
+// the player's and it is driven to expand, plus narrative warfare.
 func (w *World) baseRelation(p *Polity) float64 {
+	r := 0.0
+	if w.Research.Known[TechNarrativeWarfare] {
+		r = narrativeRelation
+	}
 	if p.Level < 4 {
-		return -20 // a seceded colony
+		return r - 20 // a seceded colony
 	}
 	ps := p.Species.Psych
-	r := -15*float64(ps[Xenophobia]) + 5*float64(ps[Sociality])
+	r += -15*float64(ps[Xenophobia]) + 5*float64(ps[Sociality])
 	if ps[Expansion] > 0 && w.nearestPlayerSystem(p) < expandRange {
 		r -= 10 * float64(ps[Expansion])
 	}
@@ -194,6 +198,9 @@ func (w *World) meet(p *Polity, how string) {
 	}
 	p.Contact = Contacted
 	p.Relation = w.baseRelation(p)
+	if w.Research.Known[TechXenosociology] {
+		p.Relation += contactRelation
+	}
 	p.Attitude = attitudeFor(p.Relation)
 	w.event(EventContact, -1, false, "First contact with the %s (%s): %s. They seem %v.",
 		p.Species.Name, p.Name, how, p.Attitude)

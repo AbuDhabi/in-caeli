@@ -99,6 +99,7 @@ type Colony struct {
 	Spent                    Stockpile          // t of Consumed paid for construction and ships
 	PowerSupply, PowerDemand float64            // MW
 	ResearchPoints           float64            // research points made, before technology bonuses
+	GoodsChange              float64            // change of consumer goods use per person by technologies and policies, a share
 	Short                    [NumResources]bool // an input or need was short
 
 	// Running totals over the current month, for population needs, t.
