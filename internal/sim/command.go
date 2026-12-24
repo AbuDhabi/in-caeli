@@ -56,7 +56,7 @@ func (w *World) SuitsSite(c *Colony, t FacilityType) error {
 	case slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return !it.orbital() && it.Type == t }):
 		return fmt.Errorf("a %v is already queued at %s", t, c.Name)
 	case Facilities[t].Planetary && c.Type != Surface:
-		return fmt.Errorf("a %v works only on the surface of a world", t)
+		return fmt.Errorf("only a colony on the surface of a world has a use for the %v", t)
 	case t == FieldGenerator && w.Bodies[c.Body].MagneticField:
 		return fmt.Errorf("%s has its own magnetic field", w.Bodies[c.Body].Name)
 	}

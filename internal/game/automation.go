@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -18,85 +17,74 @@ type automationScreen struct {
 }
 
 func (s *automationScreen) items() (its []item, top float64) {
-	g, p, w := s.g, &s.g.p, s.g.world
-	area := g.frame.main.Inset(p.Pad())
-	rowH := p.RowHeight() + 2*g.scale
-	cols := ui.HSplit(area, 2)
-	col, y := cols[0], area.Y
-	row := func() ui.Rect {
-		r := ui.Rect{X: col.X, Y: y, W: col.W - p.Pad(), H: p.RowHeight()}
-		y += rowH
-		return r
-	}
-	label := func(t string) { its = append(its, item{r: row(), text: t}) }
-	button := func(t string, c sim.Command, tip ...string) {
-		its = append(its, item{r: row(), text: t, cmd: c, tip: strings.Join(tip, "")})
-	}
+	g, w := s.g, s.g.world
+	cols := splitShares(g.frame.main.Inset(g.p.Pad()), []float64{0.4, 0.6}, g.p.Pad())
 	next := func(m sim.AutoMode) sim.AutoMode { return (m + 1) % 3 }
-	accept := func(n int, what string, c sim.Command) {
-		if n > 0 {
-			button(fmt.Sprintf("  Accept %d %s", n, what), c)
-		}
-	}
 
-	label("Empire-wide (click to change the mode)")
-	button("Research focus (F5): "+w.Research.Auto.String(), sim.SetResearchMode{Mode: next(w.Research.Auto)}, researchModeTip)
+	l := g.rowsIn(cols[0])
+	l.head("Empire-wide", "Click to change the mode.")
+	l.button("Research focus (F5): "+w.Research.Auto.String(), researchModeTip, sim.SetResearchMode{Mode: next(w.Research.Auto)})
 	if f, ok := w.ProposedFocus(); ok {
-		button("  Accept: "+focusName(f), sim.AcceptResearchProposal{}, proposalTip(f))
+		l.button("  Accept: "+focusName(f), proposalTip(f), sim.AcceptResearchProposal{})
 	}
 	if w.Politics.Active() {
 		pa := &w.Politics.Auto
-		button("Politics (F6): "+pa.Mode.String(), sim.SetPoliticsMode{Mode: next(pa.Mode)}, politicsAutoTip)
+		l.button("Politics (F6): "+pa.Mode.String(), politicsAutoTip, sim.SetPoliticsMode{Mode: next(pa.Mode)})
 		if pa.Proposal != nil {
-			button("  Accept: "+pa.Proposal.String(), sim.AcceptPoliticsProposal{})
+			l.button("  Accept: "+pa.Proposal.String(), "", sim.AcceptPoliticsProposal{})
 		}
 	}
-	button("Ship design (F7 designer): "+w.DesignAuto.String(), sim.SetDesignMode{Mode: next(w.DesignAuto)}, designAutoTip)
-	button("Survey ships (F7): "+w.SurveyAuto.Mode.String(), sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)}, surveyAutoTip)
-	accept(len(w.SurveyAuto.Proposals), "survey trips", sim.AcceptSurveyProposals{})
-	button("Defense (F7): "+w.DefenseAuto.Mode.String(), sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)}, defenseAutoTip)
-	accept(len(w.DefenseAuto.Proposals), "defense trips", sim.AcceptDefenseProposals{})
-	button("Comet towing (F7): "+w.TowingAuto.Mode.String(), sim.SetTowingMode{Mode: next(w.TowingAuto.Mode)}, towingAutoTip)
-	accept(len(w.TowingAuto.Proposals), "towing trips", sim.AcceptTowingProposals{})
-	button("Resettlement (F7): "+w.Resettlement.Mode.String(), sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)}, resettleAutoTip)
-	accept(len(w.Resettlement.Proposals), "resettlement trips", sim.AcceptResettlement{})
+	l.button("Ship design (F7 designer): "+w.DesignAuto.String(), designAutoTip, sim.SetDesignMode{Mode: next(w.DesignAuto)})
+	l.head("Ships (F7)", "")
+	for _, it := range shipAutomation(w) {
+		it.r = l.next()
+		l.add(it)
+	}
+	its = l.its
 
-	col, y = cols[1], area.Y
-	label("Construction per colony (job allocation on F4)")
+	l = g.rowsIn(cols[1])
 	var own []*sim.Colony
-	for i := range w.Colonies {
-		if c, _ := w.KnownColony(&w.Colonies[i]); c.Owner == 0 {
-			own = append(own, c)
-		}
+	for _, id := range g.ownColonies() {
+		c, _ := w.KnownColony(&w.Colonies[id])
+		own = append(own, c)
 	}
+	// A row's cells: colony, workers, construction, and the two links.
+	cells := func() []ui.Rect { return splitShares(l.next(), []float64{0.27, 0.23, 0.23, 0.11, 0.16}, 2*g.scale) }
+	r := cells()
+	l.add(item{r: r[0], text: "Colonies (F4)"}, item{r: r[1], text: "Workers", tip: allocationTip}, item{r: r[2], text: "Construction", tip: constructionTip})
 	if len(own) == 0 {
-		return its, 0
+		return append(its, l.its...), 0
 	}
-	all := next(own[0].Construction)
-	its = append(its, item{r: row(), text: "Set all colonies to " + all.String(), do: func() {
-		for _, c := range own {
-			_ = w.Apply(sim.SetConstructionMode{Colony: c.ID, Mode: all})
+	workers, construction := next(own[0].Allocation), next(own[0].Construction)
+	setAll := func(mk func(sim.ColonyID) sim.Command) func() {
+		return func() {
+			for _, c := range own {
+				_ = w.Apply(mk(c.ID)) // colonies out of contact take no orders
+			}
 		}
-	}})
-	from := len(its)
+	}
+	r = cells()
+	l.add(item{r: r[0], text: "All colonies", dim: true},
+		item{r: r[1], text: "Set " + workers.String(), do: setAll(func(id sim.ColonyID) sim.Command { return sim.SetAllocationMode{Colony: id, Mode: workers} })},
+		item{r: r[2], text: "Set " + construction.String(), do: setAll(func(id sim.ColonyID) sim.Command { return sim.SetConstructionMode{Colony: id, Mode: construction} })})
+	from := len(l.its)
 	for _, c := range own {
-		r := row()
-		bw := r.H * 3.2
-		id := c.ID
-		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw - p.Pad(), H: r.H}, text: c.Name + ": " + c.Construction.String(),
-				cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction)}, tip: constructionTip},
-			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "Body", tip: "Select the colony's body",
-				do: func() { g.selectColony(id) }},
-			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "Economy", tip: "Open the colony on F4",
-				do: func() { g.selectColony(id); g.current = navEconomy }})
-		for i, q := range c.Proposals {
-			button("  Accept "+q.Type.String(), sim.AcceptProposal{Colony: c.ID, Index: i})
+		id, r := c.ID, cells()
+		row := []item{{r: r[0], text: c.Name, dim: true},
+			{r: r[1], text: c.Allocation.String(), tip: allocationTip, cmd: sim.SetAllocationMode{Colony: id, Mode: next(c.Allocation)}},
+			{r: r[2], text: c.Construction.String(), tip: constructionTip, cmd: sim.SetConstructionMode{Colony: id, Mode: next(c.Construction)}}}
+		if c.Allocation == sim.Advised {
+			row = append(row, item{r: l.next(), text: "  Accept workers " + proposedJobs(w, c), tip: "Life support, indulgences, industry, research.", cmd: sim.AcceptAllocation{Colony: id}})
 		}
+		for i, q := range c.Proposals {
+			row = append(row, item{r: l.next(), text: "  Accept " + q.Type.String(), cmd: sim.AcceptProposal{Colony: id, Index: i}})
+		}
+		l.add(g.reachable(c, row)...)
+		l.add(item{r: r[3], text: "Body", tip: "Select the colony's body", do: func() { g.selectColony(id) }},
+			item{r: r[4], text: "Economy", tip: "Open the colony on F4", do: func() { g.selectColony(id); g.current = navEconomy }})
 	}
-	var rows []item
-	rows, top = scrollRows(its[from:], s.scroll, area.Y+area.H, rowH)
-	return append(its[:from], rows...), top
+	top = l.scroll(from, s.scroll, cols[1].Y+cols[1].H)
+	return append(its, l.its...), top
 }
 
 func (s *automationScreen) Update() error {

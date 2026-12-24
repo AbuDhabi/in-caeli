@@ -55,6 +55,21 @@ func (w *World) BirthsBelowDeaths(c *Colony) bool {
 	return birthRate*w.Fertility(c)/st < deathRate*w.deathFactor()*st
 }
 
+// Growth returns the births and deaths at colony c, as shares of its people
+// a year.
+func (w *World) Growth(c *Colony) (births, deaths float64) {
+	crowding := 1.0
+	if capacity := c.capacity(w); capacity > 0 {
+		crowding = float64(c.Population()) / capacity
+	}
+	met := w.Met(c, JobLifeSupport)
+	surplus := 1 + min(surplusMax, surplusBirths*max(0, met-1))
+	strain := w.HealthStrain(c)
+	births = birthRate * w.Fertility(c) * surplus / strain * max(0, 1-crowding)
+	deaths = deathRate*w.deathFactor()*strain + starveRate*max(0, 1-met)
+	return births, deaths
+}
+
 // workShare returns the share of colony c's people who work.
 func (w *World) workShare(c *Colony) float64 {
 	s := WorkforceShare * (1 - decadenceWork*c.Decadence)
@@ -70,22 +85,11 @@ func (w *World) workShare(c *Colony) float64 {
 
 // grow runs the monthly population step for colony c.
 func (w *World) grow(c *Colony) {
-	total := float64(c.Population())
-	crowding := 1.0
-	if capacity := c.capacity(w); capacity > 0 {
-		crowding = total / capacity
-	}
-	met := w.Met(c, JobLifeSupport)
-	surplus := 1 + min(surplusMax, surplusBirths*max(0, met-1))
-	missing := max(0, 1-met)
-	strain := w.HealthStrain(c)
+	births, deaths := w.Growth(c)
 	for i := range c.Pops {
 		p := &c.Pops[i]
-		size := float64(p.Size)
-		births := size * birthRate * w.Fertility(c) * surplus / strain / 12 * max(0, 1-crowding)
-		deaths := size * (deathRate*w.deathFactor()*strain + starveRate*missing) / 12
 		// Fractions carry over, so a small crew still grows, slowly.
-		change := births - deaths + p.Growth
+		change := float64(p.Size)*(births-deaths)/12 + p.Growth
 		n := math.Round(change)
 		p.Size, p.Growth = max(0, p.Size+int64(n)), change-n
 	}

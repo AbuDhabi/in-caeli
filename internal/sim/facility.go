@@ -1,6 +1,9 @@
 package sim
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // FacilityType is a kind of facility.
 type FacilityType uint8
@@ -28,6 +31,11 @@ type FacilityInfo struct {
 	Name      string
 	Points    float64 // industry points to build it
 	Planetary bool    // works on a whole world: stands only on the surface, and costs Points per Earth's area
+}
+
+// Dangerous reports whether the machines of facility type t can rise up.
+func (t FacilityType) Dangerous() bool {
+	return slices.ContainsFunc(uprisingSources[:], func(u uprisingSource) bool { return u.Facility == t })
 }
 
 // Facilities is the facility table, indexed by FacilityType.

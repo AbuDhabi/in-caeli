@@ -199,7 +199,7 @@ func (s *newGame) options() []option {
 		{"Star systems: " + strconv.Itoa(o.Systems), func() {
 			o.Systems = systemCounts[(slices.Index(systemCounts, o.Systems)+1)%len(systemCounts)]
 		}, "Notable stars on the galaxy map."},
-		{"Home world: " + o.Home.String(), cycle(&o.Home, gen.NumHomeQualities), "Earthlike: habitability 85+, oceans 50 to 80%. Marginal: 70 to 84, near a habitable zone edge. Harsh: 75 to 84, high gravity or strong seasons, little ocean. All breathable."},
+		{"Home world: " + o.Home.String(), cycle(&o.Home, gen.NumHomeQualities), "Earthlike: habitability 85 or more, oceans 50 to 80%. Marginal: 65 to 85, near an edge of the habitable zone, with thin or thick air. Harsh: 55 to 75, high gravity or strong seasons, little ocean. All breathable."},
 		{"Galaxy shape: " + o.Shape.String(), cycle(&o.Shape, sim.NumShapes), "Layout of the systems on the galaxy map."},
 		{"Start system: " + map[bool]string{false: "generated", true: "Sol"}[o.Sol], func() { o.Sol = !o.Sol }, "Sol: the real Solar System, with Earth as the home world."},
 		{"Galaxy density: " + o.Density.String(), cycle(&o.Density, sim.NumDensities), "Typical distance to the nearest system: 10 (sparse), 6 or 4 (dense) light-years."},
@@ -310,14 +310,14 @@ func (s *newGame) Draw(dst *ebiten.Image) {
 
 // loadScreen lists the saves with Load and Delete buttons.
 type loadScreen struct {
-	g     *Game
-	saves []saveInfo
+	g      *Game
+	saves  []saveInfo
+	scroll int // saves scrolled past at the top
 }
 
 func newLoadScreen(g *Game) *loadScreen { return &loadScreen{g: g, saves: listSaves(g.saveDir())} }
 
-// maxSaveRows is how many saves the load screen shows.
-// ponytail: no scrolling; add it when players keep more saves than this.
+// maxSaveRows is how many saves the load screen shows at a time.
 const maxSaveRows = 12
 
 func (s *loadScreen) rows() (title ui.Rect, saves []ui.Rect, back ui.Rect) {
@@ -338,8 +338,9 @@ func (s *loadScreen) buttons(r ui.Rect) (text, load, del ui.Rect) {
 func (s *loadScreen) Update() error {
 	g := s.g
 	_, rows, back := s.rows()
+	s.scroll = ui.ScrollStart(float64(s.scroll)-g.in.Wheel, len(s.saves), len(rows))
 	for i, r := range rows {
-		sv := s.saves[i]
+		sv := s.saves[s.scroll+i]
 		_, load, del := s.buttons(r)
 		switch {
 		case g.in.Clicked(load) && sv.Err == nil:
@@ -375,17 +376,17 @@ func (s *loadScreen) Draw(dst *ebiten.Image) {
 	if len(s.saves) == 0 {
 		head = "Load game: no saves yet"
 	} else if len(s.saves) > maxSaveRows {
-		head = fmt.Sprintf("Load game: newest %d of %d saves", maxSaveRows, len(s.saves))
+		head = fmt.Sprintf("Load game: saves %d to %d of %d (scroll)", s.scroll+1, s.scroll+len(rows), len(s.saves))
 	}
 	p.Label(dst, head, title.X, title.Y+(title.H-h)/2, ui.ColorAccent)
 	for i, r := range rows {
-		sv := s.saves[i]
+		sv := s.saves[s.scroll+i]
 		text, load, del := s.buttons(r)
 		clr := colorText
 		if sv.Err != nil {
 			clr = ui.ColorUrgent
 		}
-		p.Label(dst, sv.line(), text.X, text.Y+(text.H-h)/2, clr)
+		p.Label(dst, p.Fit(sv.line(), text.W-p.Pad()), text.X, text.Y+(text.H-h)/2, clr)
 		if sv.Err == nil {
 			p.Button(dst, load, "Load", load.Contains(in.X, in.Y), false)
 		}

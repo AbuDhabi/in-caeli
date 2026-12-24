@@ -776,7 +776,7 @@ Rules for this milestone:
   module, facility and habitat has exactly one source, tests cover the
   focus shares and each changed rule in politics.md, and the end of
   all lines comes after 400 to 500 years on average over 12 automatic games.
-- [ ] **M14.10 Screens.** F3, F4, F5, F7 and F9 as specified, body details,
+- [x] **M14.10 Screens.** F3, F4, F5, F7 and F9 as specified, body details,
   galaxy list, new game and load screens; icons of removed things deleted.
   Done when: layout tests pass and a human confirms the screens.
 - [ ] **M14.11 Balance.** Automatic games over 900 years on several seeds:

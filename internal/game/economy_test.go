@@ -57,28 +57,36 @@ func TestTipsComplete(t *testing.T) {
 	}
 }
 
-func TestJobTable(t *testing.T) {
-	w := &sim.World{Bodies: []sim.Body{{Name: "Terra", Parent: sim.NoBody, Kind: sim.KindRocky, Habitability: 90, Richness: 1, Radius: sim.EarthRadius}}}
-	w.FoundHomeColony()
+// What a facility's row says and whether it is a build button.
+func TestFacilityState(t *testing.T) {
+	w := setup{Seed: 7, Empire: "Test"}.newWorld()
 	c := &w.Colonies[0]
-	c.Target[sim.JobIndustry] = 0.5
-	table := jobTable(w, c)
-	if len(table.Rows) != int(sim.NumJobs) {
-		t.Fatalf("%d rows", len(table.Rows))
-	}
-	for j, r := range table.Rows {
-		if len(r) != len(table.Columns) || r[0] != sim.Job(j).String() || table.RowTips[j] == "" {
-			t.Errorf("row %d: %v", j, r)
+	c.Facilities = [sim.NumFacilityTypes]bool{sim.Shipyard: true, sim.DefenseLaser: true}
+	c.LaserDamage = 1000
+	c.Queue = []sim.BuildItem{{Type: sim.Refinery, Progress: 5000}}
+	for _, tt := range []struct {
+		f     sim.FacilityType
+		want  string
+		build bool
+	}{
+		{sim.Shipyard, "built", false},
+		{sim.DefenseLaser, "80% intact", false},
+		{sim.Refinery, "queued, 25%", false},
+		{sim.FieldGenerator, "has its own field", false},
+		{sim.Fortifications, "30.0k, " + formatBuildTime(w.BuildDays(c, sim.Fortifications)), true},
+	} {
+		if text, _, build := facilityState(w, c, tt.f); text != tt.want || build != tt.build {
+			t.Errorf("%v: %q, %v; want %q, %v", tt.f, text, build, tt.want, tt.build)
 		}
 	}
 }
 
-func TestFacilityTable(t *testing.T) {
-	c := &sim.Colony{LaserDamage: 1000}
-	c.Facilities[sim.DefenseLaser], c.Facilities[sim.Shipyard] = true, true
-	rows := facilityTable(&sim.World{}, c).Rows
-	if len(rows) != 2 || rows[0][0] != "shipyard" || rows[1][0] != "defense laser (80% intact)" {
-		t.Errorf("rows %v", rows)
+func TestStrainText(t *testing.T) {
+	w := setup{Seed: 7, Empire: "Test"}.newWorld()
+	c := &w.Colonies[0]
+	c.Type = sim.StandardHabitat
+	if text, tip, _ := strainText(w, c); text != "Health strain: ×1.65, gravity" || !strings.HasPrefix(tip, "1 + gravity +0.65.\n") {
+		t.Errorf("%q, %q", text, tip)
 	}
 }
 

@@ -25,326 +25,312 @@ type fleetsScreen struct {
 }
 
 // fleetShares are the column widths of the fleets screen, as shares.
-var fleetShares = []float64{0.28, 0.26, 0.2, 0.26}
+var fleetShares = []float64{0.28, 0.24, 0.19, 0.29}
 
-// items lays out the screen. top returns each column's scroll, clamped to
-// its list.
-func (s *fleetsScreen) items() (its []item, top [4]float64) {
-	g, p, w := s.g, &s.g.p, s.g.world
-	area := g.frame.main.Inset(p.Pad())
-	rowH := p.RowHeight() + 2*g.scale
-	var col ui.Rect
-	y := 0.0
-	setCol := func(i int, shares []float64) {
-		x := area.X
-		for _, sh := range shares[:i] {
-			x += sh * area.W
+// items lays out the screen: ships and their automation, orders,
+// destinations, building. top returns each column's scroll, clamped to its
+// list, and cols the columns.
+func (s *fleetsScreen) items() (its []item, top [4]float64, cols []ui.Rect) {
+	g := s.g
+	cols = splitShares(g.frame.main.Inset(g.p.Pad()), fleetShares, g.p.Pad())
+	for i, fill := range []func(*rowList) int{s.shipsColumn, s.ordersColumn, s.targetsColumn, s.buildColumn} {
+		l, bottom := g.rowsIn(cols[i]), cols[i].Y+cols[i].H
+		var auto []item
+		if i == 0 { // automation stays in view under the list
+			auto = shipAutomation(g.world)
+			bottom -= float64(len(auto)) * l.step
 		}
-		col = ui.Rect{X: x, Y: area.Y, W: shares[i]*area.W - p.Pad(), H: area.H}
-		y = col.Y
+		from := fill(l)
+		top[i] = l.scroll(from, s.scroll[i], bottom)
+		l.y = bottom + 2*g.scale
+		for _, it := range auto {
+			it.r = l.next()
+			l.add(it)
+		}
+		its = append(its, l.its...)
 	}
-	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
-	label := func(t string) { its = append(its, item{r: row(), text: t}) }
-	shares := fleetShares
-	// scroll fits the rows its[from:] of column i in the column.
-	scroll := func(i, from int) {
-		var rows []item
-		rows, top[i] = scrollRows(its[from:], s.scroll[i], col.Y+col.H, rowH)
-		its = append(its[:from], rows...)
-	}
+	return its, top, cols
+}
 
-	// Column 1: ships. Ctrl+click adds or removes one, Shift+click a range.
-	sel := g.selectedShips()
-	setCol(0, shares)
-	its = append(its, item{r: row(), text: fmt.Sprintf("Ships (%d)", len(w.Ships)), tip: "Click selects a ship; Ctrl+click adds or removes one, Shift+click selects a range."})
-	from := len(its)
+// shipAutomation returns a button per area of ship automation that changes
+// its mode, each followed by one that accepts its proposals, if any. They
+// have no rectangles yet.
+func shipAutomation(w *sim.World) (its []item) {
+	next := func(m sim.AutoMode) sim.AutoMode { return (m + 1) % 3 }
+	add := func(name string, m sim.AutoMode, tip string, set sim.Command, proposals int, trips string, accept sim.Command) {
+		its = append(its, item{text: name + ": " + m.String(), tip: tip, cmd: set})
+		if proposals > 0 {
+			its = append(its, item{text: fmt.Sprintf("  Accept %d %s trips", proposals, trips), cmd: accept})
+		}
+	}
+	survey, settle, defense, towing := &w.SurveyAuto, &w.Resettlement, &w.DefenseAuto, &w.TowingAuto
+	add("Survey ships", survey.Mode, surveyAutoTip, sim.SetSurveyMode{Mode: next(survey.Mode)}, len(survey.Proposals), "survey", sim.AcceptSurveyProposals{})
+	add("Resettlement", settle.Mode, resettleAutoTip, sim.SetResettlementMode{Mode: next(settle.Mode)}, len(settle.Proposals), "resettlement", sim.AcceptResettlement{})
+	add("Defense", defense.Mode, defenseAutoTip, sim.SetDefenseMode{Mode: next(defense.Mode)}, len(defense.Proposals), "defense", sim.AcceptDefenseProposals{})
+	add("Comet towing", towing.Mode, towingAutoTip, sim.SetTowingMode{Mode: next(towing.Mode)}, len(towing.Proposals), "towing", sim.AcceptTowingProposals{})
+	return its
+}
+
+// shipJob says what ship sh is busy with, or returns "".
+func shipJob(w *sim.World, sh *sim.Ship) string {
+	switch sh.Task.Kind {
+	case sim.TaskResettle:
+		return "resettling"
+	case sim.TaskScrap:
+		return "to be scrapped"
+	case sim.TaskHaul:
+		return "towing a rock"
+	case sim.TaskClone:
+		return fmt.Sprintf("copying itself, %.0f%%", 100*sh.CloneProgress())
+	}
+	switch {
+	case sh.Trip != nil:
+		return ""
+	case len(sh.Queue) > 0:
+		return "building"
+	case sh.Stats.Survey > 0 && !w.Surveyed(sh.Body) && w.Bodies[sh.Body].Kind != sim.KindStar:
+		return "surveying"
+	}
+	return ""
+}
+
+// shipLine is ship sh's text in the list: name, place, job, and whether it is
+// manual or, for age hours, out of contact.
+func shipLine(w *sim.World, sh *sim.Ship, age sim.Time) string {
+	text := sh.Name + " at "
+	if sh.Trip != nil {
+		text = sh.Name + " → "
+	}
+	text += w.Bodies[sh.TripTarget()].Name
+	if job := shipJob(w, sh); job != "" {
+		text += ", " + job
+	}
+	if sh.Manual {
+		text += " (manual)"
+	}
+	if age > 0 {
+		text += " (no contact, " + formatAge(age) + ")"
+	}
+	return text
+}
+
+// The columns return the index of the first item that scrolls.
+
+func (s *fleetsScreen) shipsColumn(l *rowList) int {
+	g, w := s.g, s.g.world
+	l.head(fmt.Sprintf("Ships (%d)", len(w.Ships)), "Click selects a ship; Ctrl+click adds or removes one, Shift+click selects a range.")
+	from, sel := len(l.its), g.selectedShips()
 	for i := range w.Ships {
 		sh, age := w.KnownShip(&w.Ships[i])
-		where := "-> " + w.Bodies[sh.TripTarget()].Name
-		if sh.Trip == nil {
-			where = "at " + w.Bodies[sh.Body].Name
-		}
-		if sh.Manual {
-			where += "  (manual)"
-		}
-		if age > 0 {
-			where += "  (no contact, " + formatAge(age) + ")"
-		}
 		id := sh.ID
-		its = append(its, item{r: row(), text: sh.Name + "  " + where, on: slices.Contains(sel, id),
-			do: func() { g.clickShip(id) }})
+		l.add(item{r: l.next(), text: shipLine(w, sh, age), tip: sh.Class, on: slices.Contains(sel, id), do: func() { g.clickShip(id) }})
 	}
-	scroll(0, from)
+	return from
+}
 
-	// Column 2: orders for the selected ship.
-	setCol(1, shares)
+// allButton adds a button that gives each selected ship the command of mk.
+func (s *fleetsScreen) allButton(l *rowList, text, tip string, mk func(*sim.Ship) sim.Command) {
+	g := s.g
+	l.add(item{r: l.next(), text: text, tip: tip, do: func() {
+		if msg := orderAll(g.world, g.selectedShips(), mk); msg != "" {
+			g.notify(msg)
+		}
+	}})
+}
+
+func (s *fleetsScreen) ordersColumn(l *rowList) int {
+	g, w := s.g, s.g.world
+	if sel := g.selectedShips(); len(sel) > 1 {
+		l.head(fmt.Sprintf("Orders: %d ships", len(sel)), "")
+		s.allButton(l, "All automatic", "Automation may give them jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID} })
+		s.allButton(l, "All manual", "Automation gives them no new jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: true} })
+		s.allButton(l, "Scrap all at the nearest shipyard", scrapTip, func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
+		return len(l.its)
+	}
 	sh := w.Ship(g.ship)
-	switch {
-	case len(sel) > 1:
-		// Columns 2 and 3: orders the ships share, and destinations in the
-		// anchor ship's system. Each ship plans its own trip.
-		sh = nil
-		order := func(text string, mk func(*sim.Ship) sim.Command) {
-			its = append(its, item{r: row(), text: text, do: func() {
-				if msg := orderAll(w, sel, mk); msg != "" {
-					g.notify(msg)
-				}
-			}})
+	if sh == nil {
+		l.head("Select a ship", "")
+		return len(l.its)
+	}
+	l.head("Orders: "+sh.Name, "")
+	if sh.Silent != nil {
+		l.line("No contact for "+formatAge(w.Time-sh.Silent.Since)+": no orders", shipSilentTip, colorHardship)
+		return len(l.its)
+	}
+	auto := "Automatic: on"
+	if sh.Manual {
+		auto = "Automatic: off"
+	}
+	l.button(auto, "Off: automation gives this ship no new jobs. It finishes its current one.", sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual})
+	if w.CanBombard(sh) == nil {
+		bombard := "Bombard: off"
+		if sh.Bombard {
+			bombard = "Bombard: on"
 		}
-		label(fmt.Sprintf("Orders: %d ships", len(sel)))
-		for _, manual := range []bool{false, true} {
-			text := "Set all automatic"
-			if manual {
-				text = "Set all manual"
+		l.button(bombard, bombardTip, sim.SetBombard{Ship: sh.ID, On: !sh.Bombard})
+	}
+	if job := shipJob(w, sh); job != "" {
+		l.line("Now "+job, "", nil)
+	}
+	if t := w.Tug(sh); t != nil {
+		l.line("In tow by "+t.Name, "", nil)
+	} else if sh.Task.Kind != sim.TaskScrap {
+		l.button("Scrap at the nearest shipyard", scrapTip, sim.ScrapShip{Ship: sh.ID})
+	}
+	id, name, people := sh.ID, sh.Name, int64(sh.Crew)+sh.Colonists
+	l.add(item{r: l.next(), text: "Scuttle", tip: scuttleTip(people), do: func() {
+		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", name, people), func() {
+			g.overlay = nil
+			g.order(sim.ScuttleShip{Ship: id})
+		})
+	}})
+	from := len(l.its)
+	if sh.Trip != nil {
+		return from
+	}
+	if w.SurfaceColony(sh.Body) == nil && w.Bodies[sh.Body].Kind.IsSolid() && sh.Stats.Colonists > 0 { // only colony modules found colonies
+		l.button("Found colony here", foundColonyTip, sim.FoundColony{Ship: sh.ID})
+	}
+	for _, c := range w.OwnColonies(sh.Body) {
+		if sh.Colonists > 0 {
+			l.button(fmt.Sprintf("Settle %s people at %s", formatPeople(sh.Colonists), c.Name), "Moves the people into this colony. The ship stays.", sim.Settle{Ship: sh.ID, Colony: c.ID})
+		}
+		if room := sh.Stats.PeopleCapacity() - sh.Colonists; room > 0 {
+			l.button(fmt.Sprintf("Load %s people from %s", formatPeople(room), c.Name), "Fills the free berths, if this colony has twice as many people.", sim.LoadColonists{Ship: sh.ID, Colony: c.ID})
+		}
+	}
+	if w.CanCapture(sh) == nil {
+		l.button("Capture an asteroid", captureTip, sim.CaptureAsteroid{Ship: sh.ID})
+	}
+	if w.CanClone(sh) == nil {
+		l.button("Copy itself ("+formatBuildTime(w.CloneDays(sh))+")", cloneTip, sim.CloneShip{Ship: sh.ID})
+	}
+	if sh.Asteroid != 0 {
+		l.button("Release the asteroid", "It stays in the belt.", sim.ReleaseAsteroid{Ship: sh.ID})
+	}
+	if t := w.Towed(sh); t != nil {
+		l.button("Release "+t.Name, "", sim.ReleaseTow{Tug: sh.ID})
+	} else if sh.Stats.Tow {
+		for i := range w.Ships {
+			if o := &w.Ships[i]; w.CanTow(sh, o) == nil {
+				l.button("Tow "+o.Name, "Couples it to this ship, whose drive then moves both.", sim.TowShip{Tug: sh.ID, Target: o.ID})
 			}
-			order(text, func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: manual} })
 		}
-		order("Scrap all at the nearest shipyard", func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
-		setCol(2, shares)
-		label("Send all to")
-		anchor := w.Ship(g.ship)
-		if anchor == nil {
-			anchor = w.Ship(sel[0])
+	}
+	return from
+}
+
+// warpWarning returns the marks and the tooltip lines about a warp trip of
+// ship sh to system sys.
+func warpWarning(w *sim.World, sh *sim.Ship, sys sim.SystemID) (mark, tip string) {
+	if !w.KnownGiant(sys) {
+		mark, tip = ", no known giant", "\nWarning: we know of no gas or ice giant there to refuel at. The ship may not get back."
+	}
+	if !w.ContactAt(sh, sys, sim.NoBody) {
+		mark += ", no contact"
+		tip += silentTargetTip
+	}
+	return mark, tip
+}
+
+func (s *fleetsScreen) targetsColumn(l *rowList) int {
+	g, w := s.g, s.g.world
+	sel := g.selectedShips()
+	sh := w.Ship(g.ship)
+	many := len(sel) > 1
+	switch {
+	case many && sh == nil:
+		sh = w.Ship(sel[0])
+	case sh == nil || !many && sh.Silent != nil:
+		return len(l.its)
+	}
+	// With several ships selected each plans its own trip, in the system of
+	// the last one picked.
+	known, age := w.KnownShip(sh)
+	here := w.ShipPlace(known, w.Time-age).System
+	send := func(text, tip string, mk func(*sim.Ship) sim.Command) {
+		if many {
+			s.allButton(l, text, tip, mk)
+		} else {
+			l.button(text, tip, mk(sh))
 		}
-		known, age := w.KnownShip(anchor)
-		here := w.ShipPlace(known, w.Time-age).System
-		if g.star >= 0 && g.star != here {
-			star := g.star
-			order(w.Systems[star].Name+" (galaxy map selection)", func(o *sim.Ship) sim.Command {
+	}
+	moveTo := func(b sim.BodyID) func(*sim.Ship) sim.Command {
+		return func(o *sim.Ship) sim.Command {
+			if many && o.Trip == nil && o.Body == b {
+				return nil // already there
+			}
+			return sim.MoveShip{Ship: o.ID, Target: b}
+		}
+	}
+	head := "Send to"
+	if many {
+		head = "Send all to"
+	}
+	l.head(head, "Bodies in the ship's system. The trip is planned from its delta-v and supplies; a refusal says why.")
+	if known.Stats.WarpSpeed > 0 || many {
+		if star := g.star; star >= 0 && star != here {
+			mark, tip := warpWarning(w, known, star)
+			send(w.Systems[star].Name+mark, "Warps to the system selected on F2."+tip, func(o *sim.Ship) sim.Command {
 				return sim.SendToSystem{Ship: o.ID, System: star}
 			})
 		}
-		moveTo := func(b sim.BodyID) func(*sim.Ship) sim.Command {
-			return func(o *sim.Ship) sim.Command {
-				if o.Trip == nil && o.Body == b {
-					return nil // already there
-				}
-				return sim.MoveShip{Ship: o.ID, Target: b}
-			}
-		}
 		if here != w.HomeSystem() {
-			order("Home: "+w.Bodies[w.Home].Name, moveTo(w.Home))
-		}
-		from := len(its)
-		for _, b := range w.Bodies {
-			if b.Kind != sim.KindStar && b.System == here {
-				order(b.Name, moveTo(b.ID))
-			}
-		}
-		scroll(2, from)
-	case sh == nil:
-		label("Select a ship")
-	case sh.Silent != nil:
-		label("Orders: " + sh.Name)
-		its = append(its, item{r: row(), text: "  No contact for " + formatAge(w.Time-sh.Silent.Since) + ": no orders", tip: shipSilentTip, dim: true, clr: colorHardship})
-		sh = nil
-	default:
-		label("Orders: " + sh.Name)
-		auto := "Automatic: on"
-		if sh.Manual {
-			auto = "Automatic: off"
-		}
-		its = append(its, item{r: row(), text: auto, cmd: sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual},
-			tip: "Off: automation gives this ship no new jobs. It finishes its current one."})
-		if w.CanBombard(sh) == nil {
-			bombard := "Bombard: off"
-			if sh.Bombard {
-				bombard = "Bombard: on"
-			}
-			its = append(its, item{r: row(), text: bombard, cmd: sim.SetBombard{Ship: sh.ID, On: !sh.Bombard}, tip: bombardTip})
-		}
-		switch sh.Task.Kind {
-		case sim.TaskHaul:
-			label("  pushing an asteroid")
-		case sim.TaskClone:
-			label(fmt.Sprintf("  copying itself: %.0f%%", 100*sh.CloneProgress()))
-		}
-		// Before the docked orders, whose list can scroll out of view.
-		if t := w.Tug(sh); t != nil {
-			label("  in tow by " + t.Name)
-		} else if sh.Task.Kind != sim.TaskScrap {
-			its = append(its, item{r: row(), text: "Scrap at the nearest shipyard", cmd: sim.ScrapShip{Ship: sh.ID}, tip: scrapTip})
-		} else {
-			label("  going to be scrapped")
-		}
-		id, name, people := sh.ID, sh.Name, int64(sh.Crew)+sh.Colonists
-		its = append(its, item{r: row(), text: "Scuttle", tip: scuttleTip(people), do: func() {
-			q := fmt.Sprintf("Scuttle %s with %d aboard?", name, people)
-			g.confirm(q, func() {
-				g.overlay = nil
-				if err := w.Apply(sim.ScuttleShip{Ship: id}); err != nil {
-					g.notify(err.Error())
-				}
-			})
-		}})
-		if sh.Trip == nil {
-			from := len(its)
-			if w.SurfaceColony(sh.Body) == nil && w.Bodies[sh.Body].Kind.IsSolid() && sh.Stats.Colonists > 0 { // only colony modules found colonies
-				its = append(its, item{r: row(), text: "Found colony here", cmd: sim.FoundColony{Ship: sh.ID}, tip: foundColonyTip})
-			}
-			for _, c := range w.OwnColonies(sh.Body) {
-				if sh.Colonists > 0 {
-					its = append(its, item{r: row(), text: fmt.Sprintf("Settle %d people at %s", sh.Colonists, c.Name), cmd: sim.Settle{Ship: sh.ID, Colony: c.ID},
-						tip: "Moves the people into this colony. The ship stays."})
-				}
-				if sh.Colonists < sh.Stats.PeopleCapacity() {
-					its = append(its, item{r: row(), text: "Load people from " + c.Name, cmd: sim.LoadColonists{Ship: sh.ID, Colony: c.ID},
-						tip: "Takes people from this colony up to the free berths, if it has twice as many."})
-				}
-			}
-			if w.CanCapture(sh) == nil {
-				its = append(its, item{r: row(), text: "Capture an asteroid", cmd: sim.CaptureAsteroid{Ship: sh.ID}, tip: captureTip})
-			}
-			if w.CanClone(sh) == nil {
-				its = append(its, item{r: row(), text: "Copy itself (" + formatBuildTime(w.CloneDays(sh)) + ")", cmd: sim.CloneShip{Ship: sh.ID},
-					tip: cloneTip})
-			}
-			if sh.Asteroid != 0 {
-				its = append(its, item{r: row(), text: "Release the asteroid", cmd: sim.ReleaseAsteroid{Ship: sh.ID}, tip: "It stays in the belt."})
-			}
-			if t := w.Towed(sh); t != nil {
-				its = append(its, item{r: row(), text: "Release " + t.Name, cmd: sim.ReleaseTow{Tug: sh.ID}})
-			} else if sh.Stats.Tow {
-				for i := range w.Ships {
-					if o := &w.Ships[i]; w.CanTow(sh, o) == nil {
-						its = append(its, item{r: row(), text: "Tow " + o.Name, cmd: sim.TowShip{Tug: sh.ID, Target: o.ID},
-							tip: "Couples it to this ship, whose drive then moves both."})
-					}
-				}
-			}
-			scroll(1, from)
+			send("Home: "+w.Bodies[w.Home].Name, "", moveTo(w.Home))
 		}
 	}
-
-	// Column 3: destinations for the selected ship.
-	setCol(2, shares)
-	if sh != nil {
-		its = append(its, item{r: row(), text: "Send to", tip: "Bodies in the ship's system. The trip is planned from its delta-v and supplies; a refusal says why."})
-		here := w.ShipPlace(sh, w.Time).System
-		if sh.Stats.WarpSpeed > 0 {
-			if g.star >= 0 && g.star != here {
-				mark, tip := " (galaxy map selection)", "Warps to the system selected on F2."
-				if !w.KnownGiant(g.star) {
-					mark += ", no known giant"
-					tip += "\nWarning: we know of no gas or ice giant there to refuel at. The ship may not get back."
-				}
-				if !w.ContactAt(sh, g.star, sim.NoBody) {
-					mark += ", no contact"
-					tip += silentTargetTip
-				}
-				its = append(its, item{r: row(), text: w.Systems[g.star].Name + mark,
-					cmd: sim.SendToSystem{Ship: sh.ID, System: g.star}, tip: tip})
-			}
-			if here != w.HomeSystem() {
-				its = append(its, item{r: row(), text: "Home: " + w.Bodies[w.Home].Name, cmd: sim.MoveShip{Ship: sh.ID, Target: w.Home}})
-			}
-		}
-		from := len(its)
-		for _, b := range w.Bodies {
-			// Only construction ships have business at a star: habitats in open space.
-			if b.Kind == sim.KindStar && sh.Stats.Build == 0 || b.ID == sh.Body || b.System != here {
-				continue
-			}
-			mark, tip := "", ""
-			if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
-				mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
-			}
-			if !w.ContactAt(sh, b.System, b.ID) {
-				mark += " (no contact)"
-				tip = strings.TrimPrefix(tip+silentTargetTip, "\n")
-			}
-			its = append(its, item{r: row(), text: b.Name + mark, cmd: sim.MoveShip{Ship: sh.ID, Target: b.ID}, tip: tip})
-		}
-		scroll(2, from)
-	}
-
-	// Column 4: automation, then what the selected construction ship or the
-	// shipyard builds.
-	setCol(3, shares)
-	next := func(m sim.AutoMode) sim.AutoMode { return (m + 1) % 3 }
-	its = append(its, item{r: row(), text: "Survey ships: " + w.SurveyAuto.Mode.String(), cmd: sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)},
-		tip: surveyAutoTip})
-	if len(w.SurveyAuto.Proposals) > 0 {
-		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d survey trips", len(w.SurveyAuto.Proposals)), cmd: sim.AcceptSurveyProposals{}})
-	}
-	its = append(its, item{r: row(), text: "Defense: " + w.DefenseAuto.Mode.String(), cmd: sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)},
-		tip: defenseAutoTip})
-	if len(w.DefenseAuto.Proposals) > 0 {
-		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d defense trips", len(w.DefenseAuto.Proposals)), cmd: sim.AcceptDefenseProposals{}})
-	}
-	its = append(its, item{r: row(), text: "Comet towing: " + w.TowingAuto.Mode.String(), cmd: sim.SetTowingMode{Mode: next(w.TowingAuto.Mode)},
-		tip: towingAutoTip})
-	if len(w.TowingAuto.Proposals) > 0 {
-		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d towing trips", len(w.TowingAuto.Proposals)), cmd: sim.AcceptTowingProposals{}})
-	}
-	its = append(its, item{r: row(), text: "Resettlement: " + w.Resettlement.Mode.String(), cmd: sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)},
-		tip: resettleAutoTip})
-	if len(w.Resettlement.Proposals) > 0 {
-		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d resettlement trips", len(w.Resettlement.Proposals)), cmd: sim.AcceptResettlement{}})
-	}
-	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.design(sim.ShipClass{Name: "New class"}) },
-		tip: "Opens the class designer."})
-	var (
-		colony sim.ColonyID // the builder is this colony, or the ship if it is not 0
-		ship   sim.ShipID
-		at     sim.BodyID
-		rate   float64 // industry points a day
-		queue  []sim.BuildItem
-	)
-	if sh != nil && sh.Stats.Build > 0 {
-		ship, at, rate, queue = sh.ID, sh.Body, w.ShipBuildPoints(sh), sh.Queue
-		its = append(its, item{r: row(), text: "Build with " + sh.Name, tip: builderTip})
-	} else {
-		c := g.selectedColony()
-		if c == nil {
-			return its, top
-		}
-		colony, at, rate, queue = c.ID, c.Body, w.IndustryPoints(c), c.Queue
-		its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
-		if text := noContact(w, c.ID); text != "" {
-			its = append(its, item{r: row(), text: "  " + text, tip: noContactTip, dim: true, clr: colorHardship})
-			return its, top
-		}
-		if !c.Has(sim.Shipyard) {
-			label("  No shipyard here")
-			label("  (build one on F4)")
-			return its, top
-		}
-	}
-	from = len(its)
-	if at == sim.NoBody {
-		its = append(its, item{r: row(), text: "Builds once it has arrived", dim: true})
-	} else {
-		for i, cl := range w.Classes {
-			if cl.Retired || !w.ClassAvailable(&cl) || ship != 0 && !w.CanCrew(&cl, at) {
-				continue
-			}
-			its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.OrbitalDays(cl.Stats().Points, rate)) + ")",
-				cmd: sim.AddShipOrder{Colony: colony, Ship: ship, Class: i}, tip: classTip(w, &cl)})
-		}
-		for t := sim.StandardHabitat; t < sim.NumColonyTypes; t++ {
-			if w.SuitsHabitat(t, at) != nil {
-				continue
-			}
-			its = append(its, item{r: row(), text: "+ " + t.String() + " (" + formatBuildTime(w.OrbitalDays(w.HabitatPoints(t, at), rate)) + ")",
-				cmd: sim.AddHabitatOrder{Colony: colony, Ship: ship, Type: t}, tip: habitatTip(w, t, at)})
-		}
-	}
-	for i, q := range queue {
-		if !q.Ship && q.Habitat == sim.Surface {
+	from := len(l.its)
+	for _, b := range w.Bodies {
+		// Only construction ships have business at a star: habitats in open space.
+		if b.System != here || b.Kind == sim.KindStar && (many || known.Stats.Build == 0) || !many && b.ID == known.Body {
 			continue
 		}
-		text, tip := "x "+w.ItemName(&q), ""
-		if at != sim.NoBody {
-			total := w.ItemPoints(at, &q)
-			text += fmt.Sprintf(" %.0f%%", min(100, 100*q.Progress/total))
-			tip = fmt.Sprintf("%s of %s industry points. ", formatNumber(q.Progress), formatNumber(total))
+		mark, tip := "", ""
+		if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
+			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
 		}
-		tip = fmt.Sprintf("Project %d of %d here. %sClick to remove; points spent on it are lost.", i+1, len(queue), tip)
-		its = append(its, item{r: row(), text: text, cmd: sim.RemoveBuildItem{Colony: colony, Ship: ship, Index: i}, tip: tip})
+		if !w.ContactAt(known, b.System, b.ID) {
+			mark += " (no contact)"
+			tip = strings.TrimPrefix(tip+silentTargetTip, "\n")
+		}
+		send(b.Name+mark, tip, moveTo(b.ID))
 	}
-	scroll(3, from)
-	return its, top
+	return from
+}
+
+func (s *fleetsScreen) buildColumn(l *rowList) int {
+	g, w := s.g, s.g.world
+	l.add(item{r: l.next(), text: "Design a ship class", tip: "Opens the class designer.", do: func() { s.design(sim.ShipClass{Name: "New class"}) }})
+	if sh := w.Ship(g.ship); sh != nil && len(g.selectedShips()) == 1 && sh.Silent == nil && sh.Stats.Build > 0 {
+		l.head("Build with "+sh.Name, builderTip)
+		from := len(l.its)
+		if sh.Body == sim.NoBody {
+			l.line("Builds once it has arrived", "", nil)
+		} else {
+			g.orbitalRows(l, 0, sh.ID, sh.Body, w.ShipBuildPoints(sh))
+		}
+		l.head(fmt.Sprintf("Projects (%d)", len(sh.Queue)), "")
+		g.queueRows(l, 0, sh.ID, sh.Body, sh.Queue, nil)
+		return from
+	}
+	c := g.selectedColony()
+	if c == nil {
+		return len(l.its)
+	}
+	l.add(colonySwitcher(l.next(), "Build at "+c.Name, g.stepBuildColony)...)
+	from := len(l.its)
+	if text := noContact(w, c.ID); text != "" {
+		l.line(text, noContactTip, colorHardship)
+		return from
+	}
+	if !c.Has(sim.Shipyard) {
+		l.line("No shipyard here; F4 builds one", facilityRoles[sim.Shipyard], nil)
+		return from
+	}
+	g.orbitalRows(l, c.ID, 0, c.Body, w.IndustryPoints(c))
+	l.head(fmt.Sprintf("Projects (%d)", len(c.Queue)), queueTip)
+	g.queueRows(l, c.ID, 0, c.Body, c.Queue, w.QueueDays(c))
+	return from
 }
 
 // habitatTip is the tooltip of the build button of a habitat of type t at
@@ -511,8 +497,8 @@ func (s *fleetsScreen) Update() error {
 	if s.draft != nil {
 		its, top := s.designItems()
 		s.modules = top
-		if _, wy := ebiten.Wheel(); wy != 0 && g.frame.main.Contains(g.in.X, g.in.Y) {
-			s.modules = max(0, s.modules-wy)
+		if g.frame.main.Contains(g.in.X, g.in.Y) {
+			s.modules = max(0, s.modules-g.in.Wheel)
 		}
 		if s.naming {
 			i := slices.IndexFunc(its, func(it item) bool { return it.box != nil })
@@ -524,17 +510,11 @@ func (s *fleetsScreen) Update() error {
 		g.updateItems(its)
 		return nil
 	}
-	its, top := s.items()
-	s.scroll = top
-	if _, wy := ebiten.Wheel(); wy != 0 && g.frame.main.Contains(g.in.X, g.in.Y) {
-		area := g.frame.main.Inset(g.p.Pad())
-		x := area.X
-		for i, sh := range fleetShares {
-			if g.in.X < x+sh*area.W {
-				s.scroll[i] = max(0, s.scroll[i]-wy)
-				break
-			}
-			x += sh * area.W
+	its, top, cols := s.items()
+	for i, r := range cols {
+		s.scroll[i] = top[i]
+		if r.Contains(g.in.X, g.in.Y) {
+			s.scroll[i] = max(0, top[i]-g.in.Wheel)
 		}
 	}
 	g.updateItems(its)
@@ -547,7 +527,7 @@ func (s *fleetsScreen) Draw(dst *ebiten.Image) {
 		s.g.drawItems(dst, its)
 		return
 	}
-	its, _ := s.items()
+	its, _, _ := s.items()
 	s.g.drawItems(dst, its)
 }
 

@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -312,5 +313,18 @@ func TestShowQueue(t *testing.T) {
 	}
 	if applyNow(w, ShowQueue{Colony: 5}) == nil {
 		t.Error("missing colony accepted")
+	}
+}
+
+// QueueDays adds up the projects in order and leaves out what waits.
+func TestQueueDays(t *testing.T) {
+	w, c := bareColony(1e9)
+	w.Classes = StartingClasses()[:1]
+	c.Queue = []BuildItem{{Type: Refinery, Progress: 5000}, {Ship: true}, {Type: AutomatedMine}}
+	rate := w.IndustryPoints(c)
+	refinery, mine := w.ItemPoints(c.Body, &c.Queue[0])-5000, w.ItemPoints(c.Body, &c.Queue[2])
+	got := w.QueueDays(c)
+	if !near(got[0], refinery/rate) || !math.IsInf(got[1], 1) || !near(got[2], (refinery+mine)/rate) {
+		t.Errorf("days %v", got)
 	}
 }

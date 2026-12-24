@@ -52,6 +52,8 @@ type Game struct {
 	halo    *ebiten.Image // white glow behind main menu panels, remade on resize
 	haloKey [2]int        // the panel size halo was made for, px
 	itemTip string        // tooltip of the screen item under the cursor, set in Update
+	drag    any           // key of the slider being dragged, or nil
+	dragTo  float64       // where to, 0 to 1
 	screens [len(navItems)]Screen
 	current int // index into screens and navItems
 
@@ -149,7 +151,7 @@ func New() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1, Icons: techIcons()}, selected: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
+	g := &Game{p: ui.Painter{Fonts: fonts, Scale: 1, Icons: loadIcons()}, selected: sim.NoBody, resumeSpeed: 1, dpr: 1, scale: 1}
 	bg, _, err := image.Decode(bytes.NewReader(assets.MenuBackground))
 	if err != nil {
 		return nil, fmt.Errorf("decode menu background: %w", err)
@@ -401,6 +403,9 @@ func (g *Game) Update() error {
 	err := g.screens[g.current].Update()
 	g.syncColony()
 	g.relayout()
+	if !g.in.Held {
+		g.drag = nil // the slider is no longer shown
+	}
 	if !g.nameShown {
 		g.renaming = nil // what was being renamed is no longer shown
 	}

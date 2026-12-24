@@ -321,9 +321,40 @@ func (c AcceptAllocation) apply(w *World) error {
 	return nil
 }
 
-// SetJobTarget sets the target share of one job at colony Colony. The other
-// targets change in proportion, so that all add up to 1. An automatic
-// colony turns manual.
+// WithTarget returns colony c's job targets with job j set to share. The
+// others change in proportion, so that all add up to 1. Locked ones stay,
+// which limits what j can get.
+func (c *Colony) WithTarget(j Job, share float64) [NumJobs]float64 {
+	t := c.Target
+	free, room, n := 0.0, 1.0, 0
+	for o := range NumJobs {
+		switch {
+		case o == j:
+		case c.Locked[o]:
+			room -= t[o]
+		default:
+			free += t[o]
+			n++
+		}
+	}
+	room = max(room, 0)
+	if t[j] = min(share, room); n == 0 {
+		t[j] = room
+	}
+	for o := range NumJobs {
+		switch {
+		case o == j || c.Locked[o]:
+		case free > 0:
+			t[o] *= (room - t[j]) / free
+		default:
+			t[o] = (room - t[j]) / float64(n)
+		}
+	}
+	return t
+}
+
+// SetJobTarget sets the target share of one job at colony Colony, and changes
+// the others as WithTarget does. An automatic colony turns manual.
 type SetJobTarget struct {
 	Colony ColonyID
 	Job    Job
@@ -338,25 +369,33 @@ func (c SetJobTarget) apply(w *World) error {
 	if c.Job >= NumJobs || !(c.Share >= 0 && c.Share <= 1) {
 		return fmt.Errorf("bad target %g for job %d", c.Share, c.Job)
 	}
-	rest := 0.0
-	for j := range NumJobs {
-		if j != c.Job {
-			rest += col.Target[j]
-		}
+	if col.Locked[c.Job] {
+		return fmt.Errorf("%s is locked at %s", c.Job, col.Name)
 	}
-	for j := range NumJobs {
-		switch {
-		case j == c.Job:
-			col.Target[j] = c.Share
-		case rest > 0:
-			col.Target[j] *= (1 - c.Share) / rest
-		default:
-			col.Target[j] = (1 - c.Share) / float64(NumJobs-1)
-		}
-	}
+	col.Target = col.WithTarget(c.Job, c.Share)
 	if col.Allocation == Automatic {
 		col.Allocation = Manual
 	}
+	return nil
+}
+
+// LockJob locks the target of one job at colony Colony, so that changing
+// another one leaves it as it is, or unlocks it. Automation ignores locks.
+type LockJob struct {
+	Colony ColonyID
+	Job    Job
+	On     bool
+}
+
+func (c LockJob) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Job >= NumJobs {
+		return fmt.Errorf("unknown job %d", c.Job)
+	}
+	col.Locked[c.Job] = c.On
 	return nil
 }
 

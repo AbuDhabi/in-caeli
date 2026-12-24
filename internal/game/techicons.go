@@ -1,56 +1,17 @@
 package game
 
 import (
-	"image/color"
 	"math"
 
-	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
-	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
 
-// iconPx is the side of an icon image; drawing scales it to the text size.
-const iconPx = 40
-
-func rgb(c uint32) color.RGBA { return color.RGBA{uint8(c >> 16), uint8(c >> 8), uint8(c), 0xff} }
-
-// techIcons draws one icon per technology, once at startup.
-func techIcons() []ui.Icon {
-	icons := make([]ui.Icon, sim.NumTechs)
-	for i := range sim.NumTechs {
-		img := ebiten.NewImage(iconPx, iconPx)
-		drawTechIcon(img, sim.TechID(i))
-		icons[i] = ui.Icon{Img: img, Name: sim.Techs[i].Name}
-	}
-	return icons
-}
-
-// techIcon returns the text that shows technology id as its icon.
-func techIcon(id sim.TechID) string { return string(ui.IconRune(int(id))) }
-
-// drawTechIcon draws a glyph for id on img. Shapes use coordinates from
-// 0 to 1 across the image.
-func drawTechIcon(img *ebiten.Image, id sim.TechID) {
+// drawTechIcon draws the icon of technology id on g.
+func drawTechIcon(g glyph, id sim.TechID) {
 	const s = iconPx
-	fill := func(path *vector.Path, c color.RGBA, rule vector.FillRule) {
-		op := &vector.DrawPathOptions{AntiAlias: true}
-		op.ColorScale.ScaleWithColor(c)
-		vector.FillPath(img, path, &vector.FillOptions{FillRule: rule}, op)
-	}
-	poly := func(c uint32, pts ...float32) {
-		var p vector.Path
-		p.MoveTo(pts[0]*s, pts[1]*s)
-		for i := 2; i < len(pts); i += 2 {
-			p.LineTo(pts[i]*s, pts[i+1]*s)
-		}
-		p.Close()
-		fill(&p, rgb(c), vector.FillRuleNonZero)
-	}
-	circle := func(c uint32, x, y, rad float32) {
-		vector.FillCircle(img, x*s, y*s, rad*s, rgb(c), true)
-	}
+	img, fill, poly, circle, line, ring := g.img, g.fill, g.poly, g.circle, g.line, g.ring
 	fieldColors := [sim.NumFields]uint32{
 		sim.Physics:     0x6aa8ff,
 		sim.Engineering: 0xe0a040,
@@ -62,13 +23,6 @@ func drawTechIcon(img *ebiten.Image, id sim.TechID) {
 	base := fieldColors[sim.Techs[id].Field]
 	const light = 0xf0f0f0
 	const dark = 0xa0a0a0
-	line := func(c uint32, x0, y0, x1, y1, w float32) {
-		vector.StrokeLine(img, x0*s, y0*s, x1*s, y1*s, w*s, rgb(c), true)
-	}
-	ring := func(c uint32, x, y, rad, w float32) {
-		vector.StrokeCircle(img, x*s, y*s, rad*s, w*s, rgb(c), true)
-	}
-
 	switch id {
 	case sim.TechEntanglementRelay: // two entangled particles, linked
 		vector.StrokeLine(img, 0.25*s, 0.5*s, 0.75*s, 0.5*s, 0.06*s, rgb(dark), true)

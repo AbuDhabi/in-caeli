@@ -43,6 +43,7 @@ type Colony struct {
 
 	Allocation                     AutoMode         // of the job targets
 	Target                         [NumJobs]float64 // share of the workers wanted in each job; sums to 1
+	Locked                         [NumJobs]bool    // targets that stay when the player changes another
 	Share                          [NumJobs]float64 // share of them there now
 	IndustryWeight, ResearchWeight float64          // how the automatic targets split what the needs leave
 

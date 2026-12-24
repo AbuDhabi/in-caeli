@@ -269,6 +269,7 @@ func (c SetConstructionMode) target(*World) (ColonyID, ShipID) { return c.Colony
 func (c SetAllocationMode) target(*World) (ColonyID, ShipID)   { return c.Colony, 0 }
 func (c AcceptAllocation) target(*World) (ColonyID, ShipID)    { return c.Colony, 0 }
 func (c SetJobTarget) target(*World) (ColonyID, ShipID)        { return c.Colony, 0 }
+func (c LockJob) target(*World) (ColonyID, ShipID)             { return c.Colony, 0 }
 func (c SetJobWeights) target(*World) (ColonyID, ShipID)       { return c.Colony, 0 }
 func (c SetShutdown) target(*World) (ColonyID, ShipID)         { return c.Colony, 0 }
 func (c SetAirTarget) target(*World) (ColonyID, ShipID)        { return c.Colony, 0 }

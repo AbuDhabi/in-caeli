@@ -268,6 +268,19 @@ func TestAllocationCommands(t *testing.T) {
 			t.Errorf("research %g: %v, targets %v", share, err, c.Target)
 		}
 	}
+	c.Target, c.Locked = [NumJobs]float64{0.4, 0.1, 0.3, 0.2}, [NumJobs]bool{JobLifeSupport: true}
+	if err := applyNow(w, SetJobTarget{Job: JobResearch, Share: 0.4}); err != nil || c.Target[JobLifeSupport] != 0.4 || !near(c.Target[JobIndulgences], 0.05) || !near(c.Target[JobIndustry], 0.15) {
+		t.Errorf("life support locked: %v, targets %v", err, c.Target)
+	}
+	if err := applyNow(w, SetJobTarget{Job: JobResearch, Share: 1}); err != nil || !near(c.Target[JobResearch], 0.6) || !near(sum(), 1) {
+		t.Errorf("more than the lock leaves: %v, targets %v", err, c.Target)
+	}
+	if applyNow(w, SetJobTarget{Job: JobLifeSupport, Share: 0.5}) == nil {
+		t.Error("locked target changed")
+	}
+	if err := applyNow(w, LockJob{Job: JobLifeSupport}); err != nil || c.Locked[JobLifeSupport] {
+		t.Errorf("unlock: %v", err)
+	}
 	if err := applyNow(w, AcceptAllocation{}); err != nil || c.Target != w.AutoTarget(c) || c.Allocation != Manual {
 		t.Errorf("accept: %v, targets %v, mode %v", err, c.Target, c.Allocation)
 	}

@@ -134,15 +134,22 @@ func (c *Conditions) Habitability() int {
 func (c *Conditions) air() float64       { return 0.4 + 0.6*c.Air }
 func (c *Conditions) radiation() float64 { return 1 - habRadiation*c.Radiation }
 
-// strain returns what the conditions divide births and multiply deaths by,
-// apart from gravity. Where nobody can live in the open, only radiation
-// makes a difference.
-func (c *Conditions) strain() float64 {
+// StrainPart is one thing that strains the health of a colony's people.
+type StrainPart struct {
+	Cause  string
+	Amount float64 // added to the health strain
+}
+
+// strain returns what the conditions add to the health strain, apart from
+// gravity. Where nobody can live in the open, only radiation makes a
+// difference.
+func (c *Conditions) strain() []StrainPart {
 	t, air, water := c.Temperature, c.Air, c.Water
 	if len(c.Gates) > 0 {
 		t, air, water = 0, 0, 0
 	}
-	return 0.05*(1-t) + 0.05*(1-air) + 0.1*(1-water) + 0.15*c.Radiation
+	return []StrainPart{{"heat or cold", 0.05 * (1 - t)}, {"bad air", 0.05 * (1 - air)},
+		{"lack of water", 0.1 * (1 - water)}, {"radiation", 0.15 * c.Radiation}}
 }
 
 // Conditions returns body b's conditions for people with today's technology.
@@ -189,10 +196,21 @@ func (w *World) updateClimate(b *Body) {
 func (b *Body) frozen() bool { return b.Hydrosphere == HydroIce || b.Hydrosphere == HydroSubsurface }
 
 // HealthStrain returns what life at colony c divides births and multiplies
-// the base death rate by: 1 on a world like Earth. Habitats are
-// climate-controlled, so only gravity counts there, in those that do not spin.
+// the base death rate by: 1 on a world like Earth.
 func (w *World) HealthStrain(c *Colony) float64 {
-	gravity, rest := 0.0, 0.0
+	s := 1.0
+	for _, p := range w.StrainParts(c) {
+		s += p.Amount
+	}
+	return s
+}
+
+// StrainParts returns what makes up the health strain at colony c above 1.
+// Habitats are climate-controlled, so only gravity counts there, in those
+// that do not spin.
+func (w *World) StrainParts(c *Colony) []StrainPart {
+	gravity := 0.0
+	var rest []StrainPart
 	switch c.Type {
 	case StandardHabitat:
 		gravity = habitatGravity
@@ -204,7 +222,7 @@ func (w *World) HealthStrain(c *Colony) float64 {
 		cond := w.Conditions(b)
 		rest = cond.strain()
 	}
-	return 1 + gravity*max(0, w.Modifier(ModGravityStrain)) + rest
+	return append([]StrainPart{{"gravity", gravity * max(0, w.Modifier(ModGravityStrain))}}, rest...)
 }
 
 // HabitabilityProblem is one thing that lowers a body's habitability.

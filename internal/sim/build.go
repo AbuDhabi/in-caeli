@@ -82,13 +82,37 @@ func (w *World) OrbitalDays(points, rate float64) float64 {
 	return points / (rate * w.Modifier(ModShipbuilding))
 }
 
-// build spends colony c's industry points of the day on its queue. Ships and
-// habitats wait without a shipyard and during a blockade. It may add
+// canBuild reports whether colony c can work on it now. Ships and habitats
+// wait without a shipyard and during a blockade.
+func (c *Colony) canBuild(it *BuildItem) bool {
+	return !it.orbital() || c.Has(Shipyard) && !c.Blockaded
+}
+
+// QueueDays returns in how many days each project in colony c's queue is done
+// at today's output: infinite for one that waits.
+func (w *World) QueueDays(c *Colony) []float64 {
+	days, rate, sum := make([]float64, len(c.Queue)), w.IndustryPoints(c), 0.0
+	for i := range c.Queue {
+		it := &c.Queue[i]
+		if !c.canBuild(it) {
+			days[i] = math.Inf(1)
+			continue
+		}
+		left := max(0, w.ItemPoints(c.Body, it)-it.Progress)
+		if it.orbital() {
+			sum += w.OrbitalDays(left, rate)
+		} else {
+			sum += left / rate
+		}
+		days[i] = sum
+	}
+	return days
+}
+
+// build spends colony c's industry points of the day on its queue. It may add
 // colonies, so c is not valid afterwards.
 func (w *World) build(c *Colony) {
-	w.work(&c.Queue, w.IndustryPoints(c), c.Body, c, c.Name, func(it *BuildItem) bool {
-		return !it.orbital() || c.Has(Shipyard) && !c.Blockaded
-	})
+	w.work(&c.Queue, w.IndustryPoints(c), c.Body, c, c.Name, c.canBuild)
 }
 
 // shipsBuild has the construction ships work on their queues for a day. A
