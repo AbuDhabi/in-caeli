@@ -239,9 +239,9 @@ func TestMissesDeterministic(t *testing.T) {
 	}
 }
 
-func TestOldSaveRollsGaps(t *testing.T) {
-	// A save from before missable technologies: a later tech known, an
-	// earlier one not. The earlier one is still ahead in the line.
+func TestNextFillsGaps(t *testing.T) {
+	// A later tech known, an earlier one neither known nor missed, as after
+	// forgetting: the earlier one is still ahead in the line.
 	w := &World{Seed: 1}
 	for _, id := range Lines[Physics][:6] {
 		w.Research.Known[id] = true

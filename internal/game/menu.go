@@ -381,12 +381,11 @@ func (s *loadScreen) Draw(dst *ebiten.Image) {
 	for i, r := range rows {
 		sv := s.saves[i]
 		text, load, del := s.buttons(r)
-		line := fmt.Sprintf("%s   %s   %s   saved %s", sv.Name, sv.Empire, sv.Date, sv.Modified.Format("2006-01-02 15:04"))
 		clr := colorText
 		if sv.Err != nil {
-			line, clr = sv.Name+"   cannot be read: "+sv.Err.Error(), ui.ColorUrgent
+			clr = ui.ColorUrgent
 		}
-		p.Label(dst, line, text.X, text.Y+(text.H-h)/2, clr)
+		p.Label(dst, sv.line(), text.X, text.Y+(text.H-h)/2, clr)
 		if sv.Err == nil {
 			p.Button(dst, load, "Load", load.Contains(in.X, in.Y), false)
 		}

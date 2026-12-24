@@ -5,8 +5,8 @@ import "math"
 // Accidents and natural disasters. See
 // docs/design/politics.md#catastrophes-and-decay.
 
-// Disasters is the difficulty setting for accidents and natural disasters.
-// The zero value is normal, so old saves keep normal.
+// Disasters is the difficulty setting for accidents and natural disasters. The
+// zero value is normal.
 type Disasters uint8
 
 const (

@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"bytes"
 	"math"
 	"testing"
 )
@@ -239,28 +238,6 @@ func TestAutomationFeedsBarrenColony(t *testing.T) {
 	}
 }
 
-func TestMigrateFarms(t *testing.T) {
-	w, c := bareColony(1e6, Facility{Type: Farm, Product: Food, Count: 2}, Facility{Type: CompactFarm, Product: Food, Count: 1})
-	c.Facilities[0].Parts, c.Facilities[0].Weight = 50, 7
-	c.Queue = []BuildItem{{Type: Farm, Product: Food, Paid: true, Progress: 9}}
-	w.migrateFarms()
-	if c.Count(Farm, Food) != 2 || c.Queue[0].Type != Farm {
-		t.Error("farms on a habitable body changed")
-	}
-	w.EnclosedFarms, w.Bodies[0].Habitability = false, 0
-	w.migrateFarms()
-	f := c.Facilities[len(c.Facilities)-1]
-	if f.Type != SelfContainedFarm || f.Count != 2 || f.Parts != 50 || f.Weight != 7 || c.countType(Farm) != 0 || c.countType(CompactFarm) != 1 {
-		t.Errorf("facilities %+v", c.Facilities)
-	}
-	if q := c.Queue[0]; q.Type != SelfContainedFarm || !q.Paid || q.Progress != 9 {
-		t.Errorf("queue %+v", q)
-	}
-	if !w.EnclosedFarms {
-		t.Error("would migrate again")
-	}
-}
-
 func TestBiomass(t *testing.T) {
 	w, c := livingWorld(1e6) // eats 500 t a day
 	c.Stock[Food], c.Stock[Biomass] = 200, 1000
@@ -442,26 +419,5 @@ func TestHungryPassengersStay(t *testing.T) {
 	s.Colonists = 6000
 	if _, _, err := w.PlanTrip(s, 1); err == nil {
 		t.Error("6 000 passengers leave with no food")
-	}
-}
-
-func TestOldPassengersSleep(t *testing.T) {
-	w := solarWorld()
-	cl := StartingClasses()[6]
-	cl.Parts = []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 30}, {CompPassengerCabin, 3}, {CompQuarters, 1}, {CompSupplies, 2}, {CompSolarArray, 1}}
-	w.Classes[6] = cl
-	w.launch(&w.Colonies[0], &cl, cl.Stats())
-	w.Ships[0].Colonists = 6000
-	w.AwakePassengers = false
-	var buf bytes.Buffer
-	if err := w.Save(&buf); err != nil {
-		t.Fatal(err)
-	}
-	got, err := Load(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Ships[0].awake() != 0 || !samePart(got.Classes[6].Parts, StartingClasses()[6].Parts) {
-		t.Errorf("%d awake, class %v", got.Ships[0].awake(), got.Classes[6].Parts)
 	}
 }

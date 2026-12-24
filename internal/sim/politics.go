@@ -123,8 +123,8 @@ type Politics struct {
 	NextVote   Time
 }
 
-// Active reports whether politics runs; worlds without factions (tests,
-// old saves) have no politics.
+// Active reports whether politics runs; worlds without factions (in
+// tests) have no politics.
 func (p *Politics) Active() bool { return len(p.Factions) == int(NumFactionKinds) }
 
 // Starting politics.

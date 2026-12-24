@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"bytes"
 	"math"
 	"testing"
 )
@@ -214,23 +213,5 @@ func TestDefenseAutomation(t *testing.T) {
 	w.defenseAutomation()
 	if s.Trip == nil || s.Trip.Target != 2 {
 		t.Errorf("frigate did not leave to defend Mars: %v", applyNow(w, MoveShip{Ship: s.ID, Target: 2}))
-	}
-}
-
-func TestMigrate(t *testing.T) {
-	w := solarWorld()
-	w.Classes = w.Classes[:3]
-	s := warship(w, 1)
-	s.Stats.HP, s.HP = 0, 0
-	var buf bytes.Buffer
-	if err := w.Save(&buf); err != nil {
-		t.Fatal(err)
-	}
-	got, err := Load(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Classes) != len(StartingClasses()) || got.Ships[0].HP != 100 {
-		t.Errorf("classes %d, ship HP %g", len(got.Classes), got.Ships[0].HP)
 	}
 }

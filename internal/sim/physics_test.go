@@ -115,23 +115,11 @@ func TestConvertRelays(t *testing.T) {
 	}
 }
 
-func TestMigrateRelayNeed(t *testing.T) {
-	w := testWorld()
-	w.Colonies[0].addFacilities(RelayStation, 0, 1)
-	w.migrateRelayNeed()
-	if n := w.Colonies[0].Count(RelayStation, 0); n != 8 {
-		t.Errorf("home world has %d relay stations, want 8", n)
-	}
-	if !w.RelayNeed {
-		t.Error("not marked as migrated")
-	}
-}
-
 func TestCombineModifiers(t *testing.T) {
 	w := testWorld()
 	w.learn(TechCasimirStorage)
 	want := w.Research.Mods
-	w.Research.Mods[ModPower] = 0.1 // an older save's value
+	w.Research.Mods[ModPower] = 0.1 // stale
 	w.Research.combineModifiers()
 	for m := range want {
 		if math.Abs(w.Research.Mods[m]-want[m]) > 1e-9 {

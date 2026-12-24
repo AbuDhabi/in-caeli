@@ -2,10 +2,14 @@ package game
 
 import (
 	"bytes"
+	"compress/gzip"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +45,28 @@ func TestSaveList(t *testing.T) {
 	}
 	if len(listSaves(dir+"/missing")) != 0 {
 		t.Error("missing folder has saves")
+	}
+}
+
+// A save of the version before is listed, says why it cannot be loaded, and
+// is refused.
+func TestOldVersionRefused(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "old"+saveExt)
+	var b bytes.Buffer
+	zw := gzip.NewWriter(&b)
+	fmt.Fprintf(zw, `{"version": %d, "rng": "", "world": {"Empire": "Union", "Time": 0}}`, sim.SaveVersion-1)
+	zw.Close()
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	list := listSaves(dir)
+	if len(list) != 1 || !strings.Contains(list[0].line(), "another version") {
+		t.Errorf("listed %+v", list)
+	}
+	var v sim.VersionError
+	if _, err := readSave(path); !errors.As(err, &v) || int(v) != sim.SaveVersion-1 {
+		t.Errorf("err = %v", err)
 	}
 }
 

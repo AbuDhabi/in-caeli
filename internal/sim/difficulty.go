@@ -1,7 +1,6 @@
 package sim
 
-// Difficulty is a three-step difficulty setting. The zero value is normal,
-// so old saves keep normal.
+// Difficulty is a three-step difficulty setting. The zero value is normal.
 type Difficulty uint8
 
 const (

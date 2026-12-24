@@ -182,14 +182,14 @@ because the simulation and the client run on the same goroutine.
 
 ### Save files
 
-- Format: `{"version": 1, "rng": <PCG state>, "world": <World>}` encoded
+- Format: `{"version": 2, "rng": <PCG state>, "world": <World>}` encoded
   with `encoding/json`, compressed with `compress/gzip`
   (`sim.World.Save`, `sim.Load`). JSON keeps saves debuggable; gzip keeps
   them small.
 - Every save has a top-level `"version"` integer (`sim.SaveVersion`). Bump it on any
   incompatible change. Saves need not work across versions (sketch): a save
   of another version is refused with a clear error message, the load screen
-  shows it as such, and there are no migration functions (from M14 on).
+  shows it as such, and there are no migration functions.
   Never silently load a mismatched save.
 - Location: `<os.UserConfigDir()>/in-caeli/saves/`, one `<name>.sav` file
   per save: `quicksave`, `autosave-Y0004-M01` (named by game date; the

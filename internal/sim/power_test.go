@@ -153,30 +153,6 @@ func TestBuildPlantRefused(t *testing.T) {
 	}
 }
 
-func TestMigratePower(t *testing.T) {
-	w := solarWorld()
-	w.PowerTypes = false
-	c := &w.Colonies[0]
-	fuel := c.Stock[Fissiles]
-	w.Classes[0].Parts = w.Classes[0].Parts[:len(w.Classes[0].Parts)-1] // as saved: no reactor
-	w.Classes = append(w.Classes, ShipClass{Name: "Old laser boat", Parts: []Part{{CompHull, 1}, {CompLaser, 2}, {CompAutomationCore, 1}}})
-	w.launch(c, &w.Classes[0], w.Classes[0].Stats())
-	s := &w.Ships[len(w.Ships)-1]
-	mass := s.Stats.DryMass
-	w.migratePower()
-	if want := fuel + float64(c.Count(NuclearPlant, 0))*kitFuelDays*FissionFuel; math.Abs(c.Stock[Fissiles]-want) > 1e-9*want {
-		t.Errorf("fissiles %g, want %g", c.Stock[Fissiles], want)
-	}
-	for _, cl := range w.Classes {
-		if st := cl.Stats(); st.Reactor+st.Solar < st.PowerUse {
-			t.Errorf("%s: %g W of %g", cl.Name, st.Reactor+st.Solar, st.PowerUse)
-		}
-	}
-	if s.Stats.Reactor == 0 || s.Stats.DryMass != mass || !w.PowerTypes {
-		t.Errorf("ship stats %+v", s.Stats)
-	}
-}
-
 func TestAutomationBuildsPlant(t *testing.T) {
 	for _, tt := range []struct {
 		body  BodyID

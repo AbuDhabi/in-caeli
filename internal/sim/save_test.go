@@ -3,8 +3,6 @@ package sim
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/json"
-	"math"
 	"strings"
 	"testing"
 )
@@ -51,31 +49,11 @@ func TestLoadVersion(t *testing.T) {
 	zw.Write([]byte(`{"version": 999, "world": {}}`))
 	zw.Close()
 	_, err := Load(&b)
-	if err == nil || !strings.Contains(err.Error(), "version 999") {
+	if err == nil || !strings.Contains(err.Error(), "format 999") {
 		t.Errorf("err = %v", err)
 	}
 	if _, err := Load(strings.NewReader("not gzip")); err == nil {
 		t.Error("loaded garbage")
-	}
-}
-
-func TestMigrateTerraform(t *testing.T) {
-	w := solarWorld()
-	var c Colony
-	if err := json.Unmarshal([]byte(`{"Terraform": 4}`), &c); err != nil {
-		t.Fatal(err)
-	}
-	w.Colonies = append(w.Colonies, c)
-	w.migrate()
-	got := &w.Colonies[len(w.Colonies)-1]
-	if got.Terraform[TerraformAtmosphere] != 1 || got.AtmTarget != 3 || got.OldTerraform != 0 {
-		t.Errorf("old thickening became weights %v, target %g", got.Terraform, got.AtmTarget)
-	}
-	w.Bodies[1].Kind, w.Bodies[1].Mass = KindRocky, EarthMass
-	w.Bodies[2].Mass = 0.107 * EarthMass
-	w.migrate()
-	if !w.Bodies[1].MagneticField || w.Bodies[2].MagneticField {
-		t.Errorf("fields: Terra %v, Mars %v", w.Bodies[1].MagneticField, w.Bodies[2].MagneticField)
 	}
 }
 
@@ -96,8 +74,8 @@ func TestReadSaveHeader(t *testing.T) {
 		return bytes.NewReader(b.Bytes())
 	}
 	for _, tt := range []struct{ name, data, err string }{
-		{"wrong version", `{"version": 999, "world": {"Empire": "X", "Time": 5}}`, "version 999"},
-		{"no version", `{"world": {"Empire": "X"}}`, "version 0"},
+		{"wrong version", `{"version": 999, "world": {"Empire": "X", "Time": 5}}`, "format 999"},
+		{"no version", `{"world": {"Empire": "X"}}`, "format 0"},
 		{"no world", `{"version": 1, "rng": "AA=="}`, "no world"},
 		{"not an object", `[1, 2]`, "not a save"},
 	} {
@@ -107,23 +85,5 @@ func TestReadSaveHeader(t *testing.T) {
 	}
 	if _, err := ReadSaveHeader(strings.NewReader("not gzip")); err == nil {
 		t.Error("read garbage")
-	}
-}
-
-func TestConvertBuildProgress(t *testing.T) {
-	w := &World{Classes: StartingClasses(), Colonies: []Colony{{
-		Queue:     []BuildItem{{Type: Farm, Product: Food, Paid: true, Progress: 1000}}, // half of the old 2000 points
-		ShipQueue: []ShipOrder{{Class: 0, Paid: true, Progress: 20}},                    // one old tonne's work
-	}}}
-	w.convertBuildProgress()
-	c := &w.Colonies[0]
-	if got, want := c.Queue[0].Progress, Facilities[Farm].Work/2; math.Abs(got-want) > 1e-9*want {
-		t.Errorf("farm progress %g, want %g yard-days", got, want)
-	}
-	if got := c.ShipQueue[0].Progress; math.Abs(got-ShipDaysPerTonne) > 1e-9 {
-		t.Errorf("ship progress %g, want %g shipyard-days", got, ShipDaysPerTonne)
-	}
-	if !w.YardDays {
-		t.Error("world not marked as converted")
 	}
 }

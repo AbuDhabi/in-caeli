@@ -121,27 +121,6 @@ func (c FoundColony) apply(w *World) error {
 	return nil
 }
 
-// migrateModuleFounding converts a save from before only colony modules
-// founded colonies: outposts and automated sites become settlements or
-// habitats by habitability, and built ships' colony modules carry 8 000
-// colonists in place of 10 000.
-func (w *World) migrateModuleFounding() {
-	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Type == oldOutpost || c.Type == oldAutomatedSite {
-			c.Type = Habitat
-			if w.Livable(&w.Bodies[c.Body]) {
-				c.Type = Settlement
-			}
-		}
-	}
-	const oldColonists = 10000
-	for i := range w.Ships {
-		st := &w.Ships[i].Stats
-		st.Colonists = st.Colonists / oldColonists * ShipComponents[CompColonyModule].Colonists
-	}
-	w.ModuleFounding = true
-}
-
 // removeShip deletes ship id.
 func (w *World) removeShip(id ShipID) {
 	w.Ships = slices.DeleteFunc(w.Ships, func(s Ship) bool { return s.ID == id })

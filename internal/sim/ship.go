@@ -33,7 +33,7 @@ type Ship struct {
 	ReadyAt    Time      // loading or unloading ends; it cannot depart before
 	Asteroid   Stockpile // the captured rock it pushes, t
 	Cloned     float64   // shipyard-days done on a copy of itself
-	Manual     bool      // automation gives it no new jobs; false keeps old saves automatic
+	Manual     bool      // automation gives it no new jobs
 	Bombard    bool      // it bombards enemy colonies it orbits
 }
 

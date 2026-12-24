@@ -174,25 +174,6 @@ func TestSmallCrewGrows(t *testing.T) {
 	}
 }
 
-// Old saves: outposts and automated sites become settlements or habitats,
-// and built colony ships carry 8 000 colonists a module.
-func TestMigrateModuleFounding(t *testing.T) {
-	w := solarWorld()
-	w.Bodies[2].Habitability = 10
-	w.Colonies = append(w.Colonies,
-		Colony{ID: 1, Body: 2, Type: oldAutomatedSite},
-		Colony{ID: 2, Body: 1, Type: oldOutpost})
-	w.Ships = []Ship{{Stats: ClassStats{Colonists: 30000}}}
-	w.ModuleFounding = false
-	w.migrate()
-	if w.Colonies[1].Type != Habitat || w.Colonies[2].Type != Settlement {
-		t.Errorf("types %v %v", w.Colonies[1].Type, w.Colonies[2].Type)
-	}
-	if got := w.Ships[0].Stats.Colonists; got != 24000 {
-		t.Errorf("colonists %d", got)
-	}
-}
-
 // The colony module weighs and costs its compact kit, which is 1/100 of a
 // full habitat, farm and nuclear plant, and takes the kit's build work. It
 // also weighs its supplies.
@@ -293,19 +274,5 @@ func TestSettleAndLoadColonists(t *testing.T) {
 	home := w.Colonies[0].Population()
 	if err := applyNow(w, LoadColonists{Ship: id}); err != nil || s.Colonists != s.Stats.Colonists || w.Colonies[0].Population() != home-s.Colonists {
 		t.Errorf("load at home: %v, %d colonists", err, s.Colonists)
-	}
-}
-
-// Old saves get the new starting colony ships; other classes stay.
-func TestMigrateCompactKits(t *testing.T) {
-	w := solarWorld()
-	w.CompactKits = false
-	old := []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40}, {CompColonyModule, 1}}
-	w.Classes[2].Parts = old
-	mine := ShipClass{Name: "My ark", Parts: old}
-	w.Classes = append(w.Classes, mine)
-	w.migrate()
-	if !w.CompactKits || w.Classes[2].Parts[2].Component != CompBulkTank || w.Classes[len(w.Classes)-1].Parts[2].Component != CompTank {
-		t.Errorf("classes %+v", w.Classes)
 	}
 }

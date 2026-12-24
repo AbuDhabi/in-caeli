@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,6 +27,18 @@ type saveInfo struct {
 	Empire   string
 	Date     sim.Time
 	Err      error // set if the file cannot be read
+}
+
+// line is the save's text on the load screen.
+func (s *saveInfo) line() string {
+	var v sim.VersionError
+	switch {
+	case errors.As(s.Err, &v):
+		return s.Name + "   from another version of the game, cannot be loaded"
+	case s.Err != nil:
+		return s.Name + "   cannot be read: " + s.Err.Error()
+	}
+	return fmt.Sprintf("%s   %s   %s   saved %s", s.Name, s.Empire, s.Date, s.Modified.Format("2006-01-02 15:04"))
 }
 
 // writeSave saves w as dir/name.sav. It writes a temporary file first so a

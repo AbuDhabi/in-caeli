@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"bytes"
 	"math"
 	"testing"
 )
@@ -274,22 +273,5 @@ func TestAutomatedMine(t *testing.T) {
 	w, c = bareColony(1e6, mine)
 	if w.produce(c); c.Produced[Metals] != 0 {
 		t.Errorf("mined %g t without power", c.Produced[Metals])
-	}
-}
-
-func TestMissedCoreReturns(t *testing.T) {
-	w := testWorld()
-	w.Research.Missed[TechSpinHabitats] = true
-	w.Research.Missed[TechSpaceElevator] = true
-	var buf bytes.Buffer
-	if err := w.Save(&buf); err != nil {
-		t.Fatal(err)
-	}
-	got, err := Load(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Research.Missed[TechSpinHabitats] || !got.Research.Missed[TechSpaceElevator] {
-		t.Error("only technologies that became core should come back")
 	}
 }

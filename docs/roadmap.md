@@ -720,7 +720,7 @@ Rules for this milestone:
 - Before M14.1, the human confirms the "Assumptions to confirm" in the
   design documents and the effects in tech-list.md.
 
-- [ ] **M14.1 Saves without migrations.** Raise `SaveVersion`, refuse other
+- [x] **M14.1 Saves without migrations.** Raise `SaveVersion`, refuse other
   versions with a clear message on the load screen, delete the migration
   functions and the flags in `World` that serve only them.
   Done when: a round-trip test passes and a test shows an old version is

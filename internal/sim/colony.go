@@ -11,11 +11,9 @@ type ColonyType uint8
 const (
 	Settlement ColonyType = iota
 	Habitat
-	oldOutpost       // retired; saves are converted by migrateModuleFounding
-	oldAutomatedSite // retired; saves are converted by migrateModuleFounding
 )
 
-var colonyTypeNames = [...]string{"settlement", "habitat", "outpost", "automated site"}
+var colonyTypeNames = [...]string{"settlement", "habitat"}
 
 func (t ColonyType) String() string { return colonyTypeNames[t] }
 
@@ -87,9 +85,8 @@ type Colony struct {
 	StaffManual      bool                         // staffing weights are the player's; otherwise set daily (autoWeights)
 	TargetManual     bool                         // facility targets are the player's; otherwise set daily (autoTargets)
 	Migration        MigrationRole                // for automated resettlement
-	Terraform        [NumTerraformOptions]float64 `json:"TerraformWeights"` // how its terraformers share out, by weight
+	Terraform        [NumTerraformOptions]float64 // how its terraformers share out, by weight
 	AtmTarget        float64                      // atm, target of the atmosphere option; 0 means DefaultAtmTarget
-	OldTerraform     uint8                        `json:"Terraform,omitempty"` // the one option of saves before weights
 	HideConstruction bool                         // F4 shows the construction weights collapsed; a display choice kept with the save
 	HideTerraform    bool                         // F4 shows the terraforming weights collapsed; a display choice kept with the save
 	HideBuild        bool                         // F4 shows the build buttons collapsed; a display choice kept with the save
@@ -207,9 +204,6 @@ var homeFacilities = []Facility{
 // FoundHomeColony creates the home colony on body w.Home with the starting
 // population, facilities and stock.
 func (w *World) FoundHomeColony() ColonyID {
-	w.YardDays = true
-	w.PowerTypes = true
-	w.CompactKits, w.ModuleFounding, w.RelayNeed, w.AwakePassengers, w.EnclosedFarms = true, true, true, true, true
 	c := Colony{
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,

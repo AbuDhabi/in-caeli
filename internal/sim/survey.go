@@ -29,7 +29,7 @@ type Survey struct {
 }
 
 // SurveyOf returns the player's knowledge of body b. Bodies without an
-// entry (home system bodies in an old save) count as observed.
+// entry (in test worlds) count as observed.
 func (w *World) SurveyOf(b BodyID) Survey {
 	if int(b) < len(w.Surveys) {
 		return w.Surveys[b]

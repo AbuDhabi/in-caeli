@@ -322,19 +322,6 @@ func (w *World) convertRelays() {
 	}
 }
 
-// migrateRelayNeed gives colonies of a save from before relays served a
-// limited population the relay stations they now need.
-func (w *World) migrateRelayNeed() {
-	for i := range w.Colonies {
-		c := &w.Colonies[i]
-		if n := c.Count(RelayStation, 0); n > 0 && w.relayShort(c) {
-			need := int(math.Ceil(float64(c.Population()) / w.RelayServes(RelayStation)))
-			c.addFacilities(RelayStation, 0, max(0, need-n))
-		}
-	}
-	w.RelayNeed = true
-}
-
 // shipRelayReach returns how far ship s's relay reaches, m; 0 without one.
 func (w *World) shipRelayReach(s *Ship) float64 {
 	if s.Stats.Relay {
