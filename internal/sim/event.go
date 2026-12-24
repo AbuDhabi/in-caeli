@@ -23,8 +23,7 @@ type EventKind uint8
 
 const (
 	EventConstructionDone EventKind = iota
-	EventShortage
-	EventFamine
+	EventLifeSupport                // a colony covers less than its need
 	EventPopulationMilestone
 	EventAutoBuild
 	EventBreakthrough
@@ -40,7 +39,6 @@ const (
 	EventLeaderChange
 	EventSecession
 	EventGameLost
-	EventOrderIgnored // unused since M11; kept so saved kinds keep their numbers
 	EventSystemVisited
 	EventLifeFound
 	EventContact
@@ -55,8 +53,7 @@ const (
 // eventSeverity is the severity of each event kind.
 var eventSeverity = [NumEventKinds]Severity{
 	EventConstructionDone:    Info,
-	EventShortage:            Notable,
-	EventFamine:              Urgent,
+	EventLifeSupport:         Urgent,
 	EventPopulationMilestone: Notable,
 	EventAutoBuild:           Info,
 	EventBreakthrough:        Notable,
@@ -72,7 +69,6 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventLeaderChange:        Notable,
 	EventSecession:           Urgent,
 	EventGameLost:            Urgent,
-	EventOrderIgnored:        Notable,
 	EventSystemVisited:       Notable,
 	EventLifeFound:           Urgent,
 	EventContact:             Urgent,
@@ -85,10 +81,10 @@ var eventSeverity = [NumEventKinds]Severity{
 // eventKeys are stable names of the event kinds, for the ui.autopause
 // setting.
 var eventKeys = [NumEventKinds]string{
-	"construction_done", "shortage", "famine", "population_milestone", "auto_build",
+	"construction_done", "life_support", "population_milestone", "auto_build",
 	"breakthrough", "ship_built", "ship_arrived", "out_of_supplies", "survey_done",
 	"colony_founded", "logistics", "order_failed", "unrest", "regime_change",
-	"leader_change", "secession", "game_lost", "order_ignored", "system_visited",
+	"leader_change", "secession", "game_lost", "system_visited",
 	"life_found", "contact", "war", "combat", "disaster", "forgotten",
 }
 

@@ -23,9 +23,6 @@ var unrestLevels = [NumUnrestStages]float64{Strikes: 50, Riots: 35, Insurgency: 
 // unrestOutput is the share of normal output a colony makes in each stage.
 var unrestOutput = [NumUnrestStages]float64{1, 0.9, 0.75, 0.5, 0.3}
 
-// unrestSafety is the safety need met in each stage.
-var unrestSafety = [NumUnrestStages]float64{1, 0.95, 0.7, 0.4, 0.2}
-
 // stageFor returns the unrest stage at stability s.
 func stageFor(s float64) UnrestStage {
 	st := Calm
@@ -45,15 +42,16 @@ type StabilityPart struct {
 
 // Stability weights and limits.
 const (
-	factionWeight     = 0.5 // of faction satisfaction (0 to 100)
-	livingWeight      = 0.5 // of living conditions (0 to 100)
-	policingPer       = 2.0 // stability per defense installation
-	policingMax       = 10
-	colonyDistrust    = 5   // colonies far from the capital start less loyal; an administrative center prevents it
-	disloyalLevel     = 50  // factions less loyal than this weigh on stability
-	disloyalWeight    = 0.2 // stability lost per point of size-weighted disloyalty
-	warStability      = 5   // stability lost per war, at most two wars' worth
-	blockadeStability = 20  // stability lost by a blockaded colony
+	factionWeight       = 0.5 // of faction satisfaction (0 to 100)
+	livingWeight        = 0.5 // of living conditions (0 to 100)
+	policingPer         = 2.0 // stability per defense installation
+	policingMax         = 10
+	indulgenceStability = 10  // most stability gained from a surplus of indulgences
+	colonyDistrust      = 5   // colonies far from the capital start less loyal; an administrative center prevents it
+	disloyalLevel       = 50  // factions less loyal than this weigh on stability
+	disloyalWeight      = 0.2 // stability lost per point of size-weighted disloyalty
+	warStability        = 5   // stability lost per war, at most two wars' worth
+	blockadeStability   = 20  // stability lost by a blockaded colony
 )
 
 // StabilityBreakdown returns the parts of colony c's stability target.
@@ -64,19 +62,13 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 	for _, f := range p.Factions {
 		sat += f.Satisfaction * f.Size
 	}
-	living := 0.0
-	if len(c.Pops) > 0 {
-		for i, v := range c.Pops[0].Needs {
-			if i != NeedSafety { // safety comes from stability itself
-				living += v
-			}
-		}
-		living /= float64(NumNeeds - 1)
-	}
 	parts := []StabilityPart{
 		{"faction satisfaction", factionWeight * sat},
-		{"living conditions", livingWeight * 100 * living},
+		{"living conditions", livingWeight * 100 * w.living(c)},
 		{"policing", w.policing(c)},
+	}
+	if s := fullSurplus(w.Met(c, JobIndulgences)); s > 0 {
+		parts = append(parts, StabilityPart{"indulgence surplus", indulgenceStability * s})
 	}
 	if p.Active() {
 		disloyal := 0.0
@@ -104,7 +96,7 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		parts = append(parts, StabilityPart{"total mobilization", -mobilizationStability})
 	}
 	if c != w.capital() {
-		if c.Count(AdminCenter, 0) == 0 {
+		if c.Count(AdminCenter) == 0 {
 			parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})
 		}
 		if w.policyOn(PolicyFederation) {
@@ -164,19 +156,6 @@ func (w *World) stabilityStep() {
 	}
 }
 
-// outputFactor is the share of normal output colony c makes under unrest,
-// and without what the machines of an uprising hold.
-func (c *Colony) outputFactor() float64 {
-	f := unrestOutput[c.Unrest]
-	if c.Uprising != nil {
-		f *= 1 - c.Uprising.Held
-	}
-	return f
-}
-
-// safety is the safety need met in colony c.
-func (c *Colony) safety() float64 { return unrestSafety[c.Unrest] }
-
 // riotDamage destroys one unit of the colony's most numerous facility type
 // (never the last one).
 func (c *Colony) riotDamage(w *World) {
@@ -191,5 +170,5 @@ func (c *Colony) riotDamage(w *World) {
 	}
 	f := &c.Facilities[best]
 	f.Count--
-	w.event(EventUnrest, c.ID, false, "%s: rioters destroyed a %s", c.Name, ItemName(f.Type, f.Product))
+	w.event(EventUnrest, c.ID, false, "%s: rioters destroyed a %v", c.Name, f.Type)
 }

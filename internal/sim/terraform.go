@@ -24,24 +24,23 @@ const (
 	NumTerraformOptions
 )
 
-// terraformInfo describes an option. Rate is per terraformer per year at
-// full staff and power on an Earth-sized world: K for quick options, atm
+// terraformInfo describes an option. Rate is per terraformer per year on
+// an Earth-sized world: K for quick options, atm
 // for the atmosphere, share for oxygen and ocean cover.
 type terraformInfo struct {
-	Name   string
-	Quick  bool
-	Rate   float64
-	Inputs []Amount // t per terraformer per day; for the atmosphere, only when adding air
+	Name  string
+	Quick bool
+	Rate  float64
 }
 
 var terraformInfos = [NumTerraformOptions]terraformInfo{
-	TerraformGreenhouse: {Name: "greenhouse gases", Quick: true, Rate: 1, Inputs: []Amount{{Volatiles, 50e3}}},
-	TerraformMirrors:    {Name: "orbital mirrors", Quick: true, Rate: 1, Inputs: []Amount{{Alloys, 5e3}, {Components, 2e3}}},
-	TerraformShades:     {Name: "orbital shades", Quick: true, Rate: -1, Inputs: []Amount{{Alloys, 5e3}, {Components, 2e3}}},
-	TerraformAtmosphere: {Name: "atmosphere", Rate: 0.01, Inputs: []Amount{{Volatiles, 500e3}}},
-	TerraformOxygenate:  {Name: "oxygenate", Rate: 0.0005, Inputs: []Amount{{Food, 10e3}}},
-	TerraformWater:      {Name: "import water", Rate: 0.001, Inputs: []Amount{{Propellant, 20e3}}},
-	TerraformShield:     {Name: "magnetic shield", Inputs: []Amount{{Components, 5e3}, {Electronics, 2e3}}},
+	TerraformGreenhouse: {Name: "greenhouse gases", Quick: true, Rate: 1},
+	TerraformMirrors:    {Name: "orbital mirrors", Quick: true, Rate: 1},
+	TerraformShades:     {Name: "orbital shades", Quick: true, Rate: -1},
+	TerraformAtmosphere: {Name: "atmosphere", Rate: 0.01},
+	TerraformOxygenate:  {Name: "oxygenate", Rate: 0.0005},
+	TerraformWater:      {Name: "import water", Rate: 0.001},
+	TerraformShield:     {Name: "magnetic shield"},
 }
 
 func (o TerraformOption) String() string { return terraformInfos[o].Name }
@@ -295,8 +294,8 @@ func atTarget(target, atm float64) bool {
 	return math.Abs(target-atm) <= 0.01*max(target, atm)
 }
 
-// shieldNeed returns the terraformers a magnetic shield for b needs at
-// full staff and power: one for an Earth-sized world, scaled by area.
+// shieldNeed returns the terraformers a magnetic shield for b needs:
+// one for an Earth-sized world, scaled by area.
 func shieldNeed(b *Body) float64 {
 	r := b.Radius / EarthRadius
 	return r * r
@@ -352,12 +351,14 @@ func (c SetAtmTarget) apply(w *World) error {
 	return nil
 }
 
-// terraformWork runs colony c's terraformers for a day at scale
-// (terraformer count times staffing and power), shared by weight among the
-// options that can work now. Goods short of what an option needs slow it
-// down, as for recipes.
-func (w *World) terraformWork(c *Colony, scale float64, reserve Stockpile) {
-	if scale <= 0 {
+// terraformWork runs colony c's terraformers for a day, shared by weight
+// among the options that can work now. Unrest slows them like any work.
+func (w *World) terraformWork(c *Colony) {
+	scale := float64(c.Count(Terraformer)) * unrestOutput[c.Unrest]
+	if c.Uprising != nil {
+		scale *= 1 - c.Uprising.Held
+	}
+	if scale <= 0 || c.Owner != 0 || c.Population() == 0 {
 		return
 	}
 	total := 0.0
@@ -369,32 +370,18 @@ func (w *World) terraformWork(c *Colony, scale float64, reserve Stockpile) {
 		}
 	}
 	for _, o := range active {
-		w.terraformOption(c, o, scale*c.Terraform[o]/total, reserve)
+		w.terraformOption(c, o, scale*c.Terraform[o]/total)
 	}
 }
 
 // terraformOption runs option o at c for a day at scale.
-func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64, reserve Stockpile) {
+func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64) {
 	b := &w.Bodies[c.Body]
 	info := &terraformInfos[o]
 	target := c.atmTarget()
-	inputs := info.Inputs
-	if o == TerraformAtmosphere && target < b.atm() {
-		inputs = nil // venting air costs nothing
-	}
-	s := 1.0
-	for _, in := range inputs {
-		if have := max(0, c.Stock[in.Resource]-reserve[in.Resource]); have < in.Tonnes*scale {
-			s = min(s, have/(in.Tonnes*scale))
-			c.Short[in.Resource] = true
-		}
-	}
-	for _, in := range inputs {
-		c.Consumed[in.Resource] += c.Stock.Take(in.Resource, in.Tonnes*scale*s)
-	}
 	t := b.startTerraform()
 	area := EarthRadius / b.Radius
-	d := info.Rate * w.Modifier(ModTerraforming) * scale * s * area * area / daysPerYear
+	d := info.Rate * w.Modifier(ModTerraforming) * scale * area * area / daysPerYear
 	switch o {
 	case TerraformGreenhouse, TerraformMirrors:
 		t.Warming = min(t.Warming+d, maxWarming)
@@ -418,7 +405,7 @@ func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64, res
 	case TerraformWater:
 		b.Water = min(b.Water+d, maxOceanCover)
 	case TerraformShield:
-		t.shieldWork += scale * s
+		t.shieldWork += scale
 	}
 }
 
@@ -475,8 +462,7 @@ func PressureClass(atm float64) Atmosphere {
 }
 
 // Describe returns a short reference for option o: what it does, how fast,
-// what it uses and its limits. Rates are per terraformer at full staff and
-// power on an Earth-sized world; smaller worlds change faster.
+// and its limits. Rates are per terraformer on an Earth-sized world; smaller worlds change faster.
 func (o TerraformOption) Describe() string {
 	info := &terraformInfos[o]
 	var s string
@@ -488,7 +474,7 @@ func (o TerraformOption) Describe() string {
 	case TerraformShades:
 		s = fmt.Sprintf("Cools %g K/year.", -info.Rate)
 	case TerraformAtmosphere:
-		s = fmt.Sprintf("Adds or removes %g atm/year toward the target pressure, then holds it. Adding needs a world that can hold air; removing is free. Permanent.", info.Rate)
+		s = fmt.Sprintf("Adds or removes %g atm/year toward the target pressure, then holds it. Adding needs a world that can hold air. Permanent.", info.Rate)
 	case TerraformOxygenate:
 		s = fmt.Sprintf("Oxygenates the air, %g%%/year; at 100%% the air is breathable. Needs a thin atmosphere and oceans. Permanent.", 100*info.Rate)
 	case TerraformWater:
@@ -501,16 +487,6 @@ func (o TerraformOption) Describe() string {
 	}
 	if o != TerraformShield {
 		s += " Rates per terraformer, Earth-sized world."
-	}
-	if len(info.Inputs) > 0 {
-		s += "\nUses per terraformer per day:"
-		for i, in := range info.Inputs {
-			if i > 0 {
-				s += ","
-			}
-			s += fmt.Sprintf(" %g t %v", in.Tonnes, in.Resource)
-		}
-		s += "."
 	}
 	s += fmt.Sprintf("\nA change of %d K or more, or of air or water, kills native life.", lifeKillWarming)
 	return strings.ReplaceAll(s, ". ", ".\n") // one sentence a line

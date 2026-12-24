@@ -422,9 +422,6 @@ func (s *settingsScreen) items() []settingRow {
 	if s.autopause {
 		var rows []settingRow
 		for k := range sim.NumEventKinds {
-			if k == sim.EventOrderIgnored {
-				continue
-			}
 			rows = append(rows, settingRow{label: strings.ReplaceAll(k.Key(), "_", " "), value: onOff(s.g.pauses(k)),
 				inc: func() {
 					if st.UI.Autopause == nil {

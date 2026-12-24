@@ -39,7 +39,7 @@ func TestRenameBody(t *testing.T) {
 }
 
 func TestRenameColonyBody(t *testing.T) {
-	w := marsColony(t, Manual)
+	w := marsColony(t)
 	mars := &w.Colonies[1]
 	if err := applyNow(w, RenameBody{Body: mars.Body, Name: "Barsoom"}); err != nil || mars.Name != "Barsoom" {
 		t.Errorf("rename: %v, colony name %q", err, mars.Name)

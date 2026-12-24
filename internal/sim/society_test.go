@@ -12,7 +12,8 @@ func societyWorld() (w *World, home, mars *Colony) {
 	w = politicsWorld()
 	w.Politics.Government.Leader.Traits = nil
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 2, Name: "Mars", Stability: 50,
-		Pops: []Pop{{Species: "human", Size: 1e6, Needs: [NumNeeds]float64{1, 1, 1, 1}}}})
+		Pops: []Pop{{Species: "human", Size: 1e6}}})
+	w.startJobs(&w.Colonies[1])
 	return w, &w.Colonies[0], &w.Colonies[1]
 }
 
@@ -76,10 +77,13 @@ func TestSocietyModifiers(t *testing.T) {
 		want float64
 	}{
 		{TechPlannedEconomy, ModIndustry, 0.1},
-		{TechBehavioralEconomics, ModGoodsUse, -0.15},
+		{TechBehavioralEconomics, ModIndulgenceNeed, -0.15},
 		{TechPredictionMarkets, ModIndustry, 0.15},
-		{TechPostScarcity, ModIndustry, 0.5},
-		{TechCenturyPlanning, ModConstruction, 0.25},
+		{TechPostScarcity, ModIndustry, 0.25},
+		{TechPostScarcity, ModIndulgences, 0.5},
+		{TechCenturyPlanning, ModFacilityCost, -0.2},
+		{TechUniversalEducation, ModResearch, 0.2},
+		{TechDigitalGovernment, ModLabor, 0.25},
 	} {
 		w := &World{} // no other technology
 		w.learn(tt.tech)
@@ -112,7 +116,9 @@ func TestPolicySatisfaction(t *testing.T) {
 		w.Politics.Government.Form = tt.form
 		// Targets away from 0 and 100, where they are clamped.
 		for _, c := range []*Colony{home, mars} {
-			c.Pops[0].Needs = [NumNeeds]float64{0.5, 0.5, 0.5, 0.5}
+			c.Share = [NumJobs]float64{}
+			c.Share[JobLifeSupport] = w.JobNeed(c, JobLifeSupport) // but no indulgences
+			c.Share[JobIndustry], c.Share[JobResearch] = jobWanted/2, jobWanted/2
 		}
 		var before [NumFactionKinds]float64
 		for k := range NumFactionKinds {
@@ -145,11 +151,11 @@ func TestSocietyStability(t *testing.T) {
 		{"both", []PolicyID{PolicyPredictivePolicing, PolicySurveillance}, false, "policing", 12, 12},
 	} {
 		w, home, mars := societyWorld()
-		home.removeFacilities(AdminCenter, 1) // the capital needs none
-		home.addFacilities(Defense, 0, 3)
-		mars.addFacilities(Defense, 0, 3)
+		home.addFacilities(AdminCenter, -1) // the capital needs none
+		home.addFacilities(Defense, 3)
+		mars.addFacilities(Defense, 3)
 		if tt.center {
-			mars.addFacilities(AdminCenter, 0, 1)
+			mars.addFacilities(AdminCenter, 1)
 		}
 		for _, p := range tt.policies {
 			enact(t, w, p)
@@ -159,7 +165,7 @@ func TestSocietyStability(t *testing.T) {
 		}
 	}
 	w, home, _ := societyWorld()
-	home.addFacilities(Defense, 0, 50)
+	home.addFacilities(Defense, 50)
 	enact(t, w, PolicySurveillance)
 	if got := partOf(w, home, "policing"); got != 20 {
 		t.Errorf("policing limit %g under surveillance, want 20", got)
@@ -167,16 +173,10 @@ func TestSocietyStability(t *testing.T) {
 }
 
 func TestAdminCenterBuilding(t *testing.T) {
-	w, home, mars := societyWorld()
-	mars.Construction.Mode = Automatic
-	mars.Pops[0].Size = 1e7 // 4 million free workers
-	mars.Produced[Food] = 1e5
-	it, _, ok := w.chooseBuild(mars)
-	if !ok || it.Type != AdminCenter {
-		t.Errorf("Mars builds %v (%v), want an administrative center", it.Type, ok)
-	}
-	if w.wantsAdminCenter(home) {
-		t.Error("the capital wants an administrative center")
+	w, _, mars := societyWorld()
+	mars.Pops[0].Size = 1e9 // enough industry for one
+	if got, ok := w.chooseBuild(mars); !ok || got != AdminCenter {
+		t.Errorf("Mars builds %v (%v), want an administrative center", got, ok)
 	}
 	add := func(c ColonyID) error { return AddBuildItem{Colony: c, Type: AdminCenter}.apply(w) }
 	if add(0) == nil {
@@ -185,12 +185,12 @@ func TestAdminCenterBuilding(t *testing.T) {
 	if err := add(1); err != nil {
 		t.Fatal(err)
 	}
-	if add(1) == nil || w.wantsAdminCenter(mars) {
+	if add(1) == nil {
 		t.Error("a second center while one is queued")
 	}
 	mars.Queue = nil
 	w.forget(TechPlanetaryAdministration)
-	if add(1) == nil || w.wantsAdminCenter(mars) {
+	if got, ok := w.chooseBuild(mars); add(1) == nil || ok && got == AdminCenter {
 		t.Error("a center without the technology")
 	}
 }
@@ -245,26 +245,14 @@ func TestExcludedPolicies(t *testing.T) {
 	}
 }
 
-func TestSchools(t *testing.T) {
-	w, c := bareColony(1e7, Facility{Type: School, Count: 2}, Facility{Type: NuclearPlant, Count: 1})
-	for _, want := range []float64{2, 6} {
-		if w.produce(c); !near(c.ResearchPoints, want) {
-			t.Errorf("2 schools make %g points, want %g", c.ResearchPoints, want)
-		}
-		w.learn(TechUniversalEducation)
-	}
-}
-
-func TestGoodsUse(t *testing.T) {
-	const pop = 1e6
+func TestIndulgencePolicies(t *testing.T) {
 	for _, tt := range []struct {
 		name        string
 		nudge, dole bool
-		want        float64 // of GoodsPerPerson
+		want        float64 // of the need
 	}{{"base", false, false, 1}, {"behavioral economics", true, false, 0.85}, {"basic income", false, true, 1.2}, {"both", true, true, 0.85 * 1.2}} {
-		w, c := bareColony(pop)
-		c.Stock[ConsumerGoods] = 1e6
-		share := w.workShare(c)
+		w, c := bareColony(1e6)
+		need, share := w.JobNeed(c, JobIndulgences), w.workShare(c)
 		if tt.nudge {
 			w.learn(TechBehavioralEconomics)
 		}
@@ -272,57 +260,28 @@ func TestGoodsUse(t *testing.T) {
 			enact(t, w, PolicyBasicIncome)
 			share *= 0.95
 		}
-		w.produce(c)
-		want := tt.want * GoodsPerPerson * pop
-		if !near(c.Consumed[ConsumerGoods], want) || !near(c.netUse(ConsumerGoods), want) || !near(w.workShare(c), share) {
-			t.Errorf("%s: used %g t, planned for %g t, want %g; working share %g", tt.name, c.Consumed[ConsumerGoods], c.netUse(ConsumerGoods), want, w.workShare(c))
+		if got := w.JobNeed(c, JobIndulgences); !near(got, tt.want*need) || !near(w.workShare(c), share) {
+			t.Errorf("%s: indulgences need ×%g, want ×%g; working share %g", tt.name, got/need, tt.want, w.workShare(c))
 		}
 	}
 }
 
 func TestFiveYearPlans(t *testing.T) {
-	for _, tt := range []struct {
-		product Resource
-		want    float64 // output multiplier
-	}{{ConsumerGoods, 0.8}, {Components, 1}} {
-		made := func(plans bool) float64 {
-			w, c := bareColony(1e7, Facility{Type: Factory, Product: tt.product, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
-			w.learn(TechPlannedEconomy)
-			if plans {
-				construction := w.Modifier(ModConstruction)
-				enact(t, w, PolicyFiveYearPlans)
-				if got := w.Modifier(ModConstruction) / construction; !near(got, 1.25) {
-					t.Errorf("construction ×%g, want ×1.25", got)
-				}
-			}
-			for _, r := range []Resource{Metals, Silicates, RareElements, Components} {
-				c.Stock[r] = 1e7
-			}
-			w.produce(c)
-			return c.Produced[tt.product]
-		}
-		if before, got := made(false), made(true); before == 0 || !near(got, tt.want*before) {
-			t.Errorf("%v: %g t under plans, %g t without", tt.product, got, before)
-		}
+	w, c := bareColony(1e7)
+	w.learn(TechPlannedEconomy)
+	industry, indulged := w.IndustryPoints(c), w.Met(c, JobIndulgences)
+	enact(t, w, PolicyFiveYearPlans)
+	if i, g := w.IndustryPoints(c)/industry, w.Met(c, JobIndulgences)/indulged; !near(i, 1.25) || !near(g, 0.8) {
+		t.Errorf("industry ×%g, indulgences ×%g; want ×1.25 and ×0.8", i, g)
 	}
 }
 
 func TestCharteredCompanies(t *testing.T) {
 	w, _, mars := societyWorld()
-	mars.Pops[0].Size = 1e7
-	mars.addFacilities(Mine, Metals, 1)
-	mars.addFacilities(Refinery, Propellant, 1)
-	mars.addFacilities(NuclearPlant, 0, 1)
-	made := func() (metals, propellant float64) {
-		mars.Stock = Stockpile{Fissiles: 1e4, Volatiles: 1e7}
-		w.produce(mars)
-		return mars.Produced[Metals], mars.Produced[Propellant]
-	}
-	m0, p0 := made()
+	before := w.IndustryPoints(mars)
 	enact(t, w, PolicyCharteredCompanies)
-	m1, p1 := made()
-	if m0 == 0 || p0 == 0 || !near(m1/m0, 1.25) || !near(p1/p0, 1.25) {
-		t.Errorf("metals %g to %g, propellant %g to %g", m0, m1, p0, p1)
+	if got := w.IndustryPoints(mars) / before; !near(got, 1.25) {
+		t.Errorf("industry ×%g, want ×1.25", got)
 	}
 	if w.charterFactor(&w.Colonies[0]) != 1 {
 		t.Error("chartered companies work in the capital")
@@ -341,10 +300,10 @@ func TestRestorativeJustice(t *testing.T) {
 	}{{"recovering", 20, 0.6}, {"falling", 100, 0.3}} {
 		w, _, mars := societyWorld()
 		w.learn(TechRestorativeJustice)
-		mars.addFacilities(School, 0, 5)
+		mars.addFacilities(Defense, 5)
 		mars.Stability = tt.start
 		if tt.name == "falling" {
-			mars.Pops[0].Needs = [NumNeeds]float64{}
+			mars.Share = [NumJobs]float64{JobIndustry: 1}
 		}
 		want := tt.start + tt.pull*(w.StabilityTarget(mars)-tt.start)
 		if w.stabilityStep(); !near(mars.Stability, want) {
@@ -353,15 +312,15 @@ func TestRestorativeJustice(t *testing.T) {
 	}
 	for _, known := range []bool{false, true} {
 		w, _, mars := societyWorld()
-		mars.addFacilities(School, 0, 5)
+		mars.addFacilities(Defense, 5)
 		mars.Stability = 0
-		mars.Pops[0].Needs = [NumNeeds]float64{}
+		mars.Share = [NumJobs]float64{JobIndustry: 1}
 		if known {
 			w.learn(TechRestorativeJustice)
 		}
 		w.stabilityStep()
-		if mars.Unrest < Riots || (mars.Count(School, 0) == 5) != known {
-			t.Errorf("technology %v: %v, %d of 5 schools left", known, mars.Unrest, mars.Count(School, 0))
+		if mars.Unrest < Riots || (mars.Count(Defense) == 5) != known {
+			t.Errorf("technology %v: %v, %d of 5 defenses left", known, mars.Unrest, mars.Count(Defense))
 		}
 	}
 }
@@ -430,28 +389,29 @@ func TestFrontierMyth(t *testing.T) {
 }
 
 func TestDecadencePolicies(t *testing.T) {
-	rise, fall := 1.0/240, 1.0/60
+	// Habitability 95, needs just met.
+	rise, fall := decadenceRise/12, 0.05*decadenceHarsh/12
 	for _, tt := range []struct {
 		name              string
 		heritage, century bool
 		start, want       float64
 	}{
-		{"base", false, false, 0.7, 0.7 + rise},
-		{"heritage", true, false, 0.7, 0.7 + rise/2},
-		{"century, below half", false, true, 0.3, 0.3 + rise},
+		{"base", false, false, 0.7, 0.7 + rise - fall},
+		{"heritage", true, false, 0.7, 0.7 + rise/2 - fall},
+		{"century, below half", false, true, 0.3, 0.3 + rise - fall},
 		{"century, at half", false, true, 0.5, 0.5},
-		{"century, past half", false, true, 0.7, 0.7 - fall},
-		{"century, just past half", false, true, 0.5 + fall/2, 0.5},
+		{"century, past half", false, true, 0.7, 0.5},
 	} {
 		w, c := bareColony(1e6)
-		c.Prosperity, c.Decadence = 20, tt.start
+		c.Decadence = tt.start
 		if tt.heritage {
 			enact(t, w, PolicyHeritage)
 		}
 		if tt.century {
 			w.learn(TechCenturyPlanning)
 		}
-		if w.updateSociety(c, [NumNeeds]float64{1, 1, 1, 1}); !near(c.Decadence, tt.want) {
+		c.Share[JobIndulgences] = w.JobNeed(c, JobIndulgences)
+		if w.decay(c); !near(c.Decadence, tt.want) {
 			t.Errorf("%s: decadence %g, want %g", tt.name, c.Decadence, tt.want)
 		}
 	}

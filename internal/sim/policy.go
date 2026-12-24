@@ -53,7 +53,7 @@ type PolicyInfo struct {
 
 // Policies is the policy table, indexed by PolicyID.
 var Policies = [NumPolicies]PolicyInfo{
-	PolicySafety: {Name: "safety regulation", Techs: []TechID{TechAntimatterCatalysis, TechSelfReplicators, TechStrongAI},
+	PolicySafety: {Name: "safety regulation", Techs: []TechID{TechIndustrialRobotics, TechRobotScientists, TechAntimatterCatalysis},
 		Satisfaction: [NumFactionKinds]float64{Industrialists: -10}},
 	PolicyPronatalism: {Name: "pronatalism"},
 	PolicyWombs: {Name: "artificial wombs", Techs: []TechID{TechArtificialWombs},
@@ -61,7 +61,7 @@ var Policies = [NumPolicies]PolicyInfo{
 	PolicyPredictivePolicing: {Name: "predictive policing", Techs: []TechID{TechPredictivePolicing},
 		Satisfaction: [NumFactionKinds]float64{Labor: -5}},
 	PolicyFiveYearPlans: {Name: "five-year plans", Techs: []TechID{TechPlannedEconomy},
-		Effects: []Effect{modify(ModConstruction, 0.25)}},
+		Effects: []Effect{modify(ModIndustry, 0.25)}},
 	PolicyFederation: {Name: "federation", Techs: []TechID{TechFederalCharter},
 		Satisfaction: [NumFactionKinds]float64{Colonists: 10, MilitaryFaction: -10}},
 	PolicyHeritage: {Name: "heritage programs", Techs: []TechID{TechCulturalPreservation},
@@ -73,7 +73,7 @@ var Policies = [NumPolicies]PolicyInfo{
 		Excludes:     []PolicyID{PolicyCognitiveLiberty}},
 	PolicyBasicIncome: {Name: "basic income", Techs: []TechID{TechBasicIncome},
 		Satisfaction: [NumFactionKinds]float64{Labor: 15},
-		Effects:      []Effect{modify(ModGoodsUse, 0.2)}},
+		Effects:      []Effect{modify(ModIndulgenceNeed, 0.2)}},
 	PolicyFrontierMyth: {Name: "frontier myth", Techs: []TechID{TechFrontierMythology},
 		Satisfaction: [NumFactionKinds]float64{Industrialists: -5}},
 	PolicySocialCredit: {Name: "social credit", Techs: []TechID{TechSocialCredit},
@@ -117,34 +117,14 @@ func (p PolicyID) String() string { return Policies[p].Name }
 // Policy effects.
 const (
 	safetyRisk     = 0.5  // accident risk multiplier under safety regulation
-	safetyBonus    = 0.5  // share of the dangerous technologies' bonuses kept under it
+	safetyBonus    = 0.5  // share of the bonuses of dangerous technologies and facilities kept under it
 	pronatalBirths = 1.5  // birth multiplier under pronatalism
 	pronatalWork   = 0.95 // working share multiplier under it
 	wombsFertility = 0.5  // lowest fertility with artificial wombs
 )
 
-// dangerous maps each dangerous technology to the facility type it puts at
-// risk of accidents.
-var dangerous = []struct {
-	Tech     TechID
-	Facility FacilityType
-	Machines float64 // strength per running facility of the strongest uprising, before technology; 0: severe accidents strike at once
-}{
-	{TechAntimatterCatalysis, NuclearPlant, 0},
-	{TechSelfReplicators, Factory, 3500},
-	{TechStrongAI, ResearchLab, 2400},
-}
-
-// machinesPer returns the strength per running facility of technology id's
-// strongest uprising, before technology.
-func machinesPer(id TechID) float64 {
-	for _, d := range dangerous {
-		if d.Tech == id {
-			return d.Machines
-		}
-	}
-	return 0
-}
+// dangerous lists the technologies whose bonuses safety regulation cuts.
+var dangerous = []TechID{TechAntimatterCatalysis, TechSelfReplicators, TechStrongAI}
 
 // PolicyAvailable reports whether policy p can be turned on.
 func (w *World) PolicyAvailable(p PolicyID) bool {

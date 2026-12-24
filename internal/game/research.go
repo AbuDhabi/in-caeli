@@ -209,7 +209,7 @@ func techColumn(f sim.Field, known func(sim.TechID) bool) []techRow {
 }
 
 // researchModeTip explains the research automation modes.
-const researchModeTip = "Manual: the sliders set the focus.\nAdvised: the sliders set the policy; the game proposes a focus to accept.\nAutomatic: the focus follows the policy, raised for fields that would fix a shortage."
+const researchModeTip = "Manual: the sliders set the focus.\nAdvised: the sliders set the policy; the game proposes a focus to accept.\nAutomatic: the focus follows the policy, with biology raised while a colony lacks life support."
 
 // techTip is the tooltip of a known technology: field, sub-area, core or
 // starting, and its effect text.

@@ -25,9 +25,8 @@ func (w *World) colony(id ColonyID) (*Colony, error) {
 
 // AddBuildItem appends a facility to a colony's construction queue.
 type AddBuildItem struct {
-	Colony  ColonyID
-	Type    FacilityType
-	Product Resource // 0 for facilities without a product
+	Colony ColonyID
+	Type   FacilityType
 }
 
 func (c AddBuildItem) apply(w *World) error {
@@ -38,47 +37,38 @@ func (c AddBuildItem) apply(w *World) error {
 	if c.Type >= NumFacilityTypes {
 		return fmt.Errorf("unknown facility type %d", c.Type)
 	}
-	if !c.Type.validProduct(c.Product) {
-		return fmt.Errorf("%v cannot make %v", c.Type, c.Product)
-	}
 	if !w.FacilityAvailable(c.Type) {
 		return fmt.Errorf("%v needs a technology first", c.Type)
 	}
-	if err := w.SuitsSite(col, c.Type, c.Product); err != nil {
+	if err := w.SuitsSite(col, c.Type); err != nil {
 		return err
 	}
-	col.Queue = append(col.Queue, BuildItem{Type: c.Type, Product: c.Product})
+	col.Queue = append(col.Queue, BuildItem{Type: c.Type})
 	return nil
 }
 
 // cylinderLight is the least starlight (Earth's is 1) that runs an O'Neill
-// cylinder's farms and power: out to about 3 AU from the Sun.
+// cylinder: out to about 3 AU from the Sun.
 const cylinderLight = 0.1
 
-// SuitsSite reports why a facility of type t making p would be useless or
-// impossible at colony c's body, or nil.
-func (w *World) SuitsSite(c *Colony, t FacilityType, p Resource) error {
-	switch {
-	case t.IsMine() && !w.Minable(c, p):
-		return fmt.Errorf("%s has no %v to mine", c.Name, p)
-	case t.IsPower() && w.PlantOutput(t, c.Body) == 0:
-		return fmt.Errorf("a %v would make no power on %s", t, c.Name)
-	case Facilities[t].Housing > 0 && c.Type == Surface:
+// SuitsSite reports why a facility of type t would be useless or impossible
+// at colony c, or nil.
+func (w *World) SuitsSite(c *Colony, t FacilityType) error {
+	switch f := &Facilities[t]; {
+	case f.Housing > 0 && c.Type == Surface:
 		return fmt.Errorf("%s needs no %v: people live on the surface", c.Name, t)
-	case Facilities[t].InBelt && !w.Bodies[c.Body].Kind.IsBelt():
+	case f.InBelt && !w.Bodies[c.Body].Kind.IsBelt():
 		return fmt.Errorf("a %v needs an asteroid or comet belt", t)
-	case t == AdminCenter && (c.Count(t, 0) > 0 || slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return it.Type == t })):
+	case f.Single && (c.Count(t) > 0 || slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return it.Type == t })):
 		return fmt.Errorf("%s needs only one %v", c.Name, t)
 	case t == ONeillCylinder && w.Starlight(c.Body) < cylinderLight:
 		return fmt.Errorf("%s has too little sunlight for an %v", c.Name, t)
-	case t == Farm && w.Bodies[c.Body].Habitability == 0:
-		return fmt.Errorf("%s has no habitability for a %v", c.Name, t)
 	}
 	return nil
 }
 
-// RemoveBuildItem removes an item from a colony's construction queue. Goods
-// already paid are lost.
+// RemoveBuildItem removes an item from a colony's construction queue.
+// The points spent on it are lost.
 type RemoveBuildItem struct {
 	Colony ColonyID
 	Index  int
@@ -150,25 +140,8 @@ func (c SetConstructionMode) apply(w *World) error {
 	if c.Mode >= numAutoModes {
 		return fmt.Errorf("unknown automation mode %d", c.Mode)
 	}
-	col.Construction.Mode = c.Mode
+	col.Construction = c.Mode
 	col.Proposals = nil
-	return nil
-}
-
-// SetConstructionPriority sets the weight of one category in a colony's
-// construction policy.
-// ShowConstruction shows or collapses colony Colony's construction weights
-// on F4.
-type ShowConstruction struct {
-	Colony ColonyID
-	Show   bool
-}
-
-func (c ShowConstruction) apply(w *World) error {
-	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) {
-		return fmt.Errorf("no colony %d", c.Colony)
-	}
-	w.Colonies[c.Colony].HideConstruction = !c.Show
 	return nil
 }
 
@@ -197,24 +170,6 @@ func (c ShowQueue) apply(w *World) error {
 		return fmt.Errorf("no colony %d", c.Colony)
 	}
 	w.Colonies[c.Colony].HideQueue = !c.Show
-	return nil
-}
-
-type SetConstructionPriority struct {
-	Colony   ColonyID
-	Category Category
-	Weight   float64 // 0 or more
-}
-
-func (c SetConstructionPriority) apply(w *World) error {
-	col, err := w.colony(c.Colony)
-	if err != nil {
-		return err
-	}
-	if c.Category >= NumCategories || c.Weight < 0 {
-		return fmt.Errorf("bad priority %v = %g", c.Category, c.Weight)
-	}
-	col.Construction.Priority[c.Category] = c.Weight
 	return nil
 }
 
@@ -262,44 +217,5 @@ type AcceptResearchProposal struct{}
 
 func (AcceptResearchProposal) apply(w *World) error {
 	w.Research.Focus = w.Research.Auto.Proposal
-	return nil
-}
-
-// SetStaffMode switches colony Colony's staffing between automatic and
-// manual weights. Manual starts from the weights automation last set.
-type SetStaffMode struct {
-	Colony ColonyID
-	Manual bool
-}
-
-func (c SetStaffMode) apply(w *World) error {
-	col, err := w.colony(c.Colony)
-	if err != nil {
-		return err
-	}
-	col.StaffManual = c.Manual
-	return nil
-}
-
-// SetStaffWeight sets the staffing weight of colony Colony's facilities of
-// Type and Product, and switches its staffing to manual.
-type SetStaffWeight struct {
-	Colony  ColonyID
-	Type    FacilityType
-	Product Resource
-	Weight  float64
-}
-
-func (c SetStaffWeight) apply(w *World) error {
-	col, err := w.colony(c.Colony)
-	if err != nil {
-		return err
-	}
-	i, ok := col.findFacility(c.Type, c.Product)
-	if !ok || c.Weight < 0 || c.Type.IsPower() {
-		return fmt.Errorf("cannot weight %v (%v) at %g", c.Type, c.Product, c.Weight)
-	}
-	col.Facilities[i].Weight = c.Weight
-	col.StaffManual = true
 	return nil
 }

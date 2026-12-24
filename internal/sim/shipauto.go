@@ -19,9 +19,26 @@ type ShipProposal struct {
 	Target BodyID
 }
 
+// TaskKind is what an automated ship is doing.
+type TaskKind uint8
+
+const (
+	TaskNone     TaskKind = iota
+	TaskResettle          // a liner carrying passengers to Colony
+	TaskScrap             // flying to Colony's shipyard to be scrapped
+	TaskHaul              // pushing a captured asteroid
+	TaskClone             // building a copy of itself at a belt
+)
+
+// Task is an automated ship's current job.
+type Task struct {
+	Kind   TaskKind
+	Colony ColonyID
+}
+
 // isSurveyor reports whether s does survey work (and nothing else).
 func (s *Ship) isSurveyor() bool {
-	return s.Stats.Survey > 0 && s.Stats.Colonists == 0 && s.Stats.Cargo == 0
+	return s.Stats.Survey > 0 && s.Stats.Colonists == 0
 }
 
 // surveyAutomation runs daily: each idle survey ship whose body is already
@@ -53,11 +70,11 @@ func (w *World) surveyAutomation() {
 			continue
 		}
 		home := w.restockColony(s)
-		base := w.surveyBase(s) // nearest spaceport colony, any system; home when home != nil
+		base := w.surveyBase(s) // nearest colony of ours, any system; home when home != nil
 		if w.refuelling(s, base) {
 			continue
 		}
-		if lowFuel(s) && (base == nil || s.Body != base.Body) {
+		if w.lowFuel(s) && (base == nil || s.Body != base.Body) {
 			// Refine propellant at a giant here if that fills the tanks
 			// sooner than the flight to a base, else go to the base.
 			if g, ok := w.refuelGiant(s, base); ok {
@@ -132,20 +149,20 @@ const (
 )
 
 // lowFuel reports whether s should refuel before its next survey.
-func lowFuel(s *Ship) bool {
-	cargo := s.Load() * tonne
+func (w *World) lowFuel(s *Ship) bool {
+	cargo := w.carried(s)
 	return s.Stats.DeltaV(s.Propellant, cargo) < refuelDeltaV*s.Stats.DeltaV(s.Stats.Propellant, cargo)
 }
 
-// restockColony returns the player colony with a spaceport in s's system
-// that is nearest to s, or nil.
+// restockColony returns the unblockaded player colony in s's system that is
+// nearest to s, or nil.
 func (w *World) restockColony(s *Ship) *Colony {
 	sx, sy := w.ShipPosition(s, w.Time)
 	var best *Colony
 	bestD := math.Inf(1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c.Count(Spaceport, 0) == 0 || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
+		if c.Owner != 0 || c.Blockaded || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
 			continue
 		}
 		x, y := w.BodyPosition(c.Body, w.Time)
@@ -156,8 +173,8 @@ func (w *World) restockColony(s *Ship) *Colony {
 	return best
 }
 
-// surveyBase returns the player colony with a spaceport nearest to s, in
-// any system, or nil. restockColony is the same search limited to s's
+// surveyBase returns the unblockaded player colony nearest to s, in any
+// system, or nil. restockColony is the same search limited to s's
 // system; FTL surveyors and ships refuelling abroad need the wider one.
 func (w *World) surveyBase(s *Ship) *Colony {
 	p := w.ShipPlace(s, w.Time)
@@ -165,7 +182,7 @@ func (w *World) surveyBase(s *Ship) *Colony {
 	bestD := math.Inf(1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c.Count(Spaceport, 0) == 0 {
+		if c.Owner != 0 || c.Blockaded {
 			continue
 		}
 		if d := distance(p, w.bodyPlace(c.Body, w.Time)); d < bestD {
@@ -173,6 +190,18 @@ func (w *World) surveyBase(s *Ship) *Colony {
 		}
 	}
 	return best
+}
+
+// tripFrom plans s's sublight trip from body from at time t0 to body to,
+// with the propellant and load s has now.
+func (w *World) tripFrom(s *Ship, from BodyID, t0 Time, to BodyID) (Trip, error) {
+	frame := w.commonFrame(from, to)
+	x, y := w.BodyPosition(from, t0)
+	fx, fy := w.framePos(frame, t0)
+	cargo, st := w.carried(s), w.DriveStats(&s.Stats)
+	tr, _, err := w.sublight(s, x-fx, y-fy, t0, to, frame,
+		st.Acceleration(s.Propellant, cargo), tripDeltaVShare*st.DeltaV(s.Propellant, cargo))
+	return tr, err
 }
 
 // canSurvey reports whether s can fly to target, survey it and fly on to
@@ -316,10 +345,10 @@ func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony,
 // ftlKey is what canSurveyFTL's answer depends on, for an idle ship that
 // neither tows nor is towed.
 type ftlKey struct {
-	body, target, base                    BodyID
-	stats                                 ClassStats
-	crew                                  int
-	supplies, propellant, warpFuel, cargo float64
+	body, target, base             BodyID
+	stats                          ClassStats
+	crew                           int
+	supplies, propellant, warpFuel float64
 }
 
 // canSurveyFTLMemo is canSurveyFTL, with answers kept in ftl.
@@ -327,7 +356,7 @@ func (w *World) canSurveyFTLMemo(s *Ship, target BodyID, base *Colony, ftl map[f
 	if s.Towing != 0 || s.TowedBy != 0 {
 		return w.canSurveyFTL(s, target, base)
 	}
-	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.Supplies, s.Propellant, s.WarpFuel, s.Load()}
+	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.Supplies, s.Propellant, s.WarpFuel}
 	ok, seen := ftl[k]
 	if !seen {
 		ok = w.canSurveyFTL(s, target, base)

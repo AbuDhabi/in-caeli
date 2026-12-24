@@ -59,9 +59,6 @@ func (s *politicsScreen) items() (its []item, top float64) {
 	if c := w.CoupChance(); c > 0 {
 		note(fmt.Sprintf("Coup risk %.1f%% a month", 100*c), "Military loyalty below 35, scaled by its power; up to double while a reform runs.")
 	}
-	if a := w.IdleAnger(); a > 0 {
-		note(fmt.Sprintf("Idle workers %.0f%%: labor target −%.0f", 100*w.Idle(), a), "Workers no facility needs, over all our colonies. Above 25%, labor's target falls by 0.4 per 1%.")
-	}
 	if gov.Progress > 0 {
 		note(fmt.Sprintf("Reform toward %v: %.0f%%", gov.Reform, gov.Progress), "At 100% the government changes form.")
 	}
@@ -234,7 +231,7 @@ func reformTip(losers []sim.FactionKind, step, fatigue, decay float64) string {
 
 // Tooltips of the politics screen.
 const (
-	factionsTip = "Size: share of the people. Power: share of political weight. Satisfaction: how well its wants are met. Loyalty follows satisfaction; below 50 its facilities lose output.\n" +
+	factionsTip = "Size: share of the people. Power: share of political weight. Satisfaction: how well its wants are met. Loyalty follows satisfaction; below 50 the job it runs loses output.\n" +
 		"[tired]: actions on it work at that share."
 	stabilityTip = "0 to 100, moving toward the sum below. Strikes below 50, riots below 35, insurgency below 20, secession below 10; output 90%, 75%, 50%, 30%."
 )
@@ -246,25 +243,25 @@ const politicsAutoTip = "Manual: no actions. Advised: proposes one, accept below
 // policyEffects says what each policy does apart from the factions'
 // satisfaction, which policyTip adds; some do nothing else.
 var policyEffects = [sim.NumPolicies]string{
-	sim.PolicySafety:             "Dangerous technology accidents ×0.5; their bonuses ×0.5.",
+	sim.PolicySafety:             "Machine uprisings and antimatter accidents ×0.5; the bonuses of the technologies and facilities behind them ×0.5.",
 	sim.PolicyPronatalism:        "Births ×1.5. Working share ×0.95.",
 	sim.PolicyWombs:              "Fertility at least 0.5.",
 	sim.PolicyPredictivePolicing: "Policing by defense installations ×2, up to the same limit.",
-	sim.PolicyFiveYearPlans:      "Construction capacity +25%. Consumer goods output ×0.8.",
+	sim.PolicyFiveYearPlans:      "Industry +25%. Indulgence output ×0.8.",
 	sim.PolicyFederation:         "Colonies other than the capital: stability +5.",
 	sim.PolicyHeritage:           "Decadence grows half as fast.",
 	sim.PolicySurveillance:       "Policing limit ×2: up to +20 stability from defense installations. Coup chance ×0.5.",
-	sim.PolicyBasicIncome:        "Consumer goods use +20%. Working share ×0.95.",
+	sim.PolicyBasicIncome:        "Indulgences needed +20%. Working share ×0.95.",
 	sim.PolicyFrontierMyth:       "Colonies under 100 million people: births ×1.5.",
 	sim.PolicySocialCredit:       "Every colony: stability +10.",
-	sim.PolicyCharteredCompanies: "Mining and industry output +25% outside the capital.",
+	sim.PolicyCharteredCompanies: "Industry +25% outside the capital.",
 	sim.PolicyLiquidDemocracy:    "In a republic every faction's satisfaction target +5. Reforms progress ×2.",
 	sim.PolicyLongevity:          "Deaths ×0.7. Births ×0.85.",
-	sim.PolicySymbionts:          "Colonies on worlds with alien life: births ×1.25, farm output ×1.25.",
+	sim.PolicySymbionts:          "Colonies on worlds with alien life: births ×1.25, life support output ×1.25.",
 	sim.PolicyAgeless:            "Deaths ×0.25. Births ×0.5.",
 	sim.PolicyNavy:               "Ship firepower ×1.25. Industry output ×0.95.",
 	sim.PolicyDeterrence:         "Aliens declare war 75% less often while our ships have 1,000 firepower or more in all. Relations settle 5 lower.",
-	sim.PolicyMobilization:       "Ship construction speed ×2, industry output ×1.25. Stability −15 everywhere; people get at most half the consumer goods they want. Ends with the last war.",
+	sim.PolicyMobilization:       "Ship construction speed ×2, industry ×1.25, indulgence output ×0.5. Stability −15 everywhere. Ends with the last war.",
 	sim.PolicySecureComms:        "Coup chance ×0.5.",
 	sim.PolicyDataCommons:        "Research +10%.",
 	sim.PolicyLedgers:            "A corrupt leader costs no stability or satisfaction.",

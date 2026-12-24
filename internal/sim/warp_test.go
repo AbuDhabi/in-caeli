@@ -5,7 +5,10 @@ import (
 	"testing"
 )
 
-const wayfarer = 3 // index of the Wayfarer scout in StartingClasses
+const (
+	wayfarer = 2 // index of the Wayfarer scout in StartingClasses
+	exodus   = 3 // index of the Exodus FTL colony ship
+)
 
 // twoSystems is solarWorld plus a second Sun-like system 5 ly away, whose
 // bodies (a star and one planet) generate on demand.
@@ -27,7 +30,6 @@ func twoSystems() *World {
 
 // scout launches a Wayfarer at Earth with full warp fuel.
 func scout(w *World) *Ship {
-	w.Colonies[0].Stock[Propellant] = 1e5
 	w.launch(&w.Colonies[0], &w.Classes[wayfarer], w.Classes[wayfarer].Stats())
 	s := &w.Ships[len(w.Ships)-1]
 	s.WarpFuel = s.Stats.WarpFuel
@@ -88,7 +90,6 @@ func TestFTLRefused(t *testing.T) {
 	w := twoSystems()
 	w.EnsureSystem(1)
 	far := w.Systems[1].FirstBody
-	w.Colonies[0].Stock[Propellant] = 1e5
 	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
 	if _, _, err := w.PlanTrip(&w.Ships[0], far); err == nil {
 		t.Error("trip to another system without a warp drive")
@@ -115,7 +116,7 @@ func TestCourseChange(t *testing.T) {
 		w.Tick()
 	}
 	// No relay at the capital: the order would take years. Give it one.
-	w.Colonies[0].addFacilities(RelayStation, 0, 10)
+	w.Colonies[0].addFacilities(RelayStation, 10)
 	before := s.WarpFuel + w.unusedWarpFuel(s)
 	if err := w.Apply(MoveShip{Ship: s.ID, Target: 1}); err != nil {
 		t.Fatalf("course change with relays: %v", err)
@@ -180,34 +181,5 @@ func TestObserve(t *testing.T) {
 	w.observe()
 	if !w.Systems[1].Resolved {
 		t.Error("close binary not resolved from nearby")
-	}
-}
-
-func TestInterstellarLogistics(t *testing.T) {
-	w := twoSystems()
-	w.Logistics.Mode = Automatic
-	w.Colonies[0].Stock[Propellant] = 1e5
-	w.EnsureSystem(1)
-	const exodus, drover = 5, 4
-	w.launch(&w.Colonies[0], &w.Classes[exodus], w.Classes[exodus].Stats())
-	ark := &w.Ships[len(w.Ships)-1]
-	ark.Body = w.Systems[1].FirstBody + 1
-	if err := applyNow(w, FoundColony{Ship: ark.ID}); err != nil {
-		t.Fatal(err)
-	}
-	w.launch(&w.Colonies[0], &w.Classes[drover], w.Classes[drover].Stats())
-	f := &w.Ships[len(w.Ships)-1]
-	f.WarpFuel = f.Stats.WarpFuel
-	runDays(w, 1)
-	if f.Task.Kind != TaskDeliver || f.Trip == nil || f.Trip.FTL == nil {
-		t.Fatalf("FTL freighter not sent: %+v", f.Task)
-	}
-	before := w.Colonies[1].Stock.Total()
-	arrive := f.Trip.Arrive
-	for w.Time < arrive+Day {
-		w.Tick()
-	}
-	if got := w.Colonies[1].Stock.Total(); got <= before {
-		t.Errorf("colony stock %g, was %g", got, before)
 	}
 }

@@ -20,12 +20,12 @@ func TestFormatNumber(t *testing.T) {
 	}
 }
 
-func TestFormatPercent(t *testing.T) {
+func TestFormatPoints(t *testing.T) {
 	for _, tt := range []struct {
 		v    float64
 		want string
-	}{{0, "0%"}, {1, "100%"}, {0.5, "50%"}, {0.0011, "0.11%"}, {0.0000396, "0.004%"}} {
-		if got := formatPercent(tt.v); got != tt.want {
+	}{{0, "0.0"}, {4.26, "4.3"}, {1234, "1,234"}} {
+		if got := formatPoints(tt.v); got != tt.want {
 			t.Errorf("%g: %q, want %q", tt.v, got, tt.want)
 		}
 	}
@@ -49,56 +49,34 @@ func TestScrollRows(t *testing.T) {
 	}
 }
 
-func TestFacilityTip(t *testing.T) {
-	for _, tt := range []struct {
-		t    sim.FacilityType
-		p    sim.Resource
-		want []string
-	}{
-		{sim.Factory, sim.Electronics, []string{"Makes 100,000 t/day electronics from 200,000 silicates, 20,000 rare elements.", "Staff 1.00 million, power 80 MW.", "Build: 5,000,000 silicates, 1,000,000 alloys, 1,000,000 components, 50,000 electronics; 2.0 years with one yard."}},
-		{sim.Farm, sim.Food, []string{"Makes 4,000 t/day food.", "Feeds"}},
-		{sim.HabitatModule, 0, []string{"Houses"}},
-		{sim.AutomatedFactory, sim.Components, []string{"Makes 400,000 t/day components", "Staff 0, power 400 MW."}},
-		{sim.AutomatedNuclearPlant, 0, []string{"Supplies 500 MW", "Staff 0"}},
-	} {
-		got := facilityTip(tt.t, tt.p)
-		for _, w := range tt.want {
-			if !strings.Contains(got, w) {
-				t.Errorf("%v: %q lacks %q", tt.t, got, w)
-			}
-		}
-	}
-}
-
 func TestTipsComplete(t *testing.T) {
 	for f := range sim.NumFacilityTypes {
-		if facilityRoles[f] == "" && len(sim.Facilities[f].Recipes) == 0 {
+		if facilityRoles[f] == "" {
 			t.Errorf("%v has no tooltip text", f)
 		}
 	}
 }
 
-func TestFacilityTable(t *testing.T) {
-	w := &sim.World{Bodies: []sim.Body{{Parent: sim.NoBody, Kind: sim.KindIcyWorld, Habitability: 1}}}
-	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Mine, Product: sim.Metals, Count: 3, Weight: 0.5}, {Type: sim.Farm, Product: sim.Food, Count: 1, Weight: 100}}}
-	table, _ := facilityTable(w, c)
-	got := map[string]int{}
-	for _, r := range table.Rows {
-		got[strings.Join(r, "|")]++
+func TestJobTable(t *testing.T) {
+	w := &sim.World{Bodies: []sim.Body{{Name: "Terra", Parent: sim.NoBody, Kind: sim.KindRocky, Habitability: 90, Richness: 1, Radius: sim.EarthRadius}}}
+	w.FoundHomeColony()
+	c := &w.Colonies[0]
+	c.Target[sim.JobIndustry] = 0.5
+	table := jobTable(w, c)
+	if len(table.Rows) != int(sim.NumJobs) {
+		t.Fatalf("%d rows", len(table.Rows))
 	}
-	for _, tt := range []struct {
-		row []string
-		n   int
-	}{
-		{[]string{"mine", icon(sim.Metals), "3", "0%", "0.5", "0"}, 1},
-		{[]string{"farm", icon(sim.Food), "1", "0%", "100", "0"}, 1},
-		{[]string{"mine", icon(sim.Silicates), "0", "", "", "0"}, 1}, // a target can be set
-		{[]string{"mine", icon(sim.Fissiles), "0", "", "", "0"}, 0},  // none on an icy world
-		{[]string{"school", "", "0", "", "", "0"}, 1},
-	} {
-		if n := got[strings.Join(tt.row, "|")]; n != tt.n {
-			t.Errorf("%d rows %v, want %d", n, tt.row, tt.n)
+	for j, r := range table.Rows {
+		if len(r) != len(table.Columns) || r[0] != sim.Job(j).String() || table.RowTips[j] == "" {
+			t.Errorf("row %d: %v", j, r)
 		}
+	}
+}
+
+func TestFacilityTable(t *testing.T) {
+	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Shipyard, Count: 1}, {Type: sim.Defense}}}
+	if rows := facilityTable(c).Rows; len(rows) != 1 || strings.Join(rows[0], "|") != "shipyard|1" {
+		t.Errorf("rows %v", rows)
 	}
 }
 
@@ -136,7 +114,7 @@ func TestTechTip(t *testing.T) {
 		want []string
 	}{
 		{sim.TechOrbitalAssembly, []string{"Engineering, spacecraft, core, known from the start.\n", "Shipyards can be built, and ships"}},
-		{sim.TechAntimatterCatalysis, []string{"Physics, energy.\n", "Nuclear power output +30%"}},
+		{sim.TechAntimatterCatalysis, []string{"Physics, energy.\n", "Industry +30%"}},
 	}
 	for _, tt := range tests {
 		got := techTip(tt.id)
@@ -162,24 +140,6 @@ func TestComponentTip(t *testing.T) {
 			if !strings.Contains(got, w) {
 				t.Errorf("%v: tip %q lacks %q", tt.c, got, w)
 			}
-		}
-	}
-}
-
-func TestNeedColor(t *testing.T) {
-	for _, tc := range []struct {
-		v    float64
-		want any
-	}{
-		{0, colorHardship},
-		{0.79, colorHardship},
-		{0.8, colorText},
-		{0.94, colorText},
-		{0.95, colorProsperous},
-		{1, colorProsperous},
-	} {
-		if got := needColor(tc.v); got != tc.want {
-			t.Errorf("needColor(%g) = %v, want %v", tc.v, got, tc.want)
 		}
 	}
 }

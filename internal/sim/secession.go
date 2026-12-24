@@ -41,7 +41,7 @@ func (w *World) secede(c *Colony) {
 		Contact: Contacted, Attitude: Wary})
 	c.Owner = id
 	c.Queue, c.ShipQueue = nil, nil
-	c.Construction.Mode = Automatic // computer control
+	c.Construction, c.Allocation = Automatic, Automatic // computer control
 	w.Seceded++
 	w.event(EventSecession, c.ID, false, "%s has seceded and declared itself the %s", c.Name, name)
 }

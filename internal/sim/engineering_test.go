@@ -74,51 +74,6 @@ func TestReleaseAsteroid(t *testing.T) {
 	}
 }
 
-func TestLoadingTime(t *testing.T) {
-	for _, tt := range []struct {
-		name      string
-		ports     int
-		skyhooks  bool
-		wantHours float64 // for 400 t
-	}{
-		{"by hand", 0, false, 96},
-		{"one port", 1, false, 9.6},
-		{"two ports", 2, false, 4.8},
-		{"skyhooks", 1, true, 4.8},
-	} {
-		w := solarWorld()
-		c := &w.Colonies[0]
-		c.removeFacilities(Spaceport, c.Count(Spaceport, 0))
-		if tt.ports > 0 {
-			c.addFacilities(Spaceport, 0, tt.ports)
-			c.Facilities[c.row(Spaceport, 0)].Staffed = 1
-		}
-		if tt.skyhooks {
-			w.learn(TechSkyhooks)
-		}
-		w.launch(c, &w.Classes[1], w.Classes[1].Stats())
-		s := &w.Ships[0]
-		s.Supplies = 1e6
-		if err := (LoadCargo{Ship: s.ID, Resource: Alloys, Tonnes: 400}).apply(w); err != nil {
-			t.Fatal(err)
-		}
-		if err := (MoveShip{Ship: s.ID, Target: 2}).apply(w); err != nil {
-			t.Fatal(err)
-		}
-		if got := float64(s.Trip.Depart-w.Time) / float64(Hour); math.Abs(got-tt.wantHours) > 0.01 {
-			t.Errorf("%s: departs after %g h, want %g", tt.name, got, tt.wantHours)
-		}
-		// It waits at the colony, not at the point it will leave from.
-		if d := distance(w.ShipPlace(s, w.Time), w.bodyPlace(1, w.Time)); d != 0 {
-			t.Errorf("%s: %g m from the colony while loading", tt.name, d)
-		}
-		at := s.Trip.Depart
-		if d := distance(w.ShipPlace(s, at), w.bodyPlace(1, at)); d > 1e6 {
-			t.Errorf("%s: departs %g m from the colony", tt.name, d)
-		}
-	}
-}
-
 func TestHullFrames(t *testing.T) {
 	w := solarWorld()
 	for _, id := range []TechID{TechFusionReactor, TechFusionDrive, TechWarpDrive, TechGasGiantHarvesting, TechCoilguns, TechCompositeArmor, TechMilitaryDoctrine} {
@@ -130,9 +85,9 @@ func TestHullFrames(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	// 10 t rocket, 8 t reactors, 332 t cargo bays and tanks: 350 t.
+	// 10 t rocket, 8 t reactors, 332 t tanks: 350 t.
 	c := ShipClass{Name: "Hauler", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 1}, {CompFissionReactor, 2},
-		{CompCargo, 60}, {CompTank, 16}, {CompBulkTank, 5}, {CompAutomationCore, 0}}}
+		{CompTank, 166}, {CompBulkTank, 5}, {CompAutomationCore, 0}}}
 	if n := w.FramesNeeded(&c); n != 3 {
 		t.Errorf("needs %d frames, want 3", n)
 	}
@@ -140,7 +95,7 @@ func TestHullFrames(t *testing.T) {
 	if n := w.FramesNeeded(&c); n != 3 { // 2.1
 		t.Errorf("with trusses needs %d frames, want 3", n)
 	}
-	c.Parts[3].Count = 56 // 330 t: 1.98
+	c.Parts[3].Count = 156 // 330 t: 1.98
 	if n := w.FramesNeeded(&c); n != 2 {
 		t.Errorf("with trusses needs %d frames, want 2", n)
 	}
@@ -156,18 +111,22 @@ func TestHullFrames(t *testing.T) {
 func TestConstructionModule(t *testing.T) {
 	w := solarWorld()
 	c := &w.Colonies[0]
-	c.removeFacilities(ConstructionYard, c.Count(ConstructionYard, 0))
-	if got := w.constructionYards(c); !near(got, BaseCrew) {
-		t.Fatalf("%g yards without any, want %g", got, BaseCrew)
+	own := w.IndustryPoints(c)
+	if got := w.BuildPoints(c); got != own {
+		t.Fatalf("%g points without modules, want %g", got, own)
 	}
 	w.launch(c, &w.Classes[0], w.Classes[0].Stats())
-	w.Ships[0].Stats.Yards = 0.2
-	if got := w.constructionYards(c); !near(got, BaseCrew+0.2) {
-		t.Errorf("%g yards with two modules in orbit, want 0.3", got)
+	w.Ships[0].Stats.Build = 4
+	if got := w.BuildPoints(c); !near(got, own+4) {
+		t.Errorf("%g points with two modules in orbit, want %g", got, own+4)
+	}
+	w.learn(TechSwarmRobotics)
+	if got := w.BuildPoints(c); !near(got, own+8) {
+		t.Errorf("%g points with swarm robotics, want %g", got, own+8)
 	}
 	w.Ships[0].Body = 2
-	if got := w.constructionYards(c); !near(got, BaseCrew) {
-		t.Errorf("%g yards with the ship elsewhere, want %g", got, BaseCrew)
+	if got := w.BuildPoints(c); !near(got, own) {
+		t.Errorf("%g points with the ship elsewhere, want %g", got, own)
 	}
 }
 
@@ -187,11 +146,8 @@ func TestSelfRepair(t *testing.T) {
 	}
 }
 
-func TestShipbuildingAndExhaust(t *testing.T) {
+func TestMetallicHydrogen(t *testing.T) {
 	w := solarWorld()
-	if w.learn(TechOrbitalPrinting); !near(w.ShipBuildDays(300, 1), 200) || !near(w.BuildDays(300, 1), 300) {
-		t.Errorf("ship takes %g days, facility %g", w.ShipBuildDays(300, 1), w.BuildDays(300, 1))
-	}
 	st := w.Classes[0].Stats()
 	w.learn(TechMetallicHydrogen)
 	if d := w.DriveStats(&st); !near(d.ExhaustVelocity, 1.25*st.ExhaustVelocity) || d.Thrust != st.Thrust {
@@ -203,63 +159,41 @@ func TestHousingFacilities(t *testing.T) {
 	w, _ := beltWorld()
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 3, Name: "Belt", Type: Habitat, Pops: []Pop{{Species: "human", Size: 1000}}})
 	c := &w.Colonies[1]
-	add := func(ft FacilityType, p Resource) error { return AddBuildItem{Colony: 1, Type: ft, Product: p}.apply(w) }
-	if add(HollowAsteroid, 0) == nil {
+	add := func(ft FacilityType) error { return AddBuildItem{Colony: 1, Type: ft}.apply(w) }
+	if add(HollowAsteroid) == nil {
 		t.Error("hollow asteroid without the technology")
 	}
 	for _, id := range []TechID{TechAsteroidHollowing, TechInflatableHabitats, TechArcologies, TechONeillCylinders} {
 		w.learn(id)
 	}
-	if err := add(HollowAsteroid, 0); err != nil {
+	if err := add(HollowAsteroid); err != nil {
 		t.Fatal(err)
 	}
-	if err := add(ONeillCylinder, Food); err != nil {
+	if err := add(ONeillCylinder); err != nil {
 		t.Errorf("cylinder in the belt: %v", err)
 	}
 	w.Bodies[3].Orbit.A = 5 * AU
-	if add(ONeillCylinder, Food) == nil {
+	if add(ONeillCylinder) == nil {
 		t.Error("cylinder too far from the Sun")
 	}
 	if (AddBuildItem{Colony: 0, Type: HollowAsteroid}).apply(w) == nil {
 		t.Error("hollow asteroid on a planet")
 	}
-	if it := w.categoryItem(c, CatHousing); it.Type != HollowAsteroid {
-		t.Errorf("housing in the belt: %v", it.Type)
+	if ft := w.housingType(c); ft != HollowAsteroid {
+		t.Errorf("housing in the belt: %v", ft)
 	}
 	if (AddBuildItem{Colony: 0, Type: InflatableHabitat}).apply(w) == nil {
 		t.Error("housing on a planet, where people live on the surface")
 	}
-	// The empty stock pays for it.
-	c.Queue[0].Progress = Facilities[HollowAsteroid].Work
-	w.construct(c)
-	if c.Count(HollowAsteroid, 0) != 1 || c.capacity(w) != 1e6 {
-		t.Errorf("%d built, housing %g", c.Count(HollowAsteroid, 0), c.capacity(w))
+	w.startJobs(c)
+	c.Queue[0].Progress = Facilities[HollowAsteroid].Points
+	w.build(c)
+	if c.Count(HollowAsteroid) != 1 || c.capacity(w) != 1e6 {
+		t.Errorf("%d built, housing %g", c.Count(HollowAsteroid), c.capacity(w))
 	}
-	c.addFacilities(Arcology, 0, 1)
-	c.addFacilities(ONeillCylinder, Food, 1)
+	c.addFacilities(Arcology, 1)
+	c.addFacilities(ONeillCylinder, 1)
 	if c.capacity(w) != 61e6 {
 		t.Errorf("housing %g, want 61 million", c.capacity(w))
-	}
-}
-
-func TestONeillCylinder(t *testing.T) {
-	const pop = 50e6
-	w, c := bareColony(pop, Facility{Type: ONeillCylinder, Product: Food, Count: 1})
-	w.produce(c)
-	if !near(c.Produced[Food], pop*FoodPerPerson) || c.Short[Food] || c.PowerDemand != 0 {
-		t.Errorf("made %g t of food, needs %g; power use %g MW", c.Produced[Food], pop*FoodPerPerson, c.PowerDemand)
-	}
-}
-
-func TestAutomatedMine(t *testing.T) {
-	mine := Facility{Type: AutomatedMine, Product: Metals, Count: 1}
-	w, c := bareColony(1e6, mine, Facility{Type: NuclearPlant, Count: 1})
-	w.produce(c)
-	if !near(c.Produced[Metals], 1e6/2) { // richness 0.5
-		t.Errorf("mined %g t, want 500000", c.Produced[Metals])
-	}
-	w, c = bareColony(1e6, mine)
-	if w.produce(c); c.Produced[Metals] != 0 {
-		t.Errorf("mined %g t without power", c.Produced[Metals])
 	}
 }

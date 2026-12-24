@@ -11,6 +11,11 @@ import (
 	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
 
+// iconPx is the side of an icon image; drawing scales it to the text size.
+const iconPx = 40
+
+func rgb(c uint32) color.RGBA { return color.RGBA{uint8(c >> 16), uint8(c >> 8), uint8(c), 0xff} }
+
 // techIcons draws one icon per technology, once at startup.
 func techIcons() []ui.Icon {
 	icons := make([]ui.Icon, sim.NumTechs)
@@ -22,11 +27,8 @@ func techIcons() []ui.Icon {
 	return icons
 }
 
-// techIcon returns the text that shows technology id as its icon. Tech
-// icons follow the resource icons in Painter.Icons.
-func techIcon(id sim.TechID) string {
-	return string(ui.IconRune(int(sim.NumResources) + int(id)))
-}
+// techIcon returns the text that shows technology id as its icon.
+func techIcon(id sim.TechID) string { return string(ui.IconRune(int(id))) }
 
 // drawTechIcon draws a glyph for id on img. Shapes use coordinates from
 // 0 to 1 across the image.

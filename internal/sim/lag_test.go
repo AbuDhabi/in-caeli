@@ -52,7 +52,8 @@ func TestNoLagAtCapital(t *testing.T) {
 	if err := w.Apply(MoveShip{Ship: w.Ships[0].ID, Target: 2}); err != nil || w.Ships[0].Trip == nil {
 		t.Errorf("order at the capital delayed: %v", err)
 	}
-	if err := w.Apply(AddBuildItem{Colony: 0, Type: Farm, Product: Food}); err != nil || len(w.Colonies[0].Queue) == 0 {
+	w.learn(TechAutomatedMining)
+	if err := w.Apply(AddBuildItem{Colony: 0, Type: AutomatedMine}); err != nil || len(w.Colonies[0].Queue) == 0 {
 		t.Error("colony order at the capital delayed")
 	}
 }
@@ -67,7 +68,7 @@ func TestRelays(t *testing.T) {
 		s := farShip(w, 5*AU)
 		s.Stats.Relay = tt.shipRelay
 		if tt.capitalRelay {
-			w.Colonies[0].addFacilities(RelayStation, 0, 8)
+			w.Colonies[0].addFacilities(RelayStation, 8)
 		}
 		w.Apply(MoveShip{Ship: s.ID, Target: 2})
 		if got := len(w.Orders) > 0; got != tt.delayed {
@@ -93,7 +94,7 @@ func TestRelayUnlock(t *testing.T) {
 func TestOrderFailsOnArrival(t *testing.T) {
 	w := solarWorld()
 	s := farShip(w, 5*AU)
-	w.Apply(LoadCargo{Ship: s.ID, Resource: Food, Tonnes: 1}) // no colony out there
+	w.Apply(LoadColonists{Ship: s.ID}) // no colony out there
 	w.Tick()
 	if len(w.Events) == 0 || w.Events[len(w.Events)-1].Kind != EventOrderFailed {
 		t.Error("no failure event")
@@ -125,19 +126,20 @@ func TestOrdersSaved(t *testing.T) {
 }
 
 func TestOrdersInTransit(t *testing.T) {
-	w := marsColony(t, Manual)
+	w := marsColony(t)
+	w.learn(TechAutomatedMining)
 	c := w.Colonies[1].ID
 	for _, cmd := range []Command{
-		AddBuildItem{Colony: c, Type: Farm, Product: Food},
+		AddBuildItem{Colony: c, Type: Shipyard},
 		AddShipOrder{Colony: c, Class: 0},
-		AddBuildItem{Colony: 0, Type: Farm, Product: Food}, // the capital: no lag
+		AddBuildItem{Colony: 0, Type: AutomatedMine}, // the capital: no lag
 	} {
 		if err := w.Apply(cmd); err != nil {
 			t.Fatal(err)
 		}
 	}
 	queue, yard := w.OrdersTo(c, false), w.OrdersTo(c, true)
-	if len(queue) != 1 || queue[0].Text != "+ "+ItemName(Farm, Food) || queue[0].Arrive <= w.Time {
+	if len(queue) != 1 || queue[0].Text != "+ "+Shipyard.String() || queue[0].Arrive <= w.Time {
 		t.Errorf("construction orders in transit %+v", queue)
 	}
 	if len(yard) != 1 || yard[0].Text != "+ "+w.Classes[0].Name {
@@ -167,7 +169,7 @@ func TestRelayRetransmit(t *testing.T) {
 	} {
 		w := solarWorld()
 		if tt.capitalRelay {
-			w.Colonies[0].addFacilities(RelayStation, 0, 8)
+			w.Colonies[0].addFacilities(RelayStation, 8)
 		}
 		relay := -1
 		if tt.relay > 0 {
@@ -198,7 +200,7 @@ func TestRelayRetransmit(t *testing.T) {
 
 func TestRelayReportAge(t *testing.T) {
 	w := solarWorld()
-	w.Colonies[0].addFacilities(RelayStation, 0, 8)
+	w.Colonies[0].addFacilities(RelayStation, 8)
 	farShip(w, 25*AU).Stats.Relay = true
 	s := farShip(w, 30*AU)
 	s.Stats.Relay = false
@@ -216,7 +218,7 @@ func TestRelayRange(t *testing.T) {
 	w.EnsureSystem(1)
 	w.EnsureSystem(2)
 	far, mid := w.Systems[1].FirstBody+1, w.Systems[2].FirstBody+1
-	w.Colonies[0].addFacilities(RelayStation, 0, 8)
+	w.Colonies[0].addFacilities(RelayStation, 8)
 
 	s := scout(w)
 	s.Body = far
@@ -235,12 +237,12 @@ func TestRelayRange(t *testing.T) {
 
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: far, Name: "Far b"})
 	col := &w.Colonies[1]
-	col.addFacilities(CompactRelay, 0, 1)
+	col.addFacilities(CompactRelay, 1)
 	age := func() Time { return w.ReportAge(w.bodyPlace(far, w.Time), relayLink{reach: w.relayReach(col)}) }
 	if age() == 0 {
 		t.Error("compact relay 40 ly out is in contact")
 	}
-	col.addFacilities(RelayStation, 0, 1)
+	col.addFacilities(RelayStation, 1)
 	if age() != 0 || w.ShipReportAge(s) != 0 {
 		t.Error("relay station 40 ly out, or a ship relay beside it, not in contact")
 	}

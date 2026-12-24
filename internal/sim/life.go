@@ -139,8 +139,7 @@ func (p BioPolicy) String() string { return bioPolicyNames[p] }
 const (
 	studyPoints      = 20 // research points per day per biosphere level at a studied body
 	studyMonths      = 12 // months of study until the biosphere counts as studied
-	exploitYield     = 20 // t of biomass per day per biosphere level
-	compoundsFactor  = 2  // yield multiplier for life with useful compounds, once studied
+	compoundsFactor  = 2  // exploitation multiplier for life with useful compounds, once studied
 	bioFactionEach   = 4  // faction satisfaction per protected or exploited biosphere
 	bioFactionMax    = 12 // cap on that
 	sterilizeAnger   = 20 // scientists' satisfaction lost at once
@@ -221,31 +220,41 @@ func (w *World) bioSatisfaction(k FactionKind) float64 {
 	return 0
 }
 
-// lifeProduction adds what colony c gets from life on its body: research
-// from study, biomass from exploitation. It runs in the daily production.
-func (w *World) lifeProduction(c *Colony) {
-	if int(c.Body) >= len(w.Surveys) {
-		return
+// biosphere returns the level of the native life at colony c and the policy
+// for it; level 0 if there is no life to use.
+func (w *World) biosphere(c *Colony) (level float64, p BioPolicy) {
+	b := &w.Bodies[c.Body]
+	if int(c.Body) >= len(w.Surveys) || b.Biosphere < Microbial {
+		return 0, BioNone
 	}
-	sv, b := &w.Surveys[c.Body], &w.Bodies[c.Body]
-	level := float64(b.Biosphere)
-	if b.Biosphere < Microbial {
-		return
+	return float64(b.Biosphere), w.Surveys[c.Body].Policy
+}
+
+// studyPoints returns the research points a day from studying the life at
+// colony c, whatever the colony's size.
+func (w *World) studyPoints(c *Colony) float64 {
+	level, p := w.biosphere(c)
+	if p != BioStudy {
+		return 0
 	}
-	switch sv.Policy {
-	case BioStudy:
-		c.ResearchPoints += studyPoints * level
-	case BioExploit:
-		t := exploitYield * level
-		if sv.Life == LifeStudied && b.Life != nil && b.Life.Compounds {
-			t *= compoundsFactor
-		}
-		if w.Research.Known[TechGeneDrives] {
-			t *= geneDriveYield
-		}
-		c.Stock.Add(Biomass, t)
-		c.Produced[Biomass] += t
+	return studyPoints * level
+}
+
+// exploitFactor returns what exploiting the life at colony c multiplies its
+// life support output by.
+func (w *World) exploitFactor(c *Colony) float64 {
+	level, p := w.biosphere(c)
+	if p != BioExploit {
+		return 1
 	}
+	gain := exploitGain * level
+	if l := w.Bodies[c.Body].Life; w.Surveys[c.Body].Life == LifeStudied && l != nil && l.Compounds {
+		gain *= compoundsFactor
+	}
+	if w.Research.Known[TechGeneDrives] {
+		gain *= geneDriveYield
+	}
+	return 1 + gain
 }
 
 // studyStep counts months of study; after a year a biosphere is studied
@@ -273,7 +282,7 @@ func (w *World) StudyText(b BodyID) string {
 	}
 	s := "no useful compounds"
 	if l.Compounds {
-		s = "useful compounds (double yield when exploited)"
+		s = "useful compounds (double gain when exploited)"
 	}
 	if l.Hazard != "" {
 		s += "; hazard: " + l.Hazard

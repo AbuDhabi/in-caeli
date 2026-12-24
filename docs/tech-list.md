@@ -6,8 +6,14 @@ game begins. All others can be missed. The rules are in
 [design/technology.md](design/technology.md).
 
 The names and their order are unchanged. The effects are those of the
-redesign ([roadmap M14](roadmap.md#m14-redesign)), not built yet; the
-effects in the code are in git at `cfe0bbf`. Percentages multiply.
+redesign ([roadmap M14](roadmap.md#m14-redesign)). Percentages multiply.
+
+Built: effects on life support, indulgences, industry, research, the speed of
+changing jobs, working share, births and deaths, prices and building speed;
+the policies; the risks of the dangerous technologies. Not built yet: new
+start and core marks, and the effects on ship modules, facilities, habitats,
+contact and population limits. For those the code keeps the effects in git at
+`cfe0bbf`.
 
 ## Physics
 

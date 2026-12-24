@@ -45,7 +45,7 @@ func (w *World) playerDefenses(b BodyID) (*Colony, int) {
 	if c := w.ColonyAt(b); c != nil && c.Owner == 0 {
 		n := 0
 		for _, e := range emplacements {
-			n += c.Count(e.Type, 0)
+			n += c.Count(e.Type)
 		}
 		return c, n
 	}
@@ -114,7 +114,7 @@ func (w *World) battle(b BodyID) {
 	dealt := 0.0
 	d := alien * (1 - w.jamming(ships))
 	for _, e := range emplacements {
-		for c != nil && d > 0 && c.Count(e.Type, 0) > 0 {
+		for c != nil && d > 0 && c.Count(e.Type) > 0 {
 			damage := c.emplacementDamage(e.Type)
 			take := min(d, e.HP-*damage)
 			*damage += take
@@ -122,7 +122,7 @@ func (w *World) battle(b BodyID) {
 			dealt += take
 			if *damage >= e.HP {
 				*damage = 0
-				c.addFacilities(e.Type, 0, -1)
+				c.addFacilities(e.Type, -1)
 				w.event(EventCombat, c.ID, false, "%s: %s was destroyed", c.Name, e.Name)
 			}
 		}
@@ -163,7 +163,7 @@ func garrison(c *Colony) float64 { return max(0, fullGarrison(c)-c.GarrisonLoss)
 
 // fullGarrison returns the garrison of colony c without losses.
 func fullGarrison(c *Colony) float64 {
-	g := garrisonPerDef*float64(c.Count(Defense, 0)) + militiaShare*float64(c.Population())
+	g := garrisonPerDef*float64(c.Count(Defense)) + militiaShare*float64(c.Population())
 	if c.Machines {
 		g += machineGarrison * float64(c.facilities())
 	}
@@ -271,7 +271,7 @@ func (w *World) capture(c *Colony, owner PolityID) {
 		return
 	}
 	p := w.polity(owner)
-	c.Construction.Mode = Automatic
+	c.Construction = Automatic
 	if sys := w.SystemOf(c.Body); !slices.Contains(p.Systems, sys) {
 		p.Systems = append(p.Systems, sys)
 	}

@@ -52,36 +52,33 @@ type Order struct {
 
 // remoteTypes decodes queued orders by type name.
 var remoteTypes = map[string]func() remote{
-	"MoveShip":                func() remote { return &MoveShip{} },
-	"SendToSystem":            func() remote { return &SendToSystem{} },
-	"SetBioPolicy":            func() remote { return &SetBioPolicy{} },
-	"FoundColony":             func() remote { return &FoundColony{} },
-	"LoadCargo":               func() remote { return &LoadCargo{} },
-	"LoadFacility":            func() remote { return &LoadFacility{} },
-	"Settle":                  func() remote { return &Settle{} },
-	"LoadColonists":           func() remote { return &LoadColonists{} },
-	"AddBuildItem":            func() remote { return &AddBuildItem{} },
-	"RemoveBuildItem":         func() remote { return &RemoveBuildItem{} },
-	"MoveBuildItem":           func() remote { return &MoveBuildItem{} },
-	"AcceptProposal":          func() remote { return &AcceptProposal{} },
-	"SetConstructionMode":     func() remote { return &SetConstructionMode{} },
-	"SetConstructionPriority": func() remote { return &SetConstructionPriority{} },
-	"SetStaffMode":            func() remote { return &SetStaffMode{} },
-	"SetStaffWeight":          func() remote { return &SetStaffWeight{} },
-	"SetTargetMode":           func() remote { return &SetTargetMode{} },
-	"SetFacilityTarget":       func() remote { return &SetFacilityTarget{} },
-	"AddShipOrder":            func() remote { return &AddShipOrder{} },
-	"RemoveShipOrder":         func() remote { return &RemoveShipOrder{} },
-	"TowShip":                 func() remote { return &TowShip{} },
-	"ReleaseTow":              func() remote { return &ReleaseTow{} },
-	"ScrapShip":               func() remote { return &ScrapShip{} },
-	"ScuttleShip":             func() remote { return &ScuttleShip{} },
-	"SetShipManual":           func() remote { return &SetShipManual{} },
-	"SetBombard":              func() remote { return &SetBombard{} },
-	"SetShutdown":             func() remote { return &SetShutdown{} },
-	"CaptureAsteroid":         func() remote { return &CaptureAsteroid{} },
-	"ReleaseAsteroid":         func() remote { return &ReleaseAsteroid{} },
-	"CloneShip":               func() remote { return &CloneShip{} },
+	"MoveShip":            func() remote { return &MoveShip{} },
+	"SendToSystem":        func() remote { return &SendToSystem{} },
+	"SetBioPolicy":        func() remote { return &SetBioPolicy{} },
+	"FoundColony":         func() remote { return &FoundColony{} },
+	"Settle":              func() remote { return &Settle{} },
+	"LoadColonists":       func() remote { return &LoadColonists{} },
+	"AddBuildItem":        func() remote { return &AddBuildItem{} },
+	"RemoveBuildItem":     func() remote { return &RemoveBuildItem{} },
+	"MoveBuildItem":       func() remote { return &MoveBuildItem{} },
+	"AcceptProposal":      func() remote { return &AcceptProposal{} },
+	"SetConstructionMode": func() remote { return &SetConstructionMode{} },
+	"SetAllocationMode":   func() remote { return &SetAllocationMode{} },
+	"AcceptAllocation":    func() remote { return &AcceptAllocation{} },
+	"SetJobTarget":        func() remote { return &SetJobTarget{} },
+	"SetJobWeights":       func() remote { return &SetJobWeights{} },
+	"AddShipOrder":        func() remote { return &AddShipOrder{} },
+	"RemoveShipOrder":     func() remote { return &RemoveShipOrder{} },
+	"TowShip":             func() remote { return &TowShip{} },
+	"ReleaseTow":          func() remote { return &ReleaseTow{} },
+	"ScrapShip":           func() remote { return &ScrapShip{} },
+	"ScuttleShip":         func() remote { return &ScuttleShip{} },
+	"SetShipManual":       func() remote { return &SetShipManual{} },
+	"SetBombard":          func() remote { return &SetBombard{} },
+	"SetShutdown":         func() remote { return &SetShutdown{} },
+	"CaptureAsteroid":     func() remote { return &CaptureAsteroid{} },
+	"ReleaseAsteroid":     func() remote { return &ReleaseAsteroid{} },
+	"CloneShip":           func() remote { return &CloneShip{} },
 }
 
 func typeName(c Command) string {
@@ -244,17 +241,17 @@ func (w *World) RelayLag(c *Colony) Time {
 
 // relayServed returns how many people colony c's relays serve.
 func (w *World) relayServed(c *Colony) float64 {
-	return float64(c.Count(RelayStation, 0))*w.RelayServes(RelayStation) +
-		float64(c.Count(CompactRelay, 0))*w.RelayServes(CompactRelay)
+	return float64(c.Count(RelayStation))*w.RelayServes(RelayStation) +
+		float64(c.Count(CompactRelay))*w.RelayServes(CompactRelay)
 }
 
 // relayReach returns how far colony c's relays reach, m: any distance with
 // a relay station, as far as small relays with only compact ones, else 0.
 func (w *World) relayReach(c *Colony) float64 {
 	switch {
-	case c.Count(RelayStation, 0) > 0:
+	case c.Count(RelayStation) > 0:
 		return math.Inf(1)
-	case c.Count(CompactRelay, 0) > 0:
+	case c.Count(CompactRelay) > 0:
 		return w.smallRelayReach()
 	}
 	return 0
@@ -268,7 +265,7 @@ const relayHeadroom = 1.05
 // colony that has relays, but too few for its people with headroom, wants
 // more.
 func (w *World) relayWanted(c *Colony) (FacilityType, bool) {
-	if c.Count(RelayStation, 0)+c.Count(CompactRelay, 0) == 0 ||
+	if c.Count(RelayStation)+c.Count(CompactRelay) == 0 ||
 		float64(c.Population())*relayHeadroom <= w.relayServed(c) {
 		return 0, false
 	}
@@ -280,45 +277,24 @@ func (w *World) relayWanted(c *Colony) (FacilityType, bool) {
 	return 0, false
 }
 
-// convertRelays rebuilds the player's relay stations, built or queued, as
-// compact relays, one for one, and refunds half the difference in goods. It
-// runs daily with long coherence, so stations that freighters bring later
-// are converted too.
+// convertRelays turns the player's relay stations, built or queued, into
+// compact relays, one for one. It runs daily with long coherence.
 func (w *World) convertRelays() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != 0 {
 			continue
 		}
-		refund := func(n float64) {
-			for _, a := range Facilities[RelayStation].Cost {
-				c.Stock.Add(a.Resource, n*a.Tonnes*(1-1.0/CompactScale)/2)
-			}
-		}
 		for j := range c.Queue {
-			it := &c.Queue[j]
-			if it.Type != RelayStation {
-				continue
-			}
-			it.Type = CompactRelay
-			it.Progress /= CompactScale
-			if it.Paid {
-				refund(1)
+			if c.Queue[j].Type == RelayStation {
+				c.Queue[j].Type = CompactRelay
 			}
 		}
-		j, ok := c.findFacility(RelayStation, 0)
-		if !ok {
-			continue
+		if n := c.Count(RelayStation); n > 0 {
+			c.addFacilities(RelayStation, -n)
+			c.addFacilities(CompactRelay, n)
+			w.event(EventConstructionDone, c.ID, false, "%s: relay stations rebuilt as compact relays", c.Name)
 		}
-		f := c.Facilities[j]
-		c.Facilities = slices.Delete(c.Facilities, j, j+1)
-		if f.Amount() == 0 {
-			continue
-		}
-		c.addParts(CompactRelay, 0, 100*f.Count+f.Parts)
-		c.Facilities[c.row(CompactRelay, 0)].Target += f.Target
-		refund(f.Amount())
-		w.event(EventConstructionDone, c.ID, false, "%s: relay stations rebuilt as compact relays", c.Name)
 	}
 }
 
@@ -415,12 +391,6 @@ func (c MoveShip) destination(w *World) (Place, relayLink, bool) {
 func (c FoundColony) destination(w *World) (Place, relayLink, bool) {
 	return w.shipDestination(c.Ship)
 }
-func (c LoadCargo) destination(w *World) (Place, relayLink, bool) {
-	return w.shipDestination(c.Ship)
-}
-func (c LoadFacility) destination(w *World) (Place, relayLink, bool) {
-	return w.shipDestination(c.Ship)
-}
 func (c Settle) destination(w *World) (Place, relayLink, bool) {
 	return w.shipDestination(c.Ship)
 }
@@ -442,22 +412,19 @@ func (c AcceptProposal) destination(w *World) (Place, relayLink, bool) {
 func (c SetConstructionMode) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetConstructionPriority) destination(w *World) (Place, relayLink, bool) {
-	return w.colonyDestination(c.Colony)
-}
 func (c SetShutdown) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetStaffMode) destination(w *World) (Place, relayLink, bool) {
+func (c SetAllocationMode) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetStaffWeight) destination(w *World) (Place, relayLink, bool) {
+func (c AcceptAllocation) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetTargetMode) destination(w *World) (Place, relayLink, bool) {
+func (c SetJobTarget) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
-func (c SetFacilityTarget) destination(w *World) (Place, relayLink, bool) {
+func (c SetJobWeights) destination(w *World) (Place, relayLink, bool) {
 	return w.colonyDestination(c.Colony)
 }
 func (c AddShipOrder) destination(w *World) (Place, relayLink, bool) {
@@ -491,7 +458,7 @@ func (w *World) OrdersTo(c ColonyID, shipyard bool) []InTransit {
 		yard := false
 		switch x := cmd.(type) {
 		case *AddBuildItem:
-			to, text = x.Colony, "+ "+ItemName(x.Type, x.Product)
+			to, text = x.Colony, "+ "+x.Type.String()
 		case *RemoveBuildItem:
 			to, text = x.Colony, fmt.Sprintf("remove item %d", x.Index+1)
 		case *MoveBuildItem:
@@ -500,22 +467,14 @@ func (w *World) OrdersTo(c ColonyID, shipyard bool) []InTransit {
 			to, text = x.Colony, "accept a proposal"
 		case *SetConstructionMode:
 			to, text = x.Colony, "construction: "+x.Mode.String()
-		case *SetConstructionPriority:
-			to, text = x.Colony, fmt.Sprintf("%v priority %g", x.Category, x.Weight)
-		case *SetStaffMode:
-			to, text = x.Colony, "staffing: automatic"
-			if x.Manual {
-				text = "staffing: manual"
-			}
-		case *SetStaffWeight:
-			to, text = x.Colony, fmt.Sprintf("%v weight %g", x.Type, x.Weight)
-		case *SetTargetMode:
-			to, text = x.Colony, "targets: automatic"
-			if x.Manual {
-				text = "targets: manual"
-			}
-		case *SetFacilityTarget:
-			to, text = x.Colony, fmt.Sprintf("%s target %d", ItemName(x.Type, x.Product), x.Target)
+		case *SetAllocationMode:
+			to, text = x.Colony, "workers: "+x.Mode.String()
+		case *AcceptAllocation:
+			to, text = x.Colony, "accept the proposed targets"
+		case *SetJobTarget:
+			to, text = x.Colony, fmt.Sprintf("%v target %.0f%%", x.Job, 100*x.Share)
+		case *SetJobWeights:
+			to, text = x.Colony, fmt.Sprintf("industry %g, research %g", x.Industry, x.Research)
 		case *AddShipOrder:
 			to, text, yard = x.Colony, "+ ship", true
 			if x.Class >= 0 && x.Class < len(w.Classes) {

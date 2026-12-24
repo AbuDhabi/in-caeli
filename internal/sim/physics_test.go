@@ -26,8 +26,8 @@ func TestRelayNeed(t *testing.T) {
 		{"long coherence", 1e9, 0, 1, []TechID{TechLongCoherence}, math.Inf(1), 0},
 	} {
 		w, c := bareColony(tt.pop)
-		c.addFacilities(RelayStation, 0, tt.stations)
-		c.addFacilities(CompactRelay, 0, tt.compact)
+		c.addFacilities(RelayStation, tt.stations)
+		c.addFacilities(CompactRelay, tt.compact)
 		for _, id := range tt.tech {
 			w.learn(id)
 		}
@@ -59,7 +59,7 @@ func TestRelayLag(t *testing.T) {
 		w := solarWorld()
 		s := farShip(w, tt.au*AU)
 		w.Colonies[0].Pops[0].Size = 8e9
-		w.Colonies[0].addFacilities(RelayStation, 0, tt.stations)
+		w.Colonies[0].addFacilities(RelayStation, tt.stations)
 		s.Stats.Relay = tt.relay
 		link := relayLink{w.shipRelayReach(s), tt.colony}
 		if got := w.ReportAge(w.ShipPlace(s, w.Time), link); got-tt.want > 1 || tt.want-got > 1 {
@@ -72,25 +72,23 @@ func TestRelayAutomation(t *testing.T) {
 	w := testWorld()
 	w.learn(TechEntanglementRelay)
 	c := &w.Colonies[0]
-	c.PowerSupply, c.PowerDemand = 1, 0
-	c.Produced[Food] = 1e12
-	if it, _, _ := w.chooseBuild(c); it.Type == RelayStation {
+	if f, ok := w.chooseBuild(c); ok && f == RelayStation {
 		t.Error("automation builds a first relay unasked")
 	}
-	c.addFacilities(RelayStation, 0, 1)
-	if it, _, ok := w.chooseBuild(c); !ok || it.Type != RelayStation {
-		t.Errorf("one relay for 8 billion people: queues %v", it.Type)
+	c.addFacilities(RelayStation, 1)
+	if f, ok := w.chooseBuild(c); !ok || f != RelayStation {
+		t.Errorf("one relay for 8 billion people: queues %v", f)
 	}
-	c.addFacilities(RelayStation, 0, 9)
-	if it, _, _ := w.chooseBuild(c); it.Type == RelayStation {
+	c.addFacilities(RelayStation, 9)
+	if f, ok := w.chooseBuild(c); ok && f == RelayStation {
 		t.Error("queues a relay beyond the need")
 	}
 }
 
 func TestConvertRelays(t *testing.T) {
 	w, c := bareColony(3e9)
-	c.addFacilities(RelayStation, 0, 3)
-	c.Queue = []BuildItem{{Type: RelayStation, Paid: true, Progress: 90}, {Type: RelayStation}}
+	c.addFacilities(RelayStation, 3)
+	c.Queue = []BuildItem{{Type: RelayStation, Progress: 1}, {Type: RelayStation}}
 	if w.FacilityAvailable(CompactRelay) {
 		t.Error("compact relay buildable before long coherence")
 	}
@@ -100,14 +98,10 @@ func TestConvertRelays(t *testing.T) {
 	}
 	w.researchStep()
 	w.researchStep() // a second day changes nothing
-	if c.Count(RelayStation, 0) != 0 || c.Count(CompactRelay, 0) != 3 {
-		t.Errorf("%d stations, %d compact relays", c.Count(RelayStation, 0), c.Count(CompactRelay, 0))
+	if c.Count(RelayStation) != 0 || c.Count(CompactRelay) != 3 {
+		t.Errorf("%d stations, %d compact relays", c.Count(RelayStation), c.Count(CompactRelay))
 	}
-	// Three built and one paid station, half of 99% of 25 000 t each.
-	if want := 4 * 25e3 * 0.99 / 2; !near(c.Stock[Silicates], want) {
-		t.Errorf("refunded %g t silicates, want %g", c.Stock[Silicates], want)
-	}
-	if q := c.Queue; q[0].Type != CompactRelay || !near(q[0].Progress, 0.9) || q[1].Type != CompactRelay {
+	if q := c.Queue; q[0].Type != CompactRelay || q[0].Progress != 1 || q[1].Type != CompactRelay {
 		t.Errorf("queue %+v", q)
 	}
 	if w.relayReach(c) != math.Inf(1) {
@@ -117,9 +111,9 @@ func TestConvertRelays(t *testing.T) {
 
 func TestCombineModifiers(t *testing.T) {
 	w := testWorld()
-	w.learn(TechCasimirStorage)
+	w.learn(TechSuperconductors)
 	want := w.Research.Mods
-	w.Research.Mods[ModPower] = 0.1 // stale
+	w.Research.Mods[ModIndustry] = 0.1 // stale
 	w.Research.combineModifiers()
 	for m := range want {
 		if math.Abs(w.Research.Mods[m]-want[m]) > 1e-9 {
@@ -138,8 +132,7 @@ func TestPercentagesMultiply(t *testing.T) {
 		want  float64
 	}{
 		{"two cuts", []TechID{TechGravityAdaptation, TechPantropy}, func(w *World) float64 { return w.Modifier(ModGravityStrain) }, 0.5 * 0.75},
-		{"two bonuses", []TechID{TechSuperconductors, TechPostScarcity}, func(w *World) float64 { return w.Modifier(ModIndustry) }, 1.25 * 1.5},
-		{"all power and nuclear power", []TechID{TechCasimirStorage, TechFusionReactor}, func(w *World) float64 { return w.plantModifier(NuclearPlant) }, 1.5 * 1.25},
+		{"two bonuses", []TechID{TechSuperconductors, TechPostScarcity}, func(w *World) float64 { return w.Modifier(ModIndustry) }, 1.15 * 1.25},
 		{"steps add up", []TechID{TechNeutrinoDetectors, TechGravitationalWaves}, (*World).detectionSteps, 2},
 		{"military technologies", []TechID{TechCoilguns, TechLasers}, (*World).PlayerFactor, 1.1 * 1.1},
 	} {
@@ -149,35 +142,6 @@ func TestPercentagesMultiply(t *testing.T) {
 		}
 		if got := tt.got(w); !near(got, tt.want) {
 			t.Errorf("%s: %g, want %g", tt.name, got, tt.want)
-		}
-	}
-}
-
-func TestPlantModifiers(t *testing.T) {
-	for _, tt := range []struct {
-		tech                      TechID
-		solar, renewable, nuclear float64 // MW
-	}{
-		{TechPerovskiteSolar, 1100, 1000, 1000},
-		{TechFusionReactor, 1000, 1000, 1250},
-		{TechAneutronicFusion, 1000, 1000, 1250},
-		{TechAntimatterCatalysis, 1000, 1000, 1300},
-		{TechSuperconductors, 1150, 1150, 1150},
-		{TechCasimirStorage, 1500, 1500, 1500},
-	} {
-		for _, p := range []struct {
-			t    FacilityType
-			n    int
-			want float64
-		}{{SolarPlant, 1, tt.solar}, {RenewablePlant, 1, tt.renewable}, {NuclearPlant, 1, tt.nuclear}, {CompactNuclearPlant, CompactScale, tt.nuclear}} {
-			w := powerWorld()
-			c := &Colony{Body: 1}
-			c.addFacilities(p.t, 0, p.n)
-			c.Stock[Fissiles] = 1e3
-			w.learn(tt.tech)
-			if got, _ := w.powerCapacity(c); !near(got, p.want) {
-				t.Errorf("%s, %v: %g MW, want %g", Techs[tt.tech].Name, p.t, got, p.want)
-			}
 		}
 	}
 }
@@ -229,15 +193,13 @@ func TestLaserSail(t *testing.T) {
 	for _, tt := range []struct {
 		name            string
 		sail            bool
-		staff           float64
 		target, blocked bool
 		want            float64 // share of the trip's delta-v the ship pays
 	}{
-		{"no sail", false, 1, true, false, 1},
-		{"unstaffed", true, 0, false, false, 1},
-		{"blockaded", true, 1, false, true, 1},
-		{"leaving", true, 1, false, false, 0.75},
-		{"leaving and reaching", true, 1, true, false, 0.5},
+		{"no sail", false, true, false, 1},
+		{"blockaded", true, false, true, 1},
+		{"leaving", true, false, false, 0.75},
+		{"leaving and reaching", true, true, false, 0.5},
 	} {
 		w := solarWorld()
 		w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
@@ -245,8 +207,7 @@ func TestLaserSail(t *testing.T) {
 		s.Propellant, s.Stats.Sail = s.Stats.Propellant, tt.sail
 		s.Supplies = 1e6
 		laser := func(c *Colony) {
-			c.addFacilities(SailLaser, 0, 1)
-			c.Facilities[c.row(SailLaser, 0)].Staffed = tt.staff
+			c.addFacilities(SailLaser, 1)
 		}
 		laser(&w.Colonies[0])
 		w.Colonies[0].Blockaded = tt.blocked

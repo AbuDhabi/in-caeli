@@ -1,25 +1,32 @@
 package sim
 
-// Prosperity, fertility and decadence. See
-// docs/design/politics.md#catastrophes-and-decay.
+import "math"
 
+// Births, deaths and decadence. See docs/design/economy.md#population.
+
+// Population rates per year.
 const (
-	prosperousNeeds   = 0.95            // every need at least this met counts as a prosperous month
-	hardshipNeeds     = 0.8             // a need below this is hardship
-	maxProsperity     = 100             // years
-	fertilityYears    = 15              // prosperity years that halve fertility
-	decadenceRiseFrom = 10              // prosperity years from which decadence grows
-	decadenceRise     = 1.0 / (20 * 12) // per month
-	decadenceFall     = 1.0 / (5 * 12)  // per month
-	decadenceBattle   = 1.0 / 60        // per day of ground combat at the colony: as much as a month of war
-	decadenceWork     = 0.25            // working share lost at full decadence
-	decadenceDefense  = 0.5             // defense firepower lost at full decadence
+	birthRate  = 0.03  // at zero crowding; falls to 0 at the population limit
+	deathRate  = 0.008 // with life support for everyone
+	starveRate = 0.5   // extra deaths without any life support
 )
 
-// Fertility returns the birth rate multiplier of colony c: it falls the
-// longer c stays prosperous; artificial wombs set a floor.
+// Decadence, change per year, and its effects.
+const (
+	fertilityFall     = 4        // fertility is 1/(1 + this × decadence)
+	decadenceRise     = 0.01     // always
+	decadenceHarsh    = 0.015    // fall at habitability 0
+	decadenceIndulged = 0.04     // rise at a full surplus of indulgences
+	decadenceWant     = 0.2      // fall without any indulgences or life support
+	decadenceBattle   = 1.0 / 60 // fall per day of ground combat at the colony
+	decadenceWork     = 0.25     // working share lost at full decadence
+	decadenceDefense  = 0.5      // defense firepower lost at full decadence
+)
+
+// Fertility returns the birth rate multiplier of colony c: it falls with
+// decadence; artificial wombs set a floor.
 func (w *World) Fertility(c *Colony) float64 {
-	f := 1 / (1 + c.Prosperity/fertilityYears)
+	f := 1 / (1 + fertilityFall*c.Decadence)
 	if w.policyOn(PolicyWombs) {
 		f = max(f, wombsFertility)
 	}
@@ -61,32 +68,48 @@ func (w *World) workShare(c *Colony) float64 {
 	return s
 }
 
-// updateSociety runs monthly after growth with the needs met last month:
-// prosperity and decadence follow.
-func (w *World) updateSociety(c *Colony, needs [NumNeeds]float64) {
-	low := 1.0
-	for _, n := range needs {
-		low = min(low, n)
+// grow runs the monthly population step for colony c.
+func (w *World) grow(c *Colony) {
+	total := float64(c.Population())
+	crowding := 1.0
+	if capacity := c.capacity(w); capacity > 0 {
+		crowding = total / capacity
 	}
-	if low >= prosperousNeeds {
-		c.Prosperity = min(c.Prosperity+1.0/12, maxProsperity)
-	} else {
-		c.Prosperity = max(c.Prosperity-2.0/12, 0)
+	met := w.Met(c, JobLifeSupport)
+	surplus := 1 + min(surplusMax, surplusBirths*max(0, met-1))
+	missing := max(0, 1-met)
+	strain := w.HealthStrain(c)
+	for i := range c.Pops {
+		p := &c.Pops[i]
+		size := float64(p.Size)
+		births := size * birthRate * w.Fertility(c) * surplus / strain / 12 * max(0, 1-crowding)
+		deaths := size * (deathRate*w.deathFactor()*strain + starveRate*missing) / 12
+		// Fractions carry over, so a small crew still grows, slowly.
+		change := births - deaths + p.Growth
+		n := math.Round(change)
+		p.Size, p.Growth = max(0, p.Size+int64(n)), change-n
 	}
-	strife := w.Wars() > 0 || c.Blockaded || c.Uprising != nil
-	rise, limit := decadenceRise, w.decadenceLimit()
+	if n := c.Population(); n >= nextMilestone(c.Milestone) {
+		c.Milestone = milestoneBelow(n)
+		w.event(EventPopulationMilestone, c.ID, false, "%s: population reached %s", c.Name, formatPeople(c.Milestone))
+	}
+}
+
+// decay runs monthly after growth: good living raises decadence, a harsh
+// world and want lower it.
+func (w *World) decay(c *Colony) {
+	life, indulged := w.Met(c, JobLifeSupport), w.Met(c, JobIndulgences)
+	rise := decadenceRise + decadenceIndulged*fullSurplus(indulged)
 	if w.policyOn(PolicyHeritage) {
 		rise *= heritageDecadence
 	}
-	switch {
-	case low < hardshipNeeds || strife:
-		c.Decadence = max(c.Decadence-decadenceFall, 0)
-	case c.Decadence > limit: // from before century planning
-		c.Decadence = max(c.Decadence-decadenceFall, limit)
-	case c.Prosperity >= decadenceRiseFrom:
-		c.Decadence = min(c.Decadence+rise, limit)
-	}
+	fall := decadenceHarsh*(1-w.habitability(c)) + decadenceWant*(max(0, 1-indulged)+max(0, 1-life))
+	c.Decadence = min(max(c.Decadence+(rise-fall)/12, 0), w.decadenceLimit())
 }
+
+// fullSurplus returns how much of its full effect a surplus of indulgences
+// has at met times the need, 0 to 1.
+func fullSurplus(met float64) float64 { return min(max(0, met-1)/fullIndulgence, 1) }
 
 // battle lowers c's decadence for a day of ground combat there (decision,
 // human).

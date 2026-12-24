@@ -732,7 +732,7 @@ Rules for this milestone:
   Done when: table tests give the values of the examples in terraforming.md
   within 1 K and 1 point, generation statistics still pass, and every home
   quality lands in its range over 200 seeds.
-- [ ] **M14.3 Jobs.** The four jobs with targets, actual shares and labor
+- [x] **M14.3 Jobs.** The four jobs with targets, actual shares and labor
   movement; needs, industry and research points; population growth and
   decadence from them; allocation automation. Removes goods, stockpiles,
   production, power, staffing, logistics, freighters, cargo and mines, with

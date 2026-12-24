@@ -5,52 +5,13 @@ import (
 	"slices"
 )
 
-// kitFuelDays is the days of fissiles a nuclear plant comes with: a
-// reactor's first load.
-const kitFuelDays = 360
-
-// colonyKit is what each colony module unpacks: one compact habitat, farm
-// and nuclear plant, sized for its 8 000 colonists and the crew. The module weighs and
-// costs what they cost (decision, human), and takes their build work in
-// place of the per-tonne ship work.
-var colonyKit = []Facility{
-	{Type: CompactHabitat, Count: 1},
-	{Type: CompactFarm, Product: Food, Count: 1},
-	{Type: CompactNuclearPlant, Count: 1},
-}
-
-// initColonyModule adds the kit's mass, cost and build work, and the mass
-// of the supplies on board, to the colony modules. It runs after the
-// compact facilities are set up.
-func initColonyModule() {
-	for _, t := range []ComponentType{CompColonyModule, CompCryoColonyModule} {
-		m := &ShipComponents[t]
-		m.Work = m.Mass / tonne * ShipDaysPerTonne
-		m.Mass += m.Supplies * FoodPerPerson * tonne
-		for _, f := range colonyKit {
-			info := &Facilities[f.Type]
-			m.Mass += f.Type.Mass() * tonne
-			m.Work += info.Work
-			for _, a := range info.Cost {
-				i := slices.IndexFunc(m.Cost, func(b Amount) bool { return b.Resource == a.Resource })
-				if i < 0 {
-					m.Cost = append(m.Cost, a)
-				} else {
-					m.Cost[i].Tonnes += a.Tonnes
-				}
-			}
-		}
-	}
-}
-
 // FoundColony uses a ship in orbit to found a colony on its body. Only a
 // ship with a colony module can (decision, human). Its colonists and crew
 // settle there; a ship without colonists leaves its crew, and an automated
 // ship without colonists founds an empty colony that people can join later. The
-// colony is on the surface of a body that has one, and a habitat elsewhere. Each
-// colony module unpacks its kit, a relay on board becomes a compact relay,
-// the ship's cargo becomes the colony's stock and its facility kits are
-// assembled, and the ship is used up.
+// colony is on the surface of a body that has one, and elsewhere in compact
+// habitats, one from each colony module. A relay on board becomes a compact
+// relay, and the ship is used up.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -84,26 +45,24 @@ func (c FoundColony) apply(w *World) error {
 	}
 	col := Colony{
 		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: typ,
-		Stock:        s.Cargo,
-		Construction: DefaultConstruction(),
+		Construction: Automatic,
 		Milestone:    milestoneBelow(people),
 	}
 	if people > 0 {
-		col.Pops = []Pop{{Species: "human", Size: people, Needs: [NumNeeds]float64{1, 1, 1, 1}}}
+		col.Pops = []Pop{{Species: "human", Size: people}}
 	} else {
 		col.Stability = 100 // empty: no one to grow discontent
 	}
-	for _, f := range colonyKit {
-		if typ == Surface && Facilities[f.Type].Housing > 0 {
-			continue // people live on the surface
-		}
-		col.addFacilities(f.Type, f.Product, f.Count*modules)
+	if typ == Habitat {
+		col.addFacilities(CompactHabitat, modules)
 	}
 	if s.Stats.Relay {
-		col.addFacilities(CompactRelay, 0, 1)
+		col.addFacilities(CompactRelay, 1)
 	}
-	col.Stock[Fissiles] += float64(modules) * kitFuelDays * FissionFuel / CompactScale // the kit's plant comes fuelled
-	unloadKits(s, &col)
+	w.startJobs(&col)
+	if people > 0 {
+		col.Stability = w.StabilityTarget(&col)
+	}
 	w.Colonies = append(w.Colonies, col)
 	if int(col.Body) < len(w.Surveys) && w.Surveys[col.Body].Level < LandedSurvey {
 		w.Surveys[col.Body].Level = LandedSurvey // the colonists see for themselves
@@ -156,7 +115,7 @@ func (c *Colony) addPeople(n int64) {
 			return
 		}
 	}
-	c.Pops = append(c.Pops, Pop{Species: "human", Size: n, Needs: [NumNeeds]float64{1, 1, 1, 1}})
+	c.Pops = append(c.Pops, Pop{Species: "human", Size: n})
 }
 
 // LoadColonists fills a ship's colony module or passenger cabins with

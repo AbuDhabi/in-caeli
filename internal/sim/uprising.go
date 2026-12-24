@@ -12,9 +12,13 @@ const (
 	openingDeaths = 0.3 // share of the people killed by the strongest opening
 	openingWreck  = 0.3 // share of the facilities wrecked by it
 
+	uprisingRisk     = 0.002 // a year, for each automated lab and factory
+	uprisingTechRisk = 2     // multiplier with the technology that makes them cleverer
+	garrisonShare    = 0.1   // share of the garrison that the strongest opening has at least
+
 	uprisingRate   = 0.005 // strength lost per enemy strength per day
 	recruitRate    = 0.002 // share of the full garrison that joins it per day
-	machineBuild   = 0.05  // share of the strongest opening that held facilities add per day
+	machineBuild   = 0.05  // share of the strongest opening that what they hold adds per day
 	uprisingDeaths = 0.004 // share of the people killed per day in what the machines hold
 	uprisingWreck  = 0.005 // share of the facilities wrecked per day where the front runs through all of them
 	escalationDays = 90    // days after which the damage has doubled; it goes on rising as fast
@@ -28,14 +32,26 @@ const (
 	MachineLevel = -2
 )
 
+// uprisingSource is an automated facility whose machines can rise up.
+type uprisingSource struct {
+	Facility FacilityType
+	Job      Job     // the work the machines come from
+	Tech     TechID  // raises the risk
+	Machines float64 // strength of the strongest opening per million workers in Job, before technology
+}
+
+var uprisingSources = [...]uprisingSource{
+	{AutomatedLab, JobResearch, TechStrongAI, 2400},
+	{AutomatedFactory, JobIndustry, TechSelfReplicators, 3500},
+}
+
 // Uprising is a war between machines and the people of a colony.
 type Uprising struct {
-	Tech       TechID
-	Source     FacilityType // the kind of facility they rose in and grow from
+	Source     FacilityType // the facility they rose in
 	Machines   float64      // strength; 1 is a soldier without technology
 	Held       float64      // share of the colony in their hands, set daily
 	Days       int
-	Shutdown   bool  // the source facilities are closed, so the machines get no more
+	Shutdown   bool  // the job they come from is closed, so the machines get no more
 	People     int64 // before it began
 	Facilities int   // before it began
 }
@@ -49,16 +65,24 @@ func (c *Colony) facilities() int {
 	return n
 }
 
-// running returns how many facilities of type t work at c, with the
-// automated ones: idle ones make no machines.
-func (c *Colony) running(t FacilityType) float64 {
-	n := 0.0
-	for _, f := range c.Facilities {
-		if f.Type.manned() == t {
-			n += float64(f.Count) * f.Staffed
+// source returns the entry of the facility the machines rose in.
+func (u *Uprising) source() *uprisingSource {
+	for i := range uprisingSources {
+		if uprisingSources[i].Facility == u.Source {
+			return &uprisingSources[i]
 		}
 	}
-	return n
+	return &uprisingSources[0]
+}
+
+// Job returns the job the machines come from.
+func (u *Uprising) Job() Job { return u.source().Job }
+
+// strongest returns the strength of the strongest opening from s at c. The
+// machines know our weapons, so they fight with our technology factor
+// (decision, human).
+func (w *World) strongest(c *Colony, s *uprisingSource) float64 {
+	return w.PlayerFactor() * max(s.Machines*w.Workers(c)*c.Share[s.Job]/1e6, garrisonShare*fullGarrison(c))
 }
 
 // wreck destroys share of c's facilities of every type.
@@ -70,18 +94,17 @@ func (w *World) wreck(c *Colony, share float64) {
 	}
 }
 
-// startUprising has machines rise at c. x, from 0 to 1, is how strong the
-// opening is. The machines know our weapons, so they fight with our
-// technology factor (decision, human).
-func (w *World) startUprising(c *Colony, tech TechID, source FacilityType, perFacility, x float64) {
-	u := &Uprising{Tech: tech, Source: source, Machines: max(1, perFacility*w.PlayerFactor()*c.running(source)*x), People: c.Population(), Facilities: c.facilities()}
+// startUprising has the machines of s rise at c. x, from 0 to 1, is how
+// strong the opening is.
+func (w *World) startUprising(c *Colony, s *uprisingSource, x float64) {
+	u := &Uprising{Source: s.Facility, Machines: max(1, x*w.strongest(c, s)), People: c.Population(), Facilities: c.facilities()}
 	dead := int64(openingDeaths * x * float64(u.People))
 	c.shock(dead)
 	w.wreck(c, openingWreck*x)
 	c.Uprising = u
 	u.Held = u.Machines / (u.Machines + w.UprisingDefense(c))
-	w.event(EventDisaster, c.ID, false, "%s: %s: the machines rose and hold %.0f%% of the colony; %s dead. The garrison fights back",
-		c.Name, Techs[tech].Name, 100*u.Held, formatPeople(dead))
+	w.event(EventDisaster, c.ID, false, "%s: the machines of the %v rose and hold %.0f%% of the colony; %s dead. The garrison fights back",
+		c.Name, s.Facility, 100*u.Held, formatPeople(dead))
 }
 
 // uprisingTroops returns the player's ships whose troops fight at c.
@@ -136,7 +159,7 @@ func (w *World) uprisingStep(c *Colony) bool {
 	}
 
 	if !u.Shutdown {
-		u.Machines += machineBuild * machinesPer(u.Tech) * w.PlayerFactor() * c.running(u.Source) * u.Held
+		u.Machines += machineBuild * w.strongest(c, u.source()) * u.Held
 	}
 	u.Machines -= uprisingRate * ours
 
@@ -155,6 +178,9 @@ func (w *World) uprisingStep(c *Colony) bool {
 		w.machinesWin(c)
 	case u.Machines <= 0:
 		c.Uprising = nil
+		if c.Count(u.Source) > 0 {
+			c.addFacilities(u.Source, -1)
+		}
 		w.event(EventDisaster, c.ID, false, "%s: the last machines fell after %d days; %s dead, %d of %d facilities lost",
 			c.Name, u.Days, formatPeople(max(0, u.People-c.Population())), max(0, u.Facilities-c.facilities()), u.Facilities)
 	default:
@@ -172,7 +198,7 @@ func (w *World) machinesWin(c *Colony) {
 	c.Uprising, c.Queue, c.ShipQueue, c.Proposals = nil, nil, nil, nil
 	c.GarrisonLoss = 0
 	if float64(c.facilities()) < ruinedShare*float64(u.Facilities) || c.facilities() == 0 {
-		c.Facilities, c.Stock = nil, Stockpile{}
+		c.Facilities = nil
 		w.event(EventDisaster, c.ID, false, "%s: after %d days of war nothing is left, neither people nor machines", c.Name, u.Days)
 		return
 	}
@@ -182,12 +208,12 @@ func (w *World) machinesWin(c *Colony) {
 	w.startWar(&p)
 	w.Polities = append(w.Polities, p)
 	c.Owner, c.Machines, c.Blockaded = p.ID, true, false
-	c.Construction.Mode = Manual
+	c.Construction = Manual
 	w.event(EventDisaster, c.ID, false, "%s: the machines won after %d days and killed everyone left. They hold the world", c.Name, u.Days)
 }
 
-// SetShutdown closes the facilities the machines of an uprising grow from,
-// or opens them again.
+// SetShutdown closes the job the machines of an uprising come from, or
+// opens it again.
 type SetShutdown struct {
 	Colony ColonyID
 	On     bool

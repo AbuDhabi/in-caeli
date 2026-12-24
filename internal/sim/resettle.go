@@ -52,21 +52,17 @@ const (
 // isLiner reports whether s carries passengers and nothing else that
 // automation manages.
 func (s *Ship) isLiner() bool {
-	return s.Stats.Passengers > 0 && s.Stats.Colonists == 0 && s.Stats.Cargo == 0
+	return s.Stats.Passengers > 0 && s.Stats.Colonists == 0
 }
 
-// canTake reports whether destination c has housing and food for n more
-// people and is calm enough to take them.
+// canTake reports whether destination c has room and life support for n
+// more people and is calm enough to take them. The newcomers work too, so
+// they do not change the share of the need that is met.
 func (w *World) canTake(c *Colony, n int64) bool {
 	if c.Owner != 0 || c.Migration != MigrationDestination || c.Blockaded || c.Stability < resettleStability {
 		return false
 	}
-	pop := float64(c.Population())
-	if c.capacity(w)-pop < float64(n) {
-		return false
-	}
-	spare := c.Produced[Food] - pop*FoodPerPerson
-	return !c.Short[Food] && spare >= float64(n)*FoodPerPerson
+	return c.capacity(w)-float64(c.Population()) >= float64(n) && w.Met(c, JobLifeSupport) >= 1
 }
 
 // canSpare reports whether source c can give n people.

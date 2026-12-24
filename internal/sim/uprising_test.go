@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// uprisingWorld has a home of a billion people with 100 working labs.
+// uprisingWorld has a home of a billion people with an automated lab and
+// defenses.
 func uprisingWorld(seed uint64) (*World, *Colony) {
 	w := testWorld()
 	w.Seed, w.rng = seed, nil
@@ -15,11 +16,14 @@ func uprisingWorld(seed uint64) (*World, *Colony) {
 	c := &w.Colonies[0]
 	c.Pops[0].Size = 1e9
 	c.Facilities = nil
-	c.addFacilities(Factory, Components, 100)
-	c.addFacilities(ResearchLab, 0, 100)
-	staff(c)
+	c.addFacilities(AutomatedLab, 1)
+	c.addFacilities(Defense, 40)
+	w.startJobs(c)
 	return w, c
 }
+
+// lab is the source of uprisings in automated labs.
+var lab = &uprisingSources[0]
 
 // fight runs the uprising at c to its end and returns its days.
 func fight(t *testing.T, w *World, c *Colony) int {
@@ -33,41 +37,40 @@ func fight(t *testing.T, w *World, c *Colony) int {
 	return 0
 }
 
-func TestSevereAccidentsRise(t *testing.T) {
-	rose := 0
-	for seed := range uint64(300) {
+func TestAutomatedLabsRise(t *testing.T) {
+	for seed := range uint64(30) {
 		w, c := uprisingWorld(seed)
-		c.addFacilities(ResearchLab, 0, 9900)
 		if !strike(c, 100000, func() { w.accidents(c) }) {
 			t.Fatal("no accident")
 		}
 		if c.Population() == 0 {
-			t.Fatal("strong AI ended the world at once")
+			t.Fatal("the uprising ended the world at once")
 		}
-		if u := c.Uprising; u != nil {
-			rose++
-			if u.Source != ResearchLab || u.Machines <= 0 || u.Held <= 0 || u.Held >= 1 {
-				t.Errorf("uprising %+v", *u)
-			}
-			if strike(c, 1000, func() { w.accidents(c) }) {
-				t.Error("an accident during an uprising")
-			}
+		u := c.Uprising
+		if u == nil {
+			t.Fatal("an accident without an uprising")
 		}
-	}
-	if rose < 3 || rose > 40 {
-		t.Errorf("%d uprisings in 300 accidents, want about 15", rose)
+		if u.Source != AutomatedLab || u.Machines <= 0 || u.Held <= 0 || u.Held >= 1 {
+			t.Errorf("uprising %+v", *u)
+		}
+		if strike(c, 1000, func() { w.accidents(c) }) {
+			t.Error("an accident during an uprising")
+		}
 	}
 }
 
 func TestUprisingWon(t *testing.T) {
 	w, c := uprisingWorld(1)
-	w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.2)
+	w.startUprising(c, lab, 0.2)
 	if c.Uprising.Held < 0.05 {
 		t.Errorf("held %g at the start", c.Uprising.Held)
 	}
-	full := *c
-	full.Uprising = nil
-	if c.outputFactor() >= full.outputFactor() {
+	made := w.IndustryPoints(c)
+	u := c.Uprising
+	c.Uprising = nil
+	full := w.IndustryPoints(c)
+	c.Uprising = u
+	if made >= full {
 		t.Error("what the machines hold still works for us")
 	}
 	fight(t, w, c)
@@ -86,7 +89,7 @@ func TestTechnologyArmsBothSides(t *testing.T) {
 				w.Research.Known[i] = true
 			}
 		}
-		w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.5)
+		w.startUprising(c, lab, 0.5)
 		return c.Uprising.Held
 	}
 	if before, after := held(false), held(true); math.Abs(after-before) > 1e-9*before {
@@ -96,7 +99,7 @@ func TestTechnologyArmsBothSides(t *testing.T) {
 
 func TestUprisingLowersDecadence(t *testing.T) {
 	w, c := uprisingWorld(1)
-	w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.8)
+	w.startUprising(c, lab, 0.8)
 	c.Decadence = 1
 	for range 6 {
 		w.uprisingStep(c)
@@ -108,7 +111,7 @@ func TestUprisingLowersDecadence(t *testing.T) {
 
 func TestMachinesWin(t *testing.T) {
 	w, c := uprisingWorld(1)
-	w.startUprising(c, TechStrongAI, ResearchLab, 5000, 1)
+	w.startUprising(c, lab, 1)
 	c.Uprising.Machines = 1e8
 	fight(t, w, c)
 	if !c.Machines || c.Owner == 0 || c.Population() != 0 || c.facilities() == 0 {
@@ -129,7 +132,7 @@ func TestMachinesWin(t *testing.T) {
 	if !w.polity(c.Owner).War {
 		t.Error("the war with the machines ended by itself")
 	}
-	if garrison(c) != machineGarrison*float64(c.facilities()) {
+	if garrison(c) != machineGarrison*float64(c.facilities())+garrisonPerDef*float64(c.Count(Defense)) {
 		t.Errorf("garrison %g with %d facilities", garrison(c), c.facilities())
 	}
 
@@ -145,7 +148,7 @@ func TestMachinesWin(t *testing.T) {
 
 func TestNothingLeft(t *testing.T) {
 	w, c := uprisingWorld(1)
-	w.startUprising(c, TechStrongAI, ResearchLab, 5000, 1)
+	w.startUprising(c, lab, 1)
 	c.Uprising.Facilities = 10 * c.facilities() // most are gone already
 	c.Uprising.Machines = 1e8
 	fight(t, w, c)
@@ -163,7 +166,7 @@ func TestNothingLeft(t *testing.T) {
 func TestUprisingTools(t *testing.T) {
 	run := func(edit func(w *World, c *Colony)) (machines float64, w *World, c *Colony) {
 		w, c = uprisingWorld(1)
-		w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.8)
+		w.startUprising(c, lab, 0.8)
 		edit(w, c)
 		for range 10 {
 			w.uprisingStep(c)
@@ -206,22 +209,19 @@ func TestShutdownClosesSource(t *testing.T) {
 	if err := w.Apply(SetShutdown{Colony: c.ID, On: true}); err == nil {
 		t.Error("shutdown without an uprising")
 	}
-	c.addFacilities(AutomatedLab, 0, 5)
-	w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.1)
+	w.startUprising(c, lab, 0.1)
 	c.Uprising.Shutdown = true
-	for _, typ := range []FacilityType{ResearchLab, AutomatedLab} {
-		if f := (Facility{Type: typ, Count: 1}); c.usefulStaff(&f) != 0 {
-			t.Errorf("%v still open", typ)
-		}
+	if w.ResearchPoints(c) != 0 {
+		t.Error("the shut down job still works")
 	}
-	if f := (Facility{Type: School, Count: 1}); c.usefulStaff(&f) == 0 {
-		t.Error("schools closed too")
+	if w.IndustryPoints(c) == 0 {
+		t.Error("industry shut down too")
 	}
 }
 
 func TestSaveUprising(t *testing.T) {
 	w, c := uprisingWorld(1)
-	w.startUprising(c, TechStrongAI, ResearchLab, 5000, 0.5)
+	w.startUprising(c, lab, 0.5)
 	var b bytes.Buffer
 	if err := w.Save(&b); err != nil {
 		t.Fatal(err)

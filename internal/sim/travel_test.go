@@ -122,7 +122,7 @@ func TestMoonTripInPlanetFrame(t *testing.T) {
 	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Moon", Kind: KindRocky, Parent: 1,
 		Orbit: Orbit{A: 3.844e8, GM: 3.986e14}})
 	w.Surveys = append(w.Surveys, Survey{Level: Observed})
-	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats()) // a slow freighter
+	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats()) // a slow ship
 	s := &w.Ships[0]
 	if err := applyNow(w, MoveShip{Ship: s.ID, Target: 3}); err != nil {
 		t.Fatal(err)

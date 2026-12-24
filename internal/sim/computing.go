@@ -6,96 +6,7 @@ import (
 )
 
 // Rules of the Computing technologies. See docs/design/technology.md and
-// docs/design/economy.md#facility-table.
-
-// automatedOf lists the facility types that work without staff and the
-// types they stand in for. The automated mine is older and has its own
-// table entry, made to the same pattern.
-var automatedOf = [...][2]FacilityType{
-	{AutomatedMine, Mine},
-	{AutomatedFactory, Factory},
-	{AutomatedLab, ResearchLab},
-	{AutomatedYard, ConstructionYard},
-	{AutomatedNuclearPlant, NuclearPlant},
-	{AutomatedSolarPlant, SolarPlant},
-	{AutomatedRenewablePlant, RenewablePlant},
-}
-
-// Automated facilities against the ones they stand in for.
-const (
-	automatedPower      = 5     // times the power use
-	automatedOutput     = 0.5   // share of the output of a power plant
-	automatedComponents = 2     // times the components to build
-	automatedChips      = 100e3 // t more electronics to build
-)
-
-// Automated facilities copy the full type, without staff.
-func init() {
-	for _, a := range automatedOf[1:] {
-		f := Facilities[a[1]]
-		f.Name = "automated " + f.Name
-		f.Workers = 0
-		f.Power *= automatedPower
-		f.Output *= automatedOutput
-		var cost []Amount
-		chips := automatedChips
-		for _, c := range f.Cost {
-			switch c.Resource {
-			case Components:
-				c.Tonnes *= automatedComponents
-			case Electronics:
-				chips += c.Tonnes
-				continue
-			}
-			cost = append(cost, c)
-		}
-		f.Cost = append(cost, Amount{Electronics, chips})
-		Facilities[a[0]] = f
-	}
-}
-
-// manned returns the facility type an automated one stands in for; any
-// other type returns itself.
-func (f FacilityType) manned() FacilityType {
-	for _, a := range automatedOf {
-		if a[0] == f {
-			return a[1]
-		}
-	}
-	return f
-}
-
-// automated returns the version of facility type t without staff, if its
-// technology is known.
-func (w *World) automated(t FacilityType) (FacilityType, bool) {
-	for _, a := range automatedOf {
-		if a[1] == t {
-			return a[0], w.FacilityAvailable(a[0])
-		}
-	}
-	return t, false
-}
-
-// countBoth returns how many facilities of type t c has, any product, with
-// the automated ones, and which of the two types it has more of.
-func (c *Colony) countBoth(t FacilityType) (n int, most FacilityType) {
-	n, most = c.countType(t), t
-	for _, a := range automatedOf {
-		if a[1] == t {
-			if k := c.countType(a[0]); k > 0 {
-				if k > n {
-					most = a[0]
-				}
-				n += k
-			}
-		}
-	}
-	return n, most
-}
-
-// StaffNeed returns the share of their staff that facilities need after
-// technology.
-func (w *World) StaffNeed() float64 { return w.Modifier(ModStaff) }
+// docs/tech-list.md#computing.
 
 // Policies of the Computing technologies.
 const (
@@ -125,30 +36,6 @@ func (w *World) TraitSatisfaction(t Trait) [NumFactionKinds]float64 {
 func (w *World) CorruptionHurts() bool {
 	return !w.policyOn(PolicyMinisters) && !w.policyOn(PolicyLedgers)
 }
-
-// Unemployment (decision, human).
-const (
-	idleTolerated = 0.25 // share of the workers without work that labor accepts
-	idleAnger     = 40   // labor's satisfaction target lost per share of idle workers above that
-)
-
-// Idle returns the share of the player's workers that no facility needs.
-func (w *World) Idle() float64 {
-	free, all := 0.0, 0.0
-	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 {
-			free += max(0, w.freeWorkers(c))
-			all += float64(c.Population()) * w.workShare(c)
-		}
-	}
-	if all == 0 {
-		return 0
-	}
-	return free / all
-}
-
-// IdleAnger returns what unemployment takes from labor's satisfaction target.
-func (w *World) IdleAnger() float64 { return idleAnger * max(0, w.Idle()-idleTolerated) }
 
 // ResearchModifier returns the multiplier of research points: technologies
 // and policies, times the bonus of the quantum internet.
@@ -182,13 +69,13 @@ func (w *World) quantumNet() float64 {
 // Codebreaking reports whether the player reads alien fleets' orders.
 func (w *World) Codebreaking() bool { return w.Research.Known[TechCryptanalysis] }
 
-// cloneRate returns how fast ship s builds its copy, shipyard-days per day.
+// cloneRate returns how fast ship s builds its copy, industry points a day.
 func (w *World) cloneRate(s *Ship) float64 {
-	return yardSpeed(s.Stats.Replicate) * w.Modifier(ModConstruction) * w.Modifier(ModShipbuilding) * w.ShipPower(s)
+	return s.Stats.Replicate * w.Modifier(ModIndustry) * w.Modifier(ModShipbuilding) * w.ShipPower(s)
 }
 
 // CloneDays returns how many days ship s takes to copy itself where it is.
-func (w *World) CloneDays(s *Ship) float64 { return s.Stats.Work / w.cloneRate(s) }
+func (w *World) CloneDays(s *Ship) float64 { return s.Stats.Points / w.cloneRate(s) }
 
 // CanClone reports why ship s cannot copy itself now, or nil.
 func (w *World) CanClone(s *Ship) error {
@@ -238,7 +125,7 @@ func (w *World) cloneStep() {
 			w.event(EventOrderFailed, -1, false, "%s left its unfinished copy behind", s.Name)
 			continue
 		}
-		if s.Cloned += w.cloneRate(s); s.Cloned < s.Stats.Work {
+		if s.Cloned += w.cloneRate(s); s.Cloned < s.Stats.Points {
 			continue
 		}
 		s.Task = Task{}
@@ -251,4 +138,4 @@ func (w *World) cloneStep() {
 }
 
 // CloneProgress returns the share of its copy that ship s has finished.
-func (s *Ship) CloneProgress() float64 { return math.Min(1, s.Cloned/s.Stats.Work) }
+func (s *Ship) CloneProgress() float64 { return math.Min(1, s.Cloned/s.Stats.Points) }

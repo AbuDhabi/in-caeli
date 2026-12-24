@@ -54,15 +54,15 @@ func TestFocusShares(t *testing.T) {
 }
 
 func TestResearchAccumulates(t *testing.T) {
-	w, c := bareColony(1e9, Facility{Type: ResearchLab, Count: 10}, Facility{Type: NuclearPlant, Count: 1})
+	w, c := bareColony(1e9)
 	w.Research.Focus[Physics] = 3
 	w.Research.Focus[Society] = 1
-	w.produce(c)
 	w.researchStep()
-	if got, want := w.Research.Points[Physics], 10*LabPoints*0.75; !near(got, want) {
+	made := w.ResearchPoints(c)
+	if got, want := w.Research.Points[Physics], made*0.75; made <= 0 || !near(got, want) {
 		t.Errorf("physics points %g, want %g", got, want)
 	}
-	if got, want := w.Research.Points[Society], 10*LabPoints*0.25; !near(got, want) {
+	if got, want := w.Research.Points[Society], made*0.25; !near(got, want) {
 		t.Errorf("society points %g, want %g", got, want)
 	}
 }
@@ -274,32 +274,17 @@ func TestEffects(t *testing.T) {
 		if !w.FacilityAvailable(Shipyard) {
 			t.Error("shipyard locked although orbital assembly is a starting technology")
 		}
-		if !w.FacilityAvailable(Farm) {
-			t.Error("farm locked")
-		}
 	})
 	t.Run("modify", func(t *testing.T) {
-		mined := func(learn bool) float64 {
-			w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
+		made := func(learn bool) float64 {
+			w, c := bareColony(1e9)
 			if learn {
-				w.learn(TechAutomatedMining)
+				w.learn(TechSuperconductors)
 			}
-			w.produce(c)
-			return c.Stock[Metals]
+			return w.IndustryPoints(c)
 		}
-		if before, after := mined(false), mined(true); !near(after, before*1.2) {
-			t.Errorf("mining %g before, %g after, want +20%%", before, after)
-		}
-		power := func(learn bool) float64 {
-			w, c := bareColony(1e9, Facility{Type: NuclearPlant, Count: 1})
-			if learn {
-				w.learn(TechFusionReactor)
-			}
-			w.produce(c)
-			return c.PowerSupply
-		}
-		if before, after := power(false), power(true); !near(after, before*1.25) {
-			t.Errorf("power %g before, %g after, want +25%%", before, after)
+		if before, after := made(false), made(true); !near(after, before*1.15) {
+			t.Errorf("industry %g before, %g after, want +15%%", before, after)
 		}
 	})
 	for _, k := range []struct {
@@ -336,10 +321,10 @@ func TestResearchAutomation(t *testing.T) {
 		w, c := bareColony(1e9)
 		w.Research.Focus = [NumFields]float64{Society: 7}
 		w.Research.Auto = ResearchAutomation{Mode: mode, Policy: policy}
-		c.Short[Food] = true
+		c.Failing = true
 		w.automateResearch()
 		want := policy
-		want[Biology] += automationBoost // the famine raises biology
+		want[Biology] += automationBoost // failing life support raises biology
 		switch mode {
 		case Manual:
 			if w.Research.Focus != ([NumFields]float64{Society: 7}) {

@@ -5,8 +5,6 @@ package sim
 const (
 	mediaPropaganda   = 1.5  // propaganda multiplier with mass media analytics
 	predictivePolice  = 2    // policing multiplier under predictive policing
-	planGoods         = 0.8  // consumer goods output multiplier under five-year plans
-	educatedPoints    = 3.0  // research points per school per day with universal higher education
 	federationBonus   = 5    // stability of colonies under a federation
 	heritageDecadence = 0.5  // decadence growth multiplier under heritage programs
 	digitalFatigue    = 2    // fatigue decay multiplier with digital government
@@ -20,7 +18,7 @@ const (
 	frontierPeople    = 1e8  // colonies with fewer people have it
 	socialCreditBonus = 10   // stability of every colony under social credit
 	narrativeRelation = 15   // added to where relations settle with narrative warfare
-	charterOutput     = 1.25 // mining and industry output multiplier outside the capital under chartered companies
+	charterOutput     = 1.25 // industry output multiplier outside the capital under chartered companies
 	liquidRepublic    = 5    // every faction's satisfaction target under liquid democracy in a republic
 	liquidReform      = 2    // reform progress multiplier under it
 	contactRelation   = 20   // added to the relation at first contact with xenosociology
@@ -83,14 +81,6 @@ func (w *World) TraitsKnown(p *Polity) bool {
 	return p.Contact == Contacted || p.Contact == Found && w.Research.Known[TechXenosociology]
 }
 
-// SchoolPoints returns the research points a school makes per day.
-func (w *World) SchoolPoints() float64 {
-	if w.Research.Known[TechUniversalEducation] {
-		return educatedPoints
-	}
-	return SchoolPoints
-}
-
 // policing returns the stability colony c gains from its defense
 // installations.
 func (w *World) policing(c *Colony) float64 {
@@ -101,21 +91,16 @@ func (w *World) policing(c *Colony) float64 {
 	if w.policyOn(PolicySurveillance) {
 		limit *= surveillanceLimit
 	}
-	return min(per*float64(c.Count(Defense, 0)), limit)
+	return min(per*float64(c.Count(Defense)), limit)
 }
 
 // charterFactor returns the chartered companies' multiplier for colony c's
-// mining and industry output.
+// industry.
 func (w *World) charterFactor(c *Colony) float64 {
 	if c.Owner == 0 && c.Body != w.Home && w.policyOn(PolicyCharteredCompanies) {
 		return charterOutput
 	}
 	return 1
-}
-
-// goodsUse returns the consumer goods colony c's people use a day, t.
-func (c *Colony) goodsUse() float64 {
-	return GoodsPerPerson * (1 + c.GoodsChange) * float64(c.Population())
 }
 
 // decadenceLimit returns the highest decadence a colony reaches.
@@ -124,10 +109,4 @@ func (w *World) decadenceLimit() float64 {
 		return centuryDecadence
 	}
 	return 1
-}
-
-// wantsAdminCenter reports whether construction automation should build an
-// administrative center at colony c.
-func (w *World) wantsAdminCenter(c *Colony) bool {
-	return c.Owner == 0 && c.Body != w.Home && w.FacilityAvailable(AdminCenter) && w.SuitsSite(c, AdminCenter, 0) == nil
 }

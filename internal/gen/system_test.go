@@ -243,10 +243,9 @@ func TestHomeSystemHasGiant(t *testing.T) {
 	}
 }
 
-// TestHomePowered checks that the home world's starting mix of solar,
-// renewable and nuclear plants covers its demand, whatever its star, air
-// and oceans.
-func TestHomePowered(t *testing.T) {
+// TestHomeSupported checks that every home world can feed and please its
+// people at the start.
+func TestHomeSupported(t *testing.T) {
 	for q := range NumHomeQualities {
 		for seed := range uint64(20) {
 			opt := DefaultOptions()
@@ -256,10 +255,8 @@ func TestHomePowered(t *testing.T) {
 				w.Tick()
 			}
 			c := &w.Colonies[0]
-			if c.PowerMet() < 1 {
-				b := &w.Bodies[c.Body]
-				t.Errorf("%v seed %d: %.0f of %.0f MW (starlight %.2f, %.2f atm, ocean %.2f)", q, seed,
-					c.PowerSupply, c.PowerDemand, w.Starlight(c.Body), b.Pressure/sim.StandardAtmosphere, b.Water)
+			if life, joy := w.Met(c, sim.JobLifeSupport), w.Met(c, sim.JobIndulgences); life < 1 || joy < 0.999 || w.IndustryPoints(c) <= 0 {
+				t.Errorf("%v seed %d: life support met %g, indulgences %g, industry %g", q, seed, life, joy, w.IndustryPoints(c))
 			}
 		}
 	}

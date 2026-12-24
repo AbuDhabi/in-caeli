@@ -22,7 +22,6 @@ type World struct {
 	NextShip ShipID      // last ship ID given out
 	Surveys  []Survey    // the player's knowledge, indexed by BodyID
 
-	Logistics  Logistics
 	SurveyAuto ShipAutomation
 	Orders     []Order // orders travelling at light speed, oldest first
 
@@ -59,10 +58,9 @@ func (w *World) Tick() {
 	if w.Time.IsDayStart() {
 		for i := range w.Colonies {
 			c := &w.Colonies[i]
-			w.produce(c)
-			w.construct(c)
-			w.buildShips(c)
-			w.autoTargets(c)
+			w.checkLifeSupport(c)
+			w.terraformWork(c)
+			w.build(c)
 		}
 		for i := range w.Colonies {
 			w.automate(&w.Colonies[i])
@@ -71,8 +69,6 @@ func (w *World) Tick() {
 		w.supplyShips()
 		w.cloneStep()
 		w.surveyStep()
-		w.logisticsStep()
-		w.skimStep()
 		w.surveyAutomation()
 		w.groundStep()
 		w.defenseAutomation()
@@ -81,7 +77,12 @@ func (w *World) Tick() {
 	}
 	if w.Time.IsMonthStart() {
 		for i := range w.Colonies {
-			w.grow(&w.Colonies[i])
+			c := &w.Colonies[i]
+			w.moveWorkers(c)
+			w.grow(c)
+			if c.Owner == 0 {
+				w.decay(c)
+			}
 		}
 		w.automateResearch()
 		w.observe()

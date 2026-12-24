@@ -40,7 +40,7 @@ var navItems = [...]navItem{
 	{ebiten.KeyF1, "System", "System map: orbits and bodies of a star system"},
 	{ebiten.KeyF2, "Galaxy", "Galaxy map: star systems and fleets in FTL transit"},
 	{ebiten.KeyF3, "Colonies", "All colonies with population and output"},
-	{ebiten.KeyF4, "Economy", "Stockpiles, production, facilities and construction"},
+	{ebiten.KeyF4, "Economy", "Jobs, society, facilities and construction"},
 	{ebiten.KeyF5, "Research", "Research focus and known technologies"},
 	{ebiten.KeyF6, "Politics", "Government, factions, stability and policies"},
 	{ebiten.KeyF7, "Fleets", "Ships, fleets and orders"},

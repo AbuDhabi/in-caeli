@@ -26,8 +26,7 @@ const (
 	deterrenceWar       = 0.25 // share of war declarations left then
 	deterrenceRelation  = 5    // points relations with aliens settle lower
 
-	mobilizationStability = 15  // stability lost with it
-	mobilizationRation    = 0.5 // share of the consumer goods they want that people get
+	mobilizationStability = 15 // stability lost with it
 
 	fortressIntercept = 5 // defense installations one orbital fortress counts as against an impactor
 )
@@ -65,7 +64,7 @@ func (c *Colony) emplacementDamage(t FacilityType) *float64 {
 func (w *World) emplacementAttack(c *Colony) float64 {
 	sum := 0.0
 	for _, e := range emplacements {
-		a := e.Attack * float64(c.Count(e.Type, 0))
+		a := e.Attack * float64(c.Count(e.Type))
 		if e.Type == Defense {
 			a *= 1 - decadenceDefense*c.Decadence
 			if !w.Research.Known[TechDistributedCommand] {
@@ -109,11 +108,11 @@ func (w *World) mineFleet(f *Fleet) {
 	if c == nil || c.Owner != 0 || !w.atWar(f) {
 		return
 	}
-	used := min(c.Count(Minefield, 0), int(math.Ceil(f.HP/mineDamage)))
+	used := min(c.Count(Minefield), int(math.Ceil(f.HP/mineDamage)))
 	if used == 0 {
 		return
 	}
-	c.addFacilities(Minefield, 0, -used)
+	c.addFacilities(Minefield, -used)
 	dealt := min(f.HP, float64(used)*mineDamage)
 	f.HP -= dealt
 	w.polity(f.Polity).Lost += dealt
@@ -227,13 +226,4 @@ func (w *World) Deterred() bool {
 		sum += w.ShipFirepower(&w.Ships[i])
 	}
 	return sum >= deterrenceFirepower
-}
-
-// goodsRation is the share of the consumer goods they want that colony c's
-// people may take from stock.
-func (w *World) goodsRation(c *Colony) float64 {
-	if c.Owner == 0 && w.policyOn(PolicyMobilization) {
-		return mobilizationRation
-	}
-	return 1
 }

@@ -6,16 +6,14 @@ import (
 )
 
 // tugWorld is solarWorld with a tug (thermal rocket, tanks, tow rig) and an
-// empty-tanked Mule at home, and a shipyard at the capital.
+// empty-tanked Pathfinder at home.
 func tugWorld() (w *World, tug, wreck ShipID) {
 	w = solarWorld()
 	home := &w.Colonies[0]
-	home.addFacilities(Shipyard, 0, 1)
-	home.Stock[Propellant] = 1e5
 	cl := ShipClass{Name: "Tug", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 6}, {CompQuarters, 1}, {CompSupplies, 4}, {CompTowRig, 1}}}
 	w.launch(home, &cl, cl.Stats())
 	tug = w.Ships[len(w.Ships)-1].ID
-	w.launch(home, &w.Classes[1], w.Classes[1].Stats())
+	w.launch(home, &w.Classes[0], w.Classes[0].Stats())
 	wreck = w.Ships[len(w.Ships)-1].ID
 	w.Ship(wreck).Propellant = 0
 	return w, tug, wreck
@@ -67,14 +65,15 @@ func TestTow(t *testing.T) {
 func TestScrap(t *testing.T) {
 	w, tug, wreck := tugWorld()
 	home := &w.Colonies[0]
-	alloys, pop := home.Stock[Alloys], home.Population()
+	pop := home.Population()
+	home.Queue = []BuildItem{{Type: Terraformer}}
 	s := w.Ship(tug)
-	cost, crew := s.Stats.Cost[Alloys], s.Crew
+	want, crew := scrapReturn*s.Stats.Points, s.Crew
 	if err := applyNow(w, ScrapShip{Ship: tug}); err != nil {
 		t.Fatal(err)
 	}
-	if w.Ship(tug) != nil || home.Stock[Alloys] != alloys+scrapReturn*cost || home.Population() != pop+int64(crew) {
-		t.Errorf("scrapped at home: alloys %g (was %g, cost %g), people %d (was %d)", home.Stock[Alloys], alloys, cost, home.Population(), pop)
+	if w.Ship(tug) != nil || home.Queue[0].Progress != want || home.Population() != pop+int64(crew) {
+		t.Errorf("scrapped at home: %g points in the project, want %g; people %d (was %d)", home.Queue[0].Progress, want, home.Population(), pop)
 	}
 
 	// Away from a shipyard, the ship flies to one first.
@@ -101,7 +100,6 @@ func TestScrap(t *testing.T) {
 func TestTowInWarp(t *testing.T) {
 	w := twoSystems()
 	home := &w.Colonies[0]
-	home.Stock[Propellant] = 1e5
 	cl := w.Classes[wayfarer]
 	cl.Parts = append(append([]Part(nil), cl.Parts...), Part{CompTowRig, 1}, Part{CompSupplies, 2})
 	w.launch(home, &cl, cl.Stats())

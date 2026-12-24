@@ -24,24 +24,24 @@ func (d Disasters) String() string { return disasterNames[d] }
 
 // Yearly chances and effects.
 const (
-	accidentRisk      = 0.0002 // per running dangerous facility per year
-	unstableRisk      = 2      // risk multiplier below 50 stability
+	accidentRisk      = 0.002 // of antimatter per colony of accidentPeople a year
+	accidentPeople    = 1e7
+	unstableRisk      = 2 // risk multiplier below 50 stability
 	unstableBelow     = 50
 	accidentMinor     = 0.95  // share of accidents that are minor
 	accidentDevastate = 0.995 // share that are minor or devastating; the rest end the world
 	accidentDeaths    = 1e5   // people killed by a minor accident
+	accidentWork      = 0.1   // share of the project at the front of the queue lost with it
 
-	impactChance    = 0.002 // per colony per year
-	interceptEach   = 0.2   // chance one defense installation intercepts
-	interceptMax    = 0.95
-	impactDeaths    = 0.05 // share of people killed
-	impactDamage    = 0.1  // share of each facility lost
-	flareChance     = 0.02 // per red dwarf colony per year
-	flareDamage     = 0.1  // share of power plants lost
-	flareElectronic = 0.5  // share of the electronics stock lost
-	volcanoChance   = 0.002
-	volcanoYears    = 3
-	volcanicFood    = 0.5 // farm output multiplier during a volcanic winter
+	impactChance  = 0.002 // per colony per year
+	interceptEach = 0.2   // chance one defense installation intercepts
+	interceptMax  = 0.95
+	impactDeaths  = 0.05 // share of people killed
+	impactDamage  = 0.1  // share of each facility lost
+	flareChance   = 0.02 // per red dwarf colony per year
+	flareTime     = Year / 4
+	volcanoChance = 0.002
+	volcanoYears  = 3
 )
 
 // chance rolls a yearly chance in a monthly roll, scaled by the difficulty.
@@ -62,52 +62,58 @@ func (w *World) catastropheStep() {
 	}
 }
 
-// accidents rolls the accident risk of each dangerous technology at c.
+// accidents rolls for machine uprisings and antimatter accidents at c.
 func (w *World) accidents(c *Colony) {
 	if c.Uprising != nil {
 		return // one catastrophe at a time
 	}
-	for _, d := range dangerous {
-		n := c.running(d.Facility)
-		if !w.Research.Known[d.Tech] || n == 0 {
+	risk := 1.0
+	if c.Stability < unstableBelow {
+		risk *= unstableRisk
+	}
+	if w.policyOn(PolicySafety) {
+		risk *= safetyRisk
+	}
+	for i := range uprisingSources {
+		s := &uprisingSources[i]
+		if c.Count(s.Facility) == 0 {
 			continue
 		}
-		risk := accidentRisk * n
-		if c.Stability < unstableBelow {
-			risk *= unstableRisk
+		r := risk * uprisingRisk
+		if w.Research.Known[s.Tech] {
+			r *= uprisingTechRisk
 		}
-		if w.policyOn(PolicySafety) {
-			risk *= safetyRisk
+		if w.chance(r) {
+			w.startUprising(c, s, math.Pow(w.rand().Float64(), 2))
+			return
 		}
-		if !w.chance(risk) {
-			continue
-		}
-		_, hit := c.countBoth(d.Facility)
-		cause := Techs[d.Tech].Name
-		switch x := w.rand().Float64(); {
-		case x < accidentMinor:
-			c.removeFacilities(hit, 1)
-			c.shock(accidentDeaths)
-			w.event(EventDisaster, c.ID, false, "%s: a %s accident destroyed a %v; %s dead", c.Name, cause, hit, formatPeople(accidentDeaths))
-		case d.Machines > 0:
-			w.startUprising(c, d.Tech, d.Facility, d.Machines, math.Pow(w.rand().Float64(), 2))
-		case x < accidentDevastate:
-			c.shock(c.Population() / 2)
-			for j := range c.Facilities {
-				c.Facilities[j].Count -= c.Facilities[j].Count / 2
-			}
-			w.event(EventDisaster, c.ID, false, "%s: a %s disaster killed half the people and wrecked half the facilities", c.Name, cause)
-		default:
-			w.endWorld(c, cause)
-		}
+	}
+	if !w.Research.Known[TechAntimatterCatalysis] || c.Population() < accidentPeople || !w.chance(risk*accidentRisk) {
 		return
+	}
+	cause := Techs[TechAntimatterCatalysis].Name
+	switch x := w.rand().Float64(); {
+	case x < accidentMinor:
+		c.shock(accidentDeaths)
+		if len(c.ShipQueue) > 0 {
+			c.ShipQueue[0].Progress *= 1 - accidentWork
+		} else if len(c.Queue) > 0 {
+			c.Queue[0].Progress *= 1 - accidentWork
+		}
+		w.event(EventDisaster, c.ID, false, "%s: an accident with %s; %s dead", c.Name, cause, formatPeople(accidentDeaths))
+	case x < accidentDevastate:
+		c.shock(c.Population() / 2)
+		w.wreck(c, 0.5)
+		w.event(EventDisaster, c.ID, false, "%s: a disaster with %s killed half the people and wrecked half the facilities", c.Name, cause)
+	default:
+		w.endWorld(c, cause)
 	}
 }
 
 // endWorld kills everyone at c and leaves its world dead.
 func (w *World) endWorld(c *Colony, cause string) {
 	c.kill(c.Population())
-	c.Facilities, c.Queue, c.ShipQueue, c.Stock = nil, nil, nil, Stockpile{}
+	c.Facilities, c.Queue, c.ShipQueue = nil, nil, nil
 	b := &w.Bodies[c.Body]
 	b.Habitability, b.Terraform = 0, nil
 	w.event(EventDisaster, c.ID, false, "%s: a %s catastrophe ended all life on %s", c.Name, cause, b.Name)
@@ -120,36 +126,27 @@ func (w *World) endWorld(c *Colony, cause string) {
 func (w *World) naturalDisasters(c *Colony) {
 	b := &w.Bodies[c.Body]
 	if w.chance(impactChance) {
-		defs := c.Count(Defense, 0) + fortressIntercept*c.Count(OrbitalFortress, 0)
+		defs := c.Count(Defense) + fortressIntercept*c.Count(OrbitalFortress)
 		intercept := min(1-math.Pow(1-interceptEach, float64(defs)), interceptMax)
 		if w.rand().Float64() < intercept {
 			w.event(EventDisaster, c.ID, false, "%s: defenses intercepted an incoming impactor", c.Name)
 		} else {
 			c.kill(int64(impactDeaths * float64(c.Population())))
-			for j := range c.Facilities {
-				c.Facilities[j].Count -= int(impactDamage * float64(c.Facilities[j].Count))
-			}
+			w.wreck(c, impactDamage)
 			w.event(EventDisaster, c.ID, false, "%s: an impact killed %.0f%% of the people", c.Name, 100*impactDeaths)
 		}
 	}
 	if w.redDwarf(b.System) && w.chance(flareChance) {
-		if b.Atmosphere >= AtmThick {
-			w.event(EventDisaster, c.ID, false, "%s: a stellar flare; the thick air shielded the colony", c.Name)
+		if b.Atmosphere >= AtmThick || b.Shielded() {
+			w.event(EventDisaster, c.ID, false, "%s: a stellar flare; air or a magnetic field shielded the colony", c.Name)
 		} else {
-			t := NuclearPlant // the kind of plant the colony has most of
-			for _, p := range powerPlants {
-				if _, p = c.countBoth(p); c.Count(p, 0) > c.Count(t, 0) {
-					t = p
-				}
-			}
-			c.removeFacilities(t, max(1, int(flareDamage*float64(c.Count(t, 0)))))
-			c.Stock[Electronics] *= 1 - flareElectronic
-			w.event(EventDisaster, c.ID, false, "%s: a stellar flare burned out power plants and electronics", c.Name)
+			c.FlareUntil = w.Time + flareTime
+			w.event(EventDisaster, c.ID, false, "%s: a stellar flare; industry and research are halved for 3 months", c.Name)
 		}
 	}
-	if (b.Kind == KindRocky || b.Kind == KindSuperEarth) && w.chance(volcanoChance) {
-		c.FoodCutUntil = w.Time + volcanoYears*Year
-		w.event(EventDisaster, c.ID, false, "%s: a supervolcano erupted; harvests will be poor for %d years", c.Name, volcanoYears)
+	if c.Type == Surface && (b.Kind == KindRocky || b.Kind == KindSuperEarth) && w.chance(volcanoChance) {
+		c.VolcanoUntil = w.Time + volcanoYears*Year
+		w.event(EventDisaster, c.ID, false, "%s: a supervolcano erupted; life support takes more work for %d years", c.Name, volcanoYears)
 	}
 }
 
@@ -187,27 +184,4 @@ func (c *Colony) kill(n int64) {
 			c.Pops[i].Size = 0
 		}
 	}
-}
-
-// removeFacilities removes up to n facilities of type t, any product.
-func (c *Colony) removeFacilities(t FacilityType, n int) {
-	for i := range c.Facilities {
-		f := &c.Facilities[i]
-		if f.Type == t && n > 0 {
-			k := min(n, f.Count)
-			f.Count -= k
-			n -= k
-		}
-	}
-}
-
-// countType returns how many facilities of type t c has, any product.
-func (c *Colony) countType(t FacilityType) int {
-	n := 0
-	for _, f := range c.Facilities {
-		if f.Type == t {
-			n += f.Count
-		}
-	}
-	return n
 }

@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 
@@ -20,35 +19,6 @@ type fleetsScreen struct {
 
 	draft  *sim.ShipClass // the class being designed; nil when the designer is closed
 	naming bool           // typing the draft's name
-}
-
-// cargoStep is how much one load or unload button moves, in t.
-const cargoStep = 100
-
-// facilityStepParts are the hundredths of a facility the load and unload
-// buttons move: 1%, 10% and one whole facility.
-var facilityStepParts = []int{1, 10, 100}
-
-// facilitySteps adds a line for one facility: its name and amount, then a
-// button per step that moves up to most hundredths (sign +1 loads, -1
-// unloads). It adds nothing when most is 0.
-func facilitySteps(its *[]item, row func() ui.Rect, name, amount string, most, sign int, cmd func(n int) sim.Command) {
-	if most <= 0 {
-		return
-	}
-	r := row()
-	bw := r.W * 0.14
-	label, buttons := r.SplitLeft(r.W - 3*bw)
-	*its = append(*its, item{r: label, text: name + " " + amount, dim: true,
-		tip: "Hold space: build cost in t per facility. Partial facilities do not work."})
-	for i, n := range facilityStepParts {
-		n = min(n, most)
-		if i > 0 && n == min(facilityStepParts[i-1], most) {
-			break
-		}
-		b := ui.Rect{X: buttons.X + float64(i)*bw, Y: r.Y, W: bw - 2, H: r.H}
-		*its = append(*its, item{r: b, text: fmt.Sprintf("%+g", float64(sign*n)/100), cmd: cmd(n)})
-	}
 }
 
 // fleetShares are the column widths of the fleets screen, as shares.
@@ -176,14 +146,10 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			its = append(its, item{r: row(), text: bombard, cmd: sim.SetBombard{Ship: sh.ID, On: !sh.Bombard}, tip: bombardTip})
 		}
 		switch sh.Task.Kind {
-		case sim.TaskSkim:
-			label("  skimming helium-3")
 		case sim.TaskHaul:
 			label("  pushing an asteroid")
 		case sim.TaskClone:
 			label(fmt.Sprintf("  copying itself: %.0f%%", 100*sh.CloneProgress()))
-		case sim.TaskSkimReturn:
-			label("  bringing helium-3 to " + w.Colonies[sh.Task.Colony].Name)
 		}
 		// Before the docked orders, whose list can scroll out of view.
 		if t := w.Tug(sh); t != nil {
@@ -217,40 +183,6 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			if ours && sh.Colonists < sh.Stats.PeopleCapacity() {
 				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID},
 					tip: "Takes people from this colony up to the free berths."})
-			}
-			if room := sh.Stats.Cargo/1000 - sh.Load(); ours && room >= 1 {
-				for r := range sim.NumResources {
-					if t := math.Floor(min(cargoStep, room, col.Stock[r])); t >= 1 {
-						its = append(its, item{r: row(), text: fmt.Sprintf("Load %.0f t %s", t, icon(r)),
-							cmd: sim.LoadCargo{Ship: sh.ID, Resource: r, Tonnes: t}})
-					}
-				}
-			}
-			for r, t := range sh.Cargo {
-				if t > 0 {
-					its = append(its, item{r: row(), text: fmt.Sprintf("Unload %.0f t %s", t, icon(sim.Resource(r))),
-						cmd: sim.LoadCargo{Ship: sh.ID, Resource: sim.Resource(r), Tonnes: -t}})
-				}
-			}
-			if ours {
-				room := sh.Stats.Cargo/1000 - sh.Load()
-				for _, f := range col.Facilities {
-					if f.Type.Mass() == 0 {
-						continue // carved out of the belt
-					}
-					have := f.Count*100 + f.Parts
-					fit := int(math.Floor(room / f.Type.Mass() * 100))
-					facilitySteps(&its, row, itemName(f.Type, f.Product), fmt.Sprintf("%g", f.Amount()), min(have, fit), 1,
-						func(n int) sim.Command {
-							return sim.LoadFacility{Ship: sh.ID, Type: f.Type, Product: f.Product, Parts: n}
-						})
-				}
-				for _, k := range sh.Kits {
-					facilitySteps(&its, row, itemName(k.Type, k.Product), fmt.Sprintf("%g aboard", float64(k.Parts)/100), k.Parts, -1,
-						func(n int) sim.Command {
-							return sim.LoadFacility{Ship: sh.ID, Type: k.Type, Product: k.Product, Parts: -n}
-						})
-				}
 			}
 			if w.CanCapture(sh) == nil {
 				its = append(its, item{r: row(), text: "Capture an asteroid", cmd: sim.CaptureAsteroid{Ship: sh.ID}, tip: captureTip})
@@ -312,11 +244,6 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if len(w.SurveyAuto.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d survey trips", len(w.SurveyAuto.Proposals)), cmd: sim.AcceptSurveyProposals{}})
 	}
-	its = append(its, item{r: row(), text: "Logistics: " + w.Logistics.Mode.String(), cmd: sim.SetLogisticsMode{Mode: next(w.Logistics.Mode)},
-		tip: logisticsAutoTip})
-	if len(w.Logistics.Proposals) > 0 {
-		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d deliveries", len(w.Logistics.Proposals)), cmd: sim.AcceptDeliveries{}})
-	}
 	its = append(its, item{r: row(), text: "Defense: " + w.DefenseAuto.Mode.String(), cmd: sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)},
 		tip: defenseAutoTip})
 	if len(w.DefenseAuto.Proposals) > 0 {
@@ -334,7 +261,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.draft = &sim.ShipClass{Name: "New class"} },
 		tip: "Opens the class designer."})
 	its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
-	if c.Count(sim.Shipyard, 0) == 0 {
+	if c.Count(sim.Shipyard) == 0 {
 		label("  No shipyard here")
 		label("  (needs orbital assembly)")
 		return its, top
@@ -344,19 +271,13 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			continue
 		}
 		st := cl.Stats()
-		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.ShipBuildDays(st.Work, float64(c.Count(sim.Shipyard, 0)))) + ")",
+		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.ShipBuildDays(c, &st)) + ")",
 			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(w, &cl)})
 	}
 	for i, o := range c.ShipQueue {
 		st := w.Classes[o.Class].Stats()
-		text := fmt.Sprintf("x %s %.0f%%", w.Classes[o.Class].Name, 100*o.Progress/st.Work)
-		if !o.Paid {
-			text += " (waiting)"
-		}
-		tip := "Remove from the queue"
-		if o.Paid {
-			tip += "; paid goods are lost"
-		}
+		text := fmt.Sprintf("x %s %.0f%%", w.Classes[o.Class].Name, min(100, 100*o.Progress/st.Points))
+		tip := fmt.Sprintf("%s of %s industry points. Click to remove; points spent on it are lost.", formatNumber(o.Progress), formatNumber(st.Points))
 		its = append(its, item{r: row(), text: text, cmd: sim.RemoveShipOrder{Colony: c.ID, Index: i}, tip: tip})
 	}
 	for _, o := range w.OrdersTo(c.ID, true) {
@@ -367,13 +288,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 
 // Tooltips of the fleets screen.
 const (
-	autoModesTip     = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists and crew the people; an automated ship without colonists founds an empty colony. On a world with a solid surface people live on it, elsewhere in an orbital habitat. Each colony module, cryo or not, unpacks a compact farm and nuclear plant for 10 000 people, off a surface also a compact habitat; a relay on board becomes a compact relay, and facility kits in the hold are assembled."
-	surveyAutoTip    = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a spaceport when low. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
-	logisticsAutoTip = "Idle freighters at the capital carry goods to colonies that will run short by the time they arrive.\n" + autoModesTip
-	defenseAutoTip   = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
-	resettleAutoTip  = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
-	scrapTip         = "Flies to the nearest shipyard it can reach and is taken apart there for half its cost."
+	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
+	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. On a world with a solid surface people live on it, elsewhere in an orbital habitat: each colony module, cryo or not, unpacks a compact habitat for 10 000 people. A relay on board becomes a compact relay."
+	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
+	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
+	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
+	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project the colony works on."
 )
 
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
@@ -382,20 +302,14 @@ const bombardTip = "On: whenever it orbits a colony of a polity we are at war wi
 
 const captureTip = "Takes hold of an asteroid, or of a comet in a comet belt. Send the ship to a rocky world in this system to drop it there for its water: a comet covers 2% of an Earth-sized world, an asteroid 0.5%, smaller worlds more.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 
-const cloneTip = "Builds one more ship of this class from the belt's rocks, with full propellant tanks but no cargo or helium-3.\nThe ship must stay here until it is done; if it leaves, the unfinished copy is lost."
+const cloneTip = "Builds one more ship of this class from the belt's rocks, with full propellant tanks but no helium-3.\nThe ship must stay here until it is done; if it leaves, the unfinished copy is lost."
 
-// classTip is the tooltip of a ship class's build button: its cost and
+// classTip is the tooltip of a ship class's build button: its price and
 // main numbers.
 func classTip(w *sim.World, cl *sim.ShipClass) string {
 	base := cl.Stats()
 	st := w.DriveStats(&base)
-	var cost []sim.Amount
-	for r, t := range st.Cost {
-		if t > 0 {
-			cost = append(cost, sim.Amount{Resource: sim.Resource(r), Tonnes: t})
-		}
-	}
-	lines := []string{"Build: " + costText(cost) + ".", fmt.Sprintf("Delta-v %.1f km/s.", st.DeltaV(st.Propellant, 0)/1e3)}
+	lines := []string{"Costs " + formatNumber(st.Points) + " industry points.", fmt.Sprintf("Delta-v %.1f km/s.", st.DeltaV(st.Propellant, 0)/1e3)}
 	if !st.Automated {
 		lines = append(lines, fmt.Sprintf("Crew %d.", st.Crew))
 	}
@@ -409,13 +323,10 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 	if st.Attack > 0 {
 		lines = append(lines, fmt.Sprintf("Firepower %.0f.", st.Attack))
 	}
-	if st.Cargo > 0 {
-		lines = append(lines, fmt.Sprintf("Cargo %s t.", formatNumber(st.Cargo/1000)))
-	}
 	if n := st.PeopleCapacity(); n > 0 {
 		lines = append(lines, fmt.Sprintf("Berths %s.", formatNumber(float64(n))))
 	}
-	if st.Skim > 0 && st.Cargo > 0 {
+	if st.Skim > 0 {
 		lines = append(lines, "Skims helium-3.")
 	}
 	if st.Refine > 0 {
@@ -562,7 +473,7 @@ func (s *fleetsScreen) Draw(dst *ebiten.Image) {
 
 // scuttleTip says what scuttling a ship with people aboard costs.
 func scuttleTip(people int64) string {
-	t := "Destroys the ship, cargo and everyone aboard. Nothing salvaged."
+	t := "Destroys the ship and everyone aboard. Nothing salvaged."
 	if d := sim.ScuttleAnger(people); d > 0 {
 		t += fmt.Sprintf("\n%d aboard: labor and military loyalty −%.0f (1 per 10, 2 to 20).", people, d)
 	}

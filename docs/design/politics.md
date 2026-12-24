@@ -21,8 +21,11 @@ Code: `internal/sim`.
 document keeps the current politics and changes only what the redesigned
 economy forces ([roadmap M14](../roadmap.md#m14-redesign)): jobs instead of
 facilities with staff, indulgences instead of consumer goods, decadence
-without prosperity, yes-or-no facilities. Those changes are not built yet;
-the code follows this file as of `cfe0bbf`.
+without prosperity, yes-or-no facilities. Built: all of that but the
+facilities. Until roadmap M14.4 a colony has counts of the old ones, defense
+installations police at 2 stability each up to 10 in place of fortifications,
+an administrative center removes the distance penalty in place of a relay,
+and impacts are intercepted with the old numbers.
 
 ## The player and the government
 
@@ -304,7 +307,7 @@ technologies found, the cause of the end.
   (decided for M6).
 - M11: actions cost no points; repeats have diminishing returns; the
   actions are propaganda, suppress, reform and replacing the leader from
-  candidates; loyalty drives support, coups, stability and facility
+  candidates; loyalty drives support, coups, stability and job
   output; automation always follows the player's policies.
 
 ## As implemented (M6, reworked in M11)

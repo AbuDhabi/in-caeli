@@ -55,15 +55,13 @@ func (s *automationScreen) items() (its []item, top float64) {
 	button("Ship design (F7 designer): "+w.DesignAuto.String(), sim.SetDesignMode{Mode: next(w.DesignAuto)}, designAutoTip)
 	button("Survey ships (F7): "+w.SurveyAuto.Mode.String(), sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)}, surveyAutoTip)
 	accept(len(w.SurveyAuto.Proposals), "survey trips", sim.AcceptSurveyProposals{})
-	button("Logistics (F7): "+w.Logistics.Mode.String(), sim.SetLogisticsMode{Mode: next(w.Logistics.Mode)}, logisticsAutoTip)
-	accept(len(w.Logistics.Proposals), "deliveries", sim.AcceptDeliveries{})
 	button("Defense (F7): "+w.DefenseAuto.Mode.String(), sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)}, defenseAutoTip)
 	accept(len(w.DefenseAuto.Proposals), "defense trips", sim.AcceptDefenseProposals{})
 	button("Resettlement (F7): "+w.Resettlement.Mode.String(), sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)}, resettleAutoTip)
 	accept(len(w.Resettlement.Proposals), "resettlement trips", sim.AcceptResettlement{})
 
 	col, y = cols[1], area.Y
-	label("Construction per colony (priorities on F4)")
+	label("Construction per colony (job allocation on F4)")
 	var own []*sim.Colony
 	for i := range w.Colonies {
 		if c := &w.Colonies[i]; c.Owner == 0 {
@@ -73,7 +71,7 @@ func (s *automationScreen) items() (its []item, top float64) {
 	if len(own) == 0 {
 		return its, 0
 	}
-	all := next(own[0].Construction.Mode)
+	all := next(own[0].Construction)
 	its = append(its, item{r: row(), text: "Set all colonies to " + all.String(), do: func() {
 		for _, c := range own {
 			_ = w.Apply(sim.SetConstructionMode{Colony: c.ID, Mode: all})
@@ -85,14 +83,14 @@ func (s *automationScreen) items() (its []item, top float64) {
 		bw := r.H * 3.2
 		id := c.ID
 		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw - p.Pad(), H: r.H}, text: c.Name + ": " + c.Construction.Mode.String(),
-				cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction.Mode)}, tip: constructionTip},
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw - p.Pad(), H: r.H}, text: c.Name + ": " + c.Construction.String(),
+				cmd: sim.SetConstructionMode{Colony: c.ID, Mode: next(c.Construction)}, tip: constructionTip},
 			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "Body", tip: "Select the colony's body",
 				do: func() { g.selectColony(id) }},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "Economy", tip: "Open the colony on F4",
 				do: func() { g.selectColony(id); g.current = navEconomy }})
 		for i, q := range c.Proposals {
-			button("  Accept "+itemName(q.Type, q.Product), sim.AcceptProposal{Colony: c.ID, Index: i})
+			button("  Accept "+q.Type.String(), sim.AcceptProposal{Colony: c.ID, Index: i})
 		}
 	}
 	var rows []item

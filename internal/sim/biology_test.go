@@ -13,10 +13,10 @@ func livingWorld(pop int64) (*World, *Colony) {
 	w := solarWorld()
 	mars := &w.Bodies[2]
 	mars.Radius, mars.Mass = 0.53*EarthRadius, 0.107*EarthMass
-	mars.Habitability = 10 // basic farms need habitability 1 or more
 	mars.Biosphere, mars.Life = Microbial, &Life{Compounds: true}
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 2, Name: "Mars", Stability: 70,
-		Pops: []Pop{{Species: "human", Size: pop}}, Construction: Automation{Mode: Manual}})
+		Pops: []Pop{{Species: "human", Size: pop}}})
+	w.startJobs(&w.Colonies[1])
 	w.Surveys[2].Level = LandedSurvey
 	w.updateLife(2)
 	return w, &w.Colonies[1]
@@ -55,6 +55,7 @@ func TestDeathFactor(t *testing.T) {
 			t.Errorf("%s: factor %g, want %g", tt.name, got, tt.want)
 		}
 		c.Type = Habitat // no homes: no births
+		w.startJobs(c)
 		w.grow(c)
 		if got, want := 1e9-float64(c.Population()), 1e9*deathRate/12*tt.want*w.HealthStrain(c); math.Abs(got-want) > 1 {
 			t.Errorf("%s: %g deaths in a month, want %g", tt.name, got, want)
@@ -65,6 +66,7 @@ func TestDeathFactor(t *testing.T) {
 func TestBirthsAndWork(t *testing.T) {
 	w, c := livingWorld(1e6)
 	home := &w.Colonies[0]
+	home.Decadence = 0
 	for _, tt := range []struct {
 		policy       PolicyID
 		tech         TechID
@@ -115,156 +117,26 @@ func TestBiologyFactions(t *testing.T) {
 	}
 }
 
-func TestFermentationPlant(t *testing.T) {
-	if (&World{}).FacilityAvailable(FermentationPlant) {
-		t.Error("available without precision fermentation")
+func TestExploitedLife(t *testing.T) {
+	w, c := livingWorld(1e6)
+	if got := w.exploitFactor(c); got != 1 {
+		t.Errorf("without a policy: life support ×%g", got)
 	}
-	for _, tt := range []struct {
-		name       string
-		facility   FacilityType
-		volatiles  float64
-		winter     bool
-		symbionts  bool
-		food, left float64
-	}{
-		{"plant", FermentationPlant, 1e4, false, false, 4000, 2000},
-		{"no volatiles", FermentationPlant, 0, false, false, 0, 0},
-		{"plant in a volcanic winter", FermentationPlant, 1e4, true, false, 4000, 2000},
-		{"farm in a volcanic winter", Farm, 0, true, false, 4000 * volcanicFood, 0},
-		{"farm with symbionts", Farm, 0, false, true, 5000, 0},
-	} {
-		w, c := livingWorld(1e8)
-		c.addFacilities(tt.facility, Food, 1)
-		c.addFacilities(NuclearPlant, 0, 2)
-		c.Stock[Fissiles], c.Stock[Volatiles] = 1e3, tt.volatiles
-		if tt.winter {
-			c.FoodCutUntil = Year
-		}
-		if tt.symbionts {
-			w.Research.Known[TechAlienSymbiosis], w.Policies[PolicySymbionts] = true, true
-		}
-		w.produce(c)
-		if !near(c.Produced[Food], tt.food) || !near(c.Stock[Volatiles], tt.left) {
-			t.Errorf("%s: %g t of food, %g t of volatiles left, want %g and %g", tt.name, c.Produced[Food], c.Stock[Volatiles], tt.food, tt.left)
-		}
-	}
-}
-
-func TestSelfContainedFarm(t *testing.T) {
-	if !Techs[TechVerticalFarming].Core || (&World{}).FacilityAvailable(SelfContainedFarm) {
-		t.Error("vertical farming is not core, or self-contained farms are available without it")
-	}
-	for _, tt := range []struct {
-		name     string
-		facility FacilityType
-		hab      int
-		winter   bool
-		vertical bool
-		want     float64
-	}{
-		{"farm at habitability 95", Farm, 95, false, false, 4000},
-		{"farm at habitability 0", Farm, 0, false, false, 0},
-		{"compact farm at habitability 0", CompactFarm, 0, false, false, 40},
-		{"self-contained farm at habitability 0", SelfContainedFarm, 0, false, false, 4000},
-		{"self-contained farm in a volcanic winter", SelfContainedFarm, 0, true, false, 4000},
-		{"self-contained farm with vertical farming", SelfContainedFarm, 0, false, true, 4800},
-	} {
-		w, c := bareColony(1e8, Facility{Type: tt.facility, Product: Food, Count: 1}, Facility{Type: NuclearPlant, Count: 2})
-		w.Bodies[0].Habitability = tt.hab
-		c.Stock[Fissiles] = 1e3
-		if tt.winter {
-			c.FoodCutUntil = Year
-		}
-		if tt.vertical {
-			w.learn(TechVerticalFarming)
-		}
-		w.produce(c)
-		if !near(c.Produced[Food], tt.want) {
-			t.Errorf("%s: %g t of food, want %g", tt.name, c.Produced[Food], tt.want)
-		}
-	}
-	// Building: a basic farm is refused at habitability 0, a self-contained
-	// farm only needs its technology.
-	w, c := bareColony(1e8)
-	w.Bodies[0].Habitability = 0
-	if err := w.SuitsSite(c, Farm, Food); err == nil {
-		t.Error("a farm suits a body with habitability 0")
-	}
-	if err := w.SuitsSite(c, SelfContainedFarm, Food); err != nil {
-		t.Errorf("a self-contained farm does not suit habitability 0: %v", err)
-	}
-	if err := w.Apply(AddBuildItem{Type: SelfContainedFarm, Product: Food}); err == nil {
-		t.Error("a self-contained farm is built before vertical farming")
-	}
-	w.learn(TechVerticalFarming)
-	if err := w.Apply(AddBuildItem{Type: SelfContainedFarm, Product: Food}); err != nil {
-		t.Errorf("a self-contained farm is not built after vertical farming: %v", err)
-	}
-	if err := w.Apply(AddBuildItem{Type: Farm, Product: Food}); err == nil {
-		t.Error("a farm is built on habitability 0 after vertical farming")
-	}
-}
-
-// TestBarrenFarmsAreIdle checks that farms without a habitable body leave
-// their workers and power to others.
-func TestBarrenFarmsAreIdle(t *testing.T) {
-	w, c := bareColony(1e7, Facility{Type: Farm, Product: Food, Count: 5}, Facility{Type: ResearchLab, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
-	w.Bodies[0].Habitability = 0
-	w.produce(c)
-	if farm, lab := c.Facilities[0], c.running(ResearchLab); farm.Type != Farm || farm.Staffed != 0 || lab != 1 {
-		t.Errorf("farm %+v, labs running %g", farm, lab)
-	}
-}
-
-func TestAutomationFeedsBarrenColony(t *testing.T) {
-	for _, tt := range []struct {
-		hab  int
-		tech bool
-		want FacilityType
-	}{{95, true, Farm}, {0, true, SelfContainedFarm}, {0, false, NumFacilityTypes}} {
-		w, c := bareColony(1e8, Facility{Type: NuclearPlant, Count: 5})
-		w.Bodies[0].Habitability = tt.hab
-		if tt.tech {
-			w.learn(TechVerticalFarming)
-		}
-		w.produce(c)
-		it, _, ok := w.chooseBuild(c)
-		if tt.want == NumFacilityTypes {
-			if ok && it.Product == Food {
-				t.Errorf("without the technology: chose %v", it.Type)
-			}
-		} else if !ok || it.Type != tt.want {
-			t.Errorf("habitability %d: chose %v, want %v", tt.hab, it.Type, tt.want)
-		}
-	}
-}
-
-func TestBiomass(t *testing.T) {
-	w, c := livingWorld(1e6) // eats 500 t a day
-	c.Stock[Food], c.Stock[Biomass] = 200, 1000
-	w.produce(c)
-	if c.Stock[Food] != 0 || !near(c.Stock[Biomass], 700) || c.Short[Food] || !near(c.FoodGot, 500) {
-		t.Errorf("food %g, biomass %g, short %v, eaten %g", c.Stock[Food], c.Stock[Biomass], c.Short[Food], c.FoodGot)
-	}
-	c.Stock[Biomass] = 100
-	if w.produce(c); !c.Short[Food] || c.Stock[Biomass] != 0 {
-		t.Error("too little biomass hides the famine")
-	}
-
-	c.Stock = Stockpile{}
 	w.Surveys[2].Policy = BioExploit
 	for _, tt := range []struct {
-		drives               bool
-		biomass, clergy, ind float64
-	}{{false, exploitYield * Microbial, -bioFactionEach, bioFactionEach}, {true, 2 * exploitYield * Microbial, 0, bioFactionEach}} {
+		drives            bool
+		gain, clergy, ind float64
+	}{{false, exploitGain * Microbial, -bioFactionEach, bioFactionEach}, {true, 2 * exploitGain * Microbial, 0, bioFactionEach}} {
 		if tt.drives {
 			w.learn(TechGeneDrives)
 		}
-		c.Stock[Biomass] = 0
-		w.lifeProduction(c)
-		if c.Stock[Biomass] != tt.biomass || w.bioSatisfaction(Clergy) != tt.clergy || w.bioSatisfaction(Industrialists) != tt.ind {
-			t.Errorf("gene drives %v: %g t, clergy %g, industrialists %g", tt.drives, c.Stock[Biomass], w.bioSatisfaction(Clergy), w.bioSatisfaction(Industrialists))
+		if got := w.exploitFactor(c); !near(got, 1+tt.gain) || w.bioSatisfaction(Clergy) != tt.clergy || w.bioSatisfaction(Industrialists) != tt.ind {
+			t.Errorf("gene drives %v: life support ×%g, clergy %g, industrialists %g", tt.drives, got, w.bioSatisfaction(Clergy), w.bioSatisfaction(Industrialists))
 		}
+	}
+	w.Surveys[2].Life = LifeStudied
+	if got := w.exploitFactor(c); !near(got, 1+4*exploitGain*Microbial) {
+		t.Errorf("useful compounds: life support ×%g", got)
 	}
 }
 
@@ -298,9 +170,8 @@ func TestTerraformingSpeed(t *testing.T) {
 		for _, id := range tech {
 			w.learn(id)
 		}
-		c.Stock[Alloys], c.Stock[Components] = 1e6, 1e6
 		c.Terraform[TerraformMirrors] = 1
-		w.terraformWork(c, 1, Stockpile{})
+		w.terraformWork(c)
 		return b.Terraform.Warming
 	}
 	base := warmed()
@@ -362,10 +233,10 @@ func TestPassengersEat(t *testing.T) {
 }
 
 // Passengers may not set out on a trip their supplies do not last, even to
-// a spaceport.
+// a colony.
 func TestHungryPassengersStay(t *testing.T) {
 	w := solarWorld()
-	cl := StartingClasses()[6] // the Caravel
+	cl := StartingClasses()[slices.IndexFunc(StartingClasses(), func(c ShipClass) bool { return strings.HasPrefix(c.Name, "Caravel") })]
 	if err := w.ValidateClass(&cl); err != nil {
 		t.Fatal(err)
 	}
@@ -377,6 +248,6 @@ func TestHungryPassengersStay(t *testing.T) {
 	}
 	s.Colonists = 6000
 	if _, _, err := w.PlanTrip(s, 1); err == nil {
-		t.Error("6 000 passengers leave with no food")
+		t.Error("6 000 passengers leave for a colony short of life support")
 	}
 }

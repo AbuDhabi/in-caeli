@@ -24,13 +24,13 @@ func TestSurvey(t *testing.T) {
 
 func TestSurveyNeedsInstruments(t *testing.T) {
 	w := solarWorld()
-	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats()) // freighter
+	w.launch(&w.Colonies[0], &w.Classes[1], w.Classes[1].Stats()) // no survey sensors
 	w.Ships[0].Body = 2
 	for range 100 * 24 {
 		w.Tick()
 	}
 	if w.Surveyed(2) {
-		t.Error("a freighter surveyed Mars")
+		t.Error("a ship without sensors surveyed Mars")
 	}
 }
 

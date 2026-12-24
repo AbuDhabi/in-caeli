@@ -32,20 +32,6 @@ func TestSurveyAutomation(t *testing.T) {
 	}
 }
 
-func TestFreighterBringsSurplus(t *testing.T) {
-	w := marsColony(t, Automatic)
-	w.Colonies[1].Stock[Metals] = 50
-	runDays(w, 1)
-	f := &w.Ships[0]
-	arrive := f.Trip.Arrive
-	for w.Time < arrive+Day {
-		w.Tick()
-	}
-	if f.Task.Kind != TaskReturn || f.Cargo[Metals] <= 0 || w.Colonies[1].Stock[Metals] >= 50 {
-		t.Errorf("freighter returns with %v, Mars keeps %g metals", f.Cargo, w.Colonies[1].Stock[Metals])
-	}
-}
-
 func TestSurveyAutomationSupplies(t *testing.T) {
 	w := solarWorld()
 	w.SurveyAuto.Mode = Automatic
@@ -86,9 +72,6 @@ func TestSurveyRefuel(t *testing.T) {
 		w.startSurveys()
 		w.Surveys[2].Level = OrbitalSurvey
 		w.SurveyAuto.Mode = Automatic
-		if w.Colonies[0].Count(Spaceport, 0) == 0 {
-			w.Colonies[0].addFacilities(Spaceport, 0, 1)
-		}
 		w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
 		s := &w.Ships[0]
 		s.Crew, s.Supplies, s.Stats.Automated = 0, 0, true
@@ -96,7 +79,7 @@ func TestSurveyRefuel(t *testing.T) {
 		return w, s
 	}
 	w, s := setup(2, 0.1)
-	if !lowFuel(s) {
+	if !w.lowFuel(s) {
 		t.Fatal("10% of a tank is not low")
 	}
 	w.surveyAutomation()
@@ -212,7 +195,7 @@ func TestSurveyFTLRefused(t *testing.T) {
 }
 
 // TestSurveyAbroadReturnsHome checks that a Wayfarer that has surveyed a
-// foreign body flies back to the home spaceport when it is short of warp
+// foreign body flies back to the home world when it is short of warp
 // fuel or propellant, instead of waiting abroad.
 func TestSurveyAbroadReturnsHome(t *testing.T) {
 	setup := func(warpFuel, propellantShare float64) (*World, *Ship) {
@@ -274,7 +257,6 @@ func warpRefiner(t *testing.T, w *World, skim bool) *Ship {
 		parts = append(parts, Part{CompSkimmer, 1})
 	}
 	cl := ShipClass{Name: "warp refiner", Parts: parts}
-	w.Colonies[0].Stock[Propellant] = 1e5
 	w.launch(&w.Colonies[0], &cl, cl.Stats())
 	s := &w.Ships[len(w.Ships)-1]
 	s.Body, s.Propellant, s.WarpFuel = w.Systems[1].FirstBody+1, s.Stats.Propellant/5, 0
@@ -284,7 +266,7 @@ func warpRefiner(t *testing.T, w *World, skim bool) *Ship {
 // TestSurveyRefuelsAbroad checks that a low-propellant warp survey ship in
 // a foreign system refines at the local giant and stays until its tanks
 // (propellant and, with a skimmer, warp fuel) are full, even though its
-// only spaceport is an FTL leg away.
+// only colony is an FTL leg away.
 func TestSurveyRefuelsAbroad(t *testing.T) {
 	w := farGiantWorld(t)
 	s := warpRefiner(t, w, true)

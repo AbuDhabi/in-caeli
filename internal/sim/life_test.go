@@ -19,7 +19,6 @@ func lifeWorld(anomaly, alive bool) *World {
 
 // survey runs a survey ship at Mars until it stops working.
 func surveyMars(w *World) {
-	w.Colonies[0].Stock[Propellant] = 1e5
 	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
 	w.Ships[len(w.Ships)-1].Body = 2
 	for range 200 {
@@ -79,7 +78,7 @@ func TestSurveyAutomationLands(t *testing.T) {
 
 func TestColonyConfirmsLife(t *testing.T) {
 	w := lifeWorld(false, true)
-	applyNow(w, FoundColony{Ship: shipAtMars(w, 2, Stockpile{})})
+	applyNow(w, FoundColony{Ship: shipAtMars(w, ark)})
 	if w.Surveys[2].Level != LandedSurvey || w.Surveys[2].Life != LifeConfirmed {
 		t.Error("colonists did not confirm the life on their world")
 	}
@@ -108,15 +107,14 @@ func TestBioPolicies(t *testing.T) {
 		t.Error("protection does not please scientists")
 	}
 
-	applyNow(w, FoundColony{Ship: shipAtMars(w, 2, Stockpile{})})
+	applyNow(w, FoundColony{Ship: shipAtMars(w, ark)})
 	c := &w.Colonies[1]
 	w.Research.Known[TechXenobiology] = true
 	if err := applyNow(w, SetBioPolicy{Body: 2, Policy: BioStudy}); err != nil {
 		t.Fatal(err)
 	}
-	w.produce(c)
-	if c.ResearchPoints < studyPoints {
-		t.Errorf("study gives %g research points", c.ResearchPoints)
+	if got := w.ResearchPoints(c); got < studyPoints {
+		t.Errorf("study gives %g research points", got)
 	}
 	for range studyMonths {
 		w.studyStep()
@@ -126,11 +124,6 @@ func TestBioPolicies(t *testing.T) {
 	}
 
 	applyNow(w, SetBioPolicy{Body: 2, Policy: BioExploit})
-	before := c.Stock[Biomass]
-	w.lifeProduction(c)
-	if got := c.Stock[Biomass] - before; got != exploitYield*Microbial*compoundsFactor {
-		t.Errorf("exploiting studied life with compounds: %g t, want %g", got, float64(exploitYield*Microbial*compoundsFactor))
-	}
 	if w.SatisfactionTarget(Industrialists) < base[Industrialists] {
 		t.Error("exploitation does not please industrialists")
 	}

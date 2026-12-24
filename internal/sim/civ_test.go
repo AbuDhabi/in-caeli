@@ -117,7 +117,7 @@ func TestCivGrowthAndExpansion(t *testing.T) {
 
 func TestCannotColonizeAlienHome(t *testing.T) {
 	w, p := civWorld(4)
-	w.launch(&w.Colonies[0], &w.Classes[5], w.Classes[5].Stats())
+	w.launch(&w.Colonies[0], &w.Classes[exodus], w.Classes[exodus].Stats())
 	s := &w.Ships[len(w.Ships)-1]
 	s.Body = p.Home
 	if applyNow(w, FoundColony{Ship: s.ID}) == nil {
@@ -127,12 +127,12 @@ func TestCannotColonizeAlienHome(t *testing.T) {
 
 func TestSecededColonyOwnPolicy(t *testing.T) {
 	w := politicsWorld()
-	id := shipAtMars(w, 2, Stockpile{})
+	id := shipAtMars(w, ark)
 	applyNow(w, FoundColony{Ship: id})
 	mars := &w.Colonies[1]
-	mars.Construction.Priority = [NumCategories]float64{CatResearch: 9}
+	mars.Construction = Manual
 	w.secede(mars)
-	if mars.Construction.Mode != Automatic {
+	if mars.Construction != Automatic {
 		t.Error("seceded colony does not follow its own policy")
 	}
 	if p := w.Polities[0]; p.Level != -1 || p.Contact != Contacted {

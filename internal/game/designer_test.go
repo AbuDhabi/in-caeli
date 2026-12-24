@@ -16,7 +16,7 @@ func TestSetPart(t *testing.T) {
 		t.Fatalf("parts %v", d.Parts)
 	}
 	setPart(&d, sim.CompHull, 0)
-	setPart(&d, sim.CompCargo, -1)
+	setPart(&d, sim.CompRefinery, -1)
 	if len(d.Parts) != 1 || d.Parts[0].Component != sim.CompTank {
 		t.Errorf("parts after removing %v", d.Parts)
 	}
@@ -36,9 +36,9 @@ func TestAutomatedClassSupplies(t *testing.T) {
 }
 
 func TestClassLines(t *testing.T) {
-	cl := sim.StartingClasses()[1] // Mule freighter
+	cl := sim.StartingClasses()[1] // Ark colony ship
 	ls := strings.Join(classLines(&sim.World{}, &cl), "\n")
-	for _, want := range []string{"Dry mass", "Delta-v", "Crew", "Cargo       400 t", "Build time"} {
+	for _, want := range []string{"Dry mass", "Delta-v", "Crew", "Colonists", "Price"} {
 		if !strings.Contains(ls, want) {
 			t.Errorf("no %q in\n%s", want, ls)
 		}

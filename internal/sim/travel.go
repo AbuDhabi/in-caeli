@@ -23,7 +23,6 @@ type Trip struct {
 	FromX, FromY   float64 // m, relative to Frame
 	ToX, ToY       float64 // m, relative to Frame
 	Depart, Arrive Time
-	Origin         BodyID  // body it waits at while loading until Depart; 0 or NoBody when it left from space
 	Accel          float64 // m/s², constant (the planner ignores mass lost to burning)
 	Cruise         float64 // m/s, top speed
 	FTL            *FTL    // set for a trip to another system; then the fields above span the whole trip
@@ -150,7 +149,7 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 		// The rock throws out its own mass, slowly (decision, human).
 		a, dv = a/(rockSlowdown*rockSlowdown), dv/rockSlowdown
 	}
-	t0 := max(w.Time, s.ReadyAt)
+	t0 := w.Time
 	p := w.ShipPlace(s, t0)
 	var tr Trip
 	var used float64
@@ -174,14 +173,10 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	if rock {
 		used *= rockSlowdown // the ship pays what the trip costs without a rock
 	}
-	tr.Origin = s.Body
-	if s.Trip != nil && w.Time < s.Trip.Depart {
-		tr.Origin = s.Trip.Origin
-	}
-	// A ship may always head for a spaceport to restock, even if the crew
+	// A ship may always head for a colony of ours to restock, even if the crew
 	// goes hungry on the way, but not with hungry passengers.
 	restock := false
-	if c := w.ColonyAt(target); c != nil && s.awake() == 0 && c.Owner == 0 && c.Count(Spaceport, 0) > 0 {
+	if c := w.ColonyAt(target); c != nil && s.awake() == 0 && c.Owner == 0 {
 		restock = true
 	}
 	if s.Eaters() > 0 && !restock && float64(tr.Arrive-tr.Depart)/float64(Day) > s.SupplyDays() {
@@ -290,15 +285,11 @@ func (w *World) tripBurn(s *Ship, tr *Trip, dv float64) float64 {
 	return w.DriveStats(&s.Stats).PropellantFor(dv-w.sailSaves(s, tr), s.Propellant, w.carried(s))
 }
 
-// sailLaserAt reports whether the player has a working laser sail station
-// on body b: staffed, powered and not blockaded.
+// sailLaserAt reports whether the player has a laser sail station on body b
+// that is not blockaded.
 func (w *World) sailLaserAt(b BodyID) bool {
 	c := w.ColonyAt(b)
-	if c == nil || c.Owner != 0 || c.Blockaded {
-		return false
-	}
-	i, ok := c.findFacility(SailLaser, 0)
-	return ok && c.Facilities[i].Count > 0 && c.Facilities[i].Staffed > 0 && c.powerFactor() > 0
+	return c != nil && c.Owner == 0 && !c.Blockaded && c.Count(SailLaser) > 0
 }
 
 // MoveShip sends a ship to a body.

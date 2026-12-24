@@ -6,13 +6,25 @@ disagree, that document wins and this one gets fixed.
 
 **Status: specification of the redesign (roadmap
 [M14](../roadmap.md#m14-redesign)).** Built: the two kinds of colony, the
-population limit, and richness per body. Not built yet: everything else. Until
-then the code keeps the economy of goods, mines and freighters, whose
-specification is in git at `cfe0bbf`, with these changes: a mine, skimmer or
-refinery makes its rate times the richness of the body, bodies never run out,
-and which raw resources a body has depends on its type alone
-(`(*Body).yields` in `internal/sim/resource.go`). Habitats still get the full
-richness of their body.
+population limit, richness, workers and allocation, life support,
+indulgences, industry, research, growth and decadence. Not built yet:
+[facilities](#facilities) and [projects](#projects) as described here,
+several colonies per body, moving at a body, and what terraforming needs from
+life support. Until those roadmap tasks the code does this instead:
+
+- The old facilities that make nothing remain, with counts: the shipyard,
+  defenses, relays, habitats, terraformers, the administrative center, laser
+  sail stations and the three automated facilities. One costs 1 industry
+  point per 200 t it weighed in the old design; they need no workers.
+- A ship costs 10 points per tonne of dry mass.
+- A colony has two queues, ships and facilities. Its industry points go to
+  the ships first, then to the facilities; what is left over is lost.
+- Construction automation builds, when nothing is queued and the facility
+  takes less than 50 years: a relay if there are too few, an administrative
+  center outside the capital, housing in habitats over 90% full, an automated
+  mine, a shipyard, and defenses up to the policing limit. It never builds
+  automated factories or labs.
+- Terraformers work without points and without life support surplus.
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.
@@ -102,7 +114,8 @@ technologies change the share (see [politics.md](politics.md)).
   The change is spread over the jobs in proportion to how far each is from
   its target. Turning a third of a stable republic's workers from industry
   to research thus takes two and a half to three years.
-- A new colony starts at the automatic target.
+- A new colony starts at the automatic target, with the stability its
+  conditions lead to.
 
 ### Allocation automation
 

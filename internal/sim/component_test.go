@@ -9,8 +9,8 @@ import (
 func TestComponentTable(t *testing.T) {
 	names := map[string]bool{}
 	for i, c := range ShipComponents {
-		if c.Name == "" || names[c.Name] || c.Mass <= 0 || len(c.Cost) == 0 {
-			t.Errorf("component %d: missing or duplicate name, mass or cost", i)
+		if c.Name == "" || names[c.Name] || c.Mass <= 0 {
+			t.Errorf("component %d: missing or duplicate name, or no mass", i)
 		}
 		names[c.Name] = true
 		if c.Tech == NoTech {
@@ -33,14 +33,14 @@ func TestComponentTable(t *testing.T) {
 }
 
 func TestClassStats(t *testing.T) {
-	c := ShipClass{Name: "test", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 5}, {CompQuarters, 1}, {CompSupplies, 1}, {CompCargo, 1}}}
+	c := ShipClass{Name: "test", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 5}, {CompQuarters, 1}, {CompSupplies, 1}}}
 	s := c.Stats()
-	wantDry := (20 + 2*10 + 5*2 + 10 + 2 + 5) * tonne
+	wantDry := (20 + 2*10 + 5*2 + 10 + 2) * tonne
 	if !near(s.DryMass, float64(wantDry)) || !near(s.Thrust, 6e5) || !near(s.Propellant, 200*tonne) || s.Crew != 4 || s.Berths != 10 {
 		t.Errorf("stats %+v", s)
 	}
-	if !near(s.Work, float64(wantDry)/tonne*ShipDaysPerTonne) || !near(s.Cost[Alloys], 20+20+20+10+2+5) {
-		t.Errorf("work %g, alloys %g", s.Work, s.Cost[Alloys])
+	if !near(s.Points, 10*float64(wantDry)/tonne) {
+		t.Errorf("%g points", s.Points)
 	}
 	// Rocket equation: dv = ve ln(m0/m1).
 	full := s.DeltaV(s.Propellant, 0)
@@ -108,7 +108,7 @@ func TestClassAvailable(t *testing.T) {
 		techs []TechID
 		want  bool
 	}{
-		{name: "Mule freighter", want: true},
+		{name: "Ark colony ship", want: true},
 		{name: "Wayfarer scout"},
 		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive, TechWarpDrive, TechEntanglementRelay}, want: true},
 		{name: "Wayfarer scout", techs: []TechID{TechFusionDrive}},

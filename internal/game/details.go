@@ -157,10 +157,6 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Last known  %s ago (signal lag)", formatDuration(age))
 	}
 	switch {
-	case s.Trip != nil && w.Time < s.Trip.Depart:
-		line("Loading     until %v", s.Trip.Depart)
-		line("Then to     %s", w.Bodies[s.Trip.Target].Name)
-		line("Arrives     %v", s.Trip.Arrive)
 	case s.Trip != nil:
 		line("Flying to   %s", w.Bodies[s.Trip.Target].Name)
 		line("Arrives     %v", s.Trip.Arrive)
@@ -169,8 +165,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("In orbit of %s", w.Bodies[s.Body].Name)
 	}
 	st := &s.Stats
-	cargo := s.Load() * 1000
-	line("Delta-v     %.1f km/s", w.DriveStats(st).DeltaV(s.Propellant, cargo)/1e3)
+	line("Delta-v     %.1f km/s", w.DriveStats(st).DeltaV(s.Propellant, 0)/1e3)
 	line("Propellant  %.0f of %.0f t", s.Propellant/1000, st.Propellant/1000)
 	switch {
 	case st.Automated:
@@ -189,22 +184,11 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	case s.Colonists > 0:
 		line("Colonists   %d", s.Colonists)
 	}
-	if st.Cargo > 0 {
-		line("Cargo       %.0f of %.0f t", s.Load(), st.Cargo/1000)
-		for r, t := range s.Cargo {
-			if t > 0 {
-				line("  %v %.0f t", sim.Resource(r), t)
-			}
-		}
-		for _, k := range s.Kits {
-			line("  %s %g", sim.ItemName(k.Type, k.Product), float64(k.Parts)/100)
-		}
-	}
 	if s.Asteroid != 0 {
 		line("Pushes      a rock from the %v", s.Asteroid)
 	}
-	if st.Yards > 0 {
-		line("Builds as   %g construction yards at a colony", st.Yards)
+	if st.Build > 0 {
+		line("Builds      %g points a day at a colony", st.Build)
 	}
 	if st.Repair > 0 {
 		line("Self-repair %.0f%% a day", 100*st.Repair)

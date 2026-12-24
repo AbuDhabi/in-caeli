@@ -24,15 +24,11 @@ func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad(
 
 func (s *coloniesScreen) tableData() ui.Table {
 	w := s.g.world
-	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Food met", "Facilities"},
-		Tips: []string{"", "", "", "", "Share of the food need met last month.", "Whole facilities of all types."}}
+	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Life support", "Industry/d", "Research/d", "Facilities"},
+		Tips: []string{"", "", "", "", "Share of the life support need met; below 100% people die.", "Industry points a day.", "Research points a day.", "Facilities of all types."}}
 	for _, c := range w.Colonies {
-		food := 1.0
-		if len(c.Pops) > 0 {
-			food = c.Pops[0].Needs[sim.NeedFood]
-		}
 		t.Rows = append(t.Rows, []string{c.Name, w.Bodies[c.Body].Name, c.Type.String(),
-			formatNumber(float64(c.Population())), fmt.Sprintf("%.0f%%", 100*food), strconv.Itoa(facilityCount(&c))})
+			formatNumber(float64(c.Population())), formatMet(w, &c, sim.JobLifeSupport), formatPoints(w.IndustryPoints(&c)), formatPoints(w.ResearchPoints(&c)), strconv.Itoa(facilityCount(&c))})
 	}
 	return t
 }
@@ -55,11 +51,12 @@ func (s *coloniesScreen) Draw(dst *ebiten.Image) {
 	s.g.p.Table(dst, s.area(), s.tableData(), &s.table)
 }
 
-// economyScreen (F4) shows one colony's stockpile, facilities and construction.
+// economyScreen (F4) shows one colony's jobs, society, facilities and
+// construction.
 type economyScreen struct {
-	g                 *Game
-	stock, facilities ui.TableView
-	scroll            [2]float64 // rows scrolled in the build list and the queue
+	g                *Game
+	jobs, facilities ui.TableView
+	scroll           [2]float64 // rows scrolled in the build list and the queue
 }
 
 // item is a label or, with a command, a button on the construction panel.
@@ -173,7 +170,7 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 	}
 }
 
-// columns returns the three columns of the screen: stockpile, facilities,
+// columns returns the three columns of the screen: jobs, facilities,
 // and construction (automation, build buttons, queue).
 func (s *economyScreen) columns() []ui.Rect {
 	r := s.g.frame.main.Inset(s.g.p.Pad())
@@ -187,114 +184,157 @@ func (s *economyScreen) columns() []ui.Rect {
 	return cols
 }
 
-func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Good", "Stock t", "Made/d", "Used/d"}, Widths: []float64{1.5, 1.8, 1.6, 1.6},
-		Tips: []string{"Hover an icon for its name. ! marks a good that ran short last day.", "Tonnes in stock.", "Tonnes made last day.", "Tonnes used last day, construction included."}}
-	for r := range sim.NumResources {
-		if c.Stock[r] == 0 && c.Produced[r] == 0 && c.Consumed[r] == 0 {
-			continue
+// targetColumn is the column of the job table with the - and + buttons.
+const targetColumn = 2
+
+// jobTable lists colony c's jobs, one row each.
+func jobTable(w *sim.World, c *sim.Colony) ui.Table {
+	t := ui.Table{Columns: []string{"Job", "Workers", "Target", "Result"}, Widths: []float64{1.8, 1.3, 2.2, 2},
+		Tips: []string{"", "Share of the workers in the job now.", allocationTip, "Needs: the share met. Industry and research: points a day."}}
+	for j := range sim.NumJobs {
+		result := ""
+		switch j {
+		case sim.JobIndustry:
+			result = formatPoints(w.IndustryPoints(c)) + "/d"
+		case sim.JobResearch:
+			result = formatPoints(w.ResearchPoints(c)) + "/d"
+		default:
+			result = formatMet(w, c, j) + " met"
 		}
-		name := icon(r)
-		if c.Short[r] {
-			name += " !"
-		}
-		t.Rows = append(t.Rows, []string{name, ui.Compact(c.Stock[r]), ui.Compact(c.Produced[r]), ui.Compact(c.Consumed[r])})
-		tip := ""
-		if c.Short[r] {
-			tip = "Short last day: a facility input or a need lacked it."
-		}
-		t.RowTips = append(t.RowTips, tip)
+		t.Rows = append(t.Rows, []string{j.String(), formatShare(c.Share[j]), formatShare(c.Target[j]), result})
+		t.RowTips = append(t.RowTips, jobTip(w, c, j))
 	}
 	return t
 }
 
-// needLines is how many rows the summary under the stock table takes: a
-// gap, the needs heading and one line each for power and the four needs,
-// then a gap, the local effects heading and one line each for free
-// workers, society and health strain.
-const needLines = 12
-
-// splitStock splits column r into the stock table, sized for rows rows,
-// and the needs summary under it. The table keeps at least half of r and
-// scrolls when its rows do not fit.
-func (s *economyScreen) splitStock(r ui.Rect, rows int) (table, needs ui.Rect) {
-	p := &s.g.p
-	rowH := p.RowHeight() + 2*s.g.scale
-	h := p.RowHeight() + p.Pad() + float64(1+rows)*p.RowHeight()
-	h = max(min(h, r.H-needLines*rowH), r.H/2)
-	return r.SplitTop(h)
-}
-
-// Colors of the needs summary.
-var (
-	colorHardship   = ui.ColorUrgent
-	colorProsperous = color.RGBA{0x5c, 0xc8, 0x7a, 0xff}
-)
-
-// needColor returns the color of a need met by share v: hardship below
-// sim.HardshipNeeds, prosperous from sim.ProsperousNeeds, else plain text.
-func needColor(v float64) color.Color {
-	switch {
-	case v < sim.HardshipNeeds:
-		return colorHardship
-	case v >= sim.ProsperousNeeds:
-		return colorProsperous
+// jobTip explains job j at colony c.
+func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
+	tip := jobTips[j]
+	if j == sim.JobLifeSupport || j == sim.JobIndulgences {
+		if n := w.JobNeed(c, j); n <= 1 {
+			tip += fmt.Sprintf("\nHere %s of the workers cover the need.", formatShare(n))
+		} else {
+			tip += "\nHere all the workers together could not cover the need."
+		}
 	}
-	return colorText
+	return tip
 }
 
-// needItems lays out the summary of colony c in r: power now and the needs
-// met last month, then the local effects on the workforce.
-func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
+// jobTips says what each job does.
+var jobTips = [sim.NumJobs]string{
+	sim.JobLifeSupport: "Air, water, food and shelter. The need is small on habitable worlds; on hostile ones richness lowers it. Below 100% people die; a surplus raises births by up to 10%.",
+	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. Below 100% stability falls; a surplus raises stability and decadence.",
+	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. Unused points are lost.",
+	sim.JobResearch:    "Research points for the whole empire. They grow with the square root of the workers and with richness.",
+}
+
+// formatShare formats a share of the workers with one decimal.
+func formatShare(v float64) string { return fmt.Sprintf("%.1f%%", 100*v) }
+
+// formatMet formats how much of its need for job j colony c covers, rounded
+// down so that 100% always means enough.
+func formatMet(w *sim.World, c *sim.Colony, j sim.Job) string {
+	return fmt.Sprintf("%.0f%%", math.Floor(100*w.Met(c, j)+1e-9))
+}
+
+// formatPoints formats points a day, with a decimal for small colonies.
+func formatPoints(v float64) string {
+	if v < 100 {
+		return fmt.Sprintf("%.1f", v)
+	}
+	return formatNumber(v)
+}
+
+// splitJobs splits column r into the job table and the society lines under it.
+func (s *economyScreen) splitJobs(r ui.Rect) (table, society ui.Rect) {
+	p := &s.g.p
+	return r.SplitTop(p.RowHeight() + p.Pad() + float64(2+sim.NumJobs)*p.RowHeight())
+}
+
+// colorHardship marks what hurts a colony.
+var colorHardship = ui.ColorUrgent
+
+// societyItems lays out what acts on colony c's people in r: how its workers
+// are allocated, then its society.
+func (s *economyScreen) societyItems(c *sim.Colony, r ui.Rect) []item {
 	w := s.g.world
 	rowH := s.g.p.RowHeight() + 2*s.g.scale
-	y := r.Y + rowH/2
+	y := r.Y
+	row := func() ui.Rect { r := ui.Rect{X: r.X, Y: y, W: r.W, H: s.g.p.RowHeight()}; y += rowH; return r }
 	var its []item
 	line := func(text, tip string, clr color.Color) {
-		its = append(its, item{r: ui.Rect{X: r.X, Y: y, W: r.W, H: s.g.p.RowHeight()}, text: text, tip: tip, dim: true, clr: clr})
-		y += rowH
+		its = append(its, item{r: row(), text: text, tip: tip, dim: true, clr: clr})
 	}
-	thresholds := fmt.Sprintf("Red below %.0f%% (hardship), green from %.0f%% (prosperity: every need at least this).",
-		100*sim.HardshipNeeds, 100*sim.ProsperousNeeds)
-	heading := func(text, tip string) {
-		its = append(its, item{r: ui.Rect{X: r.X, Y: y, W: r.W, H: s.g.p.RowHeight()}, text: text, tip: tip})
-		y += rowH
+	its = append(its, item{r: row(), text: "Workers: " + c.Allocation.String(), tip: allocationTip,
+		cmd: sim.SetAllocationMode{Colony: c.ID, Mode: (c.Allocation + 1) % 3}})
+	if c.Allocation == sim.Advised {
+		var shares []string
+		for _, v := range w.AutoTarget(c) {
+			shares = append(shares, formatShare(v))
+		}
+		its = append(its, item{r: row(), text: "Accept " + strings.Join(shares, ", "), tip: "Proposed targets, in the order of the table.",
+			cmd: sim.AcceptAllocation{Colony: c.ID}})
 	}
-	heading("Needs met", "Power is the last day's; the needs are last month's, which drive growth, prosperity and decadence.\n"+thresholds)
-	pm := c.PowerMet()
-	line("Power: "+formatPercent(pm), fmt.Sprintf("Plants supplied %s of %s MW the staffed facilities wanted. Every facility works at this share.",
-		formatNumber(c.PowerSupply), formatNumber(c.PowerDemand)), needColor(pm))
-	needs := [sim.NumNeeds]float64{1, 1, 1, 1}
-	if len(c.Pops) > 0 {
-		needs = c.Pops[0].Needs
+	a, b := c.IndustryWeight, c.ResearchWeight
+	set := func(industry, research float64) sim.Command {
+		return sim.SetJobWeights{Colony: c.ID, Industry: max(0, industry), Research: max(0, research)}
 	}
-	for _, n := range []struct {
-		i         int
-		name, tip string
-	}{
-		{sim.NeedFood, "Food", "Food eaten against what people need. Hunger kills."},
-		{sim.NeedShelter, "Housing", fmt.Sprintf("Homes against people; now %s homes for %s people. Crowding stops births.",
-			formatPeople(int64(w.Housing(c))), formatPeople(c.Population()))},
-		{sim.NeedSafety, "Safety", "Comes from stability."},
-		{sim.NeedGoods, "Consumer goods", "Consumer goods used against what people want."},
-	} {
-		line(n.name+": "+formatPercent(needs[n.i]), n.tip, needColor(needs[n.i]))
-	}
+	its = append(its, stepper(row(), fmt.Sprintf("  industry: %g", a), weightTip, set(a-1, b), set(a+1, b))...)
+	its = append(its, stepper(row(), fmt.Sprintf("  research: %g", b), weightTip, set(a, b-1), set(a, b+1))...)
+	line(fmt.Sprintf("%s workers; %.1f%% change jobs a month", formatPeople(int64(w.Workers(c))), 100*w.LaborSpeed(c)),
+		"Faster with stability, under some governments and with some technologies.", colorText)
 	y += rowH / 2
-	heading("Local effects", "What acts on this colony's people and workforce.")
-	free := w.FreeWorkers(c)
+	its = append(its, item{r: row(), text: "Society", tip: "What acts on this colony's people."})
 	clr := colorText
-	if free < sim.MinFreeWorkers {
+	if float64(c.Population()) > w.Housing(c) {
 		clr = colorHardship
 	}
-	line("Free workers: "+formatPeople(int64(max(0, free))), fmt.Sprintf("Workers no facility took on the last day. Below %s, automation builds only to fix food and power.",
-		formatPeople(sim.MinFreeWorkers)), clr)
+	line(fmt.Sprintf("Room: %s of %s people", formatPeople(c.Population()), formatPeople(int64(w.Housing(c)))),
+		"Births fall as a colony fills up and stop at the limit.", clr)
+	line(fmt.Sprintf("Stability: %.0f", c.Stability), "See F6 for its parts.", colorText)
 	society := "Society: " + sim.SocietyHint(c)
 	if w.BirthsBelowDeaths(c) {
 		society += ", births below deaths"
 	}
 	line(society, societyTip, colorText)
 	line(fmt.Sprintf("Health strain: ×%.2f", w.HealthStrain(c)), strainTip, colorText)
+	if w.Time < c.VolcanoUntil {
+		line("Volcanic winter until "+c.VolcanoUntil.String(), "Life support takes 10% more of the workers.", colorHardship)
+	}
+	if w.Time < c.FlareUntil {
+		line("Stellar flare damage until "+c.FlareUntil.String(), "Industry and research are halved.", colorHardship)
+	}
+	return its
+}
+
+// stepper lays out in r text, then - and + buttons running minus and plus.
+func stepper(r ui.Rect, text, tip string, minus, plus sim.Command) []item {
+	bw := r.H * 1.4
+	return []item{
+		{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip},
+		{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: minus},
+		{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: plus},
+	}
+}
+
+// targetStep is how much one job target button moves, share of the workers.
+const targetStep = 0.01
+
+// targetItems returns - and + buttons in the target cells of the job table
+// t in r, for the rows shown.
+func (s *economyScreen) targetItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item {
+	var its []item
+	idx, rows := s.g.p.Shown(r, t, &s.jobs)
+	for k, i := range idx {
+		cell := t.Cells(rows[k])[targetColumn]
+		bw := cell.H
+		set := func(d float64) sim.Command {
+			return sim.SetJobTarget{Colony: c.ID, Job: sim.Job(i), Share: min(max(c.Target[i]+d, 0), 1)}
+		}
+		its = append(its,
+			item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(-targetStep), tip: "Target -1%; an automatic colony turns manual"},
+			item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(targetStep), tip: "Target +1%; an automatic colony turns manual"})
+	}
 	return its
 }
 
@@ -305,39 +345,22 @@ func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
 		fmt.Sprintf("%s, day %d. Strength: machines %s, ours %s (garrison and landed troops, with technology).\n"+
 			"What the machines hold makes nothing for us, and people die there. The longer it lasts, the more is destroyed.\n"+
 			"Ships with troops here join the fight. Armed ships here ordered to bombard kill machines, but civilians too.",
-			sim.Techs[u.Tech].Name, u.Days, formatNumber(u.Machines), formatNumber(w.UprisingDefense(c)))
+			title(u.Source.String()), u.Days, formatNumber(u.Machines), formatNumber(w.UprisingDefense(c)))
 }
 
-const shutdownTip = "Closed ones make nothing, with or without staff, and the machines get no reinforcements from them."
+const shutdownTip = "Closed, the job makes nothing, and the machines get no reinforcements from it."
 
-// facilityTable lists colony c's facilities and the ones it could get, row
-// i for rows[i].
-func facilityTable(w *sim.World, c *sim.Colony) (t ui.Table, rows []sim.Facility) {
-	rows = w.FacilityRows(c)
-	t = ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight", "Target"}, Widths: []float64{2.4, 2.9, 1.1, 1.2, 2.1, 2.1},
-		Tips: []string{"", "What it makes.", "Facilities here; a fraction is a partial one, which works only once whole.",
-			"Share of full staff last day.", staffingTip, targetTip}}
-	for _, f := range rows {
-		product := ""
-		if len(sim.Facilities[f.Type].Products) > 0 {
-			product = icon(f.Product)
+// facilityTable lists colony c's facilities.
+func facilityTable(c *sim.Colony) ui.Table {
+	t := ui.Table{Columns: []string{"Facility", "Count"}, Widths: []float64{4, 1}, Tips: []string{"", "Facilities here."}}
+	for _, f := range c.Facilities {
+		if f.Count > 0 {
+			t.Rows = append(t.Rows, []string{f.Type.String(), strconv.Itoa(f.Count)})
+			t.RowTips = append(t.RowTips, facilityRoles[f.Type])
 		}
-		weight := ""
-		if hasWeight(f) {
-			weight = strconv.FormatFloat(f.Weight, 'g', 3, 64)
-		}
-		staff := formatPercent(f.Staffed)
-		if f.Count == 0 {
-			staff = "" // a partial facility has no staff
-		}
-		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.FormatFloat(f.Amount(), 'f', -1, 64), staff, weight, strconv.Itoa(f.Target)})
 	}
-	return t, rows
+	return t
 }
-
-// hasWeight reports whether row f shows a staffing weight: power plants
-// have none, and a row without facilities has nothing to staff.
-func hasWeight(f sim.Facility) bool { return !f.Type.IsPower() && f.Amount() > 0 }
 
 // items lays out the construction column for colony c: automation, then
 // the build buttons and the queue, each a scrolling list. top returns the
@@ -350,11 +373,6 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	its = append(its, colonySwitcher(row(), c.Name+", "+formatPeople(c.Population()), s.g.stepSelectedColony)...)
-	if len(c.Pops) > 0 {
-		needs := c.Pops[0].Needs
-		its[len(its)-3].tip = fmt.Sprintf("Needs met last month: food %.0f%%, shelter %.0f%%, safety %.0f%%, consumer goods %.0f%%",
-			100*needs[sim.NeedFood], 100*needs[sim.NeedShelter], 100*needs[sim.NeedSafety], 100*needs[sim.NeedGoods])
-	}
 	if u := c.Uprising; u != nil {
 		text, tip := uprisingText(s.g.world, c)
 		its = append(its, item{r: row(), text: text, tip: tip, dim: true, clr: colorHardship})
@@ -362,10 +380,9 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		if u.Shutdown {
 			shut = "Reopen"
 		}
-		its = append(its, item{r: row(), text: fmt.Sprintf("%s every %v", shut, u.Source), cmd: sim.SetShutdown{Colony: c.ID, On: !u.Shutdown}, tip: shutdownTip})
+		its = append(its, item{r: row(), text: fmt.Sprintf("%s %v", shut, u.Job()), cmd: sim.SetShutdown{Colony: c.ID, On: !u.Shutdown}, tip: shutdownTip})
 	}
 	a := c.Construction
-	next := sim.AutoMode((int(a.Mode) + 1) % 3)
 	// toggled adds a row: a button running cmd, then a show/hide button.
 	toggled := func(text, tip string, cmd sim.Command, hidden bool, show sim.Command) {
 		r := row()
@@ -377,35 +394,9 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw, H: r.H}, text: text, cmd: cmd, tip: tip},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: toggle, cmd: show})
 	}
-	// stepper adds a row: text, then - and + buttons running minus and plus.
-	stepper := func(text, tip string, minus, plus sim.Command) {
-		r := row()
-		bw := r.H * 1.4
-		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip},
-			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", cmd: minus},
-			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", cmd: plus})
-	}
-	toggled("Construction: "+a.Mode.String(), constructionTip, sim.SetConstructionMode{Colony: c.ID, Mode: next},
-		c.HideConstruction, sim.ShowConstruction{Colony: c.ID, Show: c.HideConstruction})
-	if !c.HideConstruction {
-		for k := range sim.NumCategories {
-			stepper(fmt.Sprintf("  %v: %g", k, a.Priority[k]), "Weight of "+k.String()+" in automatic construction, against the other categories. 0: never.",
-				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: max(0, a.Priority[k]-1)},
-				sim.SetConstructionPriority{Colony: c.ID, Category: k, Weight: a.Priority[k] + 1})
-		}
-	}
+	its = append(its, item{r: row(), text: "Construction: " + a.String(), tip: constructionTip,
+		cmd: sim.SetConstructionMode{Colony: c.ID, Mode: (a + 1) % 3}})
 	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}, tip: migrationTip})
-	staffing := "Staffing: automatic"
-	if c.StaffManual {
-		staffing = "Staffing: manual"
-	}
-	its = append(its, item{r: row(), text: staffing, cmd: sim.SetStaffMode{Colony: c.ID, Manual: !c.StaffManual}, tip: staffingTip})
-	targets := "Facility targets: automatic"
-	if c.TargetManual {
-		targets = "Facility targets: manual"
-	}
-	its = append(its, item{r: row(), text: targets, cmd: sim.SetTargetMode{Colony: c.ID, Manual: !c.TargetManual}, tip: targetTip})
 	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) {
 		toggled("Terraforming (weights)", "Terraformers share their work by these weights among the options that can work now.",
 			nil, c.HideTerraform, sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform})
@@ -417,12 +408,12 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 			if err := w.CanTerraform(c, o); err != nil {
 				tip += "\nIdle: " + err.Error() + "."
 			}
-			stepper(text, tip, sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: max(0, wt-1)},
-				sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: wt + 1})
+			its = append(its, stepper(row(), text, tip, sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: max(0, wt-1)},
+				sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: wt + 1})...)
 		}
 		t := c.TargetPressure()
-		stepper(fmt.Sprintf("  target %.2f atm", t), "Target pressure of the atmosphere option.",
-			sim.SetAtmTarget{Colony: c.ID, Atm: max(0, t-atmStep)}, sim.SetAtmTarget{Colony: c.ID, Atm: min(sim.MaxAtmTarget, t+atmStep)})
+		its = append(its, stepper(row(), fmt.Sprintf("  target %.2f atm", t), "Target pressure of the atmosphere option.",
+			sim.SetAtmTarget{Colony: c.ID, Atm: max(0, t-atmStep)}, sim.SetAtmTarget{Colony: c.ID, Atm: min(sim.MaxAtmTarget, t+atmStep)})...)
 	}
 	// Build buttons in the upper half of what is left, then the queue. Either
 	// list collapses with its header's show/hide button; the other then takes
@@ -434,36 +425,19 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	listTop := y
 	if !c.HideBuild {
 		for t := range sim.NumFacilityTypes {
-			if !s.g.world.FacilityAvailable(t) {
+			w := s.g.world
+			if !w.FacilityAvailable(t) || w.SuitsSite(c, t) != nil {
 				continue
 			}
-			products := sim.Facilities[t].Products
-			if len(products) == 0 {
-				products = []sim.Resource{0}
+			tip := facilityRoles[t] + fmt.Sprintf("\nCosts %s industry points: %s here, alone.", formatPoints(w.FacilityPoints(t)), formatBuildTime(w.BuildDays(c, t)))
+			if t == sim.RelayStation || t == sim.CompactRelay {
+				n := w.RelayServes(t)
+				tip += fmt.Sprintf("\nNow: one serves %s people; %s needs %.0f.", formatPeople(int64(n)), c.Name, math.Ceil(float64(c.Population())/n))
+				if lag := w.RelayLag(c); lag > 0 {
+					tip += fmt.Sprintf(" Too few: %d h of lag.", lag/sim.Hour)
+				}
 			}
-			for _, pr := range products {
-				if s.g.world.SuitsSite(c, t, pr) != nil {
-					continue
-				}
-				tip := facilityTip(t, pr)
-				if t.IsPower() {
-					mw := s.g.world.PlantOutput(t, c.Body)
-					tip += fmt.Sprintf("\nHere: %s MW before technology.", formatNumber(mw))
-				}
-				if staff, use := s.g.world.StaffNeed(), s.g.world.Modifier(sim.ModPowerUse); staff < 1 || use < 1 {
-					f := &sim.Facilities[t]
-					tip += fmt.Sprintf("\nWith technology: staff %s, power %s MW.", formatPeople(int64(float64(f.Workers)*staff)), formatNumber(f.Power*use))
-				}
-				if t == sim.RelayStation || t == sim.CompactRelay {
-					n := s.g.world.RelayServes(t)
-					tip += fmt.Sprintf("\nNow: one serves %s people; %s needs %.0f.", formatPeople(int64(n)), c.Name, math.Ceil(float64(c.Population())/n))
-					if lag := s.g.world.RelayLag(c); lag > 0 {
-						tip += fmt.Sprintf(" Too few: %d h of lag.", lag/sim.Hour)
-					}
-				}
-				its = append(its, item{r: row(), text: "+ " + itemName(t, pr), cmd: sim.AddBuildItem{Colony: c.ID, Type: t, Product: pr},
-					tip: tip})
-			}
+			its = append(its, item{r: row(), text: "+ " + t.String(), cmd: sim.AddBuildItem{Colony: c.ID, Type: t}, tip: tip})
 		}
 	}
 	mid := listTop + (bottom-listTop)/2
@@ -486,25 +460,15 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		for i, q := range c.Queue {
 			r := row()
 			bw := r.H * 1.4
-			pct := 100 * q.Progress / sim.Facilities[q.Type].Work
-			text := fmt.Sprintf("%s %.0f%%", itemName(q.Type, q.Product), pct)
-			if !q.Paid {
-				text += " (waiting)"
-			}
-			tip := ""
-			if !q.Paid {
-				tip = "Waiting for its goods: " + costText(sim.Facilities[q.Type].Cost) + "."
-			}
+			total := s.g.world.FacilityPoints(q.Type)
+			text := fmt.Sprintf("%v %.0f%%", q.Type, min(100, 100*q.Progress/total))
+			tip := fmt.Sprintf("%s of %s industry points.", formatNumber(q.Progress), formatNumber(total))
 			its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip})
 			if i > 0 {
 				its = append(its, item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "^", tip: "Move up",
 					cmd: sim.MoveBuildItem{Colony: c.ID, From: i, To: i - 1}})
 			}
-			remove := "Remove"
-			if q.Paid {
-				remove = "Remove; paid goods are lost"
-			}
-			its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", tip: remove, cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
+			its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", tip: "Remove; points spent on it are lost", cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
 		}
 		for _, o := range s.g.world.OrdersTo(c.ID, false) {
 			its = append(its, item{r: row(), text: inTransit(s.g.world, o), dim: true})
@@ -512,7 +476,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		if len(c.Proposals) > 0 {
 			its = append(its, item{r: row(), text: "Proposed", tip: "Advised construction proposes; Accept adds to the queue."})
 			for i, q := range c.Proposals {
-				its = append(its, item{r: row(), text: "Accept " + itemName(q.Type, q.Product), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
+				its = append(its, item{r: row(), text: "Accept " + q.Type.String(), cmd: sim.AcceptProposal{Colony: c.ID, Index: i}})
 			}
 		}
 
@@ -560,15 +524,14 @@ func (s *economyScreen) Update() error {
 		return nil
 	}
 	cols := s.columns()
-	st := s.stockTable(c)
-	ft, fs := facilityTable(g.world, c)
-	var needs ui.Rect
-	cols[0], needs = s.splitStock(cols[0], len(st.Rows))
-	s.stock.Update(&g.p, cols[0], &st, g.in, g.keys)
+	jt, ft := jobTable(g.world, c), facilityTable(c)
+	var society ui.Rect
+	cols[0], society = s.splitJobs(cols[0])
+	s.jobs.Update(&g.p, cols[0], &jt, g.in, g.keys)
 	s.facilities.Update(&g.p, cols[1], &ft, g.in, g.keys)
-	g.typing = g.typing || s.stock.Focused || s.facilities.Focused
-	for i, t := range []*ui.Table{&st, &ft} {
-		v := []*ui.TableView{&s.stock, &s.facilities}[i]
+	g.typing = g.typing || s.jobs.Focused || s.facilities.Focused
+	for i, t := range []*ui.Table{&jt, &ft} {
+		v := []*ui.TableView{&s.jobs, &s.facilities}[i]
 		if tip := g.p.Tip(cols[i], t, v, g.in.X, g.in.Y); tip != "" {
 			g.itemTip = tip
 		}
@@ -580,8 +543,8 @@ func (s *economyScreen) Update() error {
 			s.scroll[i] = max(0, top[i]-g.in.Wheel)
 		}
 	}
-	its = append(its, s.needItems(c, needs)...)
-	g.updateItems(append(its, s.weightItems(c, &ft, fs, cols[1])...))
+	its = append(its, s.societyItems(c, society)...)
+	g.updateItems(append(its, s.targetItems(c, &jt, cols[0])...))
 	return nil
 }
 
@@ -594,160 +557,53 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 		return
 	}
 	cols := s.columns()
-	st := s.stockTable(c)
-	var needs ui.Rect
-	cols[0], needs = s.splitStock(cols[0], len(st.Rows))
-	g.p.Table(dst, cols[0], st, &s.stock)
-	ft, fs := facilityTable(g.world, c)
-	g.p.Table(dst, cols[1], ft, &s.facilities)
+	jt := jobTable(g.world, c)
+	var society ui.Rect
+	cols[0], society = s.splitJobs(cols[0])
+	g.p.Table(dst, cols[0], jt, &s.jobs)
+	g.p.Table(dst, cols[1], facilityTable(c), &s.facilities)
 	its, _, _ := s.items(c)
-	its = append(its, s.needItems(c, needs)...)
-	g.drawItems(dst, append(its, s.weightItems(c, &ft, fs, cols[1])...))
+	its = append(its, s.societyItems(c, society)...)
+	g.drawItems(dst, append(its, s.targetItems(c, &jt, cols[0])...))
 }
 
-// formatPercent formats share v (0 to 1) as a percentage, with two
-// significant digits below 1% so a small colony's staffing does not read 0%.
-func formatPercent(v float64) string {
-	p := 100 * v
-	if p == 0 || p >= 1 {
-		return fmt.Sprintf("%.0f%%", p)
-	}
-	return fmt.Sprintf("%.2g%%", p)
-}
-
-// formatNumber formats v rounded to an integer with thousands separators.
-// Tooltips of the construction column.
+// Tooltips of the economy screen.
 const (
-	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war, fastest during ground combat here. Higher: fewer workers, weaker defense."
+	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month.\nAutomatic: life support first, then indulgences, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
+	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
+	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In habitats: ×1.65 for lack of gravity until rotating habitats are known, then none."
-	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues by the category weights below."
-	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have housing, food and stability."
-	queueTip        = "Built in order with the colony's construction points. An item takes its goods when it starts; one whose goods are missing waits and lets later items go first."
+	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues relays, housing, an administrative center, an automated mine, a shipyard and defenses, one at a time, when nothing else is queued."
+	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have room, life support and stability."
+	queueTip        = "Built in order with the colony's industry points. Ships in the shipyard's queue (F7) go first."
 )
-
-// staffingTip explains staffing weights on the mode button.
-const staffingTip = "Workers go to facilities in proportion to their weight; a facility that cannot use more passes its share on. Weight 0: only leftover workers.\nAutomatic: farms 100, consumer goods 5, anything short 4, 90 days of output or use in stock 0.5, others 1; set daily.\nManual: your weights. Changing a weight switches to manual."
-
-// targetTip explains facility targets on the mode button and the column.
-const targetTip = "Facilities the colony wants. Automatic logistics moves whole facilities above the target to colonies below theirs, by freighter; construction automation waits for a shipment when one can come. A target only brings facilities, it does not build them. Administrative centers stay.\nAutomatic: where workers run out, what the staff uses (facilities idle for lack of inputs or a full stock stay); with free workers, all, a first construction yard, and what construction would queue next if another colony can spare it. Habitat modules: only what housing the people with 25% headroom needs, except at a resettlement destination. Set daily.\nManual: your targets; facilities the colony builds raise them. Changing a target switches to manual."
-
-// weightItems returns - and + buttons in the weight and target cells of
-// the facility table t in r, whose rows are fs, for the rows shown.
-func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, fs []sim.Facility, r ui.Rect) []item {
-	var its []item
-	idx, rows := s.g.p.Shown(r, t, &s.facilities)
-	for k, i := range idx {
-		f := fs[i]
-		if f.Type != sim.AdminCenter {
-			cell := t.Cells(rows[k])[5]
-			bw := cell.H
-			set := func(n int) sim.Command {
-				return sim.SetFacilityTarget{Colony: c.ID, Type: f.Type, Product: f.Product, Target: max(0, n)}
-			}
-			its = append(its,
-				item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Target - 1), tip: "Target -1; switches targets to manual"},
-				item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(f.Target + 1), tip: "Target +1; switches targets to manual"})
-		}
-		if !hasWeight(f) {
-			continue
-		}
-		cell := t.Cells(rows[k])[4]
-		bw := cell.H
-		set := func(wt float64) sim.Command {
-			return sim.SetStaffWeight{Colony: c.ID, Type: f.Type, Product: f.Product, Weight: max(0, wt)}
-		}
-		its = append(its,
-			item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Weight - 1), tip: "Staffing weight -1; switches staffing to manual"},
-			item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(math.Floor(f.Weight) + 1), tip: "Staffing weight +1; switches staffing to manual"})
-	}
-	return its
-}
 
 // atmStep is how much one target pressure button moves, atm.
 const atmStep = 0.25
 
-// facilityRoles says what each facility type does, beyond its recipe.
+// facilityRoles says what each facility type does.
 var facilityRoles = [sim.NumFacilityTypes]string{
-	sim.Farm:              fmt.Sprintf("Feeds %s people. Needs habitability 1 or more.", formatPeople(int64(sim.Facilities[sim.Farm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
-	sim.SelfContainedFarm: fmt.Sprintf("Feeds %s people. Works on bodies with habitability 0, and volcanic winters do not touch it. Needs 5 times a farm's power for lights and climate control.", formatPeople(int64(sim.Facilities[sim.SelfContainedFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
-	sim.NuclearPlant: fmt.Sprintf("Supplies %s MW anywhere. Burns %.2f t fissiles a day at full output until fusion reactors are known; runs only for the demand solar and renewable plants leave. Too little power slows every facility.",
-		formatNumber(sim.PowerOutput), sim.FissionFuel),
-	sim.SolarPlant:       fmt.Sprintf("Supplies %s MW in Earth's surface sunlight, more without air, less farther from the star or under thick air. No fuel.", formatNumber(sim.PowerOutput)),
-	sim.RenewablePlant:   fmt.Sprintf("Wind and hydro: supplies %s MW on Earth. Needs at least a thin atmosphere; makes more with denser air (to 1 atm) and more ocean. No fuel.", formatNumber(sim.PowerOutput)),
-	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day times the body's richness (fissiles and helium-3: %s). Bodies never run out.", formatNumber(sim.MineOutput(sim.Metals)), formatNumber(sim.MineOutput(sim.Fissiles))),
-	sim.ConstructionYard: "Runs one more project of the queue at a time. Spare yards join projects: n yards on one build it √n times as fast.",
-	sim.ResearchLab:      fmt.Sprintf("%g research points/day.", sim.LabPoints),
-	sim.School:           fmt.Sprintf("%g research point/day, 3 with universal higher education.", sim.SchoolPoints),
-	sim.HabitatModule:    fmt.Sprintf("Houses %s people.", formatPeople(sim.HabitatCapacity)),
-	sim.Shipyard:         "Builds one more ship at a time; spare shipyards join ships (n on one: √n times as fast). Scraps ships for half their cost.",
-	sim.Spaceport:        fmt.Sprintf("Refuels, resupplies and repairs ships in orbit, from the colony's stock. Loads and unloads %s t/day; ships wait until it is done.", formatNumber(sim.PortLoading)),
-	sim.Defense:          "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
-	sim.AdminCenter:      "Cancels the stability penalty for distance from the capital. One per colony; it cannot be moved.",
-	sim.RelayStation:     fmt.Sprintf("With enough at the capital too, orders and reports here have no light lag. Reaches any distance. One serves %s people; with too few for the population, signals take an hour or more (people over people served, in hours), but never longer than light. Automation adds more once there is one.", formatPeople(sim.RelayPeople)),
-	sim.Terraformer:      "Works the terraforming option chosen on F4, using its inputs.",
-	sim.CompactHabitat:   fmt.Sprintf("Houses %s people. Comes only in colony modules.", formatPeople(sim.HabitatCapacity/sim.CompactScale)),
-	sim.CompactFarm:      fmt.Sprintf("Feeds %s people, at habitability 0 too. Comes only in colony modules.", formatPeople(int64(sim.Facilities[sim.CompactFarm].Recipes[sim.Food].Output/sim.FoodPerPerson))),
-	sim.CompactNuclearPlant: fmt.Sprintf("Supplies %s MW anywhere, burning fissiles like a nuclear plant. Comes only in colony modules.",
-		formatNumber(sim.PowerOutput/sim.CompactScale)),
+	sim.HabitatModule: fmt.Sprintf("Houses %s people.", formatPeople(sim.HabitatCapacity)),
+	sim.Shipyard:      "Lets the colony build ships. Scraps ships for half their points.",
+	sim.Defense:       "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
+	sim.AdminCenter:   "Cancels the stability penalty for distance from the capital.",
+	sim.RelayStation: fmt.Sprintf("With enough at the capital too, orders and reports here have no light lag. Reaches any distance. One serves %s people; with too few for the population, signals take an hour or more (people over people served, in hours), but never longer than light. Automation adds more once there is one.",
+		formatPeople(sim.RelayPeople)),
+	sim.Terraformer:    "Works the terraforming options chosen on F4.",
+	sim.CompactHabitat: fmt.Sprintf("Houses %s people. Comes only in colony modules.", formatPeople(sim.HabitatCapacity/sim.CompactScale)),
 	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's, and serves %s people. Comes from a founding ship's relay. With long-coherence entanglement it replaces the relay station: it reaches any distance and serves as many.",
 		sim.RelayRange, formatPeople(sim.RelayPeople/sim.CompactScale)),
-	sim.AutomatedMine:    "A mine that needs no staff, only power.",
-	sim.AutomatedFactory: "A factory that needs no staff, but 5 times the power.",
-	sim.AutomatedLab:     fmt.Sprintf("%g research points/day without staff, for 5 times the power.", sim.LabPoints),
-	sim.AutomatedYard:    "A construction yard that needs no staff, but 5 times the power.",
-	sim.AutomatedNuclearPlant: fmt.Sprintf("Supplies %s MW anywhere without staff: half of a nuclear plant, for half the fuel.",
-		formatNumber(sim.Facilities[sim.AutomatedNuclearPlant].Output)),
-	sim.AutomatedSolarPlant: fmt.Sprintf("Supplies %s MW in Earth's surface sunlight without staff: half of a solar plant.",
-		formatNumber(sim.Facilities[sim.AutomatedSolarPlant].Output)),
-	sim.AutomatedRenewablePlant: fmt.Sprintf("Wind and hydro without staff: supplies %s MW on Earth, half of a renewable plant.",
-		formatNumber(sim.Facilities[sim.AutomatedRenewablePlant].Output)),
-	sim.InflatableHabitat: fmt.Sprintf("Houses %s people. Much cheaper and lighter than a habitat module.", formatPeople(sim.HabitatCapacity)),
-	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of the belt's rocks, with no goods. Cannot be moved.", formatPeople(sim.HabitatCapacity)),
-	sim.Arcology:          fmt.Sprintf("Houses %s people with half the staff habitat modules need.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),
-	sim.ONeillCylinder:    fmt.Sprintf("Houses and feeds %s people and makes its own power. Needs sunlight: within about 3 AU of a star like the Sun.", formatPeople(int64(sim.Facilities[sim.ONeillCylinder].Housing))),
-	sim.FermentationPlant: fmt.Sprintf("Feeds %s people with a tenth of a farm's staff, but needs much power. Volcanic winters do not touch it.", formatPeople(int64(sim.Facilities[sim.FermentationPlant].Recipes[sim.Food].Output/sim.FoodPerPerson))),
+	sim.AutomatedMine:     "Industry +25%.",
+	sim.AutomatedFactory:  "Industry +25%. Dangerous: its machines may rise up.",
+	sim.AutomatedLab:      "Research +25%. Dangerous: its machines may rise up.",
+	sim.InflatableHabitat: fmt.Sprintf("Houses %s people. Much cheaper than a habitat module.", formatPeople(sim.HabitatCapacity)),
+	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of the belt's rocks.", formatPeople(sim.HabitatCapacity)),
+	sim.Arcology:          fmt.Sprintf("Houses %s people.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),
+	sim.ONeillCylinder:    fmt.Sprintf("Houses %s people. Needs sunlight: within about 3 AU of a star like the Sun.", formatPeople(int64(sim.Facilities[sim.ONeillCylinder].Housing))),
 	sim.LaserBattery:      "Fights alien fleets at this body with firepower 200 and 500 hit points (a defense installation: 50 and 500). No enemy troops land while it stands. No garrison or policing.",
 	sim.OrbitalFortress:   "Fights alien fleets at this body with firepower 500 and 10,000 hit points, and is hit before anything else. No enemy troops land while it stands. Intercepts impactors like 5 defense installations. No garrison or policing.",
 	sim.Minefield:         "Deals 250 damage to an enemy fleet when it arrives and is used up. Only as many go off as it takes to destroy the fleet.",
-	sim.SailLaser:         "Pushes ships with a laser sail: they use half the propellant to leave or reach this body. Needs staff and power.",
-}
-
-// costText lists amounts of goods, such as "200 alloys, 50 components".
-func costText(as []sim.Amount) string {
-	var s []string
-	for _, a := range as {
-		s = append(s, formatNumber(a.Tonnes)+" "+a.Resource.String())
-	}
-	return strings.Join(s, ", ")
-}
-
-// facilityTip is the tooltip of a build button: what the facility does,
-// what it needs to run and what it costs to build.
-func facilityTip(t sim.FacilityType, p sim.Resource) string {
-	f := &sim.Facilities[t]
-	amounts := costText
-	var lines []string
-	if r, ok := f.Recipes[p]; ok {
-		line := fmt.Sprintf("Makes %s t/day %v", formatNumber(r.Output), p)
-		if len(r.Inputs) > 0 {
-			line += " from " + amounts(r.Inputs)
-		}
-		lines = append(lines, line+".")
-	}
-	if role := facilityRoles[t]; role != "" {
-		lines = append(lines, role)
-	}
-	run := "Staff " + formatPeople(f.Workers)
-	if f.Power > 0 {
-		run += fmt.Sprintf(", power %s MW", formatNumber(f.Power))
-	}
-	lines = append(lines, run+".")
-	cost := amounts(f.Cost)
-	if f.InBelt {
-		cost = "no goods"
-	}
-	lines = append(lines, fmt.Sprintf("Build: %s; %s with one yard.", cost, formatBuildTime(f.Work)))
-	return strings.Join(lines, "\n")
+	sim.SailLaser:         "Pushes ships with a laser sail: they use half the propellant to leave or reach this body.",
 }
 
 // formatBuildTime formats a build time in days as months or years.
@@ -761,6 +617,7 @@ func formatBuildTime(days float64) string {
 	return fmt.Sprintf("%.1f years", days/365.25)
 }
 
+// formatNumber formats v rounded to an integer with thousands separators.
 func formatNumber(v float64) string {
 	s := strconv.FormatFloat(v, 'f', 0, 64)
 	neg := s[0] == '-'

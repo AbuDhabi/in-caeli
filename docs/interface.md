@@ -18,7 +18,7 @@ M14) replace screens that work today; the old text is in git at `cfe0bbf`.
    Every frequent action has a key. The mouse does everything else.
 4. **Nothing important is hidden.** Every number the simulation uses for a
    decision the player cares about can be inspected in a tooltip that shows
-   how it was computed ("Stability 54 = base 50 + policing 12 - famine 8").
+   how it was computed ("Stability 54 = faction satisfaction 28 + living conditions 31 - war 5").
    As implemented: tooltips are terse references, not tutorials. Every
    button, automation mode, policy, setting on the new game screen and
    table column whose meaning is not obvious has one: mode buttons say what
@@ -103,13 +103,13 @@ the details panel overlays the main view instead.
 |-----|--------|---------|
 | F1 | System map | Orbits, bodies, ships and stations of one star system; enemy fleets are red diamonds below their body |
 | F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
-| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact. Click a row to select the colony's body; double click opens the colony on F4. |
+| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact. Click a row to select the colony's body; double click opens the colony on F4. Built so far: name, body, type, population, life support met, industry and research points, number of facilities. |
 | F4 | Economy | One colony: its jobs, society, facilities and projects. See [Economy screen](#economy-screen-f4). |
 | F5 | Research | One column per field: the field's label with a focus switch, and its progress bar, above its technologies in line order: a filled slot with its icon for each known one (tooltip: field, sub-area, core or start, effect), an empty slot for each one not known, missed or not reached yet; the column header gives known of all; each column scrolls. The focus switch is on for at most one field; its tooltip says that focus doubles this field, halves the others and loses a quarter of all points. The top shows research points a day. |
-| F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, factions with loyalty and please, smear and suppress buttons, under them the policy toggles (those whose technology is known, total mobilization only during a war; the list scrolls with the mouse wheel), colony stability. With more than 25% of the workers idle, the government column shows the idle share and what it costs labor. Every button has a terse tooltip: its effects in numbers, the factions it angers (trait shifts for candidates, losers of power for reforms, satisfaction shifts and excluded policies for policies), and the current fatigue |
+| F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, factions with loyalty and please, smear and suppress buttons, under them the policy toggles (those whose technology is known, total mobilization only during a war; the list scrolls with the mouse wheel), colony stability. Every button has a terse tooltip: its effects in numbers, the factions it angers (trait shifts for candidates, losers of power for reforms, satisfaction shifts and excluded policies for policies), and the current fatigue |
 | F7 | Fleets | Ships, orders and ship classes. See [Fleets screen](#fleets-screen-f7). |
 | F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. M10: "Declare war" and "Offer peace" buttons for each contacted polity, and the losses of a war. A world that machines took is listed without a peace button until it is retaken. |
-| F9 | Automation | All automation settings in one place. Built: every empire-wide area (research focus, politics, ship design, survey, comet towing, defense, resettlement) with its mode, which a click cycles, and buttons to accept pending proposals; a second column lists each colony's allocation and construction modes and proposals, with "Set all colonies to" one mode for each. Next to each colony's mode, "Body" selects the colony's body and "Economy" also opens F4 on it. Policies stay on the screen named in each row. |
+| F9 | Automation | All automation settings in one place. Built: every empire-wide area (research focus, politics, ship design, survey, comet towing, defense, resettlement) with its mode, which a click cycles, and buttons to accept pending proposals; a second column lists each colony's construction mode and proposals, with "Set all colonies to" one mode; the allocation modes are to join it (roadmap M14.10), until then they are on F4. Next to each colony's mode, "Body" selects the colony's body and "Economy" also opens F4 on it. Policies stay on the screen named in each row. |
 | F10 | Event log | Full searchable history of events. Built: a table of every event (date, level, text with "(auto)" for automation), newest first, sortable by column, filtered by any text in the filter box, scrolled with the mouse wheel. Clicking an event about a colony selects the colony's body; double click opens it on F4. |
 
 The galaxy map exists from the start and shows everything the player has
@@ -170,8 +170,13 @@ text filter box and scrolls with the mouse wheel.
 
 ### Economy screen (F4)
 
-Specification of the redesign ([roadmap M14](roadmap.md#m14-redesign)), not
-built yet. The rules are in [design/economy.md](design/economy.md).
+Specification of the redesign ([roadmap M14](roadmap.md#m14-redesign)). The
+rules are in [design/economy.md](design/economy.md). Built so far, as plain
+numbers: a table of the jobs with share, target and result, where - and +
+change a target by 1% of the workers; under it the allocation mode, the
+weights, births and deaths, decadence and stability; a table of the
+facilities; and a column with construction, terraforming weights, build
+buttons and the facility queue. Ships are still ordered on F7.
 
 The header names the colony, its body, population and limit, habitability
 and richness. < and > step through the colonies, habitats at the same body

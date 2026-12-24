@@ -8,12 +8,10 @@ import (
 
 // Research rates and thresholds. See docs/design/technology.md.
 const (
-	LabPoints       = 10.0   // research points per lab per day at full staff and power
-	SchoolPoints    = 1.0    // research points per school per day; see World.SchoolPoints
 	BaseThreshold   = 270000 // points for a field's first breakthrough
 	ThresholdGrowth = 1.30   // each breakthrough raises the field's threshold by this factor
 	MaxFocus        = 10     // focus weights run from 0 to MaxFocus
-	automationBoost = 2      // focus added to a field that fixes a shortage
+	automationBoost = 2      // focus added to biology for a colony that lacks life support
 	missBonus       = 0.25   // unlock chance added per miss beyond non-core unlocks
 )
 
@@ -66,10 +64,10 @@ func (w *World) Modifier(m Modifier) float64 {
 	if w.policyOn(PolicySafety) {
 		// Safety regulation keeps only part of the dangerous technologies' bonuses.
 		for _, d := range dangerous {
-			if !w.Research.Known[d.Tech] {
+			if !w.Research.Known[d] {
 				continue
 			}
-			for _, e := range Techs[d.Tech].Effects {
+			for _, e := range Techs[d].Effects {
 				if e.Kind == Modify && e.Modifier == m {
 					f *= (1 + safetyBonus*e.Value) / (1 + e.Value)
 				}
@@ -133,7 +131,7 @@ func (w *World) researchStep() {
 	r := &w.Research
 	total := 0.0
 	for i := range w.Colonies {
-		total += w.Colonies[i].ResearchPoints
+		total += w.baseResearch(&w.Colonies[i])
 	}
 	total *= w.ResearchModifier()
 	r.Daily = total
@@ -321,7 +319,7 @@ func (w *World) forget(id TechID) {
 }
 
 // automateResearch runs the monthly research automation: the policy focus,
-// raised for fields that fix a current shortage.
+// with biology raised for each colony that lacks life support.
 func (w *World) automateResearch() {
 	a := &w.Research.Auto
 	if a.Mode == Manual {
@@ -329,12 +327,8 @@ func (w *World) automateResearch() {
 	}
 	target := a.Policy
 	for i := range w.Colonies {
-		c := &w.Colonies[i]
-		if c.Short[Food] {
+		if c := &w.Colonies[i]; c.Owner == 0 && c.Failing {
 			target[Biology] += automationBoost
-		}
-		if c.PowerSupply < c.PowerDemand {
-			target[Physics] += automationBoost
 		}
 	}
 	for f := range target {

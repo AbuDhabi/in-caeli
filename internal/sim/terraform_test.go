@@ -7,10 +7,10 @@ import (
 )
 
 // terraWorld has a colony on a Mars-like body (0.107 Earth masses, 0.532
-// Earth radii, about 200 K, 0.006 atm of CO₂, ice) with terraforming known and
-// plenty of goods.
+// Earth radii, about 200 K, 0.006 atm of CO₂, ice) with terraforming known
+// and one terraformer.
 func terraWorld(t *testing.T) (*World, *Colony, *Body) {
-	w := marsColony(t, Manual)
+	w := marsColony(t)
 	w.Research.Known[TechAtmosphericProcessors] = true
 	b := &w.Bodies[2]
 	b.Mass, b.Radius = 0.107*EarthMass, 0.532*EarthRadius
@@ -18,9 +18,7 @@ func terraWorld(t *testing.T) (*World, *Colony, *Body) {
 	b.Hydrosphere, b.Water = HydroIce, 0.3
 	w.updateClimate(b)
 	c := &w.Colonies[1]
-	for r := range NumResources {
-		c.Stock[r] = 1e13
-	}
+	c.addFacilities(Terraformer, 1)
 	return w, c, b
 }
 
@@ -28,13 +26,13 @@ func terraWorld(t *testing.T) (*World, *Colony, *Body) {
 // are this much faster.
 var marsArea = 1 / (0.532 * 0.532)
 
-// work runs terraformer option o at c for days at scale 1, without the
-// daily step.
+// work runs one terraformer on option o at c for days, without the daily
+// step.
 func work(w *World, c *Colony, o TerraformOption, days int) {
 	c.Terraform = [NumTerraformOptions]float64{}
 	c.Terraform[o] = 1
 	for range days {
-		w.terraformWork(c, 1, Stockpile{})
+		w.terraformWork(c)
 	}
 }
 
@@ -78,9 +76,6 @@ func TestTerraformRates(t *testing.T) {
 	if got, want := b.Terraform.Warming, marsArea*365/daysPerYear; !near(got, want) {
 		t.Errorf("mirrors: %g K after a year, want %g", got, want)
 	}
-	if got := 1e13 - c.Stock[Alloys]; !near(got, 5e3*365) {
-		t.Errorf("mirrors used %g t alloys, want %g", got, 5e3*365)
-	}
 	work(w, c, TerraformShades, 365*100)
 	if b.Terraform.Warming != -maxWarming {
 		t.Errorf("shades stop at %g K, want -%d", b.Terraform.Warming, maxWarming)
@@ -95,11 +90,10 @@ func TestTerraformRates(t *testing.T) {
 	if b.atm() != DefaultAtmTarget {
 		t.Errorf("thickening stops at %g atm, want the target", b.atm())
 	}
-	volatiles := c.Stock[Volatiles]
 	c.AtmTarget = 0.5
 	work(w, c, TerraformAtmosphere, 365*1000)
-	if b.atm() != 0.5 || c.Stock[Volatiles] != volatiles {
-		t.Errorf("thinning stops at %g atm, used %g t volatiles", b.atm(), volatiles-c.Stock[Volatiles])
+	if b.atm() != 0.5 {
+		t.Errorf("thinning stops at %g atm", b.atm())
 	}
 
 	w, c, b = terraWorld(t)
@@ -111,14 +105,6 @@ func TestTerraformRates(t *testing.T) {
 	work(w, c, TerraformOxygenate, 365*1000)
 	if b.Composition != "N₂-O₂" || b.Oxygen != 1 {
 		t.Errorf("oxygenated air %q, %g done", b.Composition, b.Oxygen)
-	}
-
-	// Without its goods a terraformer does nothing and the colony is short.
-	w, c, b = terraWorld(t)
-	c.Stock[Volatiles] = 0
-	work(w, c, TerraformAtmosphere, 10)
-	if b.atm() != 0.006 || !c.Short[Volatiles] {
-		t.Errorf("thickened without volatiles: %g atm, short %v", b.atm(), c.Short[Volatiles])
 	}
 }
 
@@ -167,15 +153,12 @@ func TestTerraformKillsLife(t *testing.T) {
 	}
 }
 
-func TestTerraformerProduces(t *testing.T) {
+func TestTerraformerWorksDaily(t *testing.T) {
 	w, c, b := terraWorld(t)
-	c.Pops[0].Size = 1e7
-	c.addFacilities(Terraformer, 0, 1)
-	c.addFacilities(NuclearPlant, 0, 1)
 	c.Terraform[TerraformMirrors] = 1
-	w.produce(c)
+	runDays(w, 1)
 	if b.Terraform == nil || b.Terraform.Warming <= 0 {
-		t.Error("staffed terraformer did nothing")
+		t.Error("a day with a terraformer did nothing")
 	}
 }
 
@@ -184,7 +167,7 @@ func TestTerraformWeights(t *testing.T) {
 	w, c, b := terraWorld(t)
 	c.Terraform[TerraformMirrors], c.Terraform[TerraformWater] = 3, 1
 	c.Terraform[TerraformOxygenate] = 5 // cannot work here: no share
-	w.terraformWork(c, 1, Stockpile{})
+	w.terraformWork(c)
 	near := func(got, want float64) bool { return math.Abs(got-want) <= 1e-6*want }
 	if got, want := b.Terraform.Warming, 0.75*marsArea/daysPerYear; !near(got, want) {
 		t.Errorf("mirrors warmed %g K, want %g", got, want)
@@ -202,12 +185,12 @@ func TestShieldAndRadiation(t *testing.T) {
 	w.terraformStep()
 	bare := b.Habitability
 	c.Terraform[TerraformShield] = 1
-	w.terraformWork(c, shieldNeed(b)/2, Stockpile{}) // half the terraformers it needs
+	b.Terraform.shieldWork = shieldNeed(b) / 2 // half the terraformers it needs
 	w.terraformStep()
 	if b.Shielded() || b.Habitability != bare {
 		t.Fatalf("half a shield works: habitability %d (was %d)", b.Habitability, bare)
 	}
-	w.terraformWork(c, shieldNeed(b), Stockpile{})
+	w.terraformWork(c) // one terraformer is enough here
 	w.terraformStep()
 	if !b.Shielded() || b.Habitability <= bare {
 		t.Errorf("shielded habitability %d, bare %d", b.Habitability, bare)

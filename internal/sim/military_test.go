@@ -82,8 +82,8 @@ func TestEmplacementAttack(t *testing.T) {
 	} {
 		w := solarWorld()
 		c := &w.Colonies[0]
-		c.removeFacilities(Defense, c.Count(Defense, 0))
-		c.addFacilities(tc.facility, 0, 2)
+		c.addFacilities(Defense, -c.Count(Defense))
+		c.addFacilities(tc.facility, 2)
 		c.Decadence = tc.decadence
 		w.Politics.Factions[MilitaryFaction].Loyalty = tc.loyalty
 		w.Research.Known[TechDistributedCommand] = tc.command
@@ -96,9 +96,9 @@ func TestEmplacementAttack(t *testing.T) {
 func TestDefenseHitOrder(t *testing.T) {
 	w, _ := warWorld()
 	c := &w.Colonies[0]
-	c.removeFacilities(Defense, c.Count(Defense, 0))
+	c.addFacilities(Defense, -c.Count(Defense))
 	for _, f := range []FacilityType{Defense, LaserBattery, OrbitalFortress} {
-		c.addFacilities(f, 0, 1)
+		c.addFacilities(f, 1)
 	}
 	s := warship(w, sentinel)
 	f := testFleet(w.Home)
@@ -109,7 +109,7 @@ func TestDefenseHitOrder(t *testing.T) {
 		for range want.hours {
 			w.combatStep()
 		}
-		got := [3]int{c.Count(OrbitalFortress, 0), c.Count(LaserBattery, 0), c.Count(Defense, 0)}
+		got := [3]int{c.Count(OrbitalFortress), c.Count(LaserBattery), c.Count(Defense)}
 		if got != [3]int{want.fortress, want.laser, want.defense} || s.HP != s.Stats.HP {
 			t.Fatalf("fortress, laser, defense %v, want %v; ship HP %g", got, want, s.HP)
 		}
@@ -127,8 +127,8 @@ func TestDefensesStopLandings(t *testing.T) {
 	}{{Defense, false}, {LaserBattery, false}, {OrbitalFortress, false}, {Minefield, true}} {
 		w, p := warWorld()
 		c := &w.Colonies[0]
-		c.removeFacilities(Defense, c.Count(Defense, 0))
-		c.addFacilities(tc.facility, 0, 1)
+		c.addFacilities(Defense, -c.Count(Defense))
+		c.addFacilities(tc.facility, 1)
 		f := testFleet(w.Home)
 		f.Troops = 1e9
 		w.Fleets = []Fleet{f}
@@ -153,8 +153,8 @@ func TestMinefields(t *testing.T) {
 	} {
 		w, p := warWorld()
 		c := &w.Colonies[0]
-		c.removeFacilities(Defense, c.Count(Defense, 0))
-		c.addFacilities(Minefield, 0, tc.mines)
+		c.addFacilities(Defense, -c.Count(Defense))
+		c.addFacilities(Minefield, tc.mines)
 		for range tc.fleets {
 			f := testFleet(NoBody)
 			f.Target, f.Arrive = w.Home, w.Time
@@ -166,9 +166,9 @@ func TestMinefields(t *testing.T) {
 		for _, f := range w.Fleets {
 			hp = append(hp, f.HP)
 		}
-		if c.Count(Minefield, 0) != tc.wantMines || !slices.Equal(hp, tc.wantHP) {
+		if c.Count(Minefield) != tc.wantMines || !slices.Equal(hp, tc.wantHP) {
 			t.Errorf("%d mines, %d fleets: %d mines and fleets %v left, want %d and %v",
-				tc.mines, tc.fleets, c.Count(Minefield, 0), hp, tc.wantMines, tc.wantHP)
+				tc.mines, tc.fleets, c.Count(Minefield), hp, tc.wantMines, tc.wantHP)
 		}
 		if want := mineDamage * float64(tc.mines-tc.wantMines); p.Lost != want {
 			t.Errorf("%d mines: they lost %g, want %g", tc.mines, p.Lost, want)
@@ -182,7 +182,7 @@ func TestJamming(t *testing.T) {
 		want   float64 // damage of an hour of 100 fire
 	}{{0, 100}, {2, 81}, {6, 53.1441}, {7, 50}, {9, 50}} {
 		w, p := warWorld()
-		w.Colonies[0].removeFacilities(Defense, w.Colonies[0].Count(Defense, 0))
+		w.Colonies[0].addFacilities(Defense, -w.Colonies[0].Count(Defense))
 		cl := ShipClass{Name: "Jammer", Parts: []Part{{CompHull, 4}, {CompFusionReactor, 1}, {CompECM, tc.suites}}}
 		w.launch(&w.Colonies[0], &cl, cl.Stats())
 		w.Fleets = []Fleet{testFleet(w.Home)}
@@ -300,7 +300,7 @@ func TestStandingNavy(t *testing.T) {
 	}
 	// In battle too: one hour of fire on a fleet.
 	w, _ = warWorld()
-	w.Colonies[0].removeFacilities(Defense, w.Colonies[0].Count(Defense, 0))
+	w.Colonies[0].addFacilities(Defense, -w.Colonies[0].Count(Defense))
 	w.learn(TechMilitaryDoctrine)
 	w.Policies[PolicyNavy] = true
 	s = warship(w, sentinel)
@@ -361,25 +361,21 @@ func TestTotalMobilization(t *testing.T) {
 		t.Error("mobilized without the technology")
 	}
 	w.learn(TechTotalMobilization)
-	ships, industry, stability := w.Modifier(ModShipbuilding), w.Modifier(ModIndustry), 0.0
-	for _, part := range w.StabilityBreakdown(c) {
-		stability += part.Value
-	}
+	ships, industry := w.Modifier(ModShipbuilding), w.Modifier(ModIndustry)
 	if err := applyNow(w, on); err != nil {
 		t.Fatal(err)
 	}
+	stability := 0.0
 	for _, part := range w.StabilityBreakdown(c) {
-		stability -= part.Value
+		if part.Name == "total mobilization" {
+			stability = part.Value
+		}
 	}
-	if !near(w.Modifier(ModShipbuilding), ships*2) || !near(w.Modifier(ModIndustry), industry*1.25) || !near(stability, 15) {
-		t.Errorf("ship construction %g, industry %g, stability -%g", w.Modifier(ModShipbuilding), w.Modifier(ModIndustry), stability)
+	if !near(w.Modifier(ModShipbuilding), ships*2) || !near(w.Modifier(ModIndustry), industry*1.25) || stability != -15 {
+		t.Errorf("ship construction %g, industry %g, stability %g", w.Modifier(ModShipbuilding), w.Modifier(ModIndustry), stability)
 	}
-	// People get half the goods they want, and that is no shortage.
-	c.Stock[ConsumerGoods] = 1e12
-	c.GoodsNeed, c.GoodsGot = 0, 0
-	w.produce(c)
-	if !near(c.GoodsGot, c.GoodsNeed/2) || c.Short[ConsumerGoods] {
-		t.Errorf("goods %g of %g, short %v", c.GoodsGot, c.GoodsNeed, c.Short[ConsumerGoods])
+	if got := w.output(c, JobIndulgences); !near(got, warIndulgences) {
+		t.Errorf("indulgences work at %g", got)
 	}
 	// It ends with the last war, and does not come back with the next.
 	rebels := enemyMars(w)
@@ -430,7 +426,7 @@ func TestMilitarySaved(t *testing.T) {
 	s := warship(w, sentinel)
 	s.Bombard = true
 	w.Policies[PolicyNavy] = true
-	w.Colonies[0].addFacilities(OrbitalFortress, 0, 1)
+	w.Colonies[0].addFacilities(OrbitalFortress, 1)
 	w.Colonies[0].FortressDamage = 123
 	var buf bytes.Buffer
 	if err := w.Save(&buf); err != nil {
@@ -441,7 +437,7 @@ func TestMilitarySaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &got.Colonies[0]
-	if !got.Ships[0].Bombard || !got.Policies[PolicyNavy] || c.Count(OrbitalFortress, 0) != 1 || c.FortressDamage != 123 {
-		t.Errorf("loaded: bombard %v, policies %v, fortresses %d, damage %g", got.Ships[0].Bombard, got.Policies, c.Count(OrbitalFortress, 0), c.FortressDamage)
+	if !got.Ships[0].Bombard || !got.Policies[PolicyNavy] || c.Count(OrbitalFortress) != 1 || c.FortressDamage != 123 {
+		t.Errorf("loaded: bombard %v, policies %v, fortresses %d, damage %g", got.Ships[0].Bombard, got.Policies, c.Count(OrbitalFortress), c.FortressDamage)
 	}
 }

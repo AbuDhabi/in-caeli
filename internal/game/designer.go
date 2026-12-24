@@ -121,12 +121,12 @@ const designAutoTip = "Suggests a \"Mk N\" of each class with every component sw
 // classLineTips explains the designer's numbers, by line prefix.
 var classLineTips = map[string]string{
 	"Hull frames": "One frame carries 125 t of other components, more with kilometer-scale trusses. Colony modules and bulk tanks carry themselves.",
-	"Delta-v":     "Total speed change the propellant allows: full with an empty hold, loaded with a full one. A trip may use half of it.",
-	"Accel.":      "Acceleration with full tanks and an empty hold; sets trip times.",
-	"Supplies":    "Days the crew and a full load of colonists or passengers can go before restocking at a spaceport. People in cryo modules use none.",
+	"Delta-v":     "Total speed change the propellant allows: with full tanks. A trip may use half of it.",
+	"Accel.":      "Acceleration with full tanks; sets trip times.",
+	"Supplies":    "Days the crew and a full load of colonists or passengers can go before restocking at a colony. People in cryo modules use none.",
 	"Warp":        "Light-years a day between systems, burning helium-3 warp fuel.",
 	"Power":       "Kilowatts the components use, and what reactors (anywhere) and solar arrays (at 1 AU from a Sun-like star) make. Farther out, solar arrays make less, and instruments, skimmers, refineries and weapons slow down.",
-	"Build":       "With one shipyard, before construction technologies. n shipyards on one ship build it √n times as fast.",
+	"Price":       "Industry points to build one. In-orbit additive manufacturing and other technologies make each point count for more.",
 }
 
 func retireTip(retired bool) string {
@@ -144,7 +144,7 @@ func componentTip(c *sim.Component) string {
 			ls = append(ls, fmt.Sprintf(format, args...))
 		}
 	}
-	add(true, "Mass %g t. Cost %s.", c.Mass/1000, costText(c.Cost))
+	add(true, "Mass %g t.", c.Mass/1000)
 	add(c.Thrust > 0, "Thrust %g kN, exhaust %g km/s.", c.Thrust/1000, c.ExhaustVelocity/1000)
 	add(c.Propellant > 0, "Propellant %g t.", c.Propellant/1000)
 	add(c.Crew > 0, "Crew %d.", c.Crew)
@@ -152,7 +152,6 @@ func componentTip(c *sim.Component) string {
 	add(c.Supplies > 0, "Supplies %g crew-days.", c.Supplies)
 	add(c.Automation, "Ship needs no crew.")
 	add(c.Survey > 0, "Survey %g points a day.", c.Survey)
-	add(c.Cargo > 0, "Cargo %g t.", c.Cargo/1000)
 	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
 	add(c.Passengers > 0, "Passengers %d, between colonies only.", c.Passengers)
 	add(c.Cryo, "They sleep and use no supplies.")
@@ -165,15 +164,15 @@ func componentTip(c *sim.Component) string {
 	add(c.Jamming > 0, "Cuts the damage enemy fleets deal at the body it orbits by %g%%; each further suite cuts what is left, down to half.", 100*c.Jamming)
 	add(c.Troops > 0, "Troops %g.", c.Troops)
 	add(c.Tow, "Can tow another ship, and asteroids once asteroid capture is known.")
-	add(c.Yards > 0, "Works as %g construction yards for a colony of ours the ship orbits.", c.Yards)
+	add(c.Build > 0, "Adds %g industry points a day to a colony of ours the ship orbits.", c.Build)
 	add(c.Repair > 0, "Repairs %g%% of the ship's hull points a day, anywhere; more of them do not add up.", 100*c.Repair)
-	add(c.Replicate > 0, "At an asteroid or comet belt, copies its ship from the belt's rocks as fast as %g shipyards; the ship needs an autonomous probe core.", c.Replicate)
+	add(c.Replicate > 0, "At an asteroid or comet belt, copies its ship from the belt's rocks with %g industry points a day; the ship needs an autonomous probe core.", c.Replicate)
 	add(c.SelfCarried, "Needs no hull frames to carry it.")
-	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at access 1, into the warp fuel tanks first, then the hold; with a cargo bay the ship skims on its own.", c.Skim)
+	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at richness 1 into the warp fuel tanks.", c.Skim)
 	add(c.Power > 0, "Uses %g kW.", c.Power/1000)
 	add(c.Reactor > 0, "Makes %g kW anywhere.", c.Reactor/1000)
 	add(c.Solar > 0, "Makes %g kW at 1 AU from a Sun-like star, less farther out (with the square of the distance).", c.Solar/1000)
-	add(c.Refine > 0, "Refines %g t of propellant a day from a giant's volatiles at access 1, into the propellant tanks first, then the hold.", c.Refine)
+	add(c.Refine > 0, "Refines %g t of propellant a day from a giant's volatiles at richness 1 into the propellant tanks.", c.Refine)
 	return strings.Join(ls, "\n")
 }
 
@@ -198,7 +197,7 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	ls := []string{
 		fmt.Sprintf("Dry mass    %.0f t", st.DryMass/1000),
 		fmt.Sprintf("Hull frames %d of %d needed", c.Frames(), w.FramesNeeded(c)),
-		fmt.Sprintf("Delta-v     %.1f km/s full, %.1f km/s loaded", st.DeltaV(st.Propellant, 0)/1e3, st.DeltaV(st.Propellant, st.Cargo)/1e3),
+		fmt.Sprintf("Delta-v     %.1f km/s", st.DeltaV(st.Propellant, 0)/1e3),
 		fmt.Sprintf("Accel.      %.2f m/s² full", st.Acceleration(st.Propellant, 0)),
 	}
 	if st.Automated {
@@ -214,31 +213,22 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 			ls = append(ls, fmt.Sprintf(format, v))
 		}
 	}
-	add(st.Cargo > 0, "Cargo       %.0f t", st.Cargo/1000)
 	add(st.Colonists > 0, "Colonists   %d", st.Colonists)
 	add(st.Passengers > 0, "Passengers  %d", st.Passengers)
 	add(st.Survey > 0, "Survey      %g points a day", st.Survey)
 	add(st.Attack > 0, "Firepower   %.0f", st.Attack)
 	add(st.HP > 0, "Hull        %.0f points", st.HP)
 	add(st.Jamming > 0, "Jamming     %.0f%% of enemy damage", 100*min(st.Jamming, 0.5))
-	add(st.Yards > 0, "Builds as   %g construction yards", st.Yards)
+	add(st.Build > 0, "Builds      %g points a day at a colony", st.Build)
 	add(st.Repair > 0, "Self-repair %g%% a day", 100*st.Repair)
-	add(st.Replicate > 0, "Copies itself as %g shipyards", st.Replicate)
+	add(st.Replicate > 0, "Copies itself with %g points a day", st.Replicate)
 	add(st.Troops > 0, "Troops      %.0f", st.Troops)
-	add(st.Skim > 0, "Skimming    %g t/day at access 1", st.Skim)
-	add(st.Refine > 0, "Refining    %g t/day at access 1", st.Refine)
+	add(st.Skim > 0, "Skimming    %g t/day at richness 1", st.Skim)
+	add(st.Refine > 0, "Refining    %g t/day at richness 1", st.Refine)
 	if st.PowerUse > 0 || st.Reactor > 0 || st.Solar > 0 {
 		ls = append(ls, fmt.Sprintf("Power       %.0f of %.0f kW", st.PowerUse/1e3, (st.Reactor+st.Solar)/1e3))
 	}
 	add(st.WarpSpeed > 0, "Warp        %.2f ly/day", st.WarpSpeed)
 	add(st.WarpFuel > 0, "Warp fuel   %.0f t", st.WarpFuel)
-	head := "Cost"
-	for r, t := range st.Cost {
-		if t > 0 {
-			ls = append(ls, fmt.Sprintf("%-11s %.0f t %s", head, t, icon(sim.Resource(r))))
-			head = ""
-		}
-	}
-	ls = append(ls, "Build time  "+formatBuildTime(st.Work))
-	return ls
+	return append(ls, "Price       "+formatNumber(st.Points)+" industry points")
 }

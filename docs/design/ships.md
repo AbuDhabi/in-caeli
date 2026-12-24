@@ -9,7 +9,19 @@ what the new modules and facilities need.
 
 **Status: specification of the redesign (roadmap
 [M14](../roadmap.md#m14-redesign)), not built yet**, except where a section
-says "unchanged". The old specification is in git at `cfe0bbf`.
+says "unchanged". The old specification is in git at `cfe0bbf`. Until
+roadmap M14.5 the code keeps the old components, without cargo bays and
+freighters, and with these changes:
+
+- A ship costs 10 industry points per tonne of dry mass and nothing else.
+- Every own colony that is not blockaded refuels and resupplies ships at once
+  and for free, helium-3 included, and repairs 10% of the hull a day.
+- A colony module weighs 10 000 t (6 350 t with cryogenic suspension) and
+  founds a colony by itself; off a solid surface it leaves a compact habitat.
+- Skimmers and refineries fill only the ship's own tanks.
+- A construction module adds 2 points a day to the colony it orbits, and a
+  von Neumann module makes 5 points a day toward a copy of its ship.
+- Scrapping a ship gives half its points to the project the colony works on.
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.

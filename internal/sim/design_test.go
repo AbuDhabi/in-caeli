@@ -49,23 +49,23 @@ func TestSuggestedClasses(t *testing.T) {
 	w.Research.Known[TechFusionReactor] = true
 	w.Research.Known[TechFusionDrive] = true
 	s := w.SuggestedClasses()
-	var mule *ShipClass
+	var ark2 *ShipClass
 	for i := range s {
-		if s[i].Name == "Mule freighter Mk 2" {
-			mule = &s[i]
+		if s[i].Name == "Ark colony ship Mk 2" {
+			ark2 = &s[i]
 		}
 	}
-	if mule == nil {
-		t.Fatalf("no Mule upgrade in %v", s)
+	if ark2 == nil {
+		t.Fatalf("no Ark upgrade in %v", s)
 	}
-	st := mule.Stats()
+	st := ark2.Stats()
 	if st.ExhaustVelocity != ShipComponents[CompFusionDrive].ExhaustVelocity || st.Berths < st.Crew {
-		t.Errorf("Mule Mk 2: exhaust %g, berths %d for %d crew", st.ExhaustVelocity, st.Berths, st.Crew)
+		t.Errorf("Ark Mk 2: exhaust %g, berths %d for %d crew", st.ExhaustVelocity, st.Berths, st.Crew)
 	}
 	// Once added, it is not suggested again; Automatic adds the rest.
-	applyNow(w, AddClass{Class: *mule})
+	applyNow(w, AddClass{Class: *ark2})
 	for _, c := range w.SuggestedClasses() {
-		if c.Name == "Mule freighter Mk 2" || c.Name == "Mule freighter Mk 2 Mk 2" {
+		if c.Name == "Ark colony ship Mk 2" || c.Name == "Ark colony ship Mk 2 Mk 2" {
 			t.Errorf("suggested again: %s", c.Name)
 		}
 	}

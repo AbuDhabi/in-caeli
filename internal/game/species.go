@@ -96,7 +96,7 @@ var bioPolicyTips = [sim.NumBioPolicies]string{
 	sim.BioNone:      "No policy.",
 	sim.BioStudy:     "Needs xenobiology and a colony there. 20 research points a day per biosphere level; studied after 12 months.",
 	sim.BioProtect:   "Scientists and the clergy +4 satisfaction (at most +12 for all protected life).",
-	sim.BioExploit:   "Needs a colony there. 20 t of biomass a day per level, doubled for studied life with useful compounds. People eat it when food runs short. Industrialists +4, scientists and the clergy -4. Gene drives double the biomass and make it harmless: scientists and the clergy do not mind.",
+	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Industrialists +4, scientists and the clergy -4. Gene drives double the gain and make it harmless: scientists and the clergy do not mind.",
 	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Scientists -20 satisfaction, the clergy -15.",
 }
 

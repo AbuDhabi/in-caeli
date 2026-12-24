@@ -7,7 +7,7 @@ import (
 
 // Towing, scrapping and scuttling. See docs/design/ships.md#towing-scrapping-and-scuttling.
 
-// scrapReturn is the share of a ship's build cost that scrapping returns.
+// scrapReturn is the share of a ship's industry points that scrapping returns.
 const scrapReturn = 0.5
 
 // Towed returns the ship s tows, or nil. Links are checked both ways, so a
@@ -34,13 +34,12 @@ func (w *World) Tug(s *Ship) *Ship {
 }
 
 // carried returns the mass s carries besides its own dry mass and
-// propellant (kg): its cargo and the whole ship it tows.
+// propellant (kg): the whole ship it tows.
 func (w *World) carried(s *Ship) float64 {
-	m := s.Load() * tonne
 	if t := w.Towed(s); t != nil {
-		m += t.Stats.DryMass + t.Propellant + t.Load()*tonne
+		return t.Stats.DryMass + t.Propellant
 	}
-	return m
+	return 0
 }
 
 // CanTow reports whether tug can take target in tow now.
@@ -124,7 +123,7 @@ func (c ScrapShip) apply(w *World) error {
 	arrive := Time(math.MaxInt64)
 	for i := range w.Colonies {
 		col := &w.Colonies[i]
-		if col.Owner != 0 || col.Count(Shipyard, 0) == 0 {
+		if col.Owner != 0 || col.Count(Shipyard) == 0 {
 			continue
 		}
 		if tr, _, err := w.PlanTrip(s, col.Body); err == nil && tr.Arrive < arrive {
@@ -143,25 +142,17 @@ func (c ScrapShip) apply(w *World) error {
 
 // scrapyard returns the own colony with a shipyard on body b, or nil.
 func (w *World) scrapyard(b BodyID) *Colony {
-	if c := w.ColonyAt(b); c != nil && c.Owner == 0 && c.Count(Shipyard, 0) > 0 {
+	if c := w.ColonyAt(b); c != nil && c.Owner == 0 && c.Count(Shipyard) > 0 {
 		return c
 	}
 	return nil
 }
 
-// scrap takes s apart at the shipyard it orbits: half its build cost, its
-// cargo and fuel go to the colony's stock, and its people join the colony.
+// scrap takes s apart at the shipyard it orbits: half its points go to the
+// project the colony works on, and its people join the colony.
 func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
-	for r, t := range s.Stats.Cost {
-		c.Stock.Add(Resource(r), scrapReturn*t)
-	}
-	for r, t := range s.Cargo {
-		c.Stock.Add(Resource(r), t)
-	}
-	unloadKits(s, c)
-	c.Stock.Add(Propellant, s.Propellant/tonne)
-	c.Stock.Add(Helium3, s.WarpFuel)
+	c.credit(scrapReturn * s.Stats.Points)
 	if len(c.Pops) > 0 {
 		c.Pops[0].Size += int64(s.Crew) + s.Colonists
 	}

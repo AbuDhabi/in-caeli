@@ -16,10 +16,6 @@ func TestManualShipsSkipped(t *testing.T) {
 			w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
 			return w, &w.Ships[0]
 		}, func(w *World) { w.surveyAutomation() }},
-		{"logistics", func(t *testing.T) (*World, *Ship) {
-			w := marsColony(t, Automatic)
-			return w, &w.Ships[0]
-		}, func(w *World) { runDays(w, 1) }},
 		{"resettlement", func(t *testing.T) (*World, *Ship) {
 			w, _, s := resettleWorld()
 			return w, s
@@ -65,7 +61,6 @@ func TestManualShipFinishesJob(t *testing.T) {
 	if s.Colonists != 0 || s.Task.Kind != TaskNone {
 		t.Fatalf("manual liner did not finish its job: %d aboard, task %+v", s.Colonists, s.Task)
 	}
-	mars.Produced[Food] = float64(mars.Population()+10000) * FoodPerPerson
 	w.resettlement()
 	if s.Trip != nil {
 		t.Error("manual liner took a new job")

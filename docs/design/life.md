@@ -9,7 +9,8 @@ Code: generation in `internal/gen`, discovery and contact in `internal/sim`.
 
 **Status:** built, except that the notes on life support and contact
 follow the redesign ([roadmap M14](../roadmap.md#m14-redesign)).
-The code follows this file as of `cfe0bbf`.
+Built: study gives research points,
+and exploitation raises life support.
 
 ## Biosphere levels
 

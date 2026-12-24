@@ -135,6 +135,9 @@ const (
 	satisfactionPull   = 0.2 // share of the gap to its target satisfaction closes each month
 	loyaltyPull        = 0.1 // share of the gap to satisfaction loyalty closes each month
 	coalitionThreshold = 0.5 // power share the winning coalition must hold
+	jobWanted          = 0.2 // share of all workers the industrialists and scientists want in their job
+	jobSatisfaction    = 80  // their satisfaction target with it
+	fortifiedPeople    = 1e6 // colonies with as many people need defenses to please the military
 	maxTerms           = 2   // terms a republic's or technocracy's leader may serve
 )
 
@@ -252,20 +255,13 @@ func (w *World) SatisfactionTarget(k FactionKind) float64 {
 	var t float64
 	switch k {
 	case Labor:
-		t = 100*w.needsMet(false) - w.IdleAnger()
+		t = 100 * w.needsMet(false)
 	case Industrialists:
-		t = 80
-		if c := w.capital(); c != nil {
-			for r := range NumResources {
-				if c.Short[r] {
-					t -= 25
-				}
-			}
-		}
+		t = jobSatisfaction * min(1, w.jobShare(JobIndustry)/jobWanted)
 	case MilitaryFaction:
-		t = 35 + 100*share[Military] + min(float64(w.ownedCount(Defense))/10, 20)
+		t = 35 + 100*share[Military] + 20*w.fortified()
 	case Scientists:
-		t = 30 + 60*(share[Physics]+share[Computing]+share[Biology])
+		t = jobSatisfaction * min(1, w.jobShare(JobResearch)/jobWanted)
 	case Clergy:
 		t = 70 - 60*share[Biology]
 	case Colonists:
@@ -279,41 +275,50 @@ func (w *World) SatisfactionTarget(k FactionKind) float64 {
 	return min(max(t, 0), 100)
 }
 
-// needsMet returns the population-weighted mean of the needs met last
-// month over the player's colonies (only those outside the capital if
-// outside is set). With nobody there it returns 1.
+// needsMet returns the population-weighted mean of the living conditions in
+// the player's colonies (only those outside the capital if outside is set).
+// With nobody there it returns 1.
 func (w *World) needsMet(outside bool) float64 {
 	capital := w.capital()
-	sum, n := 0.0, 0.0
-	for i := range w.Colonies {
-		c := &w.Colonies[i]
-		if c.Owner != 0 || (outside && c == capital) {
-			continue
+	return w.colonyMean(1, func(c *Colony) (v, n float64) {
+		if outside && c == capital {
+			return 0, 0
 		}
-		for _, p := range c.Pops {
-			m := 0.0
-			for _, v := range p.Needs {
-				m += v
-			}
-			sum += float64(p.Size) * m / float64(NumNeeds)
-			n += float64(p.Size)
-		}
-	}
-	if n == 0 {
-		return 1
-	}
-	return sum / n
+		return w.living(c), float64(c.Population())
+	})
 }
 
-// ownedCount returns how many facilities of type t the player has.
-func (w *World) ownedCount(t FacilityType) int {
-	n := 0
+// jobShare returns the share of all the player's workers in job j.
+func (w *World) jobShare(j Job) float64 {
+	return w.colonyMean(0, func(c *Colony) (v, n float64) { return c.Share[j], w.Workers(c) })
+}
+
+// fortified returns the share of the player's colonies with fortifiedPeople
+// or more that have a defense installation.
+func (w *World) fortified() float64 {
+	return w.colonyMean(0, func(c *Colony) (v, n float64) {
+		if c.Population() < fortifiedPeople {
+			return 0, 0
+		}
+		return min(1, float64(c.Count(Defense))), 1
+	})
+}
+
+// colonyMean returns the mean of v over the player's colonies, weighted by
+// n; none if the weights are all 0.
+func (w *World) colonyMean(none float64, f func(*Colony) (v, n float64)) float64 {
+	sum, weight := 0.0, 0.0
 	for i := range w.Colonies {
-		if w.Colonies[i].Owner == 0 {
-			n += w.Colonies[i].Count(t, 0)
+		if c := &w.Colonies[i]; c.Owner == 0 {
+			v, n := f(c)
+			sum += v * n
+			weight += n
 		}
 	}
-	return n
+	if weight == 0 {
+		return none
+	}
+	return sum / weight
 }
 
 // politicsStep runs the monthly political step.
@@ -378,7 +383,7 @@ func (w *World) fillCandidates() {
 	}
 }
 
-// LoyaltyOutput is the output share of the facilities faction k runs: full
+// LoyaltyOutput is the output share of the job faction k runs: full
 // at loyalty 50 and up, half at 0.
 func (w *World) LoyaltyOutput(k FactionKind) float64 {
 	p := &w.Politics

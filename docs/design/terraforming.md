@@ -9,7 +9,8 @@ two disagree, that document wins and this one gets fixed.
 [M14](../roadmap.md#m14-redesign)).** Built: climate, habitability and health
 (`internal/sim/climate.go`). Not built yet: facilities, projects, water by
 ships, sterilization and the rest. Until then the code keeps the seven old
-terraforming options, whose specification is in git at `cfe0bbf`; they change
+terraforming options, whose specification is in git at `cfe0bbf`, but without
+goods, power or staff; they change
 the pressure, oxygen, water, warming and field that the climate works from.
 
 All numbers are first-pass values to tune in play-testing. They were checked

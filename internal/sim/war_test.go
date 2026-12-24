@@ -6,10 +6,10 @@ import (
 )
 
 const (
-	caravel  = 6 // index of the Caravel passenger liner in StartingClasses
-	sentinel = 7 // index of the Sentinel frigate
+	caravel  = 4 // index of the Caravel passenger liner in StartingClasses
+	sentinel = 5 // index of the Sentinel frigate
 
-	legion = 9 // index of the Legion troop ship
+	legion = 7 // index of the Legion troop ship
 )
 
 // warWorld is civWorld(7), met and at war, with the player's home colony
@@ -23,7 +23,6 @@ func warWorld() (*World, *Polity) {
 
 // warship launches a ship of class cl at the home colony.
 func warship(w *World, cl int) *Ship {
-	w.Colonies[0].Stock[Propellant] = 1e5
 	w.launch(&w.Colonies[0], &w.Classes[cl], w.Classes[cl].Stats())
 	return &w.Ships[len(w.Ships)-1]
 }
@@ -125,14 +124,14 @@ func TestBattle(t *testing.T) {
 func TestDefensesFightFirst(t *testing.T) {
 	w, _ := warWorld()
 	c := &w.Colonies[0]
-	c.addFacilities(Defense, 0, 2)
+	c.addFacilities(Defense, 2)
 	s := warship(w, legion)
 	w.Fleets = []Fleet{{Polity: 1, Attack: fleetSize, HP: 1e9, Body: w.Home, Target: NoBody}}
 	for range 5 {
 		w.combatStep()
 	}
-	if c.Count(Defense, 0) != 1 || s.HP != s.Stats.HP {
-		t.Errorf("after 500 damage: %d defenses, ship HP %g", c.Count(Defense, 0), s.HP)
+	if c.Count(Defense) != 1 || s.HP != s.Stats.HP {
+		t.Errorf("after 500 damage: %d defenses, ship HP %g", c.Count(Defense), s.HP)
 	}
 }
 
@@ -157,8 +156,8 @@ func TestInvasion(t *testing.T) {
 	if w.Colonies[0].Owner != 0 {
 		t.Error("landed past a warship")
 	}
-	if StabilityParts := w.StabilityBreakdown(&w.Colonies[0]); len(StabilityParts) < 4 {
-		t.Errorf("no war or blockade stability parts: %v", StabilityParts)
+	if parts := w.StabilityBreakdown(&w.Colonies[0]); len(parts) < 4 {
+		t.Errorf("no war or blockade stability parts: %v", parts)
 	}
 }
 

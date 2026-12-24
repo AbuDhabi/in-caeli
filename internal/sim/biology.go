@@ -14,15 +14,13 @@ const (
 	longevityBirths = 0.85 // birth multipliers
 	agelessBirths   = 0.5
 	symbiontBirths  = 1.25
-	symbiontFood    = 1.25 // farm output multiplier
 
-	geneDriveYield = 2 // biomass multiplier
-
+	geneDriveYield = 2 // multiplier of what exploited biospheres give
 )
 
 // deathFactor returns what medicine and policies multiply the base death
 // rate by. Every cut takes its share of the deaths the others leave
-// (decision, human), so deaths never reach zero. Famine deaths are apart.
+// (decision, human), so deaths never reach zero. Deaths for want of life support are apart.
 func (w *World) deathFactor() float64 {
 	f := 1.0
 	cut := func(on bool, share float64) {

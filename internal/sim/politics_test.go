@@ -25,10 +25,10 @@ func TestSatisfactionFollowsDemand(t *testing.T) {
 		k         FactionKind
 		good, bad setup
 	}{
-		{Labor, func(w *World) {}, func(w *World) { w.Colonies[0].Pops[0].Needs[NeedFood] = 0 }},
-		{Industrialists, func(w *World) {}, func(w *World) { w.Colonies[0].Short[Metals], w.Colonies[0].Short[Alloys] = true, true }},
+		{Labor, func(w *World) {}, func(w *World) { w.Colonies[0].Share[JobLifeSupport] = 0 }},
+		{Industrialists, func(w *World) {}, func(w *World) { w.Colonies[0].Share[JobIndustry] = 0 }},
 		{MilitaryFaction, func(w *World) { w.Research.Focus = [NumFields]float64{Military: 10} }, func(w *World) { w.Research.Focus = [NumFields]float64{Society: 10} }},
-		{Scientists, func(w *World) { w.Research.Focus = [NumFields]float64{Physics: 10} }, func(w *World) { w.Research.Focus = [NumFields]float64{Society: 10} }},
+		{Scientists, func(w *World) {}, func(w *World) { w.Colonies[0].Share[JobResearch] = 0 }},
 		{Clergy, func(w *World) { w.Research.Focus = [NumFields]float64{Society: 10} }, func(w *World) { w.Research.Focus = [NumFields]float64{Biology: 10} }},
 	}
 	for _, tt := range tests {
@@ -83,7 +83,7 @@ func TestColonistsFaction(t *testing.T) {
 	if w.Politics.Factions[Colonists].Size != 0 {
 		t.Error("colonists without colonies")
 	}
-	id := shipAtMars(w, 2, Stockpile{})
+	id := shipAtMars(w, ark)
 	applyNow(w, FoundColony{Ship: id})
 	w.updateFactionSizes()
 	sum := 0.0
@@ -105,7 +105,7 @@ func TestStabilityBreakdown(t *testing.T) {
 	if got := w.StabilityTarget(c); got != min(max(sum, 0), 100) {
 		t.Errorf("target %g, breakdown sums to %g", got, sum)
 	}
-	c.Pops[0].Needs[NeedFood] = 0
+	c.Share[JobLifeSupport] = 0
 	if w.StabilityTarget(c) >= sum {
 		t.Error("famine does not lower stability")
 	}
@@ -121,23 +121,23 @@ func TestUnrestStages(t *testing.T) {
 		}
 	}
 	made := func(u UnrestStage) float64 {
-		w, c := bareColony(1e8, Facility{Type: Farm, Product: Food, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
+		w, c := bareColony(1e8)
 		c.Unrest = u
-		w.produce(c)
-		return c.Produced[Food]
+		return w.IndustryPoints(c)
 	}
 	calm := made(Calm)
 	for u := Strikes; u < NumUnrestStages; u++ {
 		if got := made(u); !near(got, calm*unrestOutput[u]) {
-			t.Errorf("%v: food %g, want %g", u, got, calm*unrestOutput[u])
+			t.Errorf("%v: industry %g, want %g", u, got, calm*unrestOutput[u])
 		}
 	}
 	w := politicsWorld()
 	c := &w.Colonies[0]
-	before := c.Count(Farm, Food)
+	c.addFacilities(Defense, 5)
+	before := c.Count(Defense)
 	c.Unrest = Riots
 	c.riotDamage(w)
-	if c.Count(Farm, Food) != before-1 {
+	if c.Count(Defense) != before-1 {
 		t.Error("riots did not destroy the most numerous facility")
 	}
 }
@@ -234,14 +234,10 @@ func TestCoupChance(t *testing.T) {
 func TestLoyaltyOutput(t *testing.T) {
 	w := politicsWorld()
 	c := &w.Colonies[0]
-	c.addFacilities(ResearchLab, 0, 10)
-	c.addFacilities(School, 0, -c.Count(School, 0)) // schools do not depend on loyalty
-	w.produce(c)
-	full := c.ResearchPoints
+	full := w.ResearchPoints(c)
 	w.Politics.Factions[Scientists].Loyalty = 0
-	w.produce(c)
-	if !near(c.ResearchPoints, full/2) {
-		t.Errorf("research at loyalty 0: %g of %g", c.ResearchPoints, full)
+	if got := w.ResearchPoints(c); !near(got, full/2) {
+		t.Errorf("research at loyalty 0: %g of %g", got, full)
 	}
 	if w.LoyaltyOutput(Scientists) != 0.5 || w.LoyaltyOutput(Labor) != 1 {
 		t.Error("loyalty output")
@@ -302,7 +298,7 @@ func TestRevolution(t *testing.T) {
 
 func TestSecessionAndLoss(t *testing.T) {
 	w := politicsWorld()
-	id := shipAtMars(w, 2, Stockpile{})
+	id := shipAtMars(w, ark)
 	applyNow(w, FoundColony{Ship: id})
 	mars := &w.Colonies[1]
 	mars.Unrest = SecessionStage
@@ -313,7 +309,7 @@ func TestSecessionAndLoss(t *testing.T) {
 	if mars.Owner == 0 || len(w.Polities) != 1 {
 		t.Fatal("colony did not secede")
 	}
-	if w.Apply(AddBuildItem{Colony: 1, Type: Farm, Product: Food}) == nil {
+	if w.Apply(AddBuildItem{Colony: 1, Type: Terraformer}) == nil {
 		t.Error("order to a seceded colony accepted")
 	}
 	w.Colonies[0].Unrest = SecessionStage

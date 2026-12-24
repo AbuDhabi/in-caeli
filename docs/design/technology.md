@@ -8,7 +8,8 @@ this one gets fixed. The technologies and their effects are in
 
 **Status: specification of the redesign (roadmap
 [M14](../roadmap.md#m14-redesign)), not built yet**, except where a section
-says "unchanged". The old specification is in git at `cfe0bbf`.
+says "unchanged". Built: research points from workers. The old specification
+is in git at `cfe0bbf`.
 
 Principles, unchanged: real or plausible concepts, with FTL communication and
 FTL travel as the only exceptions; one kind of each; the player researches

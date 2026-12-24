@@ -1,7 +1,7 @@
 package sim
 
 import (
-	"math"
+	"slices"
 	"testing"
 )
 
@@ -19,22 +19,24 @@ func TestCommands(t *testing.T) {
 		want    []FacilityType
 		wantErr bool // of the last command
 	}{
-		{"add", []Command{AddBuildItem{Type: Farm, Product: Food}}, []FacilityType{Farm}, false},
-		{"add product-less", []Command{AddBuildItem{Type: School}}, []FacilityType{School}, false},
+		{"add", []Command{AddBuildItem{Type: AutomatedMine}}, []FacilityType{AutomatedMine}, false},
+		{"second of a single one", []Command{AddBuildItem{Type: Shipyard}, AddBuildItem{Type: Shipyard}}, []FacilityType{Shipyard}, true},
 		{"unknown facility", []Command{AddBuildItem{Type: NumFacilityTypes}}, nil, true},
-		{"bad product", []Command{AddBuildItem{Type: Farm, Product: Metals}}, nil, true},
 		{"locked by technology", []Command{AddBuildItem{Type: Defense}}, nil, true},
-		{"unknown colony", []Command{AddBuildItem{Colony: 5, Type: School}}, nil, true},
-		{"remove", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, RemoveBuildItem{Index: 0}}, []FacilityType{Farm}, false},
-		{"remove out of range", []Command{AddBuildItem{Type: School}, RemoveBuildItem{Index: 1}}, []FacilityType{School}, true},
-		{"move to front", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, AddBuildItem{Type: ConstructionYard},
-			MoveBuildItem{From: 2, To: 0}}, []FacilityType{ConstructionYard, School, Farm}, false},
-		{"move to back", []Command{AddBuildItem{Type: School}, AddBuildItem{Type: Farm, Product: Food}, AddBuildItem{Type: ConstructionYard},
-			MoveBuildItem{From: 0, To: 2}}, []FacilityType{Farm, ConstructionYard, School}, false},
-		{"move out of range", []Command{AddBuildItem{Type: School}, MoveBuildItem{From: 0, To: 1}}, []FacilityType{School}, true},
+		{"unknown colony", []Command{AddBuildItem{Colony: 5, Type: Shipyard}}, nil, true},
+		{"remove", []Command{AddBuildItem{Type: Shipyard}, AddBuildItem{Type: AutomatedMine}, RemoveBuildItem{Index: 0}}, []FacilityType{AutomatedMine}, false},
+		{"remove out of range", []Command{AddBuildItem{Type: Shipyard}, RemoveBuildItem{Index: 1}}, []FacilityType{Shipyard}, true},
+		{"move to front", []Command{AddBuildItem{Type: Shipyard}, AddBuildItem{Type: AutomatedMine}, AddBuildItem{Type: AdminCenter},
+			MoveBuildItem{From: 2, To: 0}}, []FacilityType{AdminCenter, Shipyard, AutomatedMine}, false},
+		{"move to back", []Command{AddBuildItem{Type: Shipyard}, AddBuildItem{Type: AutomatedMine}, AddBuildItem{Type: AdminCenter},
+			MoveBuildItem{From: 0, To: 2}}, []FacilityType{AutomatedMine, AdminCenter, Shipyard}, false},
+		{"move out of range", []Command{AddBuildItem{Type: Shipyard}, MoveBuildItem{From: 0, To: 1}}, []FacilityType{Shipyard}, true},
 	}
 	for _, tt := range tests {
 		w, c := bareColony(1e9)
+		w.learn(TechOrbitalAssembly)
+		w.learn(TechAutomatedMining)
+		w.learn(TechPlanetaryAdministration)
 		var err error
 		for _, cmd := range tt.cmds {
 			err = w.Apply(cmd)
@@ -56,70 +58,36 @@ func TestCommands(t *testing.T) {
 	}
 }
 
-func TestConstructionTime(t *testing.T) {
-	farm := Facilities[Farm].Work // yard-days
-	tests := []struct {
-		name  string
-		yards int
-		farms int
-		want  int // days until every farm is built
-	}{
-		{"one yard", 1, 1, int(math.Ceil(farm))},
-		{"four yards on one farm build twice as fast", 4, 1, int(math.Ceil(farm / 2))},
-		{"two yards build two farms side by side", 2, 2, int(math.Ceil(farm))},
-		{"two yards, three farms: the third waits, then gets both", 2, 3, int(math.Ceil(farm)) + int(math.Ceil(farm/math.Sqrt2))},
-		{"no yard: crews at a tenth", 0, 1, int(math.Ceil(farm / BaseCrew))},
+// TestBuild checks how the industry points of a day are spent: ships first,
+// what is left goes on to the next project, and the rest is lost.
+func TestBuild(t *testing.T) {
+	w, c := bareColony(1e9, Facility{Type: Shipyard, Count: 1})
+	w.Classes = []ShipClass{{Name: "Hull", Parts: []Part{{CompHull, 1}}}}
+	day := w.BuildPoints(c)
+	ship := w.Classes[0].Stats().Points
+	c.ShipQueue = []ShipOrder{{Progress: ship - day/2}}
+	c.Queue = []BuildItem{{Type: RelayStation, Progress: w.FacilityPoints(RelayStation) - day/4}, {Type: Defense}}
+	w.build(c)
+	if len(w.Ships) != 1 || len(c.ShipQueue) != 0 || c.Count(RelayStation) != 1 || len(c.Queue) != 1 || !near(c.Queue[0].Progress, day/4) {
+		t.Errorf("%d ships, queue %v and %v, want the last at %g", len(w.Ships), c.ShipQueue, c.Queue, day/4)
 	}
-	for _, tt := range tests {
-		w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: tt.yards}, Facility{Type: NuclearPlant, Count: 1})
-		c.Stock.Add(Silicates, 1e7)
-		c.Stock.Add(Alloys, 1e6)
-		c.Stock.Add(Components, 1e6)
-		c.Construction.Mode = Manual
-		for range tt.farms {
-			if err := w.Apply(AddBuildItem{Type: Farm, Product: Food}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		day := 0
-		for c.Count(Farm, Food) < tt.farms && day < 10*tt.want {
-			day++
-			w.produce(c)
-			w.construct(c)
-		}
-		if day != tt.want {
-			t.Errorf("%s: built after %d days, want %d", tt.name, day, tt.want)
-		}
-		if got := 1e6 - 100e3*float64(tt.farms); c.Stock[Alloys] != got {
-			t.Errorf("%s: alloys left %g, want %g", tt.name, c.Stock[Alloys], got)
-		}
-	}
-}
 
-func TestYardSpeed(t *testing.T) {
-	tests := []struct{ yards, want float64 }{
-		{0, 0}, {0.5, 0.5}, {1, 1}, {4, 2}, {9, 3},
+	// A blockade holds up ships, not facilities.
+	c.ShipQueue, c.Blockaded = []ShipOrder{{}}, true
+	w.build(c)
+	if c.ShipQueue[0].Progress != 0 || !near(c.Queue[0].Progress, day*5/4) {
+		t.Errorf("blockaded: ship at %g, defense at %g", c.ShipQueue[0].Progress, c.Queue[0].Progress)
 	}
-	for _, tt := range tests {
-		if got := yardSpeed(tt.yards); math.Abs(got-tt.want) > 1e-12 {
-			t.Errorf("yardSpeed(%g) = %g, want %g", tt.yards, got, tt.want)
-		}
-	}
-}
 
-func TestConstructionWaitsForGoods(t *testing.T) {
-	w, c := bareColony(1e9, Facility{Type: ConstructionYard, Count: 100}, Facility{Type: NuclearPlant, Count: 10})
-	c.Stock.Add(Silicates, 500e3) // enough for a school, not a farm
-	c.Stock.Add(Components, 200e3)
-	w.Apply(AddBuildItem{Type: Farm, Product: Food})
-	w.Apply(AddBuildItem{Type: School})
-	// All 100 yards join the school: ten times one yard's speed.
-	for range int(math.Ceil(Facilities[School].Work / 10)) {
-		w.produce(c)
-		w.construct(c)
+	// Technologies: cheaper facilities, faster ships.
+	price, days := w.FacilityPoints(Defense), w.ShipBuildDays(c, &ClassStats{Points: 1000})
+	w.learn(TechModularConstruction)
+	w.learn(TechOrbitalPrinting)
+	if got := w.FacilityPoints(Defense); !near(got, 0.8*price) {
+		t.Errorf("modular construction: %g points, want %g", got, 0.8*price)
 	}
-	if c.Count(School, 0) != 1 || c.Count(Farm, Food) != 0 || len(c.Queue) != 1 || c.Queue[0].Paid {
-		t.Errorf("school %d, farm %d, queue %+v", c.Count(School, 0), c.Count(Farm, Food), c.Queue)
+	if got := w.ShipBuildDays(c, &ClassStats{Points: 1000}); !near(got, days/1.5) {
+		t.Errorf("printed in orbit: %g days, want %g", got, days/1.5)
 	}
 }
 
@@ -127,7 +95,8 @@ func TestAutomationModes(t *testing.T) {
 	for _, mode := range []AutoMode{Manual, Advised, Automatic} {
 		w := testWorld()
 		c := &w.Colonies[0]
-		c.Construction.Mode = mode
+		c.Construction = mode
+		w.learn(TechAutomatedMining)
 		for range 30 * 24 {
 			w.Tick()
 		}
@@ -151,27 +120,32 @@ func TestAutomationModes(t *testing.T) {
 	}
 }
 
-func TestAutomationPolicy(t *testing.T) {
+// TestAutomationOrder checks what construction automation builds, in turn.
+func TestAutomationOrder(t *testing.T) {
 	w := testWorld()
+	w.learn(TechAutomatedMining)
 	w.learn(TechKineticInterceptors) // unlocks defenses
 	c := &w.Colonies[0]
-	for _, k := range []Category{CatIndustry, CatHousing, CatResearch, CatMilitary} {
-		w.Apply(SetConstructionPriority{Category: k, Weight: 0})
+	c.Facilities = nil
+	var built []FacilityType
+	for range 8 {
+		w.automate(c)
+		if len(c.Queue) == 0 {
+			break
+		}
+		built = append(built, c.Queue[0].Type)
+		c.addFacilities(c.Queue[0].Type, 1)
+		c.Queue = nil
 	}
-	w.Apply(SetConstructionPriority{Category: CatResearch, Weight: 3})
-	w.Apply(SetConstructionPriority{Category: CatMilitary, Weight: 1})
-	for range 760 * 24 { // labs take two years
-		w.Tick()
+	want := []FacilityType{AutomatedMine}
+	if w.FacilityAvailable(Shipyard) {
+		want = append(want, Shipyard)
 	}
-	b := c.Construction.Built
-	if b[CatIndustry] != 0 || b[CatHousing] != 0 || b[CatResearch] == 0 {
-		t.Fatalf("built by category: %v", b)
+	for range int(policingMax / policingPer) {
+		want = append(want, Defense)
 	}
-	if r := float64(b[CatResearch]) / float64(b[CatMilitary]); r < 2 || r > 4 {
-		t.Errorf("research/defense builds %d/%d, want about 3", b[CatResearch], b[CatMilitary])
-	}
-	if c.Count(ResearchLab, 0) <= 100 {
-		t.Errorf("research labs %d, want more than the starting 100", c.Count(ResearchLab, 0))
+	if !slices.Equal(built, want) {
+		t.Errorf("built %v, want %v", built, want)
 	}
 }
 
@@ -185,35 +159,19 @@ func TestEvents(t *testing.T) {
 	if e := w.Events[0]; e.Time != 5*Day || e.Text != "built x" {
 		t.Errorf("event %+v", e)
 	}
-	w.event(EventFamine, 0, false, "famine")
+	w.event(EventLifeSupport, 0, false, "hunger")
 	if !w.PauseRequested {
 		t.Error("urgent event did not pause")
 	}
 	w.PauseRequested = false
-	w.AutoPause = map[EventKind]bool{EventFamine: false, EventConstructionDone: true}
-	w.event(EventFamine, 0, false, "famine")
+	w.AutoPause = map[EventKind]bool{EventLifeSupport: false, EventConstructionDone: true}
+	w.event(EventLifeSupport, 0, false, "hunger")
 	if w.PauseRequested {
 		t.Error("overridden urgent event paused")
 	}
 	w.event(EventConstructionDone, 0, false, "built")
 	if !w.PauseRequested {
 		t.Error("overridden info event did not pause")
-	}
-}
-
-func TestShortageEventOnce(t *testing.T) {
-	w, c := bareColony(1e9)
-	for range 3 {
-		w.produce(c) // no food at all
-	}
-	n := 0
-	for _, e := range w.Events {
-		if e.Kind == EventFamine {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Errorf("%d famine events over 3 days, want 1", n)
 	}
 }
 
@@ -227,19 +185,6 @@ func TestMilestones(t *testing.T) {
 		if got := nextMilestone(tt.below); got != tt.next {
 			t.Errorf("nextMilestone(%d) = %d, want %d", tt.below, got, tt.next)
 		}
-	}
-}
-
-func TestShowConstruction(t *testing.T) {
-	w, c := bareColony(1e6)
-	if err := applyNow(w, ShowConstruction{Colony: c.ID}); err != nil || !c.HideConstruction {
-		t.Fatalf("hide: %v, hidden %v", err, c.HideConstruction)
-	}
-	if err := applyNow(w, ShowConstruction{Colony: c.ID, Show: true}); err != nil || c.HideConstruction {
-		t.Errorf("show: %v, hidden %v", err, c.HideConstruction)
-	}
-	if applyNow(w, ShowConstruction{Colony: 5}) == nil {
-		t.Error("missing colony accepted")
 	}
 }
 

@@ -161,11 +161,7 @@ func TestFTLToGeneratedSystem(t *testing.T) {
 			near, nearD = s.ID, d
 		}
 	}
-	c := &w.Colonies[0]
-	c.Stock[sim.Helium3] = 1000
-	c.Facilities = append(c.Facilities, sim.Facility{Type: sim.Shipyard, Count: 1, Staffed: 1})
-	slices.SortFunc(c.Facilities, func(a, b sim.Facility) int { return int(a.Type) - int(b.Type) })
-	const wayfarer = 3
+	const wayfarer = 2
 	if err := w.Apply(sim.AddShipOrder{Colony: 0, Class: wayfarer}); err == nil {
 		t.Error("Wayfarer ordered without the warp drive")
 	}
