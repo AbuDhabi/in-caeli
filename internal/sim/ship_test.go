@@ -2,7 +2,6 @@ package sim
 
 import (
 	"math"
-	"slices"
 	"testing"
 )
 
@@ -32,7 +31,7 @@ func TestShipBuilt(t *testing.T) {
 	if sh == nil || sh.Body != w.Home || sh.Crew != s.Crew || sh.Propellant != s.Propellant || sh.Supplies != s.Supplies {
 		t.Fatalf("ship %+v", sh)
 	}
-	if len(c.ShipQueue) != 0 {
+	if len(c.Queue) != 0 && c.Queue[0].Ship {
 		t.Error("order still queued")
 	}
 }
@@ -40,17 +39,16 @@ func TestShipBuilt(t *testing.T) {
 func TestShipOrderCommands(t *testing.T) {
 	w := testWorld()
 	c := &w.Colonies[0]
-	yards := slices.Clone(c.Facilities)
-	c.Facilities = slices.DeleteFunc(c.Facilities, func(f Facility) bool { return f.Type == Shipyard })
+	c.Facilities[Shipyard] = false
 	if w.Apply(AddShipOrder{Colony: 0, Class: 0}) == nil {
 		t.Error("order without a shipyard accepted")
 	}
-	c.Facilities = yards
+	c.Facilities[Shipyard] = true
 	if w.Apply(AddShipOrder{Colony: 0, Class: 99}) == nil || w.Apply(AddShipOrder{Colony: 5, Class: 0}) == nil {
 		t.Error("bad order accepted")
 	}
 	w.Apply(AddShipOrder{Colony: 0, Class: 1})
-	if err := w.Apply(RemoveShipOrder{Colony: 0, Index: 0}); err != nil || len(w.Colonies[0].ShipQueue) != 0 {
+	if err := w.Apply(RemoveBuildItem{Colony: 0, Index: 0}); err != nil || len(c.Queue) != 0 {
 		t.Errorf("remove: %v", err)
 	}
 }
@@ -121,7 +119,7 @@ func TestServiceNeedsOurs(t *testing.T) {
 		edit func(c *Colony)
 		want bool
 	}{
-		{"ours", func(c *Colony) { c.Facilities = nil }, true},
+		{"ours", func(c *Colony) { only(c) }, true},
 		{"blockaded", func(c *Colony) { c.Blockaded = true }, false},
 		{"seceded", func(c *Colony) { c.Owner = 1 }, false},
 	} {

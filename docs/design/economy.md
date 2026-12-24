@@ -7,24 +7,17 @@ disagree, that document wins and this one gets fixed.
 **Status: specification of the redesign (roadmap
 [M14](../roadmap.md#m14-redesign)).** Built: the two kinds of colony, the
 population limit, richness, workers and allocation, life support,
-indulgences, industry, research, growth and decadence. Not built yet:
-[facilities](#facilities) and [projects](#projects) as described here,
-several colonies per body, moving at a body, and what terraforming needs from
-life support. Until those roadmap tasks the code does this instead:
+indulgences, industry, research, growth and decadence, facilities, projects
+and construction automation. Not built yet: habitats as projects, several
+colonies per body, moving at a body, and what the terraforming facilities
+need from life support. Until those roadmap tasks the code does this instead:
 
-- The old facilities that make nothing remain, with counts: the shipyard,
-  defenses, relays, habitats, terraformers, the administrative center, laser
-  sail stations and the three automated facilities. One costs 1 industry
-  point per 200 t it weighed in the old design; they need no workers.
-- A ship costs 10 points per tonne of dry mass.
-- A colony has two queues, ships and facilities. Its industry points go to
-  the ships first, then to the facilities; what is left over is lost.
-- Construction automation builds, when nothing is queued and the facility
-  takes less than 50 years: a relay if there are too few, an administrative
-  center outside the capital, housing in habitats over 90% full, an automated
-  mine, a shipyard, and defenses up to the policing limit. It never builds
-  automated factories or labs.
-- Terraformers work without points and without life support surplus.
+- A habitat is founded by a colony ship, holds 10 000 people per colony
+  module and cannot grow (until M14.6).
+- The fuel refinery has no effect: every colony fuels ships (until M14.5).
+- The two terraforming facilities work as [terraforming.md](terraforming.md)
+  says in its status (until M14.7).
+- A ship costs 10 points per tonne of dry mass (until M14.5).
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.
@@ -251,7 +244,8 @@ time when nothing else is queued, the first of this list that the colony
 lacks and can build:
 
 1. entanglement relay, outside the capital's system
-2. atmospheric processor, if the world can be terraformed
+2. atmospheric processor, if the world can be terraformed and its
+   habitability is below 100
 3. shipyard, fuel refinery
 4. automated mine
 5. fortifications, defense laser

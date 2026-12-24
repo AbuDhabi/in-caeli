@@ -10,7 +10,7 @@ import (
 // docs/design/politics.md#machine-uprisings.
 const (
 	openingDeaths = 0.3 // share of the people killed by the strongest opening
-	openingWreck  = 0.3 // share of the facilities wrecked by it
+	openingWreck  = 0.3 // chance of each facility to be destroyed by it
 
 	uprisingRisk     = 0.002 // a year, for each automated lab and factory
 	uprisingTechRisk = 2     // multiplier with the technology that makes them cleverer
@@ -20,13 +20,11 @@ const (
 	recruitRate    = 0.002 // share of the full garrison that joins it per day
 	machineBuild   = 0.05  // share of the strongest opening that what they hold adds per day
 	uprisingDeaths = 0.004 // share of the people killed per day in what the machines hold
-	uprisingWreck  = 0.005 // share of the facilities wrecked per day where the front runs through all of them
+	uprisingWreck  = 0.005 // chance of each facility to be destroyed per day where both sides hold half
 	escalationDays = 90    // days after which the damage has doubled; it goes on rising as fast
-	ruinedShare    = 0.25  // share of the facilities below which winning machines cannot go on
 
 	uprisingStability = 20   // stability lost
-	bombardWreck      = 1e-3 // facilities wrecked per firepower point per day over our own world
-	machineGarrison   = 100  // strength per facility on a world that machines hold
+	bombardWreck      = 1e-5 // chance per firepower point per day that bombing our own world destroys a facility
 
 	// MachineLevel is Polity.Level for machines that took a world.
 	MachineLevel = -2
@@ -56,15 +54,6 @@ type Uprising struct {
 	Facilities int   // before it began
 }
 
-// facilities returns how many whole facilities c has, of all types.
-func (c *Colony) facilities() int {
-	n := 0
-	for _, f := range c.Facilities {
-		n += f.Count
-	}
-	return n
-}
-
 // source returns the entry of the facility the machines rose in.
 func (u *Uprising) source() *uprisingSource {
 	for i := range uprisingSources {
@@ -82,22 +71,13 @@ func (u *Uprising) Job() Job { return u.source().Job }
 // machines know our weapons, so they fight with our technology factor
 // (decision, human).
 func (w *World) strongest(c *Colony, s *uprisingSource) float64 {
-	return w.PlayerFactor() * max(s.Machines*w.Workers(c)*c.Share[s.Job]/1e6, garrisonShare*fullGarrison(c))
-}
-
-// wreck destroys share of c's facilities of every type.
-func (w *World) wreck(c *Colony, share float64) {
-	r := w.rand()
-	for i := range c.Facilities {
-		f := &c.Facilities[i]
-		f.Count -= min(f.Count, int(float64(f.Count)*share+r.Float64()))
-	}
+	return w.PlayerFactor() * max(s.Machines*w.Workers(c)*c.Share[s.Job]/1e6, garrisonShare*w.fullGarrison(c))
 }
 
 // startUprising has the machines of s rise at c. x, from 0 to 1, is how
 // strong the opening is.
 func (w *World) startUprising(c *Colony, s *uprisingSource, x float64) {
-	u := &Uprising{Source: s.Facility, Machines: max(1, x*w.strongest(c, s)), People: c.Population(), Facilities: c.facilities()}
+	u := &Uprising{Source: s.Facility, Machines: max(1, x*w.strongest(c, s)), People: c.Population(), Facilities: c.FacilityCount()}
 	dead := int64(openingDeaths * x * float64(u.People))
 	c.shock(dead)
 	w.wreck(c, openingWreck*x)
@@ -122,7 +102,7 @@ func (w *World) uprisingTroops(c *Colony) []*Ship {
 
 // UprisingDefense returns the strength that fights the machines at c.
 func (w *World) UprisingDefense(c *Colony) float64 {
-	sum := garrison(c) * w.defenderFactor(c)
+	sum := w.garrison(c) * w.defenderFactor(c)
 	for _, s := range w.uprisingTroops(c) {
 		sum += s.Troops * w.troopFactor()
 	}
@@ -139,8 +119,8 @@ func (w *World) uprisingStep(c *Colony) bool {
 	}
 	u.Days++
 	c.battle()
-	c.GarrisonLoss = max(0, c.GarrisonLoss-recruitRate*fullGarrison(c))
-	soldiers, ours := garrison(c), w.UprisingDefense(c)
+	c.GarrisonLoss = max(0, c.GarrisonLoss-recruitRate*w.fullGarrison(c))
+	soldiers, ours := w.garrison(c), w.UprisingDefense(c)
 	ships := w.uprisingTroops(c)
 
 	// Losses fall on the garrison and the landed troops by numbers.
@@ -169,7 +149,7 @@ func (w *World) uprisingStep(c *Colony) bool {
 	if fire := w.bombardFire(c); fire > 0 {
 		u.Machines -= bombardSoldiers * fire
 		c.kill(int64(bombardCivilians * fire))
-		w.wreck(c, min(1, bombardWreck*fire/float64(max(1, c.facilities()))))
+		w.wreckOne(c, bombardWreck*fire)
 		w.bombardOutrage()
 	}
 
@@ -178,11 +158,9 @@ func (w *World) uprisingStep(c *Colony) bool {
 		w.machinesWin(c)
 	case u.Machines <= 0:
 		c.Uprising = nil
-		if c.Count(u.Source) > 0 {
-			c.addFacilities(u.Source, -1)
-		}
+		c.Facilities[u.Source] = false
 		w.event(EventDisaster, c.ID, false, "%s: the last machines fell after %d days; %s dead, %d of %d facilities lost",
-			c.Name, u.Days, formatPeople(max(0, u.People-c.Population())), max(0, u.Facilities-c.facilities()), u.Facilities)
+			c.Name, u.Days, formatPeople(max(0, u.People-c.Population())), max(0, u.Facilities-c.FacilityCount()), u.Facilities)
 	default:
 		u.Held = u.Machines / (u.Machines + ours)
 	}
@@ -190,15 +168,13 @@ func (w *World) uprisingStep(c *Colony) bool {
 }
 
 // machinesWin kills everyone left at c. The machines hold the world as a
-// polity at war with the player, unless the war left too little of it: then
-// nobody does.
+// polity at war with the player, unless no facility stands: then nobody does.
 func (w *World) machinesWin(c *Colony) {
 	u := c.Uprising
 	c.kill(c.Population())
-	c.Uprising, c.Queue, c.ShipQueue, c.Proposals = nil, nil, nil, nil
+	c.Uprising, c.Queue, c.Proposals = nil, nil, nil
 	c.GarrisonLoss = 0
-	if float64(c.facilities()) < ruinedShare*float64(u.Facilities) || c.facilities() == 0 {
-		c.Facilities = nil
+	if c.FacilityCount() == 0 {
 		w.event(EventDisaster, c.ID, false, "%s: after %d days of war nothing is left, neither people nor machines", c.Name, u.Days)
 		return
 	}
@@ -207,7 +183,7 @@ func (w *World) machinesWin(c *Colony) {
 		Systems: []SystemID{sys}, Stability: 100, Contact: Contacted, Attitude: Hostile, Relation: -100}
 	w.startWar(&p)
 	w.Polities = append(w.Polities, p)
-	c.Owner, c.Machines, c.Blockaded = p.ID, true, false
+	c.Owner, c.Machines, c.Blockaded = p.ID, u.Machines, false
 	c.Construction = Manual
 	w.event(EventDisaster, c.ID, false, "%s: the machines won after %d days and killed everyone left. They hold the world", c.Name, u.Days)
 }

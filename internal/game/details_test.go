@@ -78,7 +78,7 @@ func TestBodyDetailsColony(t *testing.T) {
 	w := setup{Seed: 7, Empire: "Test"}.newWorld()
 	c := &w.Colonies[0]
 	s := bodyDetails(w, c.Body)
-	for _, want := range []string{"Colony      yours", "Population  " + formatPeople(c.Population()), fmt.Sprintf("Facilities  %d", facilityCount(c))} {
+	for _, want := range []string{"Colony      yours", "Population  " + formatPeople(c.Population()), fmt.Sprintf("Facilities  %d", c.FacilityCount())} {
 		if !strings.Contains(s, want) {
 			t.Errorf("home body details lack %q:\n%s", want, s)
 		}

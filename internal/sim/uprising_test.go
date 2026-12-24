@@ -8,16 +8,14 @@ import (
 )
 
 // uprisingWorld has a home of a billion people with an automated lab and
-// defenses.
+// all facilities but the factory.
 func uprisingWorld(seed uint64) (*World, *Colony) {
 	w := testWorld()
 	w.Seed, w.rng = seed, nil
 	w.learn(TechStrongAI)
 	c := &w.Colonies[0]
 	c.Pops[0].Size = 1e9
-	c.Facilities = nil
-	c.addFacilities(AutomatedLab, 1)
-	c.addFacilities(Defense, 40)
+	only(c, append(safe, AutomatedLab)...)
 	w.startJobs(c)
 	return w, c
 }
@@ -62,7 +60,7 @@ func TestAutomatedLabsRise(t *testing.T) {
 func TestUprisingWon(t *testing.T) {
 	w, c := uprisingWorld(1)
 	w.startUprising(c, lab, 0.2)
-	if c.Uprising.Held < 0.05 {
+	if c.Uprising.Held < 0.03 {
 		t.Errorf("held %g at the start", c.Uprising.Held)
 	}
 	made := w.IndustryPoints(c)
@@ -74,7 +72,7 @@ func TestUprisingWon(t *testing.T) {
 		t.Error("what the machines hold still works for us")
 	}
 	fight(t, w, c)
-	if c.Uprising != nil || c.Machines || c.Owner != 0 || c.Population() < 5e8 {
+	if c.Uprising != nil || c.Machines > 0 || c.Owner != 0 || c.Population() < 5e8 {
 		t.Errorf("weak uprising: owner %d, %d people", c.Owner, c.Population())
 	}
 }
@@ -114,8 +112,8 @@ func TestMachinesWin(t *testing.T) {
 	w.startUprising(c, lab, 1)
 	c.Uprising.Machines = 1e8
 	fight(t, w, c)
-	if !c.Machines || c.Owner == 0 || c.Population() != 0 || c.facilities() == 0 {
-		t.Fatalf("overwhelming uprising: machines %v, owner %d, %d people, %d facilities", c.Machines, c.Owner, c.Population(), c.facilities())
+	if c.Machines == 0 || c.Owner == 0 || c.Population() != 0 || c.FacilityCount() == 0 {
+		t.Fatalf("overwhelming uprising: machines %v, owner %d, %d people, %d facilities", c.Machines, c.Owner, c.Population(), c.FacilityCount())
 	}
 	p := w.polity(c.Owner)
 	if !p.War || w.Wars() != 1 {
@@ -132,16 +130,16 @@ func TestMachinesWin(t *testing.T) {
 	if !w.polity(c.Owner).War {
 		t.Error("the war with the machines ended by itself")
 	}
-	if garrison(c) != machineGarrison*float64(c.facilities())+garrisonPerDef*float64(c.Count(Defense)) {
-		t.Errorf("garrison %g with %d facilities", garrison(c), c.facilities())
+	if g := w.Garrison(c); g != c.Machines {
+		t.Errorf("garrison %g of %g machines", g, c.Machines)
 	}
 
 	// Troops take the world back.
-	w.Ships = []Ship{{ID: 1, Body: c.Body, Troops: 1e6, HP: 1}}
+	w.Ships = []Ship{{ID: 1, Body: c.Body, Troops: 1e9, HP: 1}}
 	for range 60 {
 		w.groundStep()
 	}
-	if c.Owner != 0 || c.Machines || w.Wars() != 0 {
+	if c.Owner != 0 || c.Machines > 0 || w.Wars() != 0 {
 		t.Errorf("not retaken: owner %d, machines %v, %d wars", c.Owner, c.Machines, w.Wars())
 	}
 }
@@ -149,11 +147,11 @@ func TestMachinesWin(t *testing.T) {
 func TestNothingLeft(t *testing.T) {
 	w, c := uprisingWorld(1)
 	w.startUprising(c, lab, 1)
-	c.Uprising.Facilities = 10 * c.facilities() // most are gone already
+	only(c)
 	c.Uprising.Machines = 1e8
 	fight(t, w, c)
-	if c.Owner != 0 || c.Machines || c.Population() != 0 || len(c.Facilities) != 0 {
-		t.Errorf("owner %d, machines %v, %d people, %d facilities", c.Owner, c.Machines, c.Population(), c.facilities())
+	if c.Owner != 0 || c.Machines > 0 || c.Population() != 0 || c.FacilityCount() != 0 {
+		t.Errorf("owner %d, machines %v, %d people, %d facilities", c.Owner, c.Machines, c.Population(), c.FacilityCount())
 	}
 	w.checkLoss()
 	if w.Lost == nil {

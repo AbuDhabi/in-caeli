@@ -121,20 +121,6 @@ func TestBattle(t *testing.T) {
 	}
 }
 
-func TestDefensesFightFirst(t *testing.T) {
-	w, _ := warWorld()
-	c := &w.Colonies[0]
-	c.addFacilities(Defense, 2)
-	s := warship(w, legion)
-	w.Fleets = []Fleet{{Polity: 1, Attack: fleetSize, HP: 1e9, Body: w.Home, Target: NoBody}}
-	for range 5 {
-		w.combatStep()
-	}
-	if c.Count(Defense) != 1 || s.HP != s.Stats.HP {
-		t.Errorf("after 500 damage: %d defenses, ship HP %g", c.Count(Defense), s.HP)
-	}
-}
-
 func TestInvasion(t *testing.T) {
 	w, p := warWorld()
 	c := &w.Colonies[0]

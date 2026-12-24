@@ -7,11 +7,17 @@ two disagree, that document wins and this one gets fixed.
 
 **Status: specification of the redesign (roadmap
 [M14](../roadmap.md#m14-redesign)).** Built: climate, habitability and health
-(`internal/sim/climate.go`). Not built yet: facilities, projects, water by
-ships, sterilization and the rest. Until then the code keeps the seven old
-terraforming options, whose specification is in git at `cfe0bbf`, but without
-goods, power or staff; they change
-the pressure, oxygen, water, warming and field that the climate works from.
+(`internal/sim/climate.go`). Not built yet: the processor's targets and
+effort, the generator's need for workers and its switch, water by ships,
+sterilization and the rest. Until roadmap M14.7 the code does this instead:
+
+- An atmospheric processor works the six old terraforming options (greenhouse
+  gases, mirrors, shades, atmosphere, oxygen, water), whose specification is
+  in git at `cfe0bbf`, sharing its work by weights the player sets. Alone, an
+  option changes 4 K, 0.04 atm, 0.2 points of oxygen or 0.4 points of ocean
+  cover a year, on a world of any size.
+- A magnetic field generator shields its world on every day when life support
+  covers the need. It takes no workers.
 
 All numbers are first-pass values to tune in play-testing. They were checked
 with a small model for Earth, Mars, Venus, the Moon and a planet of a red

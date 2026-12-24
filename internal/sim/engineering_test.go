@@ -49,7 +49,7 @@ func TestAsteroidCapture(t *testing.T) {
 	}
 	w.Time = s.Trip.Arrive
 	w.moveShips()
-	if want := 0.005 * marsArea; !near(w.Bodies[2].Water, want) || w.Bodies[2].Terraform == nil {
+	if want := 0.005 / w.Bodies[2].area(); !near(w.Bodies[2].Water, want) || w.Bodies[2].Terraform == nil {
 		t.Errorf("water after an asteroid: %g, want %g", w.Bodies[2].Water, want)
 	}
 	if s.Asteroid != 0 || s.Task.Kind != TaskNone {
@@ -57,7 +57,7 @@ func TestAsteroidCapture(t *testing.T) {
 	}
 	s.Asteroid = KindCometBelt
 	w.deliverAsteroid(s)
-	if want := 0.025 * marsArea; !near(w.Bodies[2].Water, want) {
+	if want := 0.025 / w.Bodies[2].area(); !near(w.Bodies[2].Water, want) {
 		t.Errorf("water after a comet: %g, want %g", w.Bodies[2].Water, want)
 	}
 }
@@ -155,45 +155,11 @@ func TestMetallicHydrogen(t *testing.T) {
 	}
 }
 
-func TestHousingFacilities(t *testing.T) {
-	w, _ := beltWorld()
-	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 3, Name: "Belt", Type: Habitat, Pops: []Pop{{Species: "human", Size: 1000}}})
-	c := &w.Colonies[1]
-	add := func(ft FacilityType) error { return AddBuildItem{Colony: 1, Type: ft}.apply(w) }
-	if add(HollowAsteroid) == nil {
-		t.Error("hollow asteroid without the technology")
-	}
-	for _, id := range []TechID{TechAsteroidHollowing, TechInflatableHabitats, TechArcologies, TechONeillCylinders} {
-		w.learn(id)
-	}
-	if err := add(HollowAsteroid); err != nil {
-		t.Fatal(err)
-	}
-	if err := add(ONeillCylinder); err != nil {
-		t.Errorf("cylinder in the belt: %v", err)
-	}
-	w.Bodies[3].Orbit.A = 5 * AU
-	if add(ONeillCylinder) == nil {
-		t.Error("cylinder too far from the Sun")
-	}
-	if (AddBuildItem{Colony: 0, Type: HollowAsteroid}).apply(w) == nil {
-		t.Error("hollow asteroid on a planet")
-	}
-	if ft := w.housingType(c); ft != HollowAsteroid {
-		t.Errorf("housing in the belt: %v", ft)
-	}
-	if (AddBuildItem{Colony: 0, Type: InflatableHabitat}).apply(w) == nil {
-		t.Error("housing on a planet, where people live on the surface")
-	}
-	w.startJobs(c)
-	c.Queue[0].Progress = Facilities[HollowAsteroid].Points
-	w.build(c)
-	if c.Count(HollowAsteroid) != 1 || c.capacity(w) != 1e6 {
-		t.Errorf("%d built, housing %g", c.Count(HollowAsteroid), c.capacity(w))
-	}
-	c.addFacilities(Arcology, 1)
-	c.addFacilities(ONeillCylinder, 1)
-	if c.capacity(w) != 61e6 {
-		t.Errorf("housing %g, want 61 million", c.capacity(w))
+func TestArcologies(t *testing.T) {
+	w, c := bareColony(1e9)
+	before := w.Housing(c)
+	w.learn(TechArcologies)
+	if got := w.Housing(c); !near(got, 1.5*before) {
+		t.Errorf("room for %g people, was %g", got, before)
 	}
 }

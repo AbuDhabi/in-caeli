@@ -123,7 +123,7 @@ func (c ScrapShip) apply(w *World) error {
 	arrive := Time(math.MaxInt64)
 	for i := range w.Colonies {
 		col := &w.Colonies[i]
-		if col.Owner != 0 || col.Count(Shipyard) == 0 {
+		if col.Owner != 0 || !col.Has(Shipyard) {
 			continue
 		}
 		if tr, _, err := w.PlanTrip(s, col.Body); err == nil && tr.Arrive < arrive {
@@ -142,14 +142,14 @@ func (c ScrapShip) apply(w *World) error {
 
 // scrapyard returns the own colony with a shipyard on body b, or nil.
 func (w *World) scrapyard(b BodyID) *Colony {
-	if c := w.ColonyAt(b); c != nil && c.Owner == 0 && c.Count(Shipyard) > 0 {
+	if c := w.ColonyAt(b); c != nil && c.Owner == 0 && c.Has(Shipyard) {
 		return c
 	}
 	return nil
 }
 
 // scrap takes s apart at the shipyard it orbits: half its points go to the
-// project the colony works on, and its people join the colony.
+// project at the front of the queue, and its people join the colony.
 func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
 	c.credit(scrapReturn * s.Stats.Points)

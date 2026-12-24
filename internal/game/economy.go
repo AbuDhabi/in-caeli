@@ -28,7 +28,7 @@ func (s *coloniesScreen) tableData() ui.Table {
 		Tips: []string{"", "", "", "", "Share of the life support need met; below 100% people die.", "Industry points a day.", "Research points a day.", "Facilities of all types."}}
 	for _, c := range w.Colonies {
 		t.Rows = append(t.Rows, []string{c.Name, w.Bodies[c.Body].Name, c.Type.String(),
-			formatNumber(float64(c.Population())), formatMet(w, &c, sim.JobLifeSupport), formatPoints(w.IndustryPoints(&c)), formatPoints(w.ResearchPoints(&c)), strconv.Itoa(facilityCount(&c))})
+			formatNumber(float64(c.Population())), formatMet(w, &c, sim.JobLifeSupport), formatPoints(w.IndustryPoints(&c)), formatPoints(w.ResearchPoints(&c)), strconv.Itoa(c.FacilityCount())})
 	}
 	return t
 }
@@ -350,16 +350,53 @@ func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
 
 const shutdownTip = "Closed, the job makes nothing, and the machines get no reinforcements from it."
 
-// facilityTable lists colony c's facilities.
-func facilityTable(c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Facility", "Count"}, Widths: []float64{4, 1}, Tips: []string{"", "Facilities here."}}
-	for _, f := range c.Facilities {
-		if f.Count > 0 {
-			t.Rows = append(t.Rows, []string{f.Type.String(), strconv.Itoa(f.Count)})
-			t.RowTips = append(t.RowTips, facilityRoles[f.Type])
+// tearColumn is the column of the facility table with the tear-down buttons.
+const tearColumn = 1
+
+// facilityTable lists the facilities of colony c.
+func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
+	t := ui.Table{Columns: []string{"Facility", ""}, Widths: []float64{3, 1}, Tips: []string{"What stands here. Build more in the column to the right.", ""}}
+	for _, f := range standing(c) {
+		name := f.String()
+		if full, left := w.LaserHP(c); f == sim.DefenseLaser && left < full {
+			name += fmt.Sprintf(" (%.0f%% intact)", 100*left/full)
 		}
+		t.Rows = append(t.Rows, []string{name, ""})
+		t.RowTips = append(t.RowTips, facilityRoles[f])
 	}
 	return t
+}
+
+// standing returns the facilities colony c has, in the order of the table.
+func standing(c *sim.Colony) []sim.FacilityType {
+	var fs []sim.FacilityType
+	for f := range sim.NumFacilityTypes {
+		if c.Has(f) {
+			fs = append(fs, f)
+		}
+	}
+	return fs
+}
+
+// tearItems returns a tear-down button for each row of the facility table t
+// shown in r.
+func (s *economyScreen) tearItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item {
+	var its []item
+	fs := standing(c)
+	idx, rows := s.g.p.Shown(r, t, &s.facilities)
+	for k, i := range idx {
+		f := fs[i]
+		its = append(its, item{r: t.Cells(rows[k])[tearColumn], text: "Tear down", tip: "Removes it at once. Nothing is refunded.",
+			do: func() {
+				s.g.confirm(fmt.Sprintf("Tear down the %v at %s? Nothing is refunded.", f, c.Name), func() {
+					s.g.overlay = nil
+					if err := s.g.world.Apply(sim.TearDown{Colony: c.ID, Type: f}); err != nil {
+						s.g.notify(err.Error())
+					}
+				})
+			}})
+	}
+	return its
 }
 
 // items lays out the construction column for colony c: automation, then
@@ -397,11 +434,11 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	its = append(its, item{r: row(), text: "Construction: " + a.String(), tip: constructionTip,
 		cmd: sim.SetConstructionMode{Colony: c.ID, Mode: (a + 1) % 3}})
 	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}, tip: migrationTip})
-	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) {
-		toggled("Terraforming (weights)", "Terraformers share their work by these weights among the options that can work now.",
+	if c.Has(sim.Processor) {
+		toggled("Terraforming (weights)", "The atmospheric processor shares its work by these weights among the options that can work now.",
 			nil, c.HideTerraform, sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform})
 	}
-	if w := s.g.world; w.FacilityAvailable(sim.Terraformer) && sim.Terraformable(&w.Bodies[c.Body]) && !c.HideTerraform {
+	if w := s.g.world; c.Has(sim.Processor) && !c.HideTerraform {
 		for o := range sim.NumTerraformOptions {
 			wt := c.Terraform[o]
 			text, tip := fmt.Sprintf("  %v: %g (%s)", o, wt, w.TerraformStatus(c, o)), o.Describe()+"\n"+sim.TerraformStatusHelp
@@ -419,7 +456,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	// list collapses with its header's show/hide button; the other then takes
 	// the space.
 	bottom := col.Y + col.H
-	toggled("Build", "Click a facility to add it to the end of the queue.", nil, c.HideBuild,
+	toggled("Build", "Click a facility to add it to the end of the queue. A colony has each only once. Ships: F7.", nil, c.HideBuild,
 		sim.ShowBuild{Colony: c.ID, Show: c.HideBuild})
 	from := len(its)
 	listTop := y
@@ -429,14 +466,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 			if !w.FacilityAvailable(t) || w.SuitsSite(c, t) != nil {
 				continue
 			}
-			tip := facilityRoles[t] + fmt.Sprintf("\nCosts %s industry points: %s here, alone.", formatPoints(w.FacilityPoints(t)), formatBuildTime(w.BuildDays(c, t)))
-			if t == sim.RelayStation || t == sim.CompactRelay {
-				n := w.RelayServes(t)
-				tip += fmt.Sprintf("\nNow: one serves %s people; %s needs %.0f.", formatPeople(int64(n)), c.Name, math.Ceil(float64(c.Population())/n))
-				if lag := w.RelayLag(c); lag > 0 {
-					tip += fmt.Sprintf(" Too few: %d h of lag.", lag/sim.Hour)
-				}
-			}
+			tip := facilityRoles[t] + fmt.Sprintf("\nCosts %s industry points: %s here, alone.", formatPoints(w.FacilityPoints(c, t)), formatBuildTime(w.BuildDays(c, t)))
 			its = append(its, item{r: row(), text: "+ " + t.String(), cmd: sim.AddBuildItem{Colony: c.ID, Type: t}, tip: tip})
 		}
 	}
@@ -460,8 +490,8 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		for i, q := range c.Queue {
 			r := row()
 			bw := r.H * 1.4
-			total := s.g.world.FacilityPoints(q.Type)
-			text := fmt.Sprintf("%v %.0f%%", q.Type, min(100, 100*q.Progress/total))
+			total := s.g.world.ItemPoints(c, &q)
+			text := fmt.Sprintf("%s %.0f%%", s.g.world.ItemName(&q), min(100, 100*q.Progress/total))
 			tip := fmt.Sprintf("%s of %s industry points.", formatNumber(q.Progress), formatNumber(total))
 			its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip})
 			if i > 0 {
@@ -524,7 +554,7 @@ func (s *economyScreen) Update() error {
 		return nil
 	}
 	cols := s.columns()
-	jt, ft := jobTable(g.world, c), facilityTable(c)
+	jt, ft := jobTable(g.world, c), facilityTable(g.world, c)
 	var society ui.Rect
 	cols[0], society = s.splitJobs(cols[0])
 	s.jobs.Update(&g.p, cols[0], &jt, g.in, g.keys)
@@ -544,6 +574,7 @@ func (s *economyScreen) Update() error {
 		}
 	}
 	its = append(its, s.societyItems(c, society)...)
+	its = append(its, s.tearItems(c, &ft, cols[1])...)
 	g.updateItems(append(its, s.targetItems(c, &jt, cols[0])...))
 	return nil
 }
@@ -561,9 +592,11 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	var society ui.Rect
 	cols[0], society = s.splitJobs(cols[0])
 	g.p.Table(dst, cols[0], jt, &s.jobs)
-	g.p.Table(dst, cols[1], facilityTable(c), &s.facilities)
+	ft := facilityTable(g.world, c)
+	g.p.Table(dst, cols[1], ft, &s.facilities)
 	its, _, _ := s.items(c)
 	its = append(its, s.societyItems(c, society)...)
+	its = append(its, s.tearItems(c, &ft, cols[1])...)
 	g.drawItems(dst, append(its, s.targetItems(c, &jt, cols[0])...))
 }
 
@@ -573,9 +606,9 @@ const (
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In habitats: ×1.65 for lack of gravity until rotating habitats are known, then none."
-	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues relays, housing, an administrative center, an automated mine, a shipyard and defenses, one at a time, when nothing else is queued."
+	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
 	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have room, life support and stability."
-	queueTip        = "Built in order with the colony's industry points. Ships in the shipyard's queue (F7) go first."
+	queueTip        = "Built in order with the colony's industry points; what one project leaves goes to the next. Ships (from F7) wait without a shipyard and during a blockade."
 )
 
 // atmStep is how much one target pressure button moves, atm.
@@ -583,27 +616,17 @@ const atmStep = 0.25
 
 // facilityRoles says what each facility type does.
 var facilityRoles = [sim.NumFacilityTypes]string{
-	sim.HabitatModule: fmt.Sprintf("Houses %s people.", formatPeople(sim.HabitatCapacity)),
-	sim.Shipyard:      "Lets the colony build ships. Scraps ships for half their points.",
-	sim.Defense:       "Fights alien fleets at this body, adds a garrison against invasion, and polices unrest.",
-	sim.AdminCenter:   "Cancels the stability penalty for distance from the capital.",
-	sim.RelayStation: fmt.Sprintf("With enough at the capital too, orders and reports here have no light lag. Reaches any distance. One serves %s people; with too few for the population, signals take an hour or more (people over people served, in hours), but never longer than light. Automation adds more once there is one.",
-		formatPeople(sim.RelayPeople)),
-	sim.Terraformer:    "Works the terraforming options chosen on F4.",
-	sim.CompactHabitat: fmt.Sprintf("Houses %s people. Comes only in colony modules.", formatPeople(sim.HabitatCapacity/sim.CompactScale)),
-	sim.CompactRelay: fmt.Sprintf("A relay that reaches %g ly, like a ship's, and serves %s people. Comes from a founding ship's relay. With long-coherence entanglement it replaces the relay station: it reaches any distance and serves as many.",
-		sim.RelayRange, formatPeople(sim.RelayPeople/sim.CompactScale)),
-	sim.AutomatedMine:     "Industry +25%.",
-	sim.AutomatedFactory:  "Industry +25%. Dangerous: its machines may rise up.",
-	sim.AutomatedLab:      "Research +25%. Dangerous: its machines may rise up.",
-	sim.InflatableHabitat: fmt.Sprintf("Houses %s people. Much cheaper than a habitat module.", formatPeople(sim.HabitatCapacity)),
-	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of the belt's rocks.", formatPeople(sim.HabitatCapacity)),
-	sim.Arcology:          fmt.Sprintf("Houses %s people.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),
-	sim.ONeillCylinder:    fmt.Sprintf("Houses %s people. Needs sunlight: within about 3 AU of a star like the Sun.", formatPeople(int64(sim.Facilities[sim.ONeillCylinder].Housing))),
-	sim.LaserBattery:      "Fights alien fleets at this body with firepower 200 and 500 hit points (a defense installation: 50 and 500). No enemy troops land while it stands. No garrison or policing.",
-	sim.OrbitalFortress:   "Fights alien fleets at this body with firepower 500 and 10,000 hit points, and is hit before anything else. No enemy troops land while it stands. Intercepts impactors like 5 defense installations. No garrison or policing.",
-	sim.Minefield:         "Deals 250 damage to an enemy fleet when it arrives and is used up. Only as many go off as it takes to destroy the fleet.",
-	sim.SailLaser:         "Pushes ships with a laser sail: they use half the propellant to leave or reach this body.",
+	sim.Relay:            "Orders and reports have no light lag, at any distance. With planetary administration also no stability penalty for distance from the capital.",
+	sim.Shipyard:         "Lets the colony build ships (F7). Scraps ships for half their points.",
+	sim.Refinery:         "Fuels ships. Not needed yet: for now every colony of ours does.",
+	sim.Fortifications:   "Garrison ×2 and +5 stability from policing.",
+	sim.Processor:        "Works the terraforming options chosen on F4.",
+	sim.FieldGenerator:   "Shields the world from radiation while life support covers the need.",
+	sim.PropulsionLaser:  "Pushes ships with a laser sail: they use half the propellant to leave or reach this body.",
+	sim.AutomatedMine:    "Industry +25%.",
+	sim.AutomatedLab:     "Research +25%. Dangerous: its machines may rise up.",
+	sim.AutomatedFactory: "Industry +25%. Dangerous: its machines may rise up.",
+	sim.DefenseLaser:     "Fights alien fleets at this body with firepower 500 and 5,000 hit points, and is hit before the ships. No enemy troops land while it fires. Shot down it falls silent, and regains 10% a day once the enemy is gone. Stops half of all impactors.",
 }
 
 // formatBuildTime formats a build time in days as months or years.

@@ -134,7 +134,7 @@ func TestHealthStrain(t *testing.T) {
 
 // The size of a world alone sets how many people it holds.
 func TestPopulationLimit(t *testing.T) {
-	w, c := bareColony(1e6, Facility{Type: HabitatModule, Count: 3})
+	w, c := bareColony(1e6)
 	for _, tt := range []struct{ r, want float64 }{{1, 2e10}, {0.532, 5.66e9}, {0.273, 1.49e9}} {
 		w.Bodies[0].Radius, w.Bodies[0].Habitability = tt.r*EarthRadius, 0
 		if got := c.capacity(w); math.Abs(got/tt.want-1) > 0.01 {
@@ -145,7 +145,7 @@ func TestPopulationLimit(t *testing.T) {
 	if w.learn(TechSoilEcosystems); !near(c.capacity(w), 1.25*before) {
 		t.Errorf("soil ecosystems: %g people, was %g", c.capacity(w), before)
 	}
-	if c.Type = Habitat; c.capacity(w) != 3*HabitatCapacity {
+	if c.Type, c.Room = Habitat, 30000; c.capacity(w) != 30000 {
 		t.Errorf("habitat holds %g", c.capacity(w))
 	}
 }

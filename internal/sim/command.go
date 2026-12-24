@@ -23,7 +23,7 @@ func (w *World) colony(id ColonyID) (*Colony, error) {
 	return &w.Colonies[id], nil
 }
 
-// AddBuildItem appends a facility to a colony's construction queue.
+// AddBuildItem appends a facility to a colony's project queue.
 type AddBuildItem struct {
 	Colony ColonyID
 	Type   FacilityType
@@ -47,27 +47,42 @@ func (c AddBuildItem) apply(w *World) error {
 	return nil
 }
 
-// cylinderLight is the least starlight (Earth's is 1) that runs an O'Neill
-// cylinder: out to about 3 AU from the Sun.
-const cylinderLight = 0.1
-
 // SuitsSite reports why a facility of type t would be useless or impossible
 // at colony c, or nil.
 func (w *World) SuitsSite(c *Colony, t FacilityType) error {
-	switch f := &Facilities[t]; {
-	case f.Housing > 0 && c.Type == Surface:
-		return fmt.Errorf("%s needs no %v: people live on the surface", c.Name, t)
-	case f.InBelt && !w.Bodies[c.Body].Kind.IsBelt():
-		return fmt.Errorf("a %v needs an asteroid or comet belt", t)
-	case f.Single && (c.Count(t) > 0 || slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return it.Type == t })):
-		return fmt.Errorf("%s needs only one %v", c.Name, t)
-	case t == ONeillCylinder && w.Starlight(c.Body) < cylinderLight:
-		return fmt.Errorf("%s has too little sunlight for an %v", c.Name, t)
+	switch {
+	case c.Has(t):
+		return fmt.Errorf("%s already has a %v", c.Name, t)
+	case slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return !it.Ship && it.Type == t }):
+		return fmt.Errorf("a %v is already queued at %s", t, c.Name)
+	case Facilities[t].Planetary && c.Type != Surface:
+		return fmt.Errorf("a %v works only on the surface of a world", t)
+	case t == FieldGenerator && w.Bodies[c.Body].MagneticField:
+		return fmt.Errorf("%s has its own magnetic field", w.Bodies[c.Body].Name)
 	}
 	return nil
 }
 
-// RemoveBuildItem removes an item from a colony's construction queue.
+// TearDown removes a facility from a colony at once. Nothing is refunded.
+type TearDown struct {
+	Colony ColonyID
+	Type   FacilityType
+}
+
+func (c TearDown) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if c.Type >= NumFacilityTypes || !col.Has(c.Type) {
+		return fmt.Errorf("%s has no such facility", col.Name)
+	}
+	col.Facilities[c.Type] = false
+	w.event(EventConstructionDone, col.ID, false, "%s: tore down the %v", col.Name, c.Type)
+	return nil
+}
+
+// RemoveBuildItem removes an item from a colony's project queue.
 // The points spent on it are lost.
 type RemoveBuildItem struct {
 	Colony ColonyID
@@ -107,7 +122,7 @@ func (c MoveBuildItem) apply(w *World) error {
 }
 
 // AcceptProposal moves an automation proposal (Advised mode) to the end of
-// the colony's construction queue.
+// the colony's project queue.
 type AcceptProposal struct {
 	Colony ColonyID
 	Index  int
@@ -121,7 +136,11 @@ func (c AcceptProposal) apply(w *World) error {
 	if c.Index < 0 || c.Index >= len(col.Proposals) {
 		return errors.New("proposal index out of range")
 	}
-	col.Queue = append(col.Queue, col.Proposals[c.Index])
+	it := col.Proposals[c.Index]
+	if err := w.SuitsSite(col, it.Type); err != nil {
+		return err
+	}
+	col.Queue = append(col.Queue, it)
 	col.Proposals = slices.Delete(col.Proposals, c.Index, c.Index+1)
 	return nil
 }
@@ -159,7 +178,7 @@ func (c ShowBuild) apply(w *World) error {
 	return nil
 }
 
-// ShowQueue shows or collapses colony Colony's construction queue on F4.
+// ShowQueue shows or collapses colony Colony's project queue on F4.
 type ShowQueue struct {
 	Colony ColonyID
 	Show   bool

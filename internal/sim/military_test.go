@@ -26,7 +26,7 @@ func enemyMars(w *World) *Colony {
 // something that exists in the game.
 func TestMilitaryNotNameOnly(t *testing.T) {
 	// Actions whose rules the tests below cover.
-	actions := []string{"trained landing troops", "distributed command", "orbital bombardment"}
+	actions := []string{"trained landing troops", "distributed command", "orbital bombardment", "orbital minefields", "orbital fortresses"}
 	for _, id := range Lines[Military] {
 		for _, e := range Techs[id].Effects {
 			ok := true
@@ -48,75 +48,69 @@ func TestMilitaryNotNameOnly(t *testing.T) {
 	}
 }
 
-func TestMilitaryFacilitiesLocked(t *testing.T) {
+func TestLaserAndGarrison(t *testing.T) {
 	for _, tc := range []struct {
-		facility FacilityType
-		tech     TechID
-	}{{Minefield, TechMinefields}, {LaserBattery, TechGroundLasers}, {OrbitalFortress, TechOrbitalFortresses}} {
-		w := solarWorld()
-		if w.FacilityAvailable(tc.facility) {
-			t.Errorf("%v available from the start", tc.facility)
-		}
-		w.learn(tc.tech)
-		if err := applyNow(w, AddBuildItem{Type: tc.facility}); err != nil {
-			t.Errorf("%v after its technology: %v", tc.facility, err)
-		}
-	}
-}
-
-func TestEmplacementAttack(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		facility  FacilityType
-		decadence float64
-		loyalty   float64
-		command   bool // distributed command is known
-		want      float64
+		name            string
+		decadence       float64
+		loyalty         float64
+		techs           []TechID
+		laser, garrison float64 // against 500 firepower and 0.2% of the people
 	}{
-		{"defense", Defense, 0, 100, false, 100},
-		{"decadent defense", Defense, 1, 100, false, 50},
-		{"disloyal defense", Defense, 0, 0, false, 50},
-		{"disloyal defense, distributed command", Defense, 0, 0, true, 100},
-		{"lasers", LaserBattery, 1, 0, false, 400},
-		{"fortresses", OrbitalFortress, 1, 0, false, 1000},
+		{"at its best", 0, 100, nil, 1, 1},
+		{"decadent", 1, 100, nil, 0.5, 0.5},
+		{"disloyal", 0, 0, nil, 0.5, 0.5},
+		{"both", 1, 0, nil, 0.25, 0.25},
+		{"distributed command", 0, 0, []TechID{TechDistributedCommand}, 1, 1},
+		{"orbital fortresses", 0, 100, []TechID{TechOrbitalFortresses}, 3, 1},
 	} {
 		w := solarWorld()
 		c := &w.Colonies[0]
-		c.addFacilities(Defense, -c.Count(Defense))
-		c.addFacilities(tc.facility, 2)
+		only(c, DefenseLaser, Fortifications)
 		c.Decadence = tc.decadence
 		w.Politics.Factions[MilitaryFaction].Loyalty = tc.loyalty
-		w.Research.Known[TechDistributedCommand] = tc.command
-		if got := w.emplacementAttack(c); !near(got, tc.want) {
-			t.Errorf("%s: firepower %g, want %g", tc.name, got, tc.want)
+		for _, id := range tc.techs {
+			w.Research.Known[id] = true
+		}
+		if got, want := w.laserFire(c), 500*tc.laser; !near(got, want) {
+			t.Errorf("%s: firepower %g, want %g", tc.name, got, want)
+		}
+		if got, want := w.Garrison(c), 0.002*float64(c.Population())*tc.garrison; !near(got, want) {
+			t.Errorf("%s: garrison %g, want %g", tc.name, got, want)
 		}
 	}
 }
 
-func TestDefenseHitOrder(t *testing.T) {
+// TestDefenseLaser checks that it takes the fire before the ships, falls
+// silent at 0 hit points without being lost, and recovers in peace only.
+func TestDefenseLaser(t *testing.T) {
 	w, _ := warWorld()
 	c := &w.Colonies[0]
-	c.addFacilities(Defense, -c.Count(Defense))
-	for _, f := range []FacilityType{Defense, LaserBattery, OrbitalFortress} {
-		c.addFacilities(f, 1)
-	}
+	only(c, DefenseLaser)
 	s := warship(w, sentinel)
 	f := testFleet(w.Home)
 	f.Attack, f.HP = 1000, 1e12
 	w.Fleets = []Fleet{f}
-	// 10 hours of 1000 fell the fortress, then half an hour each.
-	for _, want := range []struct{ hours, fortress, laser, defense int }{{9, 1, 1, 1}, {1, 0, 1, 1}, {1, 0, 0, 0}} {
-		for range want.hours {
-			w.combatStep()
+	for range 5 {
+		if w.laserFire(c) == 0 {
+			t.Fatal("silent before it lost its 5 000 hit points")
 		}
-		got := [3]int{c.Count(OrbitalFortress), c.Count(LaserBattery), c.Count(Defense)}
-		if got != [3]int{want.fortress, want.laser, want.defense} || s.HP != s.Stats.HP {
-			t.Fatalf("fortress, laser, defense %v, want %v; ship HP %g", got, want, s.HP)
-		}
+		w.combatStep()
+	}
+	if w.laserFire(c) != 0 || !c.Has(DefenseLaser) || s.HP != s.Stats.HP {
+		t.Fatalf("after 5 000 damage: firepower %g, ship HP %g", w.laserFire(c), s.HP)
 	}
 	w.combatStep()
 	if len(w.Ships) != 0 {
-		t.Error("the ship outlived the defenses under 1000 fire")
+		t.Error("the ship outlived the laser under 1000 fire")
+	}
+	w.groundStep()
+	if _, left := w.LaserHP(c); left != 0 {
+		t.Errorf("%g hit points back under fire", left)
+	}
+	w.Fleets = nil
+	w.groundStep()
+	if _, left := w.LaserHP(c); !near(left, 500) || w.laserFire(c) == 0 {
+		t.Errorf("%g hit points after a day of peace, want 500", left)
 	}
 }
 
@@ -124,11 +118,10 @@ func TestDefensesStopLandings(t *testing.T) {
 	for _, tc := range []struct {
 		facility FacilityType
 		lands    bool
-	}{{Defense, false}, {LaserBattery, false}, {OrbitalFortress, false}, {Minefield, true}} {
+	}{{DefenseLaser, false}, {Fortifications, true}} {
 		w, p := warWorld()
 		c := &w.Colonies[0]
-		c.addFacilities(Defense, -c.Count(Defense))
-		c.addFacilities(tc.facility, 1)
+		only(c, tc.facility)
 		f := testFleet(w.Home)
 		f.Troops = 1e9
 		w.Fleets = []Fleet{f}
@@ -141,37 +134,30 @@ func TestDefensesStopLandings(t *testing.T) {
 
 func TestMinefields(t *testing.T) {
 	for _, tc := range []struct {
-		mines, fleets int
-		wantMines     int
-		wantHP        []float64 // of the surviving fleets
+		known, fortified bool
+		hp               float64 // of the fleet
+		want             float64 // left after it arrived
 	}{
-		{0, 1, 0, []float64{500}},
-		{1, 1, 0, []float64{250}},
-		{2, 1, 0, nil},
-		{5, 1, 3, nil},
-		{3, 2, 0, []float64{250}},
+		{true, true, 500, 250},
+		{true, true, 200, 0},
+		{false, true, 500, 500},
+		{true, false, 500, 500},
 	} {
 		w, p := warWorld()
-		c := &w.Colonies[0]
-		c.addFacilities(Defense, -c.Count(Defense))
-		c.addFacilities(Minefield, tc.mines)
-		for range tc.fleets {
-			f := testFleet(NoBody)
-			f.Target, f.Arrive = w.Home, w.Time
-			w.Fleets = append(w.Fleets, f)
-		}
+		only(&w.Colonies[0])
+		w.Colonies[0].Facilities[Fortifications] = tc.fortified
+		w.Research.Known[TechMinefields] = tc.known
+		f := testFleet(NoBody)
+		f.HP, f.Target, f.Arrive = tc.hp, w.Home, w.Time
+		w.Fleets = []Fleet{f}
 		w.combatStep()
-		w.combatStep() // a fleet that stays sets off no more
-		var hp []float64
+		w.combatStep() // a fleet that stays is hit no more
+		left := 0.0
 		for _, f := range w.Fleets {
-			hp = append(hp, f.HP)
+			left += f.HP
 		}
-		if c.Count(Minefield) != tc.wantMines || !slices.Equal(hp, tc.wantHP) {
-			t.Errorf("%d mines, %d fleets: %d mines and fleets %v left, want %d and %v",
-				tc.mines, tc.fleets, c.Count(Minefield), hp, tc.wantMines, tc.wantHP)
-		}
-		if want := mineDamage * float64(tc.mines-tc.wantMines); p.Lost != want {
-			t.Errorf("%d mines: they lost %g, want %g", tc.mines, p.Lost, want)
+		if left != tc.want || p.Lost != tc.hp-tc.want {
+			t.Errorf("known %v, fortified %v: %g of %g left, %g counted as lost", tc.known, tc.fortified, left, tc.hp, p.Lost)
 		}
 	}
 }
@@ -182,7 +168,7 @@ func TestJamming(t *testing.T) {
 		want   float64 // damage of an hour of 100 fire
 	}{{0, 100}, {2, 81}, {6, 53.1441}, {7, 50}, {9, 50}} {
 		w, p := warWorld()
-		w.Colonies[0].addFacilities(Defense, -w.Colonies[0].Count(Defense))
+		only(&w.Colonies[0])
 		cl := ShipClass{Name: "Jammer", Parts: []Part{{CompHull, 4}, {CompFusionReactor, 1}, {CompECM, tc.suites}}}
 		w.launch(&w.Colonies[0], &cl, cl.Stats())
 		w.Fleets = []Fleet{testFleet(w.Home)}
@@ -236,8 +222,8 @@ func TestBombardment(t *testing.T) {
 	for range 60 {
 		w.groundStep()
 	}
-	if garrison(c) != 0 {
-		t.Errorf("garrison %g after 61 days", garrison(c))
+	if w.garrison(c) != 0 {
+		t.Errorf("garrison %g after 61 days", w.garrison(c))
 	}
 	if c.Owner == 0 {
 		t.Error("bombardment alone took the colony")
@@ -300,7 +286,7 @@ func TestStandingNavy(t *testing.T) {
 	}
 	// In battle too: one hour of fire on a fleet.
 	w, _ = warWorld()
-	w.Colonies[0].addFacilities(Defense, -w.Colonies[0].Count(Defense))
+	only(&w.Colonies[0])
 	w.learn(TechMilitaryDoctrine)
 	w.Policies[PolicyNavy] = true
 	s = warship(w, sentinel)
@@ -426,8 +412,8 @@ func TestMilitarySaved(t *testing.T) {
 	s := warship(w, sentinel)
 	s.Bombard = true
 	w.Policies[PolicyNavy] = true
-	w.Colonies[0].addFacilities(OrbitalFortress, 1)
-	w.Colonies[0].FortressDamage = 123
+	only(&w.Colonies[0], DefenseLaser)
+	w.Colonies[0].LaserDamage = 123
 	var buf bytes.Buffer
 	if err := w.Save(&buf); err != nil {
 		t.Fatal(err)
@@ -437,7 +423,7 @@ func TestMilitarySaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &got.Colonies[0]
-	if !got.Ships[0].Bombard || !got.Policies[PolicyNavy] || c.Count(OrbitalFortress) != 1 || c.FortressDamage != 123 {
-		t.Errorf("loaded: bombard %v, policies %v, fortresses %d, damage %g", got.Ships[0].Bombard, got.Policies, c.Count(OrbitalFortress), c.FortressDamage)
+	if !got.Ships[0].Bombard || !got.Policies[PolicyNavy] || !c.Has(DefenseLaser) || c.LaserDamage != 123 {
+		t.Errorf("loaded: bombard %v, policies %v, laser %v, damage %g", got.Ships[0].Bombard, got.Policies, c.Has(DefenseLaser), c.LaserDamage)
 	}
 }

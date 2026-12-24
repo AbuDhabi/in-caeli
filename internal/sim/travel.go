@@ -285,11 +285,11 @@ func (w *World) tripBurn(s *Ship, tr *Trip, dv float64) float64 {
 	return w.DriveStats(&s.Stats).PropellantFor(dv-w.sailSaves(s, tr), s.Propellant, w.carried(s))
 }
 
-// sailLaserAt reports whether the player has a laser sail station on body b
+// sailLaserAt reports whether the player has a propulsion laser on body b
 // that is not blockaded.
 func (w *World) sailLaserAt(b BodyID) bool {
 	c := w.ColonyAt(b)
-	return c != nil && c.Owner == 0 && !c.Blockaded && c.Count(SailLaser) > 0
+	return c != nil && c.Owner == 0 && !c.Blockaded && c.Has(PropulsionLaser)
 }
 
 // MoveShip sends a ship to a body.

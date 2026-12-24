@@ -263,16 +263,15 @@ func TestThresholdGrows(t *testing.T) {
 func TestEffects(t *testing.T) {
 	t.Run("unlock facility", func(t *testing.T) {
 		w := testWorld()
-		w.Colonies[0].Type = Habitat // people live in modules only there
-		if w.FacilityAvailable(HabitatModule) || w.Apply(AddBuildItem{Type: HabitatModule}) == nil {
-			t.Fatal("habitat module available before closed-loop life support")
+		if w.FacilityAvailable(AutomatedMine) || w.Apply(AddBuildItem{Type: AutomatedMine}) == nil {
+			t.Fatal("automated mine available before automated mining")
 		}
-		w.learn(TechLifeSupport)
-		if !w.FacilityAvailable(HabitatModule) || w.Apply(AddBuildItem{Type: HabitatModule}) != nil {
-			t.Error("habitat module not available after closed-loop life support")
+		w.learn(TechAutomatedMining)
+		if !w.FacilityAvailable(AutomatedMine) || w.Apply(AddBuildItem{Type: AutomatedMine}) != nil {
+			t.Error("automated mine not available after automated mining")
 		}
 		if !w.FacilityAvailable(Shipyard) {
-			t.Error("shipyard locked although orbital assembly is a starting technology")
+			t.Error("shipyard locked although it needs no technology")
 		}
 	})
 	t.Run("modify", func(t *testing.T) {

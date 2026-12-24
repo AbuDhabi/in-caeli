@@ -10,22 +10,39 @@ import (
 // swarmBuild multiplies the points of construction modules with swarm robotics.
 const swarmBuild = 2
 
-// BuildItem is an entry in a construction queue.
+// BuildItem is an entry in a colony's project queue: a facility or a ship.
 type BuildItem struct {
+	Ship     bool // a ship of class Class, else a facility of type Type
 	Type     FacilityType
-	Progress float64 // industry points done
-}
-
-// ShipOrder is a ship in a colony's shipyard queue.
-type ShipOrder struct {
 	Class    int     // index in World.Classes
 	Progress float64 // industry points done
 }
 
-// FacilityPoints returns the industry points a facility of type t costs,
-// with technology.
-func (w *World) FacilityPoints(t FacilityType) float64 {
-	return Facilities[t].Points * w.Modifier(ModFacilityCost)
+// FacilityPoints returns the industry points a facility of type t costs at
+// colony c, with technology.
+func (w *World) FacilityPoints(c *Colony, t FacilityType) float64 {
+	points := Facilities[t].Points * w.Modifier(ModFacilityCost)
+	if Facilities[t].Planetary {
+		points *= w.Bodies[c.Body].area()
+	}
+	return points
+}
+
+// ItemPoints returns the industry points project it costs at colony c.
+func (w *World) ItemPoints(c *Colony, it *BuildItem) float64 {
+	if it.Ship {
+		st := w.Classes[it.Class].Stats()
+		return st.Points
+	}
+	return w.FacilityPoints(c, it.Type)
+}
+
+// ItemName returns what project it builds.
+func (w *World) ItemName(it *BuildItem) string {
+	if it.Ship {
+		return w.Classes[it.Class].Name
+	}
+	return it.Type.String()
 }
 
 // BuildPoints returns the industry points a day that colony c builds with:
@@ -50,7 +67,7 @@ func (w *World) BuildPoints(c *Colony) float64 {
 // BuildDays returns how many days colony c takes for a facility of type t
 // alone; infinite if it makes no industry points.
 func (w *World) BuildDays(c *Colony, t FacilityType) float64 {
-	return w.FacilityPoints(t) / w.BuildPoints(c)
+	return w.FacilityPoints(c, t) / w.BuildPoints(c)
 }
 
 // ShipBuildDays returns how many days colony c takes for a ship of class
@@ -59,50 +76,45 @@ func (w *World) ShipBuildDays(c *Colony, st *ClassStats) float64 {
 	return st.Points / (w.BuildPoints(c) * w.Modifier(ModShipbuilding))
 }
 
-// build spends colony c's industry points of the day: on the ships in its
-// queue, which only the player orders, then on facilities. What an item
-// leaves goes to the next one; points left over are lost. During a blockade
-// ships wait.
+// build spends colony c's industry points of the day on its queue in order.
+// What an item leaves goes to the next one; points left over are lost. Ships
+// wait without a shipyard and during a blockade, and what is behind them
+// goes first.
 func (w *World) build(c *Colony) {
 	points := w.BuildPoints(c)
-	if c.Count(Shipyard) > 0 && !c.Blockaded {
-		speed := w.Modifier(ModShipbuilding)
-		for points > 0 && len(c.ShipQueue) > 0 {
-			o := &c.ShipQueue[0]
-			cl := &w.Classes[o.Class]
-			s := cl.Stats()
-			if left := s.Points - o.Progress; points*speed < left {
-				o.Progress += points * speed
-				points = 0
-				break
-			} else {
-				points -= max(0, left) / speed
-			}
-			c.ShipQueue = slices.Delete(c.ShipQueue, 0, 1)
-			w.launch(c, cl, s)
-		}
-	}
-	for points > 0 && len(c.Queue) > 0 {
-		it := &c.Queue[0]
-		left := w.FacilityPoints(it.Type) - it.Progress
-		if points < left {
-			it.Progress += points
+	for points > 0 {
+		i := slices.IndexFunc(c.Queue, func(it BuildItem) bool {
+			return !it.Ship || c.Has(Shipyard) && !c.Blockaded
+		})
+		if i < 0 {
 			return
 		}
-		points -= max(0, left)
-		t := it.Type
-		c.Queue = slices.Delete(c.Queue, 0, 1)
-		c.addFacilities(t, 1)
-		w.event(EventConstructionDone, c.ID, false, "%s: built %v", c.Name, t)
+		it := &c.Queue[i]
+		speed := 1.0
+		if it.Ship {
+			speed = w.Modifier(ModShipbuilding)
+		}
+		left := w.ItemPoints(c, it) - it.Progress
+		if points*speed < left {
+			it.Progress += points * speed
+			return
+		}
+		points -= max(0, left) / speed
+		done := *it
+		c.Queue = slices.Delete(c.Queue, i, i+1)
+		if done.Ship {
+			cl := &w.Classes[done.Class]
+			w.launch(c, cl, cl.Stats())
+			continue
+		}
+		c.Facilities[done.Type] = true
+		w.event(EventConstructionDone, c.ID, false, "%s: built %v", c.Name, done.Type)
 	}
 }
 
-// credit puts points into the project colony c works on, if any.
+// credit puts points into the project at the front of c's queue, if any.
 func (c *Colony) credit(points float64) {
-	switch {
-	case len(c.ShipQueue) > 0:
-		c.ShipQueue[0].Progress += points
-	case len(c.Queue) > 0:
+	if len(c.Queue) > 0 {
 		c.Queue[0].Progress += points
 	}
 }

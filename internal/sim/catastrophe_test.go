@@ -18,7 +18,7 @@ func TestPolicies(t *testing.T) {
 	// Safety regulation: half the dangerous bonuses, industrialists unhappier.
 	w.learn(TechAntimatterCatalysis)
 	home := &w.Colonies[0]
-	home.addFacilities(AutomatedFactory, 1)
+	home.Facilities[AutomatedFactory] = true
 	before, ind := w.IndustryPoints(home), w.SatisfactionTarget(Industrialists)
 	if err := applyNow(w, SetPolicy{Policy: PolicySafety, On: true}); err != nil {
 		t.Fatal(err)
@@ -77,13 +77,17 @@ func TestDecadence(t *testing.T) {
 	}
 }
 
-// disasterWorld has the home colony with 10 million people and defenses.
+// safe are the facilities whose machines never rise up.
+var safe = []FacilityType{Relay, Shipyard, Refinery, Fortifications, Processor, FieldGenerator, PropulsionLaser, AutomatedMine, DefenseLaser}
+
+// disasterWorld has the home colony with 10 million people and every facility
+// but the dangerous ones.
 func disasterWorld() (*World, *Colony) {
 	w := testWorld()
 	c := &w.Colonies[0]
 	c.Pops[0].Size = 1e7
 	c.Stability = 80
-	c.addFacilities(Defense, 20)
+	only(c, safe...)
 	return w, c
 }
 
@@ -110,6 +114,7 @@ func TestAccidents(t *testing.T) {
 		t.Fatal("accident in a small colony")
 	}
 	outcomes := map[string]int{}
+	left := 0 // facilities after devastation
 	for seed := range uint64(300) {
 		w, c = disasterWorld()
 		w.Seed, w.rng = seed, nil
@@ -117,27 +122,25 @@ func TestAccidents(t *testing.T) {
 		w.Disasters = DisastersFrequent
 		c.Stability = 10
 		c.Decadence = 0.5
-		c.Queue = []BuildItem{{Type: Defense, Progress: 100}}
+		c.Queue = []BuildItem{{Type: AutomatedLab, Progress: 100}}
 		if !strike(c, 100000, func() { w.accidents(c) }) {
 			t.Fatal("no accident in 100 000 months")
 		}
 		switch {
 		case c.Population() == 0:
-			if c.Facilities != nil || w.Bodies[c.Body].Habitability != 0 {
+			if c.FacilityCount() != 0 || w.Bodies[c.Body].Habitability != 0 {
 				t.Error("ended world kept facilities or habitability")
 			}
 			outcomes["end"]++
 		case c.Population() == 1e7/2:
-			if got := c.Count(Defense); got < 10 || got > 11 {
-				t.Errorf("devastated: %d defenses of 20", got)
-			}
+			left += c.FacilityCount()
 			if c.Decadence != 0 {
 				t.Errorf("devastated: decadence %g, want 0", c.Decadence)
 			}
 			outcomes["devastated"]++
 		default:
-			if c.Population() != 1e7-accidentDeaths || c.Count(Defense) != 20 || !near(c.Queue[0].Progress, 90) {
-				t.Errorf("minor: %d people, %d defenses, project at %g", c.Population(), c.Count(Defense), c.Queue[0].Progress)
+			if c.Population() != 1e7-accidentDeaths || c.FacilityCount() != len(safe) || !near(c.Queue[0].Progress, 90) {
+				t.Errorf("minor: %d people, %d facilities, project at %g", c.Population(), c.FacilityCount(), c.Queue[0].Progress)
 			}
 			if want := 0.5 * (1 - 2*accidentDeaths/1e7); math.Abs(c.Decadence-want) > 1e-12 {
 				t.Errorf("minor: decadence %g, want %g", c.Decadence, want)
@@ -147,6 +150,9 @@ func TestAccidents(t *testing.T) {
 	}
 	if outcomes["minor"] < 250 || outcomes["devastated"] == 0 {
 		t.Errorf("outcomes %v", outcomes)
+	}
+	if share := float64(left) / float64(len(safe)*outcomes["devastated"]); share < 0.3 || share > 0.7 {
+		t.Errorf("devastated: %.0f%% of the facilities left, want about half", 100*share)
 	}
 }
 
@@ -164,14 +170,14 @@ func TestRiskFactors(t *testing.T) {
 			if c.Uprising != nil || c.Population() != 1e7 {
 				n++
 				c.Pops[0].Size, c.Uprising = 1e7, nil
-				c.Facilities = nil
+				only(c)
 				edit(w, c)
 			}
 			w.Events = nil
 		}
 		return float64(n)
 	}
-	lab := func(w *World, c *Colony) { c.Facilities = []Facility{{Type: AutomatedLab, Count: 1}} }
+	lab := func(w *World, c *Colony) { only(c, AutomatedLab) }
 	for _, tt := range []struct {
 		name string
 		edit func(w *World, c *Colony)
@@ -193,22 +199,23 @@ func TestRiskFactors(t *testing.T) {
 }
 
 func TestNaturalDisasters(t *testing.T) {
-	// Impacts: undefended colonies are hit, heavily defended ones mostly not.
-	hits := func(defs int) int {
+	// Impacts: a defense laser stops half of them, with orbital fortresses 95%.
+	hits := func(fortresses bool, fs ...FacilityType) float64 {
 		n := 0
 		for range 2000 {
 			w, c := disasterWorld()
 			w.Disasters = DisastersFrequent
-			c.Facilities = nil
-			c.addFacilities(Defense, defs)
-			if strike(c, 1200, func() { w.naturalDisasters(c) }) {
+			only(c, fs...)
+			w.Research.Known[TechOrbitalFortresses] = fortresses
+			if strike(c, 240, func() { w.naturalDisasters(c) }) {
 				n++
 			}
 		}
-		return n
+		return float64(n)
 	}
-	if open, shielded := hits(0), hits(30); shielded*10 > open {
-		t.Errorf("impacts: %d of 2000 undefended colonies hit, %d defended", open, shielded)
+	open, laser, both := hits(false), hits(false, DefenseLaser), hits(true, DefenseLaser)
+	if math.Abs(laser/open-0.5) > 0.2 || both > 0.15*open {
+		t.Errorf("impacts of 2000 colonies: %g open, %g with a laser, %g with fortresses", open, laser, both)
 	}
 
 	// Flares hit red dwarf colonies unless the air is thick or the world has

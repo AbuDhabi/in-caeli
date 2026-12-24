@@ -741,7 +741,7 @@ Rules for this milestone:
   Done when: tests cover each need below and above 1, the square root, the
   speed of movement by government and stability, open-space habitats at 0,
   and an automatic home world that stays stable for 100 years.
-- [ ] **M14.4 Facilities and projects.** The 11 facilities as yes or no,
+- [x] **M14.4 Facilities and projects.** The 11 facilities as yes or no,
   one project queue per colony for facilities and ships,
   construction automation, tearing down.
   Done when: tests cover the queue's order and carry-over, prices by area,
@@ -761,7 +761,7 @@ Rules for this milestone:
   supply from a giant's habitat, and an empty habitat filled from below.
 - [ ] **M14.7 Terraforming.** Atmospheric processor targets and effort,
   magnetic field generator, comets and asteroids by tug with their
-  automation, native life. Removes the seven options.
+  automation, native life. Removes the old options.
   Done when: tests take Mars through the steps of the table in
   terraforming.md, cover leaking air, a field that fails, and life that dies.
 - [ ] **M14.8 Contact.** Contact or none for ships and colonies, refusal of

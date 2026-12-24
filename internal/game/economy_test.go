@@ -74,8 +74,10 @@ func TestJobTable(t *testing.T) {
 }
 
 func TestFacilityTable(t *testing.T) {
-	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Shipyard, Count: 1}, {Type: sim.Defense}}}
-	if rows := facilityTable(c).Rows; len(rows) != 1 || strings.Join(rows[0], "|") != "shipyard|1" {
+	c := &sim.Colony{LaserDamage: 1000}
+	c.Facilities[sim.DefenseLaser], c.Facilities[sim.Shipyard] = true, true
+	rows := facilityTable(&sim.World{}, c).Rows
+	if len(rows) != 2 || rows[0][0] != "shipyard" || rows[1][0] != "defense laser (80% intact)" {
 		t.Errorf("rows %v", rows)
 	}
 }
@@ -113,7 +115,7 @@ func TestTechTip(t *testing.T) {
 		id   sim.TechID
 		want []string
 	}{
-		{sim.TechOrbitalAssembly, []string{"Engineering, spacecraft, core, known from the start.\n", "Shipyards can be built, and ships"}},
+		{sim.TechOrbitalAssembly, []string{"Engineering, spacecraft, core, known from the start.\n", "Ships can carry a construction module"}},
 		{sim.TechAntimatterCatalysis, []string{"Physics, energy.\n", "Industry +30%"}},
 	}
 	for _, tt := range tests {

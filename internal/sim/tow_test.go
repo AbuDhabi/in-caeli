@@ -66,7 +66,7 @@ func TestScrap(t *testing.T) {
 	w, tug, wreck := tugWorld()
 	home := &w.Colonies[0]
 	pop := home.Population()
-	home.Queue = []BuildItem{{Type: Terraformer}}
+	home.Queue = []BuildItem{{Type: DefenseLaser}}
 	s := w.Ship(tug)
 	want, crew := scrapReturn*s.Stats.Points, s.Crew
 	if err := applyNow(w, ScrapShip{Ship: tug}); err != nil {

@@ -294,13 +294,16 @@ func (w *World) jobShare(j Job) float64 {
 }
 
 // fortified returns the share of the player's colonies with fortifiedPeople
-// or more that have a defense installation.
+// or more that have fortifications.
 func (w *World) fortified() float64 {
 	return w.colonyMean(0, func(c *Colony) (v, n float64) {
 		if c.Population() < fortifiedPeople {
 			return 0, 0
 		}
-		return min(1, float64(c.Count(Defense))), 1
+		if c.Has(Fortifications) {
+			return 1, 1
+		}
+		return 0, 1
 	})
 }
 

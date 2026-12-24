@@ -67,9 +67,7 @@ func TestRelays(t *testing.T) {
 		w := solarWorld()
 		s := farShip(w, 5*AU)
 		s.Stats.Relay = tt.shipRelay
-		if tt.capitalRelay {
-			w.Colonies[0].addFacilities(RelayStation, 8)
-		}
+		w.Colonies[0].Facilities[Relay] = tt.capitalRelay
 		w.Apply(MoveShip{Ship: s.ID, Target: 2})
 		if got := len(w.Orders) > 0; got != tt.delayed {
 			t.Errorf("ship relay %v, capital relay %v: delayed %v, want %v", tt.shipRelay, tt.capitalRelay, got, tt.delayed)
@@ -82,11 +80,11 @@ func TestRelays(t *testing.T) {
 
 func TestRelayUnlock(t *testing.T) {
 	w := &World{}
-	if w.FacilityAvailable(RelayStation) {
-		t.Error("relay station before the technology")
+	if w.FacilityAvailable(Relay) {
+		t.Error("relay before the technology")
 	}
 	w.learn(TechEntanglementRelay)
-	if !w.FacilityAvailable(RelayStation) || !w.ComponentAvailable(CompRelay) {
+	if !w.FacilityAvailable(Relay) || !w.ComponentAvailable(CompRelay) {
 		t.Error("relay not unlocked")
 	}
 }
@@ -168,9 +166,7 @@ func TestRelayRetransmit(t *testing.T) {
 		{"relay arrives on the way", true, 25 * AU, true, 3},
 	} {
 		w := solarWorld()
-		if tt.capitalRelay {
-			w.Colonies[0].addFacilities(RelayStation, 8)
-		}
+		w.Colonies[0].Facilities[Relay] = tt.capitalRelay
 		relay := -1
 		if tt.relay > 0 {
 			farShip(w, tt.relay)
@@ -200,7 +196,6 @@ func TestRelayRetransmit(t *testing.T) {
 
 func TestRelayReportAge(t *testing.T) {
 	w := solarWorld()
-	w.Colonies[0].addFacilities(RelayStation, 8)
 	farShip(w, 25*AU).Stats.Relay = true
 	s := farShip(w, 30*AU)
 	s.Stats.Relay = false
@@ -209,8 +204,7 @@ func TestRelayReportAge(t *testing.T) {
 	}
 }
 
-// Ship relays and compact relays reach RelayRange; relay stations reach any
-// distance. Relays out of reach of each other connect through ones between.
+// Relay modules reach RelayRange; the relays of colonies reach any distance. Relays out of reach of each other connect through ones between.
 func TestRelayRange(t *testing.T) {
 	w := twoSystems()
 	w.Systems[1].X = 40 // ly, beyond RelayRange
@@ -218,7 +212,6 @@ func TestRelayRange(t *testing.T) {
 	w.EnsureSystem(1)
 	w.EnsureSystem(2)
 	far, mid := w.Systems[1].FirstBody+1, w.Systems[2].FirstBody+1
-	w.Colonies[0].addFacilities(RelayStation, 8)
 
 	s := scout(w)
 	s.Body = far
@@ -237,13 +230,12 @@ func TestRelayRange(t *testing.T) {
 
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: far, Name: "Far b"})
 	col := &w.Colonies[1]
-	col.addFacilities(CompactRelay, 1)
-	age := func() Time { return w.ReportAge(w.bodyPlace(far, w.Time), relayLink{reach: w.relayReach(col)}) }
+	age := func() Time { return w.ReportAge(w.bodyPlace(far, w.Time), w.relayReach(col)) }
 	if age() == 0 {
-		t.Error("compact relay 40 ly out is in contact")
+		t.Error("a colony without a relay is in contact")
 	}
-	col.addFacilities(RelayStation, 1)
+	col.Facilities[Relay] = true
 	if age() != 0 || w.ShipReportAge(s) != 0 {
-		t.Error("relay station 40 ly out, or a ship relay beside it, not in contact")
+		t.Error("colony relay 40 ly out, or a ship relay beside it, not in contact")
 	}
 }

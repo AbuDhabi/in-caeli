@@ -20,17 +20,23 @@ func testWorld() *World {
 // bareColony returns a world with one colony of the given population and
 // facilities on an Earth-like body of richness 0.5, its workers where
 // automation wants them.
-func bareColony(pop int64, fs ...Facility) (*World, *Colony) {
+func bareColony(pop int64, fs ...FacilityType) (*World, *Colony) {
 	w := &World{Bodies: []Body{{Kind: KindRocky, Parent: NoBody, Habitability: 95, Richness: 0.5,
 		Atmosphere: AtmEarthlike, Pressure: StandardAtmosphere, Hydrosphere: HydroOceans, Water: 0.71,
 		Mass: EarthMass, Radius: EarthRadius, Temperature: 288, Oxygen: 1, MagneticField: true}}}
 	c := Colony{Name: "c", Pops: []Pop{{Species: "human", Size: pop}}, Milestone: milestoneBelow(pop), Stability: 50}
-	for _, f := range fs {
-		c.addFacilities(f.Type, f.Count)
-	}
+	only(&c, fs...)
 	w.Colonies = []Colony{c}
 	w.startJobs(&w.Colonies[0])
 	return w, &w.Colonies[0]
+}
+
+// only gives c the facilities fs and no others.
+func only(c *Colony, fs ...FacilityType) {
+	c.Facilities = [NumFacilityTypes]bool{}
+	for _, f := range fs {
+		c.Facilities[f] = true
+	}
 }
 
 func near(got, want float64) bool { return got-want <= 1e-9*want && want-got <= 1e-9*want }
@@ -364,7 +370,6 @@ func BenchmarkTickLargeWorld(b *testing.B) {
 	for range 200 {
 		c := w.Colonies[0]
 		c.ID = ColonyID(len(w.Colonies))
-		c.Facilities = append([]Facility(nil), c.Facilities...)
 		w.Colonies = append(w.Colonies, c)
 	}
 	for b.Loop() {

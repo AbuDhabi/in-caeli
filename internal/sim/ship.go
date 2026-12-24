@@ -86,7 +86,7 @@ func (c *Colony) takePeople(n int64) int64 {
 	return taken
 }
 
-// AddShipOrder queues a ship of class Class at colony Colony.
+// AddShipOrder appends a ship of class Class to colony Colony's project queue.
 type AddShipOrder struct {
 	Colony ColonyID
 	Class  int // index in World.Classes
@@ -97,7 +97,7 @@ func (c AddShipOrder) apply(w *World) error {
 	if err != nil {
 		return err
 	}
-	if col.Count(Shipyard) == 0 {
+	if !col.Has(Shipyard) {
 		return fmt.Errorf("%s has no shipyard", col.Name)
 	}
 	if c.Class < 0 || c.Class >= len(w.Classes) {
@@ -109,26 +109,7 @@ func (c AddShipOrder) apply(w *World) error {
 	if err := w.Classes[c.Class].validate(w); err != nil {
 		return err
 	}
-	col.ShipQueue = append(col.ShipQueue, ShipOrder{Class: c.Class})
-	return nil
-}
-
-// RemoveShipOrder removes an order from a colony's shipyard queue. The
-// points spent on it are lost.
-type RemoveShipOrder struct {
-	Colony ColonyID
-	Index  int
-}
-
-func (c RemoveShipOrder) apply(w *World) error {
-	col, err := w.colony(c.Colony)
-	if err != nil {
-		return err
-	}
-	if c.Index < 0 || c.Index >= len(col.ShipQueue) {
-		return fmt.Errorf("ship queue index out of range")
-	}
-	col.ShipQueue = slices.Delete(col.ShipQueue, c.Index, c.Index+1)
+	col.Queue = append(col.Queue, BuildItem{Ship: true, Class: c.Class})
 	return nil
 }
 

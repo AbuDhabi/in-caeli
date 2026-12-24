@@ -17,11 +17,15 @@ freighters, and with these changes:
 - Every own colony that is not blockaded refuels and resupplies ships at once
   and for free, helium-3 included, and repairs 10% of the hull a day.
 - A colony module weighs 10 000 t (6 350 t with cryogenic suspension) and
-  founds a colony by itself; off a solid surface it leaves a compact habitat.
+  founds a colony by itself; off a solid surface, a habitat for 10 000 people.
 - Skimmers and refineries fill only the ship's own tanks.
 - A construction module adds 2 points a day to the colony it orbits, and a
   von Neumann module makes 5 points a day toward a copy of its ship.
-- Scrapping a ship gives half its points to the project the colony works on.
+- Scrapping a ship gives half its points to the item at the front of the colony's queue.
+- Built already: ships in the project queue of a colony with a shipyard, the
+  defense laser, garrisons, orbital minefields and fortresses, the propulsion
+  laser, and the relay of a colony, which reaches any distance. Light lag
+  remains for whatever has no relay in contact (until M14.8).
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.
@@ -377,6 +381,7 @@ codebreaking. Changes until the combat rework:
 - **Defense laser** (facility): 500 firepower and 5 000 hit points. It is hit
   before the ships. At 0 hit points it is silent, not lost, and regains 10%
   a day without an enemy in orbit. No troops land while it has hit points.
+  Only the player's colonies use theirs.
 - **Garrison**: 0.1% of the colony's people, twice as strong with
   fortifications (human). It regains 10% of its size a day without a fight.
 - Decadence and a disloyal military lower the strength of the defense laser

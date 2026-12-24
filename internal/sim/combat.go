@@ -8,10 +8,8 @@ import (
 // Combat rules. See docs/design/ships.md#conflict.
 const (
 	combatRate     = 1.0  // damage points per firepower point per hour
-	defenseAttack  = 50   // firepower points per defense installation
-	defenseHP      = 500  // damage that destroys one defense installation
-	garrisonPerDef = 2000 // soldiers per defense installation
-	militiaShare   = 1e-3 // share of a colony's people who fight as militia
+	garrisonPeople = 1e-3 // garrison soldiers per person
+	garrisonFort   = 2    // garrison multiplier with fortifications
 	groundRate     = 0.1  // soldiers lost per enemy soldier per day
 	garrisonRegain = 0.1  // share of the garrison regained per quiet day
 )
@@ -39,17 +37,14 @@ func (w *World) armedAt(b BodyID) bool {
 	return false
 }
 
-// playerDefenses returns a player colony on b and how many facilities that
-// fight fleets it has.
-func (w *World) playerDefenses(b BodyID) (*Colony, int) {
+// playerDefenses returns the player colony on b, or nil, and whether its
+// defense laser still fires.
+func (w *World) playerDefenses(b BodyID) (*Colony, bool) {
 	if c := w.ColonyAt(b); c != nil && c.Owner == 0 {
-		n := 0
-		for _, e := range emplacements {
-			n += c.Count(e.Type)
-		}
-		return c, n
+		_, left := w.LaserHP(c)
+		return c, left > 0
 	}
-	return nil, 0
+	return nil, false
 }
 
 // combatStep runs every tick: fleets arrive, and at every body where
@@ -86,8 +81,8 @@ func (w *World) battle(b BodyID) {
 			ships = append(ships, s)
 		}
 	}
-	c, defs := w.playerDefenses(b)
-	if len(ships) == 0 && defs == 0 {
+	c, laser := w.playerDefenses(b)
+	if len(ships) == 0 && !laser {
 		return
 	}
 	var fleets []*Fleet
@@ -100,7 +95,7 @@ func (w *World) battle(b BodyID) {
 	}
 	ours := 0.0
 	if c != nil {
-		ours = w.emplacementAttack(c)
+		ours = w.laserFire(c)
 	}
 	for _, s := range ships {
 		ours += s.Stats.Attack * w.ShipPower(s) * w.navyFactor()
@@ -110,21 +105,17 @@ func (w *World) battle(b BodyID) {
 		ours *= codebreakerFactor
 	}
 
-	// Their fire: the colony's defenses shield the ships.
+	// Their fire: the colony's defense laser shields the ships.
 	dealt := 0.0
 	d := alien * (1 - w.jamming(ships))
-	for _, e := range emplacements {
-		for c != nil && d > 0 && c.Count(e.Type) > 0 {
-			damage := c.emplacementDamage(e.Type)
-			take := min(d, e.HP-*damage)
-			*damage += take
-			d -= take
-			dealt += take
-			if *damage >= e.HP {
-				*damage = 0
-				c.addFacilities(e.Type, -1)
-				w.event(EventCombat, c.ID, false, "%s: %s was destroyed", c.Name, e.Name)
-			}
+	if laser {
+		full, left := w.LaserHP(c)
+		take := min(d, left)
+		d -= take
+		dealt += take
+		c.LaserDamage = full - left + take
+		if take == left {
+			w.event(EventCombat, c.ID, false, "%s: the defense laser was silenced", c.Name)
 		}
 	}
 	for _, s := range ships {
@@ -159,20 +150,20 @@ func (w *World) battle(b BodyID) {
 }
 
 // garrison returns the soldiers defending colony c.
-func garrison(c *Colony) float64 { return max(0, fullGarrison(c)-c.GarrisonLoss) }
+func (w *World) garrison(c *Colony) float64 { return max(0, w.fullGarrison(c)-c.GarrisonLoss) }
 
 // fullGarrison returns the garrison of colony c without losses.
-func fullGarrison(c *Colony) float64 {
-	g := garrisonPerDef*float64(c.Count(Defense)) + militiaShare*float64(c.Population())
-	if c.Machines {
-		g += machineGarrison * float64(c.facilities())
+func (w *World) fullGarrison(c *Colony) float64 {
+	g := garrisonPeople * float64(c.Population()) * w.moraleFactor(c)
+	if c.Has(Fortifications) {
+		g *= garrisonFort
 	}
-	return g
+	return g + c.Machines
 }
 
 // Garrison returns the strength of the forces that hold colony c, before
 // technology.
-func (c *Colony) Garrison() float64 { return garrison(c) }
+func (w *World) Garrison(c *Colony) float64 { return w.garrison(c) }
 
 // defenderFactor is the technology factor of colony c's owner.
 func (w *World) defenderFactor(c *Colony) float64 {
@@ -186,7 +177,7 @@ func (w *World) defenderFactor(c *Colony) float64 {
 }
 
 // groundStep runs daily: it marks blockaded colonies, bombards enemy
-// colonies, lands troops on those without defending ships or defenses, and
+// colonies, lands troops on those without defending ships or a firing defense laser, and
 // lets quiet garrisons recover.
 func (w *World) groundStep() {
 	fought := map[ColonyID]bool{}
@@ -204,8 +195,8 @@ func (w *World) groundStep() {
 		if f.Troops <= 0 || f.Body == NoBody || !w.atWar(f) {
 			continue
 		}
-		c, defs := w.playerDefenses(f.Body)
-		if c == nil || defs > 0 || w.armedAt(f.Body) {
+		c, laser := w.playerDefenses(f.Body)
+		if c == nil || laser || w.armedAt(f.Body) {
 			continue
 		}
 		if !fought[c.ID] { // once a day, however many fleets land
@@ -239,7 +230,10 @@ func (w *World) groundStep() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if !fought[c.ID] {
-			c.GarrisonLoss = max(0, c.GarrisonLoss-garrisonRegain*fullGarrison(c))
+			c.GarrisonLoss = max(0, c.GarrisonLoss-garrisonRegain*w.fullGarrison(c))
+		}
+		if full, _ := w.LaserHP(c); !w.hostileAt(c.Body) {
+			c.LaserDamage = min(max(0, c.LaserDamage-laserRegain*full), full)
 		}
 	}
 }
@@ -248,7 +242,7 @@ func (w *World) groundStep() {
 // technology factor f, and reports whether the garrison fell. Fallen
 // defenders are taken from the colony's people.
 func (w *World) invade(c *Colony, troops *float64, f float64) bool {
-	g := garrison(c)
+	g := w.garrison(c)
 	lossG := min(g, groundRate*(*troops)*f)
 	*troops = max(0, *troops-groundRate*g*w.defenderFactor(c))
 	c.GarrisonLoss += lossG
@@ -260,8 +254,8 @@ func (w *World) invade(c *Colony, troops *float64, f float64) bool {
 func (w *World) capture(c *Colony, owner PolityID) {
 	old := c.Owner
 	c.Owner, c.GarrisonLoss, c.Blockaded = owner, 0, false
-	c.Queue, c.ShipQueue, c.Proposals = nil, nil, nil
-	c.Uprising, c.Machines = nil, false
+	c.Queue, c.Proposals = nil, nil
+	c.Uprising, c.Machines = nil, 0
 	if owner == 0 {
 		p := w.polity(old)
 		w.event(EventCombat, c.ID, false, "Our troops took %s from the %s", c.Name, p.Name)

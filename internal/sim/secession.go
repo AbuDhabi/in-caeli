@@ -40,7 +40,7 @@ func (w *World) secede(c *Colony) {
 		Systems: []SystemID{w.SystemOf(c.Body)}, Form: w.Politics.Government.Form, Stability: c.Stability,
 		Contact: Contacted, Attitude: Wary})
 	c.Owner = id
-	c.Queue, c.ShipQueue = nil, nil
+	c.Queue = nil
 	c.Construction, c.Allocation = Automatic, Automatic // computer control
 	w.Seceded++
 	w.event(EventSecession, c.ID, false, "%s has seceded and declared itself the %s", c.Name, name)

@@ -78,13 +78,9 @@ func (w *World) Modifier(m Modifier) float64 {
 }
 
 // FacilityAvailable reports whether facility type t can be built: a
-// technology that unlocks it is known, or none does and it is not kit-only.
-// Compact relays replace relay stations once long coherence is known.
+// technology that unlocks it is known, or none does.
 func (w *World) FacilityAvailable(t FacilityType) bool {
-	if t == RelayStation && w.longCoherence() {
-		return false
-	}
-	locked := Facilities[t].KitOnly
+	locked := false
 	for _, tech := range Techs {
 		for _, e := range tech.Effects {
 			if e.Kind == UnlockFacility && e.Facility == t {
@@ -143,9 +139,6 @@ func (w *World) researchStep() {
 				break
 			}
 		}
-	}
-	if w.longCoherence() {
-		w.convertRelays()
 	}
 }
 

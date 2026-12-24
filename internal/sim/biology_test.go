@@ -141,7 +141,7 @@ func TestExploitedLife(t *testing.T) {
 }
 
 func TestRadioprotectiveGenes(t *testing.T) {
-	w, c, b := terraWorld(t)
+	w, _, b := terraWorld(t)
 	b.Pressure, b.Oxygen = 0.7*StandardAtmosphere, 1
 	b.Hydrosphere, b.Water, b.Temperature, b.MagneticField = HydroOceans, 0.6, 288, false
 	w.rateBody(b)
@@ -156,8 +156,8 @@ func TestRadioprotectiveGenes(t *testing.T) {
 	if b.Habitability <= bare || radiation() {
 		t.Errorf("habitability %d, was %d", b.Habitability, bare)
 	}
-	if w.CanTerraform(c, TerraformShield) == nil || w.TerraformStatus(c, TerraformShield) != "no need" {
-		t.Error("the magnetic shield still works")
+	if w.radiationHurts(b) {
+		t.Error("automation still wants a magnetic field")
 	}
 	if w.forget(TechRadioprotectiveGenes); b.Habitability != bare {
 		t.Errorf("habitability %d after forgetting, want %d", b.Habitability, bare)

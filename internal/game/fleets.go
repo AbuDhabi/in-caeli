@@ -261,9 +261,9 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.draft = &sim.ShipClass{Name: "New class"} },
 		tip: "Opens the class designer."})
 	its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
-	if c.Count(sim.Shipyard) == 0 {
+	if !c.Has(sim.Shipyard) {
 		label("  No shipyard here")
-		label("  (needs orbital assembly)")
+		label("  (build one on F4)")
 		return its, top
 	}
 	for i, cl := range w.Classes {
@@ -274,11 +274,15 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.ShipBuildDays(c, &st)) + ")",
 			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(w, &cl)})
 	}
-	for i, o := range c.ShipQueue {
-		st := w.Classes[o.Class].Stats()
-		text := fmt.Sprintf("x %s %.0f%%", w.Classes[o.Class].Name, min(100, 100*o.Progress/st.Points))
-		tip := fmt.Sprintf("%s of %s industry points. Click to remove; points spent on it are lost.", formatNumber(o.Progress), formatNumber(st.Points))
-		its = append(its, item{r: row(), text: text, cmd: sim.RemoveShipOrder{Colony: c.ID, Index: i}, tip: tip})
+	for i, q := range c.Queue {
+		if !q.Ship {
+			continue
+		}
+		total := w.ItemPoints(c, &q)
+		text := fmt.Sprintf("x %s %.0f%%", w.ItemName(&q), min(100, 100*q.Progress/total))
+		tip := fmt.Sprintf("Project %d of %d at this colony (F4 changes the order); %s of %s industry points. Click to remove; points spent on it are lost.",
+			i+1, len(c.Queue), formatNumber(q.Progress), formatNumber(total))
+		its = append(its, item{r: row(), text: text, cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}, tip: tip})
 	}
 	for _, o := range w.OrdersTo(c.ID, true) {
 		its = append(its, item{r: row(), text: inTransit(w, o), dim: true})
@@ -289,16 +293,16 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 // Tooltips of the fleets screen.
 const (
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. On a world with a solid surface people live on it, elsewhere in an orbital habitat: each colony module, cryo or not, unpacks a compact habitat for 10 000 people. A relay on board becomes a compact relay."
+	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. On a world with a solid surface people live on it, elsewhere in an orbital habitat: with room for 10 000 people per colony module, cryo or not. A relay on board becomes the entanglement relay of the colony."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
 	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
-	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project the colony works on."
+	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project at the front of the queue."
 )
 
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
 	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; labor and clergy loyalty −0.1.\n" +
-	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, wrecks a facility per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
+	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, destroys a facility with a chance of 1% a day per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
 
 const captureTip = "Takes hold of an asteroid, or of a comet in a comet belt. Send the ship to a rocky world in this system to drop it there for its water: a comet covers 2% of an Earth-sized world, an asteroid 0.5%, smaller worlds more.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 

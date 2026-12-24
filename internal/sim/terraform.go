@@ -8,8 +8,9 @@ import (
 
 // Terraforming. See docs/design/galaxy.md#terraforming.
 
-// TerraformOption is one kind of work a colony's terraformers can do. A
-// colony runs several at once, sharing its terraformers by weight.
+// TerraformOption is one kind of work a colony's atmospheric processor
+// can do. A colony runs several at once, sharing it by weight. Roadmap M14.7
+// replaces the options.
 type TerraformOption uint8
 
 const (
@@ -19,13 +20,12 @@ const (
 	TerraformAtmosphere // add or remove air toward the colony's target pressure
 	TerraformOxygenate
 	TerraformWater
-	TerraformShield // project a magnetic field
 
 	NumTerraformOptions
 )
 
-// terraformInfo describes an option. Rate is per terraformer per year on
-// an Earth-sized world: K for quick options, atm
+// terraformInfo describes an option. Rate is what a processor that works
+// on it alone changes per year, on a world of any size: K for quick options, atm
 // for the atmosphere, share for oxygen and ocean cover.
 type terraformInfo struct {
 	Name  string
@@ -34,13 +34,12 @@ type terraformInfo struct {
 }
 
 var terraformInfos = [NumTerraformOptions]terraformInfo{
-	TerraformGreenhouse: {Name: "greenhouse gases", Quick: true, Rate: 1},
-	TerraformMirrors:    {Name: "orbital mirrors", Quick: true, Rate: 1},
-	TerraformShades:     {Name: "orbital shades", Quick: true, Rate: -1},
-	TerraformAtmosphere: {Name: "atmosphere", Rate: 0.01},
-	TerraformOxygenate:  {Name: "oxygenate", Rate: 0.0005},
-	TerraformWater:      {Name: "import water", Rate: 0.001},
-	TerraformShield:     {Name: "magnetic shield"},
+	TerraformGreenhouse: {Name: "greenhouse gases", Quick: true, Rate: 4},
+	TerraformMirrors:    {Name: "orbital mirrors", Quick: true, Rate: 4},
+	TerraformShades:     {Name: "orbital shades", Quick: true, Rate: -4},
+	TerraformAtmosphere: {Name: "atmosphere", Rate: 0.04},
+	TerraformOxygenate:  {Name: "oxygenate", Rate: 0.002},
+	TerraformWater:      {Name: "import water", Rate: 0.004},
 }
 
 func (o TerraformOption) String() string { return terraformInfos[o].Name }
@@ -81,17 +80,15 @@ const (
 // first changes the body.
 type Terraform struct {
 	Warming float64 // K from quick options
-	Shield  bool    // a projected magnetic field ran fully today
+	Shield  bool    // a magnetic field generator ran today
 	// The body as it was before terraforming, to tell when native life dies.
 	Temperature0 float64 // K
 	Atmosphere0  Atmosphere
 	Composition0 string
 	Hydrosphere0 Hydrosphere
-
-	shieldWork float64 // terraformer-days of shielding today
 }
 
-// Terraformable reports whether terraformers can work on body b.
+// Terraformable reports whether an atmospheric processor can work on body b.
 func Terraformable(b *Body) bool {
 	switch b.Kind {
 	case KindRocky, KindSuperEarth, KindDwarfPlanet:
@@ -148,15 +145,15 @@ func (b *Body) airLeak() float64 {
 	return math.Min(1, leakScale*math.Exp(-r*r))
 }
 
-// CanTerraform reports why colony c's terraformers cannot work on option o
+// CanTerraform reports why colony c's processor cannot work on option o
 // now, or nil.
 func (w *World) CanTerraform(c *Colony, o TerraformOption) error {
 	b := &w.Bodies[c.Body]
 	switch {
 	case o >= NumTerraformOptions:
 		return fmt.Errorf("unknown terraforming option %d", o)
-	case !w.Research.Known[TechAtmosphericProcessors]:
-		return fmt.Errorf("terraforming needs atmospheric processors")
+	case !c.Has(Processor):
+		return fmt.Errorf("terraforming needs an atmospheric processor")
 	case !Terraformable(b):
 		return fmt.Errorf("%s (%v) cannot be terraformed", b.Name, b.Kind)
 	}
@@ -185,13 +182,6 @@ func (w *World) CanTerraform(c *Colony, o TerraformOption) error {
 	case TerraformWater:
 		if b.Water >= maxOceanCover {
 			return fmt.Errorf("%s has water enough", b.Name)
-		}
-	case TerraformShield:
-		switch {
-		case b.MagneticField:
-			return fmt.Errorf("%s has its own magnetic field", b.Name)
-		case w.Research.Known[TechRadioprotectiveGenes]:
-			return fmt.Errorf("people's genes already protect them from radiation")
 		}
 	}
 	return nil
@@ -257,15 +247,6 @@ func (w *World) TerraformStatus(c *Colony, o TerraformOption) string {
 		default:
 			s = "ok"
 		}
-	case TerraformShield:
-		switch {
-		case !t.Shield && (b.MagneticField || w.Conditions(b).Radiation == 0):
-			s = "no need"
-		case t.Shield:
-			s = "upkeep"
-		default:
-			s = "needed"
-		}
 	}
 	if (s == "needed" || s == "too thin") && w.CanTerraform(c, o) != nil {
 		s = "n/a"
@@ -294,14 +275,7 @@ func atTarget(target, atm float64) bool {
 	return math.Abs(target-atm) <= 0.01*max(target, atm)
 }
 
-// shieldNeed returns the terraformers a magnetic shield for b needs:
-// one for an Earth-sized world, scaled by area.
-func shieldNeed(b *Body) float64 {
-	r := b.Radius / EarthRadius
-	return r * r
-}
-
-// SetTerraformWeight sets how much of colony Colony's terraformers work on
+// SetTerraformWeight sets how much of colony Colony's processor works on
 // Option, as a weight against its other options (0 stops it).
 type SetTerraformWeight struct {
 	Colony ColonyID
@@ -351,10 +325,13 @@ func (c SetAtmTarget) apply(w *World) error {
 	return nil
 }
 
-// terraformWork runs colony c's terraformers for a day, shared by weight
+// terraformWork runs colony c's atmospheric processor for a day, shared by weight
 // among the options that can work now. Unrest slows them like any work.
 func (w *World) terraformWork(c *Colony) {
-	scale := float64(c.Count(Terraformer)) * unrestOutput[c.Unrest]
+	if !c.Has(Processor) {
+		return
+	}
+	scale := unrestOutput[c.Unrest]
 	if c.Uprising != nil {
 		scale *= 1 - c.Uprising.Held
 	}
@@ -380,8 +357,7 @@ func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64) {
 	info := &terraformInfos[o]
 	target := c.atmTarget()
 	t := b.startTerraform()
-	area := EarthRadius / b.Radius
-	d := info.Rate * w.Modifier(ModTerraforming) * scale * area * area / daysPerYear
+	d := info.Rate * w.Modifier(ModTerraforming) * scale / daysPerYear
 	switch o {
 	case TerraformGreenhouse, TerraformMirrors:
 		t.Warming = min(t.Warming+d, maxWarming)
@@ -404,8 +380,6 @@ func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64) {
 		}
 	case TerraformWater:
 		b.Water = min(b.Water+d, maxOceanCover)
-	case TerraformShield:
-		t.shieldWork += scale
 	}
 }
 
@@ -422,10 +396,17 @@ func (b *Body) startTerraform() *Terraform {
 }
 
 // terraformStep runs daily after production: quick warming fades, air
-// leaks from small worlds, the projected field holds if it got enough
-// work, and each terraformed body's temperature, water, habitability and
+// leaks from small worlds, magnetic field generators run where life support
+// covers the need, and each terraformed body's temperature, water, habitability and
 // native life follow its new state.
 func (w *World) terraformStep() {
+	field := map[BodyID]bool{}
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Has(FieldGenerator) && !c.Failing {
+			field[c.Body] = true
+			w.Bodies[c.Body].startTerraform()
+		}
+	}
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
 		t := b.Terraform
@@ -433,7 +414,7 @@ func (w *World) terraformStep() {
 			continue
 		}
 		t.Warming *= 1 - warmingFade/daysPerYear
-		t.Shield, t.shieldWork = t.shieldWork >= shieldNeed(b)*(1-1e-9), 0
+		t.Shield = field[BodyID(i)]
 		b.Pressure *= 1 - b.airLeak()/daysPerYear
 		w.updateClimate(b)
 		w.rateBody(b)
@@ -462,7 +443,7 @@ func PressureClass(atm float64) Atmosphere {
 }
 
 // Describe returns a short reference for option o: what it does, how fast,
-// and its limits. Rates are per terraformer on an Earth-sized world; smaller worlds change faster.
+// and its limits. Rates are those of a processor that works on o alone.
 func (o TerraformOption) Describe() string {
 	info := &terraformInfos[o]
 	var s string
@@ -479,14 +460,9 @@ func (o TerraformOption) Describe() string {
 		s = fmt.Sprintf("Oxygenates the air, %g%%/year; at 100%% the air is breathable. Needs a thin atmosphere and oceans. Permanent.", 100*info.Rate)
 	case TerraformWater:
 		s = fmt.Sprintf("Adds %g%% ocean cover/year, up to %.0f%%. Permanent.", 100*info.Rate, 100*maxOceanCover)
-	case TerraformShield:
-		s = "Projects a magnetic field against surface radiation while it runs. Needs 1 terraformer per Earth surface area. For worlds without a field and with thin air."
 	}
 	if o.Quick() {
 		s += fmt.Sprintf(" Up to %d K either way, all options together; fades %.0f%%/year without upkeep.", maxWarming, 100*warmingFade)
-	}
-	if o != TerraformShield {
-		s += " Rates per terraformer, Earth-sized world."
 	}
 	s += fmt.Sprintf("\nA change of %d K or more, or of air or water, kills native life.", lifeKillWarming)
 	return strings.ReplaceAll(s, ". ", ".\n") // one sentence a line

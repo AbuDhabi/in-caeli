@@ -10,7 +10,7 @@ import (
 const (
 	troopTraining = 0.5 // strength added to landing troops by the boarding doctrine
 	jammingMax    = 0.5 // most of an enemy fleet's damage that ECM suites stop
-	mineDamage    = 250 // damage points one minefield deals
+	mineDamage    = 250 // damage points orbital minefields deal to a fleet that arrives
 
 	bombardSoldiers  = 10  // garrison soldiers killed per firepower point per day
 	bombardCivilians = 100 // other people killed per firepower point per day
@@ -28,52 +28,48 @@ const (
 
 	mobilizationStability = 15 // stability lost with it
 
-	fortressIntercept = 5 // defense installations one orbital fortress counts as against an impactor
+	laserAttack   = 500  // firepower points of a defense laser
+	laserHP       = 5000 // its hit points
+	laserRegain   = 0.1  // share of them regained per day without an enemy in orbit
+	fortressLaser = 3    // multiplier of both with orbital fortresses
 )
 
-// emplacement is a facility type that fights fleets.
-type emplacement struct {
-	Type   FacilityType
-	Name   string  // with its article, for events
-	Attack float64 // firepower points
-	HP     float64 // damage that destroys one
-}
-
-// emplacements lists them in the order enemy fire hits them.
-var emplacements = [...]emplacement{
-	{OrbitalFortress, "an orbital fortress", 500, 10000},
-	{LaserBattery, "a planetary laser battery", 200, 500},
-	{Defense, "a defense installation", defenseAttack, defenseHP},
-}
-
-// emplacementDamage returns the damage c's emplacements of type t have
-// taken since the last one fell, points.
-func (c *Colony) emplacementDamage(t FacilityType) *float64 {
-	switch t {
-	case OrbitalFortress:
-		return &c.FortressDamage
-	case LaserBattery:
-		return &c.LaserDamage
+// LaserHP returns the hit points of colony c's defense laser: undamaged,
+// and what is left of them. At 0 it is silent, but not lost.
+func (w *World) LaserHP(c *Colony) (full, left float64) {
+	if !c.Has(DefenseLaser) {
+		return 0, 0
 	}
-	return &c.DefenseDamage
+	full = laserHP * w.fortressFactor()
+	return full, max(0, full-c.LaserDamage)
 }
 
-// emplacementAttack returns the firepower of colony c's emplacements,
-// before the technology factor. Only defense installations are run by the
-// military faction and suffer from decadence.
-func (w *World) emplacementAttack(c *Colony) float64 {
-	sum := 0.0
-	for _, e := range emplacements {
-		a := e.Attack * float64(c.Count(e.Type))
-		if e.Type == Defense {
-			a *= 1 - decadenceDefense*c.Decadence
-			if !w.Research.Known[TechDistributedCommand] {
-				a *= w.LoyaltyOutput(MilitaryFaction)
-			}
-		}
-		sum += a
+// fortressFactor multiplies the firepower and hit points of defense lasers
+// with orbital fortresses.
+func (w *World) fortressFactor() float64 {
+	if w.Research.Known[TechOrbitalFortresses] {
+		return fortressLaser
 	}
-	return sum
+	return 1
+}
+
+// laserFire returns the firepower of colony c's defense laser, before the
+// technology factor; 0 once it is shot to pieces.
+func (w *World) laserFire(c *Colony) float64 {
+	if _, left := w.LaserHP(c); left == 0 {
+		return 0
+	}
+	return laserAttack * w.fortressFactor() * w.moraleFactor(c)
+}
+
+// moraleFactor multiplies the strength of colony c's defense laser and
+// garrison: decadence and a disloyal military take up to half each.
+func (w *World) moraleFactor(c *Colony) float64 {
+	f := 1 - decadenceDefense*c.Decadence
+	if c.Owner == 0 && !w.Research.Known[TechDistributedCommand] {
+		f *= w.LoyaltyOutput(MilitaryFaction)
+	}
+	return f
 }
 
 // navyFactor multiplies the firepower of the player's ships under a
@@ -101,19 +97,14 @@ func (w *World) jamming(ships []*Ship) float64 {
 	return min(1-through, jammingMax)
 }
 
-// mineFleet sets off the minefields of a player colony where fleet f has
-// just arrived, one after another until the fleet is destroyed.
+// mineFleet has the orbital minefields around a fortified colony of the
+// player's hit fleet f, which has just arrived.
 func (w *World) mineFleet(f *Fleet) {
 	c := w.ColonyAt(f.Body)
-	if c == nil || c.Owner != 0 || !w.atWar(f) {
+	if c == nil || c.Owner != 0 || !w.atWar(f) || !c.Has(Fortifications) || !w.Research.Known[TechMinefields] {
 		return
 	}
-	used := min(c.Count(Minefield), int(math.Ceil(f.HP/mineDamage)))
-	if used == 0 {
-		return
-	}
-	c.addFacilities(Minefield, -used)
-	dealt := min(f.HP, float64(used)*mineDamage)
+	dealt := min(f.HP, mineDamage)
 	f.HP -= dealt
 	w.polity(f.Polity).Lost += dealt
 	if f.HP <= 0 {
@@ -166,7 +157,7 @@ func (c SetBombard) apply(w *World) error {
 // bombard runs a day of orbital bombardment on colony c, if ships ordered
 // to do so orbit it, and reports whether there was any.
 func (w *World) bombard(c *Colony) bool {
-	if c.Owner == 0 || !w.polity(c.Owner).War || w.hostileAt(c.Body) || (c.Population() == 0 && garrison(c) == 0) {
+	if c.Owner == 0 || !w.polity(c.Owner).War || w.hostileAt(c.Body) || (c.Population() == 0 && w.garrison(c) == 0) {
 		return false
 	}
 	fire := w.bombardFire(c)
@@ -176,11 +167,11 @@ func (w *World) bombard(c *Colony) bool {
 	if c.GarrisonLoss == 0 {
 		w.event(EventCombat, c.ID, false, "Our ships bombard %s", c.Name)
 	}
-	soldiers := min(garrison(c), bombardSoldiers*fire)
+	soldiers := min(w.garrison(c), bombardSoldiers*fire)
 	c.GarrisonLoss += soldiers
 	c.takePeople(int64(math.Round(soldiers)))
 	c.kill(int64(bombardCivilians * fire))
-	if c.Machines {
+	if c.Machines > 0 {
 		return true // nobody minds
 	}
 

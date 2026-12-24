@@ -175,7 +175,7 @@ func (w *World) output(c *Colony, j Job) float64 {
 // gain of those that can rise up.
 func (w *World) automatedFactor(c *Colony, t FacilityType) float64 {
 	switch {
-	case c.Count(t) == 0:
+	case !c.Has(t):
 		return 1
 	case t != AutomatedMine && w.policyOn(PolicySafety):
 		return 1 + safetyBonus*automatedGain

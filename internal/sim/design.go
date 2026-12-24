@@ -45,7 +45,7 @@ func (w *World) classInUse(i int) bool {
 		return true
 	}
 	for _, c := range w.Colonies {
-		if slices.ContainsFunc(c.ShipQueue, func(o ShipOrder) bool { return o.Class == i }) {
+		if slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return it.Ship && it.Class == i }) {
 			return true
 		}
 	}

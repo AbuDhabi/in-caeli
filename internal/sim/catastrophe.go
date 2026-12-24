@@ -33,15 +33,15 @@ const (
 	accidentDeaths    = 1e5   // people killed by a minor accident
 	accidentWork      = 0.1   // share of the project at the front of the queue lost with it
 
-	impactChance  = 0.002 // per colony per year
-	interceptEach = 0.2   // chance one defense installation intercepts
-	interceptMax  = 0.95
-	impactDeaths  = 0.05 // share of people killed
-	impactDamage  = 0.1  // share of each facility lost
-	flareChance   = 0.02 // per red dwarf colony per year
-	flareTime     = Year / 4
-	volcanoChance = 0.002
-	volcanoYears  = 3
+	impactChance      = 0.002 // per colony per year
+	laserIntercept    = 0.5   // chance a defense laser intercepts
+	fortressIntercept = 0.95  // the same with orbital fortresses
+	impactDeaths      = 0.05  // share of people killed
+	impactDamage      = 0.1   // chance of each facility to be lost
+	flareChance       = 0.02  // per red dwarf colony per year
+	flareTime         = Year / 4
+	volcanoChance     = 0.002
+	volcanoYears      = 3
 )
 
 // chance rolls a yearly chance in a monthly roll, scaled by the difficulty.
@@ -76,7 +76,7 @@ func (w *World) accidents(c *Colony) {
 	}
 	for i := range uprisingSources {
 		s := &uprisingSources[i]
-		if c.Count(s.Facility) == 0 {
+		if !c.Has(s.Facility) {
 			continue
 		}
 		r := risk * uprisingRisk
@@ -95,9 +95,7 @@ func (w *World) accidents(c *Colony) {
 	switch x := w.rand().Float64(); {
 	case x < accidentMinor:
 		c.shock(accidentDeaths)
-		if len(c.ShipQueue) > 0 {
-			c.ShipQueue[0].Progress *= 1 - accidentWork
-		} else if len(c.Queue) > 0 {
+		if len(c.Queue) > 0 {
 			c.Queue[0].Progress *= 1 - accidentWork
 		}
 		w.event(EventDisaster, c.ID, false, "%s: an accident with %s; %s dead", c.Name, cause, formatPeople(accidentDeaths))
@@ -113,7 +111,7 @@ func (w *World) accidents(c *Colony) {
 // endWorld kills everyone at c and leaves its world dead.
 func (w *World) endWorld(c *Colony, cause string) {
 	c.kill(c.Population())
-	c.Facilities, c.Queue, c.ShipQueue = nil, nil, nil
+	c.Facilities, c.Queue = [NumFacilityTypes]bool{}, nil
 	b := &w.Bodies[c.Body]
 	b.Habitability, b.Terraform = 0, nil
 	w.event(EventDisaster, c.ID, false, "%s: a %s catastrophe ended all life on %s", c.Name, cause, b.Name)
@@ -126,10 +124,15 @@ func (w *World) endWorld(c *Colony, cause string) {
 func (w *World) naturalDisasters(c *Colony) {
 	b := &w.Bodies[c.Body]
 	if w.chance(impactChance) {
-		defs := c.Count(Defense) + fortressIntercept*c.Count(OrbitalFortress)
-		intercept := min(1-math.Pow(1-interceptEach, float64(defs)), interceptMax)
+		intercept := 0.0
+		if c.Has(DefenseLaser) {
+			intercept = laserIntercept
+			if w.Research.Known[TechOrbitalFortresses] {
+				intercept = fortressIntercept
+			}
+		}
 		if w.rand().Float64() < intercept {
-			w.event(EventDisaster, c.ID, false, "%s: defenses intercepted an incoming impactor", c.Name)
+			w.event(EventDisaster, c.ID, false, "%s: the defense laser intercepted an incoming impactor", c.Name)
 		} else {
 			c.kill(int64(impactDeaths * float64(c.Population())))
 			w.wreck(c, impactDamage)

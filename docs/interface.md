@@ -175,8 +175,10 @@ rules are in [design/economy.md](design/economy.md). Built so far, as plain
 numbers: a table of the jobs with share, target and result, where - and +
 change a target by 1% of the workers; under it the allocation mode, the
 weights, births and deaths, decadence and stability; a table of the
-facilities; and a column with construction, terraforming weights, build
-buttons and the facility queue. Ships are still ordered on F7.
+facilities that stand, each with a button that tears it down after a
+confirmation; and a column with construction, terraforming weights, build
+buttons and the project queue. Ships are ordered on F7, which also lists
+those in the queue.
 
 The header names the colony, its body, population and limit, habitability
 and richness. < and > step through the colonies, habitats at the same body

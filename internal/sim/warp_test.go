@@ -115,8 +115,6 @@ func TestCourseChange(t *testing.T) {
 	for range 10 * 24 {
 		w.Tick()
 	}
-	// No relay at the capital: the order would take years. Give it one.
-	w.Colonies[0].addFacilities(RelayStation, 10)
 	before := s.WarpFuel + w.unusedWarpFuel(s)
 	if err := w.Apply(MoveShip{Ship: s.ID, Target: 1}); err != nil {
 		t.Fatalf("course change with relays: %v", err)

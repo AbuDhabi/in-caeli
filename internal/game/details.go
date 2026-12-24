@@ -107,25 +107,16 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 	case c.Owner == 0:
 		line("Colony      yours, %v", c.Type)
 		line("Population  %s", formatPeople(c.Population()))
-		line("Facilities  %d", facilityCount(c))
+		line("Facilities  %d", c.FacilityCount())
 		if c.Uprising != nil {
 			line("Uprising    machines hold %.0f%%", 100*c.Uprising.Held)
 		}
 	default:
 		line("Colony      of %s", w.Polities[c.Owner-1].Name)
-		if c.Machines {
-			line("Garrison    machines, as strong as %s soldiers", formatNumber(c.Garrison()))
+		if c.Machines > 0 {
+			line("Garrison    machines, as strong as %s soldiers", formatNumber(w.Garrison(c)))
 		}
 	}
-}
-
-// facilityCount returns the whole facilities of all types at colony c.
-func facilityCount(c *sim.Colony) int {
-	n := 0
-	for _, f := range c.Facilities {
-		n += f.Count
-	}
-	return n
 }
 
 // richnessLines adds the survey level and body id's richness.

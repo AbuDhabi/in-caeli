@@ -50,8 +50,8 @@ func TestFoundColony(t *testing.T) {
 		if w.Ship(id) != nil {
 			t.Errorf("%s: ship not used up", tt.name)
 		}
-		if homes := int(tt.want - Surface); c.Count(CompactHabitat) != homes || len(c.Facilities) != homes {
-			t.Errorf("%s: facilities %+v", tt.name, c.Facilities)
+		if room := float64(tt.want-Surface) * ModuleRoom; c.Room != room || c.FacilityCount() != 0 {
+			t.Errorf("%s: room %g, facilities %+v", tt.name, c.Room, c.Facilities)
 		}
 		for range 30 * 24 {
 			w.Tick() // the new colony runs without trouble
@@ -99,7 +99,7 @@ func TestFoundEmptyColony(t *testing.T) {
 	if c == nil || c.Type != Surface || c.Population() != 0 || len(c.Pops) != 0 {
 		t.Fatalf("colony %+v", c)
 	}
-	if c.Count(CompactRelay) != 1 || len(c.Facilities) != 1 {
+	if !c.Has(Relay) || c.FacilityCount() != 1 {
 		t.Errorf("facilities %+v", c.Facilities)
 	}
 	for range 40 * 24 {
@@ -153,8 +153,8 @@ func TestHabitatPerModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := w.ColonyAt(2)
-	if c.Population() != want || c.Count(CompactHabitat) != 2 {
-		t.Errorf("%d people, facilities %+v", c.Population(), c.Facilities)
+	if c.Population() != want || c.Room != 2*ModuleRoom {
+		t.Errorf("%d people, room %g", c.Population(), c.Room)
 	}
 	if c.capacity(w) < float64(want) {
 		t.Errorf("houses %g of %d", c.capacity(w), want)

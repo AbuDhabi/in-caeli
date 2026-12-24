@@ -5,6 +5,11 @@ import (
 	"slices"
 )
 
+// ModuleRoom is how many people live in a habitat for each colony module it
+// was founded with: the module's colonists, the crew and some growth.
+// Habitats get their real sizes, and more room, in roadmap M14.6.
+const ModuleRoom = 10000
+
 // FoundColony uses a ship in orbit to found a colony on its body. Only a
 // ship with a colony module can (decision, human). Its colonists and crew
 // settle there; a ship without colonists leaves its crew, and an automated
@@ -54,10 +59,10 @@ func (c FoundColony) apply(w *World) error {
 		col.Stability = 100 // empty: no one to grow discontent
 	}
 	if typ == Habitat {
-		col.addFacilities(CompactHabitat, modules)
+		col.Room = float64(modules) * ModuleRoom
 	}
 	if s.Stats.Relay {
-		col.addFacilities(CompactRelay, 1)
+		col.Facilities[Relay] = true
 	}
 	w.startJobs(&col)
 	if people > 0 {

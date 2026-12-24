@@ -137,26 +137,23 @@ func TestSocietyStability(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
 		policies   []PolicyID
-		center     bool
+		relay      bool
 		part       string
-		home, mars float64 // with 3 defense installations each
+		home, mars float64 // with fortifications
 	}{
 		{"nothing", nil, false, "distance from the capital", 0, -5},
-		{"administrative center", nil, true, "distance from the capital", 0, 0},
+		{"relay", nil, true, "distance from the capital", 0, 0},
 		{"federation", []PolicyID{PolicyFederation}, false, "federation", 0, 5},
 		{"social credit", []PolicyID{PolicySocialCredit}, false, "social credit", 10, 10},
-		{"policing", nil, false, "policing", 6, 6},
+		{"policing", nil, false, "policing", 5, 5},
 		{"predictive policing", []PolicyID{PolicyPredictivePolicing}, false, "policing", 10, 10},
-		{"surveillance", []PolicyID{PolicySurveillance}, false, "policing", 6, 6},
-		{"both", []PolicyID{PolicyPredictivePolicing, PolicySurveillance}, false, "policing", 12, 12},
+		{"surveillance", []PolicyID{PolicySurveillance}, false, "policing", 10, 10},
+		{"both", []PolicyID{PolicyPredictivePolicing, PolicySurveillance}, false, "policing", 20, 20},
 	} {
 		w, home, mars := societyWorld()
-		home.addFacilities(AdminCenter, -1) // the capital needs none
-		home.addFacilities(Defense, 3)
-		mars.addFacilities(Defense, 3)
-		if tt.center {
-			mars.addFacilities(AdminCenter, 1)
-		}
+		only(home, Fortifications) // the capital needs no relay
+		only(mars, Fortifications)
+		mars.Facilities[Relay] = tt.relay
 		for _, p := range tt.policies {
 			enact(t, w, p)
 		}
@@ -164,34 +161,11 @@ func TestSocietyStability(t *testing.T) {
 			t.Errorf("%s: %s %g at home, %g on Mars; want %g, %g", tt.name, tt.part, h, m, tt.home, tt.mars)
 		}
 	}
-	w, home, _ := societyWorld()
-	home.addFacilities(Defense, 50)
-	enact(t, w, PolicySurveillance)
-	if got := partOf(w, home, "policing"); got != 20 {
-		t.Errorf("policing limit %g under surveillance, want 20", got)
-	}
-}
-
-func TestAdminCenterBuilding(t *testing.T) {
 	w, _, mars := societyWorld()
-	mars.Pops[0].Size = 1e9 // enough industry for one
-	if got, ok := w.chooseBuild(mars); !ok || got != AdminCenter {
-		t.Errorf("Mars builds %v (%v), want an administrative center", got, ok)
-	}
-	add := func(c ColonyID) error { return AddBuildItem{Colony: c, Type: AdminCenter}.apply(w) }
-	if add(0) == nil {
-		t.Error("a second center at home")
-	}
-	if err := add(1); err != nil {
-		t.Fatal(err)
-	}
-	if add(1) == nil {
-		t.Error("a second center while one is queued")
-	}
-	mars.Queue = nil
+	only(mars, Relay)
 	w.forget(TechPlanetaryAdministration)
-	if got, ok := w.chooseBuild(mars); add(1) == nil || ok && got == AdminCenter {
-		t.Error("a center without the technology")
+	if got := partOf(w, mars, "distance from the capital"); got != -5 {
+		t.Errorf("distance costs %g without planetary administration, want -5", got)
 	}
 }
 
@@ -300,7 +274,6 @@ func TestRestorativeJustice(t *testing.T) {
 	}{{"recovering", 20, 0.6}, {"falling", 100, 0.3}} {
 		w, _, mars := societyWorld()
 		w.learn(TechRestorativeJustice)
-		mars.addFacilities(Defense, 5)
 		mars.Stability = tt.start
 		if tt.name == "falling" {
 			mars.Share = [NumJobs]float64{JobIndustry: 1}
@@ -312,15 +285,20 @@ func TestRestorativeJustice(t *testing.T) {
 	}
 	for _, known := range []bool{false, true} {
 		w, _, mars := societyWorld()
-		mars.addFacilities(Defense, 5)
 		mars.Stability = 0
 		mars.Share = [NumJobs]float64{JobIndustry: 1}
 		if known {
 			w.learn(TechRestorativeJustice)
 		}
-		w.stabilityStep()
-		if mars.Unrest < Riots || (mars.Count(Defense) == 5) != known {
-			t.Errorf("technology %v: %v, %d of 5 defenses left", known, mars.Unrest, mars.Count(Defense))
+		fell := false
+		for range 300 {
+			only(mars, safe...)
+			mars.Stability = 0
+			w.stabilityStep()
+			fell = fell || mars.FacilityCount() < len(safe)
+		}
+		if mars.Unrest < Riots || fell == known {
+			t.Errorf("technology %v: %v, facilities fell %v", known, mars.Unrest, fell)
 		}
 	}
 }

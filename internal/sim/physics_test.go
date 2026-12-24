@@ -5,107 +5,31 @@ import (
 	"testing"
 )
 
-func TestRelayNeed(t *testing.T) {
+func TestRelayReach(t *testing.T) {
 	for _, tt := range []struct {
-		name              string
-		pop               int64
-		stations, compact int
-		tech              []TechID
-		reach             float64 // ly
-		lag               Time
+		name   string
+		module bool // the ship has a relay module
+		colony bool // a colony in its system has a relay
+		tech   []TechID
+		want   float64 // ly
 	}{
-		{"none", 1000, 0, 0, nil, 0, 0},
-		{"enough stations", 2e9, 2, 0, nil, math.Inf(1), 0},
-		{"just too few", 2e9 + 1, 2, 0, nil, math.Inf(1), Hour},
-		{"half of the need", 4e9, 2, 0, nil, math.Inf(1), 2 * Hour},
-		{"rounded", 9.4e9, 4, 0, nil, math.Inf(1), 2 * Hour}, // 2.35 h
-		{"halved need", 4e9, 2, 0, []TechID{TechRelayBandwidth}, math.Inf(1), 0},
-		{"compact", 1e7, 0, 1, nil, RelayRange, 0},
-		{"too few compact", 5e7, 0, 1, nil, RelayRange, 5 * Hour},
-		{"longer range", 1e7, 0, 1, []TechID{TechCompactRelays}, 1.5 * RelayRange, 0},
-		{"long coherence", 1e9, 0, 1, []TechID{TechLongCoherence}, math.Inf(1), 0},
+		{"none", false, true, nil, 0},
+		{"module", true, false, nil, RelayRange},
+		{"longer range", true, false, []TechID{TechCompactRelays, TechDelayTolerantNetworking}, 1.5 * 1.5 * RelayRange},
+		{"long coherence", true, false, []TechID{TechLongCoherence}, math.Inf(1)},
+		{"through the colony", false, true, []TechID{TechRelayBandwidth}, math.Inf(1)},
+		{"no colony relay", false, false, []TechID{TechRelayBandwidth}, 0},
 	} {
-		w, c := bareColony(tt.pop)
-		c.addFacilities(RelayStation, tt.stations)
-		c.addFacilities(CompactRelay, tt.compact)
+		w := solarWorld()
+		s := farShip(w, 30*AU)
+		s.Stats.Relay = tt.module
+		w.Colonies[0].Facilities[Relay] = tt.colony
 		for _, id := range tt.tech {
 			w.learn(id)
 		}
-		if got := w.relayReach(c) / LightYear; got != tt.reach && !near(got, tt.reach) {
-			t.Errorf("%s: reach %g ly, want %g", tt.name, got, tt.reach)
+		if got := w.shipRelayReach(s) / LightYear; got != tt.want && !near(got, tt.want) {
+			t.Errorf("%s: reach %g ly, want %g", tt.name, got, tt.want)
 		}
-		if got := w.RelayLag(c); got != tt.lag {
-			t.Errorf("%s: relay lag %d s, want %d", tt.name, got, tt.lag)
-		}
-	}
-}
-
-// Too few relays delay signals, but never beyond the light time.
-func TestRelayLag(t *testing.T) {
-	for _, tt := range []struct {
-		name     string
-		stations int     // at the capital, for 8 billion people
-		au       float64 // distance of the ship
-		relay    bool    // the ship has one
-		colony   Time    // relay lag at the other end
-		want     Time
-	}{
-		{"enough", 8, 30, true, 0, 0},
-		{"short", 4, 30, true, 0, 2 * Hour},
-		{"light is faster", 4, 5, true, 0, lightTime(5 * AU)},
-		{"no relay there", 4, 30, false, 0, lightTime(30 * AU)},
-		{"colony shorter of relays", 4, 30, true, 3 * Hour, 3 * Hour},
-	} {
-		w := solarWorld()
-		s := farShip(w, tt.au*AU)
-		w.Colonies[0].Pops[0].Size = 8e9
-		w.Colonies[0].addFacilities(RelayStation, tt.stations)
-		s.Stats.Relay = tt.relay
-		link := relayLink{w.shipRelayReach(s), tt.colony}
-		if got := w.ReportAge(w.ShipPlace(s, w.Time), link); got-tt.want > 1 || tt.want-got > 1 {
-			t.Errorf("%s: %d s, want %d", tt.name, got, tt.want)
-		}
-	}
-}
-
-func TestRelayAutomation(t *testing.T) {
-	w := testWorld()
-	w.learn(TechEntanglementRelay)
-	c := &w.Colonies[0]
-	if f, ok := w.chooseBuild(c); ok && f == RelayStation {
-		t.Error("automation builds a first relay unasked")
-	}
-	c.addFacilities(RelayStation, 1)
-	if f, ok := w.chooseBuild(c); !ok || f != RelayStation {
-		t.Errorf("one relay for 8 billion people: queues %v", f)
-	}
-	c.addFacilities(RelayStation, 9)
-	if f, ok := w.chooseBuild(c); ok && f == RelayStation {
-		t.Error("queues a relay beyond the need")
-	}
-}
-
-func TestConvertRelays(t *testing.T) {
-	w, c := bareColony(3e9)
-	c.addFacilities(RelayStation, 3)
-	c.Queue = []BuildItem{{Type: RelayStation, Progress: 1}, {Type: RelayStation}}
-	if w.FacilityAvailable(CompactRelay) {
-		t.Error("compact relay buildable before long coherence")
-	}
-	w.learn(TechLongCoherence)
-	if !w.FacilityAvailable(CompactRelay) || w.FacilityAvailable(RelayStation) {
-		t.Error("long coherence does not swap the relays that can be built")
-	}
-	w.researchStep()
-	w.researchStep() // a second day changes nothing
-	if c.Count(RelayStation) != 0 || c.Count(CompactRelay) != 3 {
-		t.Errorf("%d stations, %d compact relays", c.Count(RelayStation), c.Count(CompactRelay))
-	}
-	if q := c.Queue; q[0].Type != CompactRelay || q[0].Progress != 1 || q[1].Type != CompactRelay {
-		t.Errorf("queue %+v", q)
-	}
-	if w.relayReach(c) != math.Inf(1) {
-		t.Error("converted relays do not serve the colony")
 	}
 }
 
@@ -207,7 +131,7 @@ func TestLaserSail(t *testing.T) {
 		s.Propellant, s.Stats.Sail = s.Stats.Propellant, tt.sail
 		s.Supplies = 1e6
 		laser := func(c *Colony) {
-			c.addFacilities(SailLaser, 1)
+			c.Facilities[PropulsionLaser] = true
 		}
 		laser(&w.Colonies[0])
 		w.Colonies[0].Blockaded = tt.blocked

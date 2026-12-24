@@ -42,16 +42,16 @@ type StabilityPart struct {
 
 // Stability weights and limits.
 const (
-	factionWeight       = 0.5 // of faction satisfaction (0 to 100)
-	livingWeight        = 0.5 // of living conditions (0 to 100)
-	policingPer         = 2.0 // stability per defense installation
-	policingMax         = 10
-	indulgenceStability = 10  // most stability gained from a surplus of indulgences
-	colonyDistrust      = 5   // colonies far from the capital start less loyal; an administrative center prevents it
-	disloyalLevel       = 50  // factions less loyal than this weigh on stability
-	disloyalWeight      = 0.2 // stability lost per point of size-weighted disloyalty
-	warStability        = 5   // stability lost per war, at most two wars' worth
-	blockadeStability   = 20  // stability lost by a blockaded colony
+	factionWeight       = 0.5  // of faction satisfaction (0 to 100)
+	livingWeight        = 0.5  // of living conditions (0 to 100)
+	policing            = 5    // stability from fortifications
+	riotWreck           = 0.05 // chance that riots destroy a facility, a month
+	indulgenceStability = 10   // most stability gained from a surplus of indulgences
+	colonyDistrust      = 5    // colonies far from the capital are less loyal; a relay with planetary administration prevents it
+	disloyalLevel       = 50   // factions less loyal than this weigh on stability
+	disloyalWeight      = 0.2  // stability lost per point of size-weighted disloyalty
+	warStability        = 5    // stability lost per war, at most two wars' worth
+	blockadeStability   = 20   // stability lost by a blockaded colony
 )
 
 // StabilityBreakdown returns the parts of colony c's stability target.
@@ -96,7 +96,7 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 		parts = append(parts, StabilityPart{"total mobilization", -mobilizationStability})
 	}
 	if c != w.capital() {
-		if c.Count(AdminCenter) == 0 {
+		if !c.Has(Relay) || !w.Research.Known[TechPlanetaryAdministration] {
 			parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})
 		}
 		if w.policyOn(PolicyFederation) {
@@ -151,24 +151,14 @@ func (w *World) stabilityStep() {
 			w.event(EventUnrest, c.ID, false, "%s: %v (stability %.0f)", c.Name, c.Unrest, c.Stability)
 		}
 		if c.Unrest >= Riots && !restorative {
-			c.riotDamage(w)
+			w.riotDamage(c)
 		}
 	}
 }
 
-// riotDamage destroys one unit of the colony's most numerous facility type
-// (never the last one).
-func (c *Colony) riotDamage(w *World) {
-	best := -1
-	for i, f := range c.Facilities {
-		if f.Count > 1 && (best < 0 || f.Count > c.Facilities[best].Count) {
-			best = i
-		}
+// riotDamage has rioters destroy a random facility of c now and then.
+func (w *World) riotDamage(c *Colony) {
+	if t, ok := w.wreckOne(c, riotWreck); ok {
+		w.event(EventUnrest, c.ID, false, "%s: rioters destroyed the %v", c.Name, t)
 	}
-	if best < 0 {
-		return
-	}
-	f := &c.Facilities[best]
-	f.Count--
-	w.event(EventUnrest, c.ID, false, "%s: rioters destroyed a %v", c.Name, f.Type)
 }

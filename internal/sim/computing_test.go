@@ -16,7 +16,7 @@ func TestComputingModifiers(t *testing.T) {
 		{TechLogisticsOptimization, ModLabor, 1.25},
 		{TechAutomatedPower, ModLifeSupport, 1.1},
 		{TechDigitalTwins, ModFacilityCost, 0.9},
-		{TechDelayTolerantNetworking, ModRelayLag, 0.5},
+		{TechDelayTolerantNetworking, ModRelayRange, 1.5},
 		{TechNeuromorphic, ModResearch, 1.2},
 		{TechExocortex, ModResearch, 1.25},
 		{TechQuantumComputing, ModResearch, 1.2},
@@ -146,26 +146,16 @@ func TestResearchBonuses(t *testing.T) {
 		w.learn(TechHomomorphicEncryption)
 		w.learn(TechQuantumInternet)
 		w.Policies[PolicyDataCommons] = tt.commons
-		w.Colonies[0].addFacilities(RelayStation, 8)
 		for range tt.colonies {
 			c := Colony{ID: ColonyID(len(w.Colonies)), Body: 2}
 			if tt.relays {
-				c.addFacilities(CompactRelay, 1)
+				c.Facilities[Relay] = true
 			}
 			w.Colonies = append(w.Colonies, c)
 		}
 		if got := w.ResearchModifier(); !near(got, tt.want) {
 			t.Errorf("%s: research ×%g, want ×%g", tt.name, got, tt.want)
 		}
-	}
-}
-
-func TestDelayTolerantLag(t *testing.T) {
-	w, c := bareColony(3e9, Facility{Type: RelayStation, Count: 1})
-	before := w.RelayLag(c)
-	w.learn(TechDelayTolerantNetworking)
-	if got := w.RelayLag(c); before != 3*Hour || got != 3*Hour/2 {
-		t.Errorf("lag %d s, was %d s", got, before)
 	}
 }
 
@@ -188,10 +178,10 @@ func TestCodebreaking(t *testing.T) {
 			t.Errorf("codebreaking %v: fleet bound for %d, told %v", known, w.Fleets[0].Target, told)
 		}
 		w.Fleets[0].Body, w.Fleets[0].Target = 1, NoBody
-		w.Colonies[0].addFacilities(Defense, 1)
+		only(&w.Colonies[0], DefenseLaser)
 		w.Colonies[0].Decadence = 0
 		w.battle(1)
-		want := defenseAttack * w.PlayerFactor()
+		want := laserAttack * w.PlayerFactor()
 		if known {
 			want *= 1.2
 		}

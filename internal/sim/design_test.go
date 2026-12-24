@@ -30,7 +30,7 @@ func TestAddClass(t *testing.T) {
 	if applyNow(w, AddClass{Class: probe}) == nil {
 		t.Error("overwrote a queued class")
 	}
-	w.Colonies[0].ShipQueue = nil
+	w.Colonies[0].Queue = nil
 	w.Ships = append(w.Ships, Ship{ID: w.NextShip, Class: "probe"})
 	if applyNow(w, AddClass{Class: probe}) == nil {
 		t.Error("overwrote a built class")

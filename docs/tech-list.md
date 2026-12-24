@@ -10,10 +10,10 @@ redesign ([roadmap M14](roadmap.md#m14-redesign)). Percentages multiply.
 
 Built: effects on life support, indulgences, industry, research, the speed of
 changing jobs, working share, births and deaths, prices and building speed;
-the policies; the risks of the dangerous technologies. Not built yet: new
-start and core marks, and the effects on ship modules, facilities, habitats,
-contact and population limits. For those the code keeps the effects in git at
-`cfe0bbf`.
+the policies; the risks of the dangerous technologies; facilities, defenses,
+colony relays and population limits. Not built yet: new start and core marks,
+and the effects on ship modules and habitats. For those the code keeps the
+effects in git at `cfe0bbf`.
 
 ## Physics
 

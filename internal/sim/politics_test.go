@@ -133,12 +133,16 @@ func TestUnrestStages(t *testing.T) {
 	}
 	w := politicsWorld()
 	c := &w.Colonies[0]
-	c.addFacilities(Defense, 5)
-	before := c.Count(Defense)
 	c.Unrest = Riots
-	c.riotDamage(w)
-	if c.Count(Defense) != before-1 {
-		t.Error("riots did not destroy the most numerous facility")
+	fell := 0
+	for range 1000 {
+		before := c.FacilityCount()
+		w.riotDamage(c)
+		fell += before - c.FacilityCount()
+		c.Facilities = homeFacilities
+	}
+	if fell < 30 || fell > 70 {
+		t.Errorf("riots destroyed a facility in %d of 1000 months, want about 50", fell)
 	}
 }
 
@@ -309,7 +313,7 @@ func TestSecessionAndLoss(t *testing.T) {
 	if mars.Owner == 0 || len(w.Polities) != 1 {
 		t.Fatal("colony did not secede")
 	}
-	if w.Apply(AddBuildItem{Colony: 1, Type: Terraformer}) == nil {
+	if w.Apply(AddBuildItem{Colony: 1, Type: Shipyard}) == nil {
 		t.Error("order to a seceded colony accepted")
 	}
 	w.Colonies[0].Unrest = SecessionStage

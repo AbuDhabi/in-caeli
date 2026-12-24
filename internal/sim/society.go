@@ -3,26 +3,26 @@ package sim
 // Effects of the Society technologies and their policies. See
 // docs/design/politics.md#society-technologies-and-policies.
 const (
-	mediaPropaganda   = 1.5  // propaganda multiplier with mass media analytics
-	predictivePolice  = 2    // policing multiplier under predictive policing
-	federationBonus   = 5    // stability of colonies under a federation
-	heritageDecadence = 0.5  // decadence growth multiplier under heritage programs
-	digitalFatigue    = 2    // fatigue decay multiplier with digital government
-	surveillanceLimit = 2    // policing limit multiplier under total surveillance
-	surveillanceCoup  = 0.5  // coup chance multiplier under it
-	basicIncomeWork   = 0.95 // working share multiplier under basic income
-	restorativePull   = 2    // multiplier of rising stability's pace with restorative justice
-	lawWarCost        = 0.5  // relation cost multiplier of declaring war with interstellar law
-	lawPeace          = -70  // peace threshold with it
-	frontierBirths    = 1.5  // birth multiplier under the frontier myth
-	frontierPeople    = 1e8  // colonies with fewer people have it
-	socialCreditBonus = 10   // stability of every colony under social credit
-	narrativeRelation = 15   // added to where relations settle with narrative warfare
-	charterOutput     = 1.25 // industry output multiplier outside the capital under chartered companies
-	liquidRepublic    = 5    // every faction's satisfaction target under liquid democracy in a republic
-	liquidReform      = 2    // reform progress multiplier under it
-	contactRelation   = 20   // added to the relation at first contact with xenosociology
-	centuryDecadence  = 0.5  // highest decadence with century planning
+	mediaPropaganda    = 1.5  // propaganda multiplier with mass media analytics
+	predictivePolice   = 2    // policing multiplier under predictive policing
+	federationBonus    = 5    // stability of colonies under a federation
+	heritageDecadence  = 0.5  // decadence growth multiplier under heritage programs
+	digitalFatigue     = 2    // fatigue decay multiplier with digital government
+	surveillancePolice = 2    // policing multiplier under total surveillance
+	surveillanceCoup   = 0.5  // coup chance multiplier under it
+	basicIncomeWork    = 0.95 // working share multiplier under basic income
+	restorativePull    = 2    // multiplier of rising stability's pace with restorative justice
+	lawWarCost         = 0.5  // relation cost multiplier of declaring war with interstellar law
+	lawPeace           = -70  // peace threshold with it
+	frontierBirths     = 1.5  // birth multiplier under the frontier myth
+	frontierPeople     = 1e8  // colonies with fewer people have it
+	socialCreditBonus  = 10   // stability of every colony under social credit
+	narrativeRelation  = 15   // added to where relations settle with narrative warfare
+	charterOutput      = 1.25 // industry output multiplier outside the capital under chartered companies
+	liquidRepublic     = 5    // every faction's satisfaction target under liquid democracy in a republic
+	liquidReform       = 2    // reform progress multiplier under it
+	contactRelation    = 20   // added to the relation at first contact with xenosociology
+	centuryDecadence   = 0.5  // highest decadence with century planning
 )
 
 // PropagandaShift returns how much propaganda moves a faction's
@@ -81,17 +81,19 @@ func (w *World) TraitsKnown(p *Polity) bool {
 	return p.Contact == Contacted || p.Contact == Found && w.Research.Known[TechXenosociology]
 }
 
-// policing returns the stability colony c gains from its defense
-// installations.
+// policing returns the stability colony c gains from its fortifications.
 func (w *World) policing(c *Colony) float64 {
-	per, limit := policingPer, float64(policingMax)
+	if !c.Has(Fortifications) {
+		return 0
+	}
+	v := float64(policing)
 	if w.policyOn(PolicyPredictivePolicing) {
-		per *= predictivePolice
+		v *= predictivePolice
 	}
 	if w.policyOn(PolicySurveillance) {
-		limit *= surveillanceLimit
+		v *= surveillancePolice
 	}
-	return min(per*float64(c.Count(Defense)), limit)
+	return v
 }
 
 // charterFactor returns the chartered companies' multiplier for colony c's
