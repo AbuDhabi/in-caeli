@@ -42,7 +42,7 @@ func (w *World) armedAt(b BodyID) bool {
 func (w *World) lasersAt(b BodyID) []*Colony {
 	return slices.DeleteFunc(w.OwnColonies(b), func(c *Colony) bool {
 		_, left := w.LaserHP(c)
-		return left <= 0
+		return left <= 0 || w.UnderWay(c)
 	})
 }
 
@@ -189,7 +189,7 @@ func (w *World) groundStep() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		was := c.Blockaded
-		c.Blockaded = c.Owner == 0 && w.hostileAt(c.Body)
+		c.Blockaded = c.Owner == 0 && !w.UnderWay(c) && w.hostileAt(c.Body)
 		if c.Blockaded && !was {
 			w.event(EventCombat, c.ID, false, "%s is blockaded", c.Name)
 		}
@@ -258,7 +258,7 @@ func (w *World) invade(c *Colony, troops *float64, f float64) bool {
 // capture gives colony c to polity owner (0 is the player).
 func (w *World) capture(c *Colony, owner PolityID) {
 	old := c.Owner
-	c.Owner, c.GarrisonLoss, c.Blockaded = owner, 0, false
+	c.Owner, c.GarrisonLoss, c.Blockaded, c.TowedBy = owner, 0, false, 0
 	c.Queue, c.Proposals = nil, nil
 	c.Uprising, c.Machines = nil, 0
 	if owner == 0 {

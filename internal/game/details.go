@@ -111,6 +111,9 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		} else {
 			line("%s", c.Name)
 			line("Habitat     yours, %v", c.Type)
+			if s := w.HabitatTug(c); w.UnderWay(c) {
+				line("In tow      by %s to %s", s.Name, w.Bodies[s.Trip.Target].Name)
+			}
 		}
 		if age > 0 {
 			line("No contact  as of %s ago", formatAge(age))

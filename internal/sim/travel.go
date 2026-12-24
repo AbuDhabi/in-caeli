@@ -155,6 +155,8 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 		frame := w.commonFrame(from, target)
 		fx, fy := w.framePos(frame, t0)
 		tr, used, err = w.sublight(s, p.X-fx, p.Y-fy, t0, target, frame, a, dv)
+	} else if c := w.TowedHabitat(s); c != nil {
+		return Trip{}, 0, fmt.Errorf("%s cannot take %s through warp", s.Name, c.Name)
 	} else if rock {
 		return Trip{}, 0, fmt.Errorf("%s cannot take an asteroid through warp", s.Name)
 	} else {
@@ -240,6 +242,7 @@ func (w *World) moveShips() {
 			s.Body = s.Trip.Target
 			s.Trip = nil
 			w.deliverAsteroid(s)
+			w.arriveHabitat(s)
 			w.visit(w.SystemOf(s.Body))
 			w.shipEvent(s, EventShipArrived, -1, false, "%s arrived at %s", s.Name, w.Bodies[s.Body].Name)
 		}
@@ -316,6 +319,7 @@ func (c MoveShip) apply(w *World) error {
 	if tr.FTL != nil {
 		s.WarpFuel -= tr.FTL.Fuel
 	}
+	w.departHabitat(s)
 	s.Body, s.Trip = NoBody, &tr
 	if t := w.Towed(s); t != nil {
 		// The towed ship flies the same trip.

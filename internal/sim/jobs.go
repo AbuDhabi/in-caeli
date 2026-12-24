@@ -92,6 +92,16 @@ func (w *World) habitability(c *Colony) float64 {
 	return float64(w.Bodies[c.Body].Habitability) / 100
 }
 
+// Adrift reports whether colony c is a habitat away from any world: in open
+// space or in tow. It keeps itself alive, but everybody works in life support
+// (human).
+func (w *World) Adrift(c *Colony) bool {
+	return c.Type != Surface && w.Bodies[c.Body].Kind == KindStar
+}
+
+// allLife is the allocation of a habitat adrift.
+var allLife = [NumJobs]float64{JobLifeSupport: 1}
+
 // need returns the share of the workers that job j, life support or
 // indulgences, takes at output 1.
 func (w *World) need(c *Colony, j Job) float64 {
@@ -190,7 +200,11 @@ func (w *World) JobNeed(c *Colony, j Job) float64 {
 	if f <= 0 {
 		return math.Inf(1)
 	}
-	return w.need(c, j) / f
+	n := w.need(c, j) / f
+	if j == JobLifeSupport && w.Adrift(c) {
+		return min(1, n)
+	}
+	return n
 }
 
 // Met returns how much of the need for job j, life support or indulgences,
@@ -219,6 +233,9 @@ func (w *World) baseResearch(c *Colony) float64 {
 // before indulgences, then a share for terraforming, and the rest by the
 // weights of industry and research.
 func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
+	if w.Adrift(c) {
+		return allLife
+	}
 	t[JobLifeSupport] = min(1, targetMargin*(w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c)))
 	left := 1 - t[JobLifeSupport]
 	if n := w.JobNeed(c, JobIndulgences); !math.IsInf(n, 1) {
@@ -263,6 +280,10 @@ func (w *World) LaborSpeed(c *Colony) float64 {
 // moveWorkers runs monthly: automation sets the targets, and workers change
 // jobs toward them.
 func (w *World) moveWorkers(c *Colony) {
+	if w.Adrift(c) {
+		c.Share = allLife
+		return
+	}
 	if c.Allocation == Automatic {
 		c.Target = w.AutoTarget(c)
 	}
@@ -368,6 +389,9 @@ func (c SetJobTarget) apply(w *World) error {
 	}
 	if c.Job >= NumJobs || !(c.Share >= 0 && c.Share <= 1) {
 		return fmt.Errorf("bad target %g for job %d", c.Share, c.Job)
+	}
+	if w.Adrift(col) {
+		return fmt.Errorf("%s is away from any world: everybody works in life support", col.Name)
 	}
 	if col.Locked[c.Job] {
 		return fmt.Errorf("%s is locked at %s", c.Job, col.Name)

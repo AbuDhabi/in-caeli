@@ -84,6 +84,8 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 		return fmt.Sprintf("copying itself, %.0f%%", 100*sh.CloneProgress())
 	}
 	switch {
+	case w.TowedHabitat(sh) != nil:
+		return "towing " + w.TowedHabitat(sh).Name
 	case sh.Trip != nil:
 		return ""
 	case len(sh.Queue) > 0:
@@ -210,7 +212,14 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	}
 	if t := w.Towed(sh); t != nil {
 		l.button("Release "+t.Name, "", sim.ReleaseTow{Tug: sh.ID})
+	} else if c := w.TowedHabitat(sh); c != nil {
+		l.button("Release "+c.Name, "", sim.ReleaseTow{Tug: sh.ID})
 	} else if sh.Stats.Tow {
+		for _, c := range w.OwnColonies(sh.Body) {
+			if w.CanTowHabitat(sh, c) == nil {
+				l.button("Tow "+c.Name, fmt.Sprintf(towHabitatTip, formatNumber(sim.Habitats[c.Type].Mass/1000)), sim.TowHabitat{Tug: sh.ID, Colony: c.ID})
+			}
+		}
 		for i := range w.Ships {
 			if o := &w.Ships[i]; w.CanTow(sh, o) == nil {
 				l.button("Tow "+o.Name, "Couples it to this ship, whose drive then moves both.", sim.TowShip{Tug: sh.ID, Target: o.ID})
@@ -365,6 +374,8 @@ const (
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
 	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; labor and clergy loyalty −0.1.\n" +
 	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, destroys a facility with a chance of 1% a day per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
+
+const towHabitatTip = "Couples this habitat of %s t to the ship. Then send the ship to another body in this system; it lets go there. The ship's drive moves the whole mass, so the trip can take years.\nUnder way everybody in the habitat works in life support: it makes no indulgences, industry or research, and no ship can reach it."
 
 const captureTip = "Takes hold of an asteroid, or of a comet in a comet belt. Send the ship to a rocky world in this system to drop it there for its water: a comet covers 2% of an Earth-sized world, an asteroid 0.5%, smaller worlds more.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 

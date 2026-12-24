@@ -108,7 +108,7 @@ func (w *World) docked(s *Ship, id ColonyID) (*Colony, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.Trip != nil || s.Body != col.Body {
+	if s.Trip != nil || s.Body != col.Body || w.UnderWay(col) {
 		return nil, fmt.Errorf("%s is not at %s", s.Name, col.Name)
 	}
 	return col, nil

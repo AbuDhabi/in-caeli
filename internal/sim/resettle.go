@@ -60,7 +60,7 @@ func (s *Ship) isLiner() bool {
 // more people and is calm enough to take them. The newcomers work too, so
 // they do not change the share of the need that is met.
 func (w *World) canTake(c *Colony, n int64) bool {
-	if c.Owner != 0 || c.Migration != MigrationDestination || c.Blockaded || c.Stability < resettleStability {
+	if c.Owner != 0 || c.Migration != MigrationDestination || c.Blockaded || w.UnderWay(c) || c.Stability < resettleStability {
 		return false
 	}
 	return c.capacity(w)-float64(c.Population()) >= float64(n) && w.Met(c, JobLifeSupport) >= 1
@@ -68,7 +68,7 @@ func (w *World) canTake(c *Colony, n int64) bool {
 
 // canSpare reports whether source c can give n people.
 func (w *World) canSpare(c *Colony, n int64) bool {
-	return c.Owner == 0 && c.Migration == MigrationSource && !c.Blockaded &&
+	return c.Owner == 0 && c.Migration == MigrationSource && !c.Blockaded && !w.UnderWay(c) &&
 		c.Population() >= resettleKeep*n
 }
 
@@ -112,6 +112,8 @@ func (w *World) resettlement(accepted bool) {
 		if s.Task.Kind == TaskResettle {
 			if (Settle{Ship: s.ID, Colony: s.Task.Colony}).apply(w) == nil {
 				s.Task = Task{}
+			} else if w.Colonies[s.Task.Colony].Body != s.Body {
+				s.Task = Task{} // the habitat was towed away: find another place tomorrow
 			}
 			continue
 		}

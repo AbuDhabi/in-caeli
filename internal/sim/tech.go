@@ -372,7 +372,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "A tether to geostationary orbit makes lifting cargo cheap. Habitats at a world get 75% of its richness instead of half."},
 	{ID: TechAsteroidCapture, Name: "asteroid capture", Field: Engineering, SubArea: "mining", Core: true,
 		Effects: []Effect{action("asteroid capture"), component("tug")},
-		Text:    "Ships with a tug module can tow other ships, and push asteroids and comets out of their belts. A captured rock throws out part of its own mass to move, and the water in it helps a dry world where it arrives."},
+		Text:    "Ships with a tug module can tow other ships and habitats, and push asteroids and comets out of their belts. A captured rock throws out part of its own mass to move, and the water in it helps a dry world where it arrives."},
 	{ID: TechMetallicHydrogen, Name: "metastable metallic hydrogen", Field: Engineering, SubArea: "materials",
 		Effects: []Effect{modify(ModExhaust, 0.25)},
 		Text:    "Hydrogen squeezed into a metal that stays solid at low pressure makes a fierce propellant. Exhaust velocity of sublight drives +25%."},

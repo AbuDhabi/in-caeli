@@ -185,7 +185,7 @@ func (w *World) restockColony(s *Ship) *Colony {
 	bestD := math.Inf(1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c.Blockaded || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
+		if c.Owner != 0 || c.Blockaded || w.UnderWay(c) || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
 			continue
 		}
 		x, y := w.BodyPosition(c.Body, w.Time)
@@ -205,7 +205,7 @@ func (w *World) surveyBase(s *Ship, refinery bool) *Colony {
 	bestD := math.Inf(1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c.Blockaded || refinery && !c.Has(Refinery) {
+		if c.Owner != 0 || c.Blockaded || w.UnderWay(c) || refinery && !c.Has(Refinery) {
 			continue
 		}
 		if d := distance(p, w.bodyPlace(c.Body, w.Time)); d < bestD {
@@ -375,7 +375,7 @@ type ftlKey struct {
 
 // canSurveyFTLMemo is canSurveyFTL, with answers kept in ftl.
 func (w *World) canSurveyFTLMemo(s *Ship, target BodyID, base *Colony, ftl map[ftlKey]bool) bool {
-	if s.Towing != 0 || s.TowedBy != 0 {
+	if s.Towing != 0 || s.TowedBy != 0 || w.TowedHabitat(s) != nil {
 		return w.canSurveyFTL(s, target, base)
 	}
 	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.Supplies, s.Propellant, s.WarpFuel}

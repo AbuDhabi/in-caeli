@@ -89,7 +89,7 @@ need none (human).
 | Survey | start | 3 | 2 | 10 | 2 500 | 1 survey point a day |
 | Construction | orbital assembly (core) | 2 000 | 200 | 1 000 | 100 000 | builds ships and habitats, see [Construction](#construction) |
 | Entanglement relay | start | 2 | | 20 | 2 500 | contact within 25 ly, see [Contact](#contact) |
-| Tug | asteroid capture (core) | 5 | 1 | | 1 500 | tows ships, asteroids and comets, see [Towing](#towing) |
+| Tug | asteroid capture (core) | 5 | 1 | | 1 500 | tows ships, habitats, asteroids and comets, see [Towing](#towing) |
 | Von Neumann | self-replicating machines | 50 | | 200 | 25 000 | copies the ship, see [Construction](#construction) |
 
 **Weapons and defenses**
@@ -192,16 +192,17 @@ Ships and habitats are built in two places (human):
 ## Orbital habitats
 
 A habitat is built like a ship but is a colony (see
-[economy.md](economy.md#colonies)). It never moves.
+[economy.md](economy.md#colonies)). Only a tug moves it (see
+[Towing](#towing)).
 
-| Habitat | From | People | Points | Notes |
-|---------|------|--------|--------|-------|
-| Standard | closed-loop life support (core) | 100 000 | 150 000 | microgravity strains health |
-| Rotating | rotating habitats | 100 000 | 250 000 | no strain, as all below |
-| Inflatable | inflatable habitats | 100 000 | 80 000 | |
-| Asteroid | asteroid hollowing | 1 million | 250 000 | belts only |
-| O'Neill cylinder | O'Neill cylinders | 10 million | 5 000 000 | |
-| McKendree cylinder | diamondoid structures | 10 billion | 200 000 000 | |
+| Habitat | From | People | Points | Mass (t) | Notes |
+|---------|------|--------|--------|----------|-------|
+| Standard | closed-loop life support (core) | 100 000 | 150 000 | 200 000 | microgravity strains health |
+| Rotating | rotating habitats | 100 000 | 250 000 | 300 000 | no strain, as all below |
+| Inflatable | inflatable habitats | 100 000 | 80 000 | 100 000 | |
+| Asteroid | asteroid hollowing | 1 million | 250 000 | 10 000 000 | belts only |
+| O'Neill cylinder | O'Neill cylinders | 10 million | 5 000 000 | 100 000 000 | |
+| McKendree cylinder | diamondoid structures | 10 billion | 200 000 000 | 100 000 000 000 | |
 
 - **Where**: in orbit of the builder's body, a star included (open space), or
   in the belt the builder is in. A shipyard builds at its own body.
@@ -363,6 +364,17 @@ with a refinery there.
   (see [terraforming.md](terraforming.md#water)). The rock throws out its
   own mass, so it costs the ship no extra delta-v, but the trip takes four
   times as long. Not through warp.
+- It can also move one of the player's habitats at its body to any other body
+  in the system, by mass (human): the drive moves the whole mass in the table
+  under [Orbital habitats](#orbital-habitats). Not through warp. The tug lets
+  go on arrival, and the habitat is renamed after its new body, with the
+  first free number (human).
+- **Under way**, as in open space, a habitat is away from any world:
+  everybody works in life support, which covers the need. It makes no
+  indulgences, industry or research (human), with the usual price of missing
+  indulgences: stability and decadence fall. No ship can reach it, and it
+  cannot be blockaded. On arrival its people return to the jobs they had. If
+  the tug is lost, it stays in open space, where another tug can take it.
 - **Comet automation**: an automatic tug with nothing to do brings comets or
   asteroids to a player world in its system with an atmospheric processor and
   less than 40% water, the oldest colony first. It picks the belt that gives
@@ -417,6 +429,8 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
   of a rotating habitat.
 - McKendree cylinders come from diamondoid structures, the last Engineering
   technology; no technology on the list names them.
+- The masses of habitats: 1 to 3 t per person for built ones, 10 t for those
+  made from rock.
 - Interception is a fixed amount and jamming a percentage, so that they
   differ from armor and from each other.
 - Troops travel with a year of supplies in their bay.

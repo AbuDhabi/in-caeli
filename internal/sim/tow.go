@@ -33,9 +33,118 @@ func (w *World) Tug(s *Ship) *Ship {
 	return nil
 }
 
+// TowedHabitat returns the habitat s tows, or nil.
+func (w *World) TowedHabitat(s *Ship) *Colony {
+	if !s.Stats.Tow {
+		return nil
+	}
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.TowedBy == s.ID {
+			return c
+		}
+	}
+	return nil
+}
+
+// HabitatTug returns the ship that has habitat c in tow, or nil.
+func (w *World) HabitatTug(c *Colony) *Ship {
+	if c.TowedBy == 0 {
+		return nil
+	}
+	return w.Ship(c.TowedBy)
+}
+
+// UnderWay reports whether c is a habitat that a tug is moving now. Its Body
+// is then the star of the system, and no ship can reach it.
+func (w *World) UnderWay(c *Colony) bool {
+	s := w.HabitatTug(c)
+	return s != nil && s.Trip != nil
+}
+
+// tows reports whether s has a ship or a habitat in tow.
+func (w *World) tows(s *Ship) bool { return w.Towed(s) != nil || w.TowedHabitat(s) != nil }
+
+// CanTowHabitat reports why tug cannot take habitat c in tow now, or nil.
+func (w *World) CanTowHabitat(tug *Ship, c *Colony) error {
+	switch {
+	case !tug.Stats.Tow:
+		return fmt.Errorf("%s has no tug module", tug.Name)
+	case c.Owner != 0 || c.Type == Surface:
+		return fmt.Errorf("%s is no habitat of ours", c.Name)
+	case tug.Trip != nil || tug.Body != c.Body || w.UnderWay(c):
+		return fmt.Errorf("%s is not at %s", tug.Name, c.Name)
+	case w.tows(tug) || w.Tug(tug) != nil:
+		return fmt.Errorf("%s is already in a tow", tug.Name)
+	case tug.Asteroid != 0:
+		return fmt.Errorf("%s pushes an asteroid", tug.Name)
+	case w.HabitatTug(c) != nil:
+		return fmt.Errorf("%s is already in a tow", c.Name)
+	}
+	return nil
+}
+
+// TowHabitat has Tug take habitat Colony in tow. The tug's next trip, within
+// the system, moves it; it lets go on arrival.
+type TowHabitat struct {
+	Tug    ShipID
+	Colony ColonyID
+}
+
+func (c TowHabitat) apply(w *World) error {
+	tug := w.Ship(c.Tug)
+	if tug == nil {
+		return fmt.Errorf("no ship %d", c.Tug)
+	}
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if err := w.CanTowHabitat(tug, col); err != nil {
+		return err
+	}
+	col.TowedBy = tug.ID
+	return nil
+}
+
+// departHabitat has the habitat that s tows, if any, leave its world with s.
+func (w *World) departHabitat(s *Ship) {
+	c := w.TowedHabitat(s)
+	if c == nil || w.Adrift(c) {
+		return
+	}
+	c.WorldShare, c.Share = c.Share, allLife
+	for w.Bodies[c.Body].Parent != NoBody {
+		c.Body = w.Bodies[c.Body].Parent
+	}
+}
+
+// arriveHabitat leaves the habitat that s tows, if any, at the body s has
+// just reached and names it after that. Its people go back to the jobs they
+// had.
+func (w *World) arriveHabitat(s *Ship) {
+	c := w.TowedHabitat(s)
+	if c == nil {
+		return
+	}
+	was := w.Adrift(c)
+	c.Body, c.TowedBy = s.Body, 0
+	if was && !w.Adrift(c) {
+		if c.Share = c.WorldShare; c.Share == [NumJobs]float64{} { // built in open space
+			c.Share = w.AutoTarget(c)
+			c.Target = c.Share
+		}
+	}
+	old := c.Name
+	c.Name = w.habitatName(c.Body)
+	w.event(EventShipArrived, c.ID, false, "%s brought %s to %s; it is now called %s", s.Name, old, w.Bodies[c.Body].Name, c.Name)
+}
+
 // carried returns the mass s carries besides its own dry mass and
-// propellant (kg): the whole ship it tows.
+// propellant (kg): the whole ship or habitat it tows.
 func (w *World) carried(s *Ship) float64 {
+	if c := w.TowedHabitat(s); c != nil {
+		return Habitats[c.Type].Mass
+	}
 	if t := w.Towed(s); t != nil {
 		return t.Stats.DryMass + t.Propellant
 	}
@@ -51,11 +160,11 @@ func (w *World) CanTow(tug, target *Ship) error {
 		return fmt.Errorf("a ship cannot tow itself")
 	case tug.Trip != nil || target.Trip != nil || tug.Body != target.Body:
 		return fmt.Errorf("%s and %s are not in orbit of the same body", tug.Name, target.Name)
-	case w.Towed(tug) != nil || w.Tug(tug) != nil:
+	case w.tows(tug) || w.Tug(tug) != nil:
 		return fmt.Errorf("%s is already in a tow", tug.Name)
 	case tug.Asteroid != 0 || target.Asteroid != 0:
 		return fmt.Errorf("one of them pushes an asteroid")
-	case w.Towed(target) != nil || w.Tug(target) != nil:
+	case w.tows(target) || w.Tug(target) != nil:
 		return fmt.Errorf("%s is already in a tow", target.Name)
 	}
 	return nil
@@ -80,7 +189,7 @@ func (c TowShip) apply(w *World) error {
 	return nil
 }
 
-// ReleaseTow lets go of the ship Tug tows. Both must be in orbit.
+// ReleaseTow lets go of the ship or habitat Tug tows. Both must be in orbit.
 type ReleaseTow struct {
 	Tug ShipID
 }
@@ -90,14 +199,18 @@ func (c ReleaseTow) apply(w *World) error {
 	if tug == nil {
 		return fmt.Errorf("no ship %d", c.Tug)
 	}
-	t := w.Towed(tug)
-	if t == nil {
+	if !w.tows(tug) {
 		return fmt.Errorf("%s tows nothing", tug.Name)
 	}
 	if tug.Trip != nil {
 		return fmt.Errorf("%s cannot let go in flight", tug.Name)
 	}
-	tug.Towing, t.TowedBy = 0, 0
+	if c := w.TowedHabitat(tug); c != nil {
+		c.TowedBy = 0
+		return nil
+	}
+	w.Towed(tug).TowedBy = 0
+	tug.Towing = 0
 	return nil
 }
 
@@ -123,7 +236,7 @@ func (c ScrapShip) apply(w *World) error {
 	arrive := Time(math.MaxInt64)
 	for i := range w.Colonies {
 		col := &w.Colonies[i]
-		if col.Owner != 0 || !col.Has(Shipyard) {
+		if col.Owner != 0 || !col.Has(Shipyard) || w.UnderWay(col) {
 			continue
 		}
 		if tr, _, err := w.PlanTrip(s, col.Body); err == nil && tr.Arrive < arrive {

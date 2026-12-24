@@ -39,7 +39,7 @@ func (w *World) secede(c *Colony) {
 	w.Polities = append(w.Polities, Polity{ID: id, Name: name, Level: -1, HomeSystem: w.SystemOf(c.Body), Home: c.Body,
 		Systems: []SystemID{w.SystemOf(c.Body)}, Form: w.Politics.Government.Form, Stability: c.Stability,
 		Contact: Contacted, Attitude: Wary})
-	c.Owner = id
+	c.Owner, c.TowedBy = id, 0
 	c.Queue = nil
 	c.Construction, c.Allocation = Automatic, Automatic // computer control
 	w.Seceded++

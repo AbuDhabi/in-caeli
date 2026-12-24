@@ -183,7 +183,7 @@ func (w *World) machinesWin(c *Colony) {
 		Systems: []SystemID{sys}, Stability: 100, Contact: Contacted, Attitude: Hostile, Relation: -100}
 	w.startWar(&p)
 	w.Polities = append(w.Polities, p)
-	c.Owner, c.Machines, c.Blockaded = p.ID, u.Machines, false
+	c.Owner, c.Machines, c.Blockaded, c.TowedBy = p.ID, u.Machines, false, 0
 	c.Construction = Manual
 	w.event(EventDisaster, c.ID, false, "%s: the machines won after %d days and killed everyone left. They hold the world", c.Name, u.Days)
 }
