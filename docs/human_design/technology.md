@@ -5,14 +5,6 @@ which is a binary switch, which allocates twice as much research points into tha
 compared to no focus). Otherwise, the player is operating blindly, without ability to choose if a given tech will be unlocked or not.
 At each breakthrough, there is only a chance (depending on game setting) that the given technology will unlock.
 
-## Discovery
-
-
-
-### Guaranteed unlocks
-
-Certain components and facilities are de-factor required for essential
-
 ## Starting ship modules
 
 See also: [human_design/ships.md](human_design/ships.md)
@@ -46,3 +38,20 @@ At start of game, the following facilities can be built without having to unlock
 
 The player's homeworld starts with the first three built.
 
+
+## Guaranteed unlocks
+
+Certain modules and facilities are de-facto required for essential game play, but aren't unlocked at
+game start. When the technology that unlocks them comes up at the breakthrough, it is always unlocked.
+
+The guaranteed modules are:
+
+1. Warp drive.
+2. Warp fuel tank.
+3. Construction.
+4. Tug.
+5. Fuel scoops.
+
+The guaranteed facilities are:
+
+1. Atmospheric processor.
