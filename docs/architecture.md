@@ -65,8 +65,9 @@ This keeps save files simple and avoids dangling pointers.
 - The simulation advances in fixed **ticks of one game hour** (3600 s).
 - Slow subsystems run on boundaries, not every tick:
   - every tick: ship movement, combat, events with hour precision
-  - daily (every 24 ticks): production, construction, research progress
-  - monthly (every 30 days): population growth, politics, budgets
+  - daily (every 24 ticks): jobs' output, terraforming, projects, research
+    progress
+  - monthly (every 30 days): job allocation, population growth, politics
 - Calendar: 30-day months, 360-day years, for simple arithmetic. The year
   count starts at 1. The one display format is `Time.String()`:
   `Y1 M01 D01 00:00`.
@@ -128,13 +129,10 @@ testing possible.
   and so on).
 - A command is validated and applied **at once**, also while the game is
   paused, so the UI shows its effect immediately.
-- Orders to remote ships and colonies travel at light speed (see
-  [design/ships.md](design/ships.md#light-lag)). `World.Apply` puts such a
-  command in `World.Orders` with a delivery time (`DeliverAt`); it applies
-  at the first tick at or after that time. Delays shorter than one tick
-  round up to the next tick. Player relays retransmit, so `DeliverAt` can
-  move earlier while the order waits. Queued commands are stored as JSON with their
-  type name so saves can hold them (`sim/lag.go`).
+- A command to a ship or colony out of contact is refused with an error (see
+  [design/ships.md](design/ships.md#contact)). There is no light lag and no
+  queue of orders under way (redesign, [roadmap M14](roadmap.md#m14-redesign);
+  until it is built, `sim/lag.go` holds both).
 - Replays record each command with the game time at which it was given.
 
 Read access from the client is direct (the client may read `World` fields)
@@ -189,8 +187,10 @@ because the simulation and the client run on the same goroutine.
   (`sim.World.Save`, `sim.Load`). JSON keeps saves debuggable; gzip keeps
   them small.
 - Every save has a top-level `"version"` integer (`sim.SaveVersion`). Bump it on any
-  incompatible change. Old versions either load through a migration function
-  or fail with a clear error message. Never silently load a mismatched save.
+  incompatible change. Saves need not work across versions (sketch): a save
+  of another version is refused with a clear error message, the load screen
+  shows it as such, and there are no migration functions (from M14 on).
+  Never silently load a mismatched save.
 - Location: `<os.UserConfigDir()>/in-caeli/saves/`, one `<name>.sav` file
   per save: `quicksave`, `autosave-Y0004-M01` (named by game date; the
   oldest by file time beyond `saves.autosave_keep` are deleted), and `save-Y0004-M01-D15`

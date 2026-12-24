@@ -4,7 +4,8 @@ Specification of the In Caeli user interface: screens, layout, controls and
 principles. Implementation notes are in [architecture.md](architecture.md#client).
 
 Status: specification. Nothing below is built yet unless the
-[roadmap](roadmap.md) marks it done.
+[roadmap](roadmap.md) marks it done. The parts for the redesign (milestone
+M14) replace screens that work today; the old text is in git at `cfe0bbf`.
 
 ## Principles
 
@@ -22,15 +23,11 @@ Status: specification. Nothing below is built yet unless the
    button, automation mode, policy, setting on the new game screen and
    table column whose meaning is not obvious has one: mode buttons say what
    each mode does, build buttons give costs and output, ship classes and
-   components their numbers, and colony, stock, facility, event and galaxy
-   list tables tip their headers (and the stock table its short goods).
+   modules their numbers, and colony, event and galaxy list tables tip
+   their headers.
    Tooltips also show over menu screens.
-   Resources show as small colored icons, drawn with vector shapes about
-   the size of the text, in place of their names: in the top bar, the F4
-   stock and facility tables, build buttons, queue and proposals, F7 cargo
-   and facility rows, and the designer's cost lines. Hovering an icon shows
-   the resource's name, and table filters match it. Tooltips and sentences
-   (notices, body details) keep the names.
+   Jobs and facilities have small colored icons, drawn with vector shapes
+   about the size of the text, next to their names on F3 and F4.
 5. **The player is uncertain.** Where the simulation hides information
    (unknown technologies, unidentified life, unsurveyed bodies) the UI shows
    it as unknown, not as zero.
@@ -106,13 +103,13 @@ the details panel overlays the main view instead.
 |-----|--------|---------|
 | F1 | System map | Orbits, bodies, ships and stations of one star system; enemy fleets are red diamonds below their body |
 | F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
-| F3 | Colonies | Table of all colonies with population, output, stability. Click a row to select the colony's body; double click opens it on F4. |
-| F4 | Economy | Stockpiles, production, consumption, construction queues of the colony on the selected body; build button tooltips give the build time with one yard, and for power plants the MW one would make at this colony; plants that would make none here are not listed. When the selected body has none of the player's colonies, the view says so and lists the player's colonies with their population (click one to show it; the list scrolls with the mouse wheel), and < and > select the last and the first colony. Once a colony is shown, < and > step through the colonies (wrapping), selecting each one's body; they never select a body without a colony. Selecting a colony's body anywhere also makes it the colony F7 builds ships at. The colony's name is followed by its population (tooltip: needs met last month). "Resettlement: none/source/destination" marks the colony for passenger liners. "Terraforming: <option>" (once terraformers are known, on worlds that can be terraformed) cycles through the options this world allows; body details show the change since terraforming began. In the facility list, counts show hundredths of facilities moved by freighters (2.6), and a row with only a partial facility shows no staff; mines show the deposit left in parentheses. Facilities the colony lacks have rows with a count of 0, so their target can be set: those whose technology is known, that suit the body and that freighters can move. A deposit that cannot be mined yet has a row with 0 mines and no target. Rows with nothing built have no weight. Its Weight column has - and + for each facility's staffing weight (not power plants); "Staffing: automatic/manual" switches the colony between automatic weights and the player's, and changing a weight switches it to manual. Its Target column has - and + for the whole facilities the colony wants (not administrative centers); "Facility targets: automatic/manual" switches between automatic targets and the player's, and changing a target switches it to manual. Automated logistics moves facilities above a target to colonies below theirs. Under the stockpile, "Needs met" shows the share met of power (last day), food, housing, safety and consumer goods (last month), red below 80% (hardship) and green from 95% (prosperity). Under it, "Local effects" shows what acts on the colony's workforce: the free workers, red below the million automation needs to grow; "Society: driven/comfortable/complacent/decadent", hinting at the colony's decadence and saying when births have fallen below deaths; and the gravity strain (×1.00 at 1 g). Each line has a tooltip. Three columns: stockpile with the needs and local effects, facilities, and construction (automation, with the category weights right under "Construction: <mode>" and a show/hide button on that row to collapse them, as on the terraforming row, then the build buttons and the queue, each a list that scrolls with the mouse wheel; a show/hide button on the Build and on the Queue header collapses that list, the other list then takes the space, and each colony remembers it in the save). With terraforming known, "Terraforming (weights)" lists each option with - and + for its weight and a status in parentheses (needed, or too thin or too thick for the atmosphere; ok, upkeep: ok only while it runs, done, no need, n/a) (tooltip: rate, limits, daily goods, and why it is idle), and a target pressure row. A hide/show button on its header collapses the section; each colony remembers it in the save. Build buttons list only facilities whose technology is known, and have tooltips: what the facility makes or does, its staff and power, and its build cost and points. During a machine uprising the third column starts with the share the machines hold (tooltip: both sides' strength and what helps) and a button that closes or reopens the labs or factories they come from. |
-| F5 | Research | One column per field: the field's label, focus slider and progress bar, one row each, above its technologies in the field's line order: a filled slot with its icon for each known one (tooltip: field, sub-area, core or starting, effect), an empty slot in place for each one not known, missed or not reached yet; the column header gives known of all; each column scrolls with the mouse wheel |
+| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact. Click a row to select the colony's body; double click opens the colony on F4. |
+| F4 | Economy | One colony: its jobs, society, facilities and projects. See [Economy screen](#economy-screen-f4). |
+| F5 | Research | One column per field: the field's label with a focus switch, and its progress bar, above its technologies in line order: a filled slot with its icon for each known one (tooltip: field, sub-area, core or start, effect), an empty slot for each one not known, missed or not reached yet; the column header gives known of all; each column scrolls. The focus switch is on for at most one field; its tooltip says that focus doubles this field, halves the others and loses a quarter of all points. The top shows research points a day. |
 | F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, factions with loyalty and please, smear and suppress buttons, under them the policy toggles (those whose technology is known, total mobilization only during a war; the list scrolls with the mouse wheel), colony stability. With more than 25% of the workers idle, the government column shows the idle share and what it costs labor. Every button has a terse tooltip: its effects in numbers, the factions it angers (trait shifts for candidates, losers of power for reforms, satisfaction shifts and excluded policies for policies), and the current fatigue |
-| F7 | Fleets | Ships and fleets, orders, ship classes. Long ship, order and destination lists scroll with the mouse wheel. A freighter at one of the player's colonies can load up to 100 t of any good the colony has in stock, and unload what it carries. Below that, one line per facility at the colony (name and count) with load buttons +0.01, +0.1 and +1 (capped by the count and the hold), and one line per facility aboard with -0.01, -0.1 and -1 to unload; tooltip: hold space per facility and that partial facilities do not work. Ship details list facilities aboard. A ship with a von Neumann module and a probe core at a belt has "Copy itself (<time>)", and shows its progress while it works. Ship class build buttons show the build time with all of the colony's shipyards on that ship; the designer shows it for one shipyard. < and > next to "Build at" pick the colony that builds ships; selecting a colony's body anywhere (F4 included) also picks it. M10: a "Defense" automation row; a "Resettlement" automation row; M11: "Design a ship class" opens the class designer in place of the four columns (a name of a class with no ships built or queued shows "Saving overwrites <class>"; see [ships.md](design/ships.md)); ship details show hull, firepower and troops. Orders also offer "Tow <ship>" (with a tow rig, for ships at the same body), "Release <ship>", "Scrap at the nearest shipyard", and "Scuttle" (asks for confirmation; tooltip: people aboard and the loyalty they cost). Scrap and Scuttle sit right below "Automatic", above the docked orders, so a long cargo and facility list never scrolls them out of view. Ctrl+click in the ship list adds or removes a ship and Shift+click selects a range; with several ships selected, the orders column offers "Scrap all at the nearest shipyard" and the destinations column "Send all to" the bodies of the last-picked ship's system, home, and the galaxy map selection. Each ship plans its own trip; refusals are counted in a notice. "Automatic: on/off" in a ship's orders switches it between automatic and manual (see [ships.md](design/ships.md)); with several selected, "Set all automatic" and "Set all manual". The ship list marks manual ships "(manual)", as do ship details. Below it, armed ships have "Bombard: on/off" once kinetic bombardment is known (see [ships.md](design/ships.md#military-technologies)). Under "Automatic", a helium-3 skimmer shows "skimming helium-3" or "bringing helium-3 to <colony>" (see [ships.md](design/ships.md#gas-giant-harvesting)); the designer and class tooltips show skimming and propellant refining rates. Class tooltips show the power used and made by reactors and by solar arrays at 1 AU; ship details show the share of its power use a ship has where it is (see [ships.md](design/ships.md#ship-power)). |
+| F7 | Fleets | Ships, orders and ship classes. See [Fleets screen](#fleets-screen-f7). |
 | F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. M10: "Declare war" and "Offer peace" buttons for each contacted polity, and the losses of a war. A world that machines took is listed without a peace button until it is retaken. |
-| F9 | Automation | All automation settings in one place. Built: every empire-wide area (research focus, politics, ship design, survey, logistics, defense, resettlement) with its mode, which a click cycles, and buttons to accept pending proposals; a second column lists each colony's construction mode and proposals, with "Set all colonies to" one mode. Next to each colony's mode, "Body" selects the colony's body and "Economy" also opens F4 on it. Policies stay on the screen named in each row. |
+| F9 | Automation | All automation settings in one place. Built: every empire-wide area (research focus, politics, ship design, survey, comet towing, defense, resettlement) with its mode, which a click cycles, and buttons to accept pending proposals; a second column lists each colony's allocation and construction modes and proposals, with "Set all colonies to" one mode for each. Next to each colony's mode, "Body" selects the colony's body and "Economy" also opens F4 on it. Policies stay on the screen named in each row. |
 | F10 | Event log | Full searchable history of events. Built: a table of every event (date, level, text with "(auto)" for automation), newest first, sortable by column, filtered by any text in the filter box, scrolled with the mouse wheel. Clicking an event about a colony selects the colony's body; double click opens it on F4. |
 
 The galaxy map exists from the start and shows everything the player has
@@ -156,11 +153,10 @@ observatories get closer.
 - A "List" button at the top left (or L) swaps the map for a tree of the
   detected systems, nearest home first. Each explored system lists its
   bodies: stars, planets, then moons and belts under their parent, with
-  kind, survey level, habitability and known deposits ("?" before an
+  kind, survey level, habitability and richness ("?" before an
   orbital survey). Unexplored systems are rows without bodies. Buttons
   cycle three filters: survey (any, unsurveyed, orbital+, landed),
-  habitability (any, ≥1, ≥30) and deposit (any, any known, one raw
-  resource); a text box filters by body name, or by system name for a
+  habitability (any, ≥1, ≥30) and richness (any, ≥0.5, ≥0.9); a text box filters by body name, or by system name for a
   whole system. Parents of matching bodies stay as dim rows; systems
   without a match, and unexplored systems while a filter is set, hide.
   Click a system's arrow to collapse it. Click selects a system or body;
@@ -171,6 +167,53 @@ observatories get closer.
 Tables with sortable columns are the default form. Every row links to its
 object (click to select, double click to open its map). Every table has a
 text filter box and scrolls with the mouse wheel.
+
+### Economy screen (F4)
+
+Specification of the redesign ([roadmap M14](roadmap.md#m14-redesign)), not
+built yet. The rules are in [design/economy.md](design/economy.md).
+
+The header names the colony, its body, population and limit, habitability
+and richness. < and > step through the colonies, habitats at the same body
+after its surface colony. Selecting a body with several colonies shows the
+first; a row of tabs under the header picks the others. A body without a
+colony of the player's shows the list of colonies instead. A colony out of
+contact shows its last known state with its age, and its buttons are off.
+
+| Column | Contents |
+|--------|----------|
+| 1 Jobs and society | Allocation mode. One row per job: name, target with a slider, actual share, workers, and the result: life support and indulgences as the share of the need met (red below 100%), industry and research as points a day. Moving one slider changes the other targets in proportion; a lock on a row keeps it. The tooltip shows how the need or output is computed. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability; "Resettlement: none/source/destination". |
+| 2 Facilities and terraforming | One row per facility that is known or built: its icon, name and state (built, in the queue with progress, or a build button with price and time at the present output). Dangerous ones carry a warning mark. A built one can be torn down after a confirmation. A facility that cannot work here says why. Under them, with an atmospheric processor or magnetic field generator: for pressure, oxygen and greenhouse strength the present value, the target with - and +, automatic or manual, the change a year and the years left; water with the comets still needed; the field on or off; and the habitability now and at the targets. |
+| 3 Projects | Construction mode and proposal. The queue: name, points done of all, time left; buttons to move up, down and remove. "Build ship" and "Build habitat" lists of the classes and types that can be built here, with price and time. During a machine uprising this column starts with the share the machines hold and the button that closes the job they come from. |
+
+### Fleets screen (F7)
+
+Specification of the redesign, not built yet. The rules are in
+[design/ships.md](design/ships.md). Four columns:
+
+1. **Ships**: a scrolling list with class, place, job, "(manual)" and "(no
+   contact, <age>)". Ctrl+click adds or removes a ship, Shift+click selects a
+   range.
+2. **Orders** of the selected ship: automatic or manual; scrap at the nearest
+   shipyard; scuttle (with a confirmation); found a colony here; load and
+   settle people, with the numbers; tow and release a ship, asteroid or
+   comet; bombard on or off; copy itself. A ship without contact shows why
+   its orders are off. With several ships selected: scrap all, all automatic,
+   all manual.
+3. **Destinations**: bodies of the ship's system, home, the system selected
+   on the galaxy map; with several ships selected, "Send all to". A
+   destination out of contact, or a warp trip without a known giant to
+   refuel at, carries a warning.
+4. **Building**: for a colony with a shipyard, the classes with price and
+   time there, which join its project queue. For a ship with construction
+   modules, its own queue and the classes and habitats it can build where it
+   is. "Design a ship class" opens the class designer in place of the
+   columns.
+
+Ship details show propellant and helium-3, supplies in days, crew, people
+aboard, power share, hull, firepower, interception and contact. Automation
+rows for survey, resettlement, defense and comet towing are at the bottom of
+column 1.
 
 ## Controls
 
@@ -241,8 +284,8 @@ and digits. There is no clipboard: Ebitengine has no clipboard API.
 The sketch asks for "plenty of options to automate almost anything". The UI
 model:
 
-- Each management area (colony construction, research focus, ship
-  logistics, surveying, budget, policing, and so on) has a **mode**:
+- Each management area (colony allocation and construction, research focus,
+  surveying, budget, policing, and so on) has a **mode**:
   - **Manual**: nothing happens without player orders.
   - **Advised**: the game proposes actions; the player confirms them.
   - **Automatic**: the game acts under a **policy** the player sets.

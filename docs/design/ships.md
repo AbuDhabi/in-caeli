@@ -1,698 +1,404 @@
-# Ships, travel and conflict
+# Ships, habitats, travel and conflict
 
-How spacecraft are designed, how they move, and how conflict works.
-Sublight travel is for movement inside a system; FTL travel is for movement
-between systems (see [technology.md](technology.md#core-technologies)).
+How spacecraft and orbital habitats are designed and built, how they move,
+and how conflict works. Follows the human-written
+[human_design/ships.md](../human_design/ships.md); where the two disagree,
+that document wins and this one gets fixed. Combat waits for its own rework
+([human_design/combat.md](../human_design/combat.md)); here it only gets
+what the new modules and facilities need.
 
-Code: `internal/sim`. Movement runs every hourly tick.
+**Status: specification of the redesign (roadmap
+[M14](../roadmap.md#m14-redesign)), not built yet**, except where a section
+says "unchanged". The old specification is in git at `cfe0bbf`.
+
+All numbers are first-pass values to tune in play-testing. "(human)" marks a
+decision by the human; everything else is a proposal that they can overrule.
 
 ## Ship design
 
-- Ships are built from **components**: hull, sublight drive, power (solar
-  arrays, reactors), propellant tanks, supplies storage, crew quarters or
-  automation core, sensors, cargo bays, colony modules, weapons, armor, FTL
-  relay, FTL drive, warp fuel tanks, helium-3 skimmers, propellant
-  refineries.
-- Components come from technologies. Each component has mass, cost, power
-  use, crew need, and its own numbers (thrust, capacity).
-- A **ship class** is a saved design. Ships are built from classes.
-- **The player designs classes** from the components their technologies
-  unlock (sketch), on the class designer in Fleets (F7).
-- Automation offers class designs generated from current technology so the
-  player never has to design by hand.
+- Ships are built from **modules**. A **ship class** is a saved design; the
+  player designs classes on Fleets (F7), and automation suggests upgrades.
+- A class is valid when it has:
+  - exactly one kind of sublight drive, and a propellant tank
+  - hulls: one per 125 t of its other modules, all of them counted
+  - berths for its crew and a supply store, or enough automation: one
+    automation module per 1 000 t of dry mass, hulls included
+  - enough power: nuclear reactors plus solar reactors, counted at 1 AU from
+    a Sun-like star, cover the power use of all modules
+  - only modules whose technology is known
+- A ship pays its modules' industry points; there are no other costs.
 
-## Ship roles
+### Modules
 
-| Role | Purpose |
-|------|---------|
-| Survey | find deposits, life and anomalies |
-| Freighter | carry goods between colonies |
-| Colony ship | found settlements and habitats |
-| Construction | build stations and outposts in place |
-| Tanker | carry propellant and warp fuel |
-| Warship | fight, escort, blockade |
-| Scout | fast, small; FTL exploration |
+The list is complete (human). "Start" marks modules known at the start and
+"core" those that cannot be missed, both human. Mass is dry mass. Points are
+industry points (see [economy.md](economy.md#projects)).
+
+**Structure and crew**
+
+| Module | From | Mass (t) | Crew | Power (kW) | Points | Does |
+|--------|------|----------|------|------------|--------|------|
+| Hull | start | 20 | | | 500 | carries 125 t of modules, 50 hit points |
+| Crew quarters | start | 15 | | 40 | 500 | 20 berths |
+| Supply store | start | 4 | | | 250 | 3 000 person-days of supplies |
+| Automation | start | 1 | | 1 | 1 000 | replaces the crew of 1 000 t of ship |
+| Solar reactor | start | 1 | | | 100 | 100 kW at 1 AU |
+| Nuclear reactor | start | 20 | 1 | | 2 500 | 1 MW anywhere |
+| Self-healing hull | self-healing alloys | 10 | | | 4 000 | 50 hit points; repairs 5% of the ship's a day anywhere; more than one do not add up |
+
+**Propulsion**
+
+| Module | From | Mass (t) | Crew | Power (kW) | Points | Does |
+|--------|------|----------|------|------------|--------|------|
+| Nuclear thermal rocket | start | 10 | 2 | | 2 500 | 300 kN, 9 km/s exhaust |
+| Fusion drive | fusion drive | 40 | 4 | | 12 000 | 400 kN, 200 km/s |
+| Pulsed fusion drive | pulsed fusion propulsion | 60 | 4 | | 25 000 | 1 MN, 400 km/s |
+| Antimatter drive | antimatter drive | 80 | 6 | | 50 000 | 2 MN, 1 000 km/s |
+| Propellant tank | start | 20 | | | 250 | 500 t of propellant |
+| Laser sail | laser sails | 5 | | | 1 500 | see [Laser sails](#laser-sails) |
+| Warp drive | warp drive (core) | 60 | 4 | | 25 000 | 0.1 ly a day |
+| Tuned warp drive | tuned warp coils | 60 | 4 | | 32 000 | 0.15 ly a day |
+| Shaped-field warp drive | shaped-field warp drive | 60 | 4 | | 42 000 | 0.25 ly a day |
+| Lattice warp drive | lattice warp fields | 70 | 4 | | 60 000 | 0.4 ly a day |
+| Warp fuel tank | warp drive (core) | 2 | | | 500 | 20 t of helium-3 |
+| Fuel scoops | gas giant harvesting (core) | 30 | 4 | 800 | 7 500 | see [Fuel](#fuel) |
+
+**People**
+
+| Module | From | Mass (t) | Crew | Power (kW) | Points | Does |
+|--------|------|----------|------|------------|--------|------|
+| Colony | start | 10 000 | 20 | 1 000 | 100 000 | founds a colony, 10 000 colonists |
+| Cryo colony | cryogenic suspension | 6 350 | 20 | 1 000 | 125 000 | the same, asleep |
+| Passenger | start | 6 000 | 20 | 500 | 40 000 | 10 000 passengers |
+| Cryo passenger | cryogenic suspension | 2 350 | 10 | 500 | 50 000 | the same, asleep |
+| Troop bay | start | 200 | 1 | 50 | 2 000 | 1 000 soldiers |
+| Cryo troop bay | cryogenic suspension | 30 | 1 | 50 | 3 000 | the same, asleep |
+
+Colony and passenger modules contain 3 650 t of supplies, two years for
+their people, and troop bays 180 t, one year. Cryo versions carry none and
+need none (human).
+
+**Work**
+
+| Module | From | Mass (t) | Crew | Power (kW) | Points | Does |
+|--------|------|----------|------|------------|--------|------|
+| Survey | start | 3 | 2 | 10 | 2 500 | 1 survey point a day |
+| Construction | orbital assembly (core) | 2 000 | 200 | 1 000 | 100 000 | builds ships and habitats, see [Construction](#construction) |
+| Entanglement relay | start | 2 | | 20 | 2 500 | contact within 25 ly, see [Contact](#contact) |
+| Tug | asteroid capture (core) | 5 | 1 | | 1 500 | tows ships, asteroids and comets, see [Towing](#towing) |
+| Von Neumann | self-replicating machines | 50 | | 200 | 25 000 | copies the ship, see [Construction](#construction) |
+
+**Weapons and defenses**
+
+Each better than the one before it (human).
+
+| Weapon | From | Mass (t) | Crew | Power (kW) | Points | Firepower |
+|--------|------|----------|------|------------|--------|-----------|
+| Kinetic interceptor | start | 10 | 2 | 20 | 2 500 | 10 |
+| Coilgun | coilguns | 20 | 3 | 500 | 4 000 | 25 |
+| Laser battery | high-energy lasers | 15 | 2 | 1 000 | 5 000 | 30 |
+| Nuclear shaped charge | nuclear shaped charges | 10 | 2 | 10 | 6 000 | 40 |
+| Railgun | railguns | 25 | 3 | 2 000 | 7 000 | 45 |
+| Particle beam | particle beams | 30 | 3 | 5 000 | 9 000 | 60 |
+| X-ray laser missile | bomb-pumped X-ray lasers | 12 | 2 | 10 | 11 000 | 70 |
+| Relativistic kill vehicle | relativistic kinetic weapons | 30 | 2 | 20 | 18 000 | 120 |
+
+| Defense | From | Mass (t) | Crew | Power (kW) | Points | Does |
+|---------|------|----------|------|------------|--------|------|
+| Composite armor | composite armor | 20 | | | 1 500 | 100 hit points |
+| Reactive armor | reactive armor | 25 | | | 2 500 | 150 hit points |
+| Heat-sink armor | droplet radiators | 20 | | 50 | 3 000 | 175 hit points |
+| Boron nitride armor | boron nitride armor | 20 | | | 4 000 | 200 hit points |
+| Whipple shield | Whipple shielding | 5 | | | 750 | intercepts 5 damage an hour |
+| Point defense laser | close-in laser defense | 8 | 1 | 500 | 2 500 | intercepts 8 damage an hour |
+| Magnetic shield | plasma magnetospheres | 10 | 1 | 2 000 | 5 000 | intercepts 15 damage an hour |
+| ECM suite | electronic warfare | 5 | 1 | 500 | 3 000 | jams 10% of the enemy's damage |
+
+### Power
+
+Modules that work need power. Where a ship is, its power share is
+`(nuclear + solar × starlight) / use`, at most 1, with starlight 1 at 1 AU
+from the Sun and 0 between the stars. Survey, fuel scoops, construction, von
+Neumann modules, weapons, interception and jamming work at that share.
+Drives power themselves.
+
+### Starting classes
+
+| Class | Main modules | Dry mass | Points | Delta-v |
+|-------|--------------|----------|--------|---------|
+| Pathfinder survey ship | survey, 1 rocket, 1 tank | 104 t | 9 800 | 15.8 km/s |
+| Ark colony ship | colony, 8 rockets, 130 tanks | 14 900 t | 214 000 | 15 km/s |
+| Caravel passenger liner | passenger, 6 rockets, 80 tanks | 9 000 t | 114 000 | 15 km/s |
+| Mason construction ship | construction, 4 rockets, 30 tanks | 3 600 t | 158 000 | 15 km/s |
+| Wayfarer warp scout | survey, fusion drive, warp drive, relay, scoops | 250 t | 56 000 | 219 km/s |
+| Exodus warp colony ship | colony, 8 fusion drives, warp drive, relay | 12 600 t | 286 000 | 78 km/s |
+
+Also a Sentinel frigate, a Lancer warp gunship, a Legion warp troop ship and
+a Drover tug. A class shows once all of its technologies are known. The home
+world needs about 9 days of all its starting industry for a Pathfinder and
+six months for an Ark.
+
+### Class designer
+
+As before: start from an empty design, a copy or a suggestion, set counts,
+name it, see the derived numbers and why it cannot be saved. Changes:
+
+- Hulls and automation modules are filled in by the designer to the number
+  the design needs, unless the player sets them by hand.
+- - and + change a count by 10 with Shift held, for tanks.
+- Costs show as industry points and as the build time at the chosen colony.
+- Suggestions swap each module for the best known one of its line. Lines:
+  sublight drives; warp drives; colony, passenger and troop modules to their
+  cryo versions; weapons; armor; interception.
+
+## Construction
+
+Ships and habitats are built in two places (human):
+
+1. **A colony with a shipyard**, from its project queue with its industry
+   (see [economy.md](economy.md#projects)).
+2. **A ship with construction modules**, in orbit of any body or in a belt.
+   It has its own queue and makes
+   `crew of its construction modules / 100` points a day, 2 per module, times
+   the industry technologies that count at colonies, without richness. That
+   is about what a colony of 100 000 on Mars makes, and far less than larger
+   ones. A ship under way does not build. Supplies of the crew keep running
+   down away from colonies.
+
+- A finished ship takes its crew, and colony ships and troop bays their
+  people, from the colony. One built by a construction ship takes them from
+  a player colony at the same body; without one, only automated ships can be
+  built, and they come without colonists.
+- New ships start with full supplies, and with the fuels their place of
+  construction supplies (see [Fuel](#fuel)).
+- A shipyard or a construction ship also repairs damaged ships at the same
+  body, 10% of their hit points a day, for free.
+- **Von Neumann module** (human: at comet or asteroid fields): an automated
+  ship with one copies itself in a belt, one copy per order. The module makes
+  5 points a day toward the ship's price, times the industry technologies.
+  The copy has full propellant and no helium-3. Leaving loses the unfinished
+  copy.
+- **Scrapping** a ship at a shipyard gives half of its points to the item at
+  the front of that colony's queue, and its people join the colony.
+- Technologies that speed up ship construction raise the points spent on
+  ships and habitats, not those spent on facilities.
+
+## Orbital habitats
+
+A habitat is built like a ship but is a colony (see
+[economy.md](economy.md#colonies)). It never moves.
+
+| Habitat | From | People | Points | Notes |
+|---------|------|--------|--------|-------|
+| Standard | closed-loop life support (core) | 100 000 | 150 000 | microgravity strains health |
+| Rotating | rotating habitats | 100 000 | 250 000 | no strain, as all below |
+| Inflatable | inflatable habitats | 100 000 | 80 000 | |
+| Asteroid | asteroid hollowing | 1 million | belts only | |
+| O'Neill cylinder | O'Neill cylinders | 10 million | 5 000 000 | |
+| McKendree cylinder | diamondoid structures | 10 billion | 200 000 000 | |
+
+- **Where**: in orbit of the builder's body, a star included (open space), or
+  in the belt the builder is in. A shipyard builds at its own body.
+- **In a belt**, asteroid habitats, O'Neill and McKendree cylinders are made
+  from local rock: they are free (human). Only the work of moving it is
+  left, 2% of the price: 5 000 points for an asteroid habitat (2% of a
+  rotating one's price), 100 000 and 4 000 000.
+- A new habitat is empty. People come by ship, or without one from a colony
+  at the same body (see [economy.md](economy.md#moving-people)).
+- Life support needs are those of a world with habitability 0; richness is
+  half that of the body (human). Every facility but the two terraforming
+  ones can be built in a habitat.
+- Habitats are the only colonies at bodies without a surface. One at a gas or
+  ice giant with a fuel refinery supplies helium-3 (human).
+
+## Fuel
+
+- Sublight drives burn **propellant**. Every player colony with a fuel
+  refinery fills the tanks of ships in its orbit, for free (human: available
+  from any colony with a refinery).
+- Warp drives burn **helium-3**. It comes only from giants (human): from a
+  habitat with a refinery there, or by **fuel scoops**. No planet supplies
+  it, the home world included, so a warp ship calls at a giant first.
+- Each fuel scoop module collects 50 t of propellant and 50 t of helium-3 a
+  day at a gas or ice giant into the ship's own tanks. It cannot fill other
+  ships.
+- Refueling at a colony takes no time. Nothing runs out: giants, colonies and
+  belts have no stocks to track.
 
 ## Supplies
 
-Crewed ships carry **supplies** (food, water, air, spare parts), counted in
-crew-days. Supplies run down every day away from a friendly colony or
-supply ship. A ship out of supplies loses crew and condition until it is
-resupplied. Automated ships have no crew to supply, but the colonists or
-passengers they carry eat like any others (decision, human).
-
-Colonists and passengers use as much as the crew, 0.5 kg of food a day,
-while their ship is away from a colony (decision, human). Colony modules
-and passenger cabins hold two years of supplies for the people they carry
-(decision, human); that is 2 920 t of a colony module's mass and 730 t of a
-cabin's 750 t. In cryo berths and cryo colony modules people sleep and use
-none.
-
-## Ship power
-
-Code: `internal/sim/power.go`, `component.go`.
-
-- Components that work use power (decision, human: ships need power like
-  colonies): crew quarters 30 kW (about 3 kW per person, as on the ISS),
-  autonomous probe core 1 kW, survey sensors 10 kW, survey telescope 20 kW,
-  entanglement relay 20 kW, colony module 100 kW, passenger cabin 20 kW
-  (their cryo versions the same), troop bay 50 kW,
-  kinetic interceptor 20 kW, nuclear shaped charge 10 kW, coilgun and ECM
-  suite 500 kW, laser battery 1 MW, helium-3 skimmer 200 kW, propellant
-  refinery 1 MW (electrolysis). Drives, tanks, cargo bays, armor and the warp drive use
-  none of it (a fusion drive powers itself; the warp drive burns helium-3).
-- Power sources:
-
-  | Component | Mass | Power | Cost (t) | Technology |
-  |-----------|------|-------|----------|------------|
-  | solar array | 1 t | 100 kW in Earth's starlight | 0.5 components, 0.5 electronics | start |
-  | fission reactor | 4 t | 200 kW anywhere | 2 alloys, 1 component, 1 fissiles | start |
-  | fusion reactor | 20 t | 5 MW anywhere | 10 alloys, 5 components, 3 electronics | fusion reactor |
-
-  Real basis: roll-out solar arrays reach about 100 W/kg; space fission
-  reactors with their radiators about 25 to 50 W/kg (SP-100: 100 kWe for
-  4.6 t). A fission reactor's core load lasts the ship's life, so ships
-  carry no reactor fuel.
-- A class needs reactors and solar arrays (counted at 1 AU from a Sun-like
-  star) that cover its power use. Where a ship is, its power share is
-  (reactors + solar arrays × starlight) / use, capped at 1; starlight is as
-  for solar plants ([economy.md](economy.md#power-plants)), none between
-  the stars. Survey instruments, skimmers, refineries and weapons work at
-  that share, so a solar ship surveys a quarter as fast at 2 AU and hardly
-  at all at Jupiter.
-- Starting classes: the Mule freighter and the Caravel passenger liner
-  carry a solar array (inner system work); the Pathfinder, Ark, Wayfarer,
-  Drover, Exodus, Sentinel and Legion a fission reactor; the Lancer, Scoop
-  and Prospector, which need megawatts, a fusion reactor.
-- Class design automation adds the best known reactor (fusion once known)
-  until an upgraded design's power covers its use.
-- Old saves: starting classes take their new parts, other classes get
-  fission reactors until they validate, and ships take their class's power
-  numbers without the reactor's mass.
+- People awake aboard use one person-day of supplies a day, 0.5 kg, while
+  the ship is not at a player colony. Every player colony refills supplies
+  for free.
+- Out of supplies, a ship loses 5% of its crew, passengers and soldiers who
+  are awake per day, at least one person.
+- Automated ships need supplies only for the people they carry.
+- A trip longer than the supplies last is refused, except one that ends at a
+  player colony without anyone going hungry on the way.
 
 ## Sublight travel
 
-The game uses simple constant-acceleration trajectories, not orbital
-mechanics, because planning gravity assists is not the fun part:
+Unchanged: straight lines at constant acceleration with a coast when delta-v
+runs short, to where the target will be; a trip uses at most half the
+ship's delta-v; trips between bodies of the same planet are planned in that
+planet's frame.
 
-- A ship has acceleration `a` (m/s²) from thrust and mass, and a propellant
-  budget expressed as total delta-v (m/s).
-- A trip from A to B: accelerate to the midpoint, flip, decelerate
-  (brachistochrone). With distance `d`:
-  - without a speed cap: time `t = 2 * sqrt(d / a)`, delta-v `= 2 * sqrt(d * a)`
-  - with a delta-v budget, the ship coasts at the speed the budget allows;
-    compute the profile once at departure.
-- The destination is where the target body will be at the arrival time
-  (bodies are on rails, see
-  [architecture.md](../architecture.md#space-and-units)). Solve for the
-  arrival time `T` at which the trip to the target's position at `T` takes
-  exactly `T`. Plain fixed-point iteration diverges when the target moves
-  faster than the ship (early ships are slower than planets), so bracket
-  the root and bisect.
-- The ship's position during the trip is a function of time along the
-  straight line, so drawing it needs no simulation.
-- Early chemical drives have low delta-v, so trips use long coasts (months
-  to Mars). Fusion and later drives shorten trips to days or weeks.
+- A trip from A to B: accelerate to the midpoint, flip, decelerate. With
+  distance `d` and acceleration `a`: `t = 2 √(d / a)`, delta-v `2 √(d a)`;
+  with less delta-v the ship coasts at the speed the budget allows.
+- The arrival time `T` is where a trip to the target's position at `T` takes
+  exactly `T`; it is bracketed and bisected.
+- Magnetic nozzles give sublight drives 50% more thrust and exhaust velocity,
+  metastable metallic hydrogen 25% more exhaust velocity, also on ships
+  already built.
 
-## Light lag
+### Laser sails
 
-Before FTL communication:
-
-- Orders to a ship or colony are commands with a delivery time: now plus
-  the light travel time from the capital, rounded up to the next tick (see
-  [architecture.md](../architecture.md#commands)). Light takes 499 s per
-  AU: 8.3 minutes to 1 AU, about 4 hours to 30 AU. Delays shorter than one
-  tick still wait for the next tick.
-- Reports come back with the same delay. The UI shows remote objects as
-  "last known" with the age of the information.
-- Automation on the ship or colony itself acts without delay, which makes
-  automation valuable early.
-
-After FTL communication, objects with a relay in contact have no delay
-(ship and compact colony relays reach 25 ly before technology, relay
-stations any distance, and a colony with too few relays for its people
-adds a lag of an hour or more;
-see [As implemented](#as-implemented)). Every other relay retransmits: once the capital has a relay station, an order reaches
-all of the player's ships with a relay and colonies with a relay station
-at once, and light carries it from the one nearest the target. The
-arrival time is checked again every tick, so a relay ship that comes
-closer while the order is on its way makes it arrive sooner, never later.
-Reports come back the same way. Relays of other polities never count.
+Unchanged but for the name: a ship with a laser sail pays half the delta-v
+of speeding up when it leaves a body with a propulsion laser of the
+player's, and half of slowing down when it reaches one. A laser at a
+blockaded colony does not work.
 
 ## FTL travel
 
-- Requires an FTL drive component (after the core technology) and **warp
-  fuel**.
-- **Warp limit**: the drive does not work within `r = 2 AU * sqrt(M)` of a
-  star of mass M (in M☉). Ships fly sublight to beyond the warp limit
-  before they engage the drive, and drop out of warp at or beyond the warp
-  limit of their destination. Inside a system, ships always use sublight
-  drives. (Tuning constant: 2 AU; adjust in play-testing.)
-- **Free movement**: a ship in warp flies a straight line in the galaxy
-  frame (light-years) at its FTL speed. Its destination is any system or
-  any point between systems. It has a position at every tick, shown on the
-  galaxy map. There are no fixed routes, lanes or one-way jumps.
-- **Speed**: starting about 0.1 ly per day, raised by technology.
-- **Range**: each light-year of warp travel uses warp fuel; engaging the
-  drive costs a fixed amount extra. Supplies also limit how long a crewed
-  ship can stay out (see [Supplies](#supplies)). A ship that runs out of
-  warp fuel between systems drops out of warp and drifts until a tanker
-  reaches it.
-- **Course changes**: a ship in warp can stop, turn or pick a new
-  destination at any tick, if it receives the order.
-  - With an FTL relay on board, it receives orders at once.
-  - Without one, it follows its standing orders until it reaches a place
-    with a relay or returns home. Its automation still acts (for example,
-    turn back when fuel reaches the reserve level).
-- Ships in warp cannot be fired on or intercepted. (Interception in warp is
-  an open question.)
+Unchanged, except for where warp fuel comes from:
 
-### As implemented (M7)
+- **Warp limit**: the drive does not work within `2 AU × √M` of a star of
+  mass M (M☉). Ships fly out and in on sublight drives; the two legs share
+  half of the usable delta-v each.
+- **Free movement**: a straight line in the galaxy frame to any system, at
+  the speed of the fastest warp drive aboard. Range is limited by warp fuel
+  and supplies, not by routes.
+- **Warp fuel**: 1 t to engage and 0.5 t per light-year. A trip without
+  enough is refused. A trip to a system without a known giant warns that
+  the ship may not get back.
+- **Course changes** in warp need contact, and give back the fuel not burned.
+- Ships in warp cannot be fired on or intercepted.
+- Trips go to a body; "send to system" aims at the primary star.
 
-- Warp fuel is helium-3, refilled at spaceports from the colony's stock.
-  The drive uses 1 t to engage and 0.5 t per light-year. The warp drive
-  component flies 0.1 ly per day; the warp fuel tank holds 20 t.
-- Faster warp drives come from missable Physics technologies: the tuned
-  warp drive (tuned warp coils) flies 0.15 ly per day, the shaped-field
-  warp drive 0.25 and the lattice warp drive (70 t) 0.4. A class flies at
-  its fastest drive's speed, so existing classes must be redesigned to
-  use them.
-- Ships leave the warp limit in a straight line toward the destination and
-  drop out at the warp limit on the side facing where they came from. The
-  two sublight legs share half the ship's usable delta-v each. The system
-  counts as visited (its system map opens) when the ship drops out of
-  warp, not when it reaches the body.
-- Trips go to a body; "send to system" targets the system's primary star.
-  Destinations between systems and drifting without fuel are not built
-  yet: a trip without enough warp fuel is refused.
-- A course change gets back the warp fuel not yet burned; a new course from
-  warp pays no engage cost.
-- Orders to a ship in warp without a relay are refused ("out of contact").
-  Light lag between systems is the light time over the galaxy distance.
-- FTL classes in the starting designs: Wayfarer scout, Drover freighter and
-  Exodus colony ship. They can be built once the warp drive is known.
-  Automatic logistics uses FTL freighters for colonies in other systems.
+## Contact
 
-## Towing, scrapping and scuttling
+There is no light lag any more (human). A ship or colony is either **in
+contact**, seen and commanded at once, or **out of contact**.
 
-Decided (human): towing needs a tow rig component and works in warp too;
-ships are scrapped at a shipyard for half their build cost; scuttling a
-ship with people aboard costs labor and military loyalty.
-
-- **Tow rig**: no technology; 5 t, 1 crew, 5 t alloys and 2 t
-  components. A ship with one can take another ship in orbit of the same
-  body in tow ("Tow", F7). They stay linked until "Release"; the towed
-  ship cannot fly on its own meanwhile.
-- A tow flies the tug's trips: the towed ship gets the same trip,
-  sublight or warp. The tug's acceleration, delta-v and propellant count
-  the towed ship's dry mass, propellant and cargo as carried mass. Warp
-  fuel does not depend on mass. The towed ship's crew still eats its own
-  supplies.
-- **Scrapping** ("Scrap at the nearest shipyard", F7): a ship at an own
-  colony with a shipyard is taken apart at once; otherwise it flies to the
-  reachable one it arrives at first and is taken apart on arrival. The
-  colony gets half the build cost, the cargo, propellant and warp fuel, and
-  the crew and colonists join it. A ship in tow is scrapped only where the
-  tug brings it.
-- **Scuttling** ("Scuttle", F7, after a confirmation): the ship is
-  destroyed where it is, with its cargo, fuel and everyone aboard. Nothing
-  is salvaged. If anyone was aboard (crew and colonists), labor and the
-  military each lose 1 loyalty per 10 people, at least 2 and at most 20
-  (decided, human). A ship towing or in tow lets go of its partner. The
-  order travels with light lag like other ship orders.
-- Code: `internal/sim/tow.go`.
-
-## Asteroid capture
-
-Decided (human): after the asteroid capture technology, a ship with a tow
-rig can push rocks out of an asteroid or comet belt.
-
-- "Capture an asteroid" (F7), at a belt: takes a 100 million t rock, made of
-  the belt's deposits in proportion to what is left of each. "Release the
-  asteroid" puts it back.
-- The rock moves by throwing out its own mass, so a trip costs the ship
-  what it would cost without the rock, but takes 4 times as long. The
-  crew's supplies must last. It cannot go through warp.
-- On arrival at any body, three quarters of the rock join the body's
-  deposits at access 1 (see [economy.md](economy.md#deposits)).
-- Automation does not capture asteroids and gives a ship that pushes one no
-  other job.
-- Code: `internal/sim/asteroid.go`.
-
-## Gas giant harvesting
-
-Decided (human): the gas giant harvesting technology (named helium-3
-skimming before; saves keep it, as technologies are stored by number)
-unlocks two ship modules that work at gas and ice giants.
-
-- Every day a ship in orbit of a giant (automatic or not) runs its
-  refineries and skimmers. What they make goes into the ship's own tanks
-  first (propellant for refineries, warp fuel for skimmers), then into
-  its hold as propellant or helium-3 (decided, human). The hold fills
-  only while the ship has no job or is skimming, so a freighter on a
-  delivery keeps its cargo as it is. A ship with both modules and both
-  kinds of tank refuels both at a giant.
-
-### Helium-3 skimming
-
-A skimmer module lets a ship with a cargo bay fill its hold with helium-3
-at a giant and bring it to a spaceport, over and over.
-
-- **Helium-3 skimmer**: 15 t,
-  2 crew, 10 t alloys, 5 t components and 2 t electronics. Each scoops
-  50 t of helium-3 a day at access 1, divided by the giant's helium-3
-  access (3 to 6), from the giant's deposit. A 200 t hold with two
-  skimmers at access 4 fills in 8 days, once the warp fuel tanks, if
-  any, are full.
-- No separate order: every automatic ship with a skimmer and a cargo bay
-  skims. "Automatic: off" on F7 stops it after the current round
-  (decided, human). Logistics never uses skimmers as freighters.
-- A round: from the nearest player spaceport in its system, the ship flies
-  to the surveyed gas or ice giant in that system with helium-3 left that
-  brings the most helium-3 per day of round trip (there, fill, back).
-  If the trip back or the crew's supplies (with the survey margin, 20%)
-  cannot carry a full hold, the planned load halves until it fits. At the
-  giant it scoops daily until the hold is full, the deposit is empty, or
-  one more day's load or supplies would keep it from getting home; then
-  it flies to the nearest spaceport, unloads everything into the colony's
-  stock, refuels and resupplies there, and leaves again.
-- An idle skimmer at a giant it can scoop at (and still get home from)
-  skims there; anywhere else it first returns to the nearest spaceport.
-  Without a spaceport in its system it waits.
-- Starting class: the Scoop helium-3 skimmer (fusion drive, 12 tanks, two
-  skimmers, one propellant refinery, one cargo bay, crew 10, 600 days of
-  supplies), shown once the fusion drive and gas giant harvesting are
-  known. A nuclear thermal rocket takes years each way to a giant at
-  5 AU. Saves that already have a Scoop class keep its old parts.
-
-### Propellant refining
-
-A refinery module makes propellant from a giant's volatiles, into the
-ship's own tanks and then its hold (decided, human).
-
-- **Propellant refinery**: 15 t, 2 crew, 10 t alloys, 5 t components and
-  2 t electronics. Each makes 20 t of propellant a day at access 1,
-  divided by the giant's volatiles access (2 to 4), from the giant's
-  deposit.
-- Survey automation: a survey ship low on propellant (see Survey
-  automation below) flies to the surveyed giant in its system where it
-  can refill its tanks soonest, instead of to the nearest spaceport, if
-  it would be full before it could reach the spaceport, and its supplies
-  (with the 20% margin) cover the trip there, the refining days and the
-  trip on to the spaceport on full tanks. The spaceport is the nearest
-  one in any system, so a ship abroad can refine before the FTL leg back;
-  a skimmer at a helium-3 giant counts as leaving with full warp tanks
-  too. A survey ship at a giant with a refinery or skimmer, after a
-  survey there too, stays until its tanks are full (until a day's
-  harvest would put less than 1 t into them), as long as its supplies
-  cover one more day and the trip home. An uncrewed survey ship in a
-  system without a player spaceport also refuels at giants there: it
-  flies to the giant where it would be full soonest, preferring that
-  over another survey while low on propellant, and stays until its tanks
-  are full.
-- Skimmers with a refinery refill while they scoop; once the propellant
-  tanks are full, the refinery's propellant goes into the hold with the
-  helium-3 and is unloaded at the spaceport. Other automation
-  (logistics, resettlement, defense) still refuels at spaceports only
-  (decided, human).
-- Starting class: the Prospector survey ship (fusion drive, 4 tanks,
-  survey sensors, one refinery, crew 8, 1 125 days of supplies), shown
-  once the fusion drive and gas giant harvesting are known.
-- Code: `internal/sim/skim.go`.
+- Everything in the capital's system is always in contact.
+- Elsewhere a colony needs an entanglement relay facility, which works at any
+  distance.
+- Elsewhere a ship needs a relay module within 25 ly of the capital, of a
+  colony with a relay, or of another ship with a relay that is itself in
+  contact (relays pass messages on). Compact relays and delay-tolerant
+  networking raise the range by 50% each, long-coherence entanglement removes the limit.
+- A ship without a relay is also in contact while it is at the same body as a
+  player colony with a relay; with multiplexed entanglement, anywhere in that
+  colony's system.
+- Out of contact, the UI shows the last known state and its age, and refuses
+  orders. The ship or colony itself goes on: a ship finishes its job, and
+  automation runs as it was set. A colony without a relay on Manual switches
+  its construction to Automatic, so that it builds one.
+- An automatic ship out of contact with nothing to do returns to the nearest
+  place where it has contact, if it can.
+- Relays of other polities do not count.
+- If the capital falls and the government moves, contact is counted from the
+  new capital.
 
 ## Survey
-
-What the player knows about a body grows in steps:
 
 | Level | How | Gives |
 |-------|-----|-------|
 | Detected | remote observation (see [galaxy.md](galaxy.md#observation)) | position, brightness |
-| Observed | telescope study of a detected object | orbit, size class, atmosphere hints |
-| Orbital survey | survey ship in orbit | deposits, biosphere hints |
-| Landed survey | lander or crewed landing | deposit details, confirmed life |
+| Observed | telescope study | orbit, size class, atmosphere hints, richness by type |
+| Orbital survey | 30 survey points in orbit | real richness, biosphere hints |
+| Landed survey | 60 more points by a crewed ship, or a colony | confirmed life |
 
-See also [life.md](life.md#recognizing-life).
+Survey automation is unchanged in its choice of targets and its safety
+margins. A survey ship low on fuel goes to the nearest colony with a refinery
+or, with fuel scoops, to a giant. For helium-3 it uses giants and habitats
+with a refinery there.
+
+## Colonization
+
+- A ship with a colony module founds a surface colony on any world with a
+  solid surface that has none, whatever its habitability. Not at giants,
+  stars or belts: those take habitats.
+- The ship is used up (human). Its colonists and crew become the people. A
+  relay module aboard becomes the colony's relay; nothing else is left.
+- An automated colony ship takes colonists aboard like any other. The player
+  can unload them first; the ship then founds an empty colony (human).
+
+## Passengers
+
+- A passenger or colony ship at a player colony loads up to its capacity, at
+  most half of the colony's people, and settles them at another player
+  colony below its population limit.
+- **Resettlement automation**: idle passenger ships carry people from
+  colonies marked as sources to destinations that can take them (see
+  [economy.md](economy.md#moving-people)).
+
+## Towing
+
+- A ship with a tug module can tow another ship in orbit of the same body,
+  also through warp. The tug's acceleration and delta-v count the towed
+  ship's mass.
+- In a belt it can take an asteroid (asteroid belt) or a comet (comet belt)
+  and bring it to a world of its choice with a solid surface, to add water
+  (see [terraforming.md](terraforming.md#water)). The rock throws out its
+  own mass, so it costs the ship no extra delta-v, but the trip takes four
+  times as long. Not through warp.
+- **Comet automation**: an automatic tug with nothing to do brings comets, or
+  asteroids where there is no comet belt, to a player world in its system
+  with a running atmospheric processor and less than 40% water. Automatic by
+  default, empire-wide.
+- **Scuttling** a ship with people aboard costs labor and military loyalty,
+  unchanged.
 
 ## Conflict
 
-Conflict is in the game (the sketch requires military management).
-Constraints:
+Rules not listed here are unchanged from milestone M10 and its later
+additions: hourly Lanchester fights where hostile forces share an orbit,
+abstract alien fleets, declared wars and peace, the technology factor of
++10% per military technology, daily invasion fights, blockades, bombardment,
+codebreaking. Changes until the combat rework:
 
-- Fights resolve in the hourly tick as a simple calculation per engagement
-  (weapons, armor, sensors, numbers), not as a real-time tactical battle.
-- Combat happens only when hostile forces share a location (same body
-  orbit, same point outside a warp limit).
-- Ground conflict (insurgencies, invasions) uses soldiers from population
-  and the same abstract calculation.
-- The player may also lose wars without fighting: blockades cut logistics,
-  which hits stability.
+- **Defense modules.** Armor adds hit points. Interception takes a fixed
+  number of points off the damage the side takes each hour, at most half of
+  it. Jamming then takes a percentage off, suites multiplying, at most half.
+- **Defense laser** (facility): 500 firepower and 5 000 hit points. It is hit
+  before the ships. At 0 hit points it is silent, not lost, and regains 10%
+  a day without an enemy in orbit. No troops land while it has hit points.
+- **Garrison**: 0.1% of the colony's people, twice as strong with
+  fortifications (human). It regains 10% of its size a day without a fight.
+- Decadence and a disloyal military lower the strength of the defense laser
+  and the garrison by up to half each.
+- Orbital minefields and orbital fortresses are technologies without a
+  building, see [tech-list.md](../tech-list.md#military).
+- A conquered colony keeps its facilities for the new owner.
 
-### Decisions (M10)
+## Automation of ships
 
-- Alien polities fight with **abstract fleets**: firepower, hit points and
-  troops, built from population and a technology factor. Aliens have no
-  ship classes.
-- Space combat is **Lanchester**: every hour each side deals damage equal
-  to its firepower, applied to the enemy's units one after another.
-- Wars are **declared**: the player declares war and offers peace on F8;
-  hostile polities may declare war; polities make peace when their
-  relation recovers or they are losing.
-- Ground combat is **invasion against garrisons**: troop ships and fleets
-  carry soldiers; colonies defend with defense installations and militia.
-  Insurgencies wait for M12.
+Survey, resettlement, defense, comet towing, ship class design. Logistics,
+freighters and helium-3 skimming rounds are gone. Each ship is automatic or
+manual, as before.
 
-### As implemented (M10)
+## What goes away
 
-Code: `internal/sim/war.go`, `combat.go`, `shipauto.go` (defense
-automation).
+Cargo bays, freighters, facility kits, spaceports, tankers, helium-3 trade,
+light lag, relay lag, pending orders, compact relays, bulk tanks, survey
+telescope, fusion reactor, propellant refinery and drone swarm modules.
 
-- Components: kinetic interceptor (10 firepower), coilgun (25), laser
-  battery (30), nuclear shaped charge (40), composite armor (100 hit
-  points), Whipple shield (40), troop bay (1 000 soldiers, from space
-  warfare doctrine). Every hull frame has 50 hit points.
-- Later, missable Military technologies add railgun (45 firepower),
-  particle beam (60), X-ray laser warhead (70), relativistic kill vehicle
-  (120), point defense laser (60 hit points: it stops hits rather than
-  dealing them), heat-sink armor (70, from droplet radiators), reactive
-  armor (150), magnetic shield (120), boron nitride armor (200) and the ECM
-  suite. Their mass, power and cost are in `component.go`. Starting classes
-  add the Sentinel frigate (in-system, 30 firepower, 200 hit points,
-  without armor, so it can be built from the start), the
-  Lancer warp gunship and the Legion warp troop ship; they are built once
-  their technologies are known. Soldiers come from the colony's people.
-- Technology factor: the player's firepower and troops grow 10% per known
-  military technology, multiplied together (x10.8 with all 25; decision,
-  human); an alien polity's are 1 + lead/50 (at least 0.2).
-- Fleets: a spacefaring or interstellar polity at war adds 10 firepower
-  points a month per billion people to a reserve, and makes a fleet of 100
-  firepower and 500 hit points from each 100 points, up to 10 fleets.
-  Interstellar fleets carry 20 000 soldiers and fly at 0.2 ly/day to the
-  most populous player colony within 40 ly of their territory;
-  spacefaring fleets stay home and fight player ships there.
-- Combat: where a fleet at war shares an orbit with player ships or a
-  player colony's defense installations, both sides fire every hour. Each
-  defense installation has 50 firepower and 500 hit points and shields the
-  ships; unarmed ships are targets too. Destroyed ships are gone; damaged
-  ships are repaired 10% a day at a spaceport.
-- Codebreaking (post-quantum cryptanalysis): 20% more firepower against
-  alien fleets, and when one sets out, the event log names its target and
-  arrival date; the target's body details show them until it arrives.
-- Blockade: a colony with an enemy fleet in orbit is blockaded: logistics
-  skips it, its spaceport serves no ships, and its stability drops 20 (10
-  with distributed command).
-  Every war costs every colony 5 stability (at most 10).
-- Invasion: troops land when the defender has no armed ship and no
-  defense installation at the colony. The garrison is 2 000 soldiers per
-  defense installation plus 0.1% of the people as militia. Each day each
-  side loses 10% of the other side's soldiers times its technology factor;
-  fallen defenders are taken from the population, and the garrison
-  recovers 10% a day without fighting. A colony whose garrison falls
-  changes owner. A player ship with troops in orbit of a colony of a
-  polity at war (a seceded colony, or one the aliens took) invades it.
-- War and peace: declaring war costs 30 relation (15 with interstellar
-  law). A hostile spacefaring
-  polity declares war with a 5% chance a month (more if bold). Peace is
-  accepted when relation + 50 x war score is at least -40 (-70 with
-  interstellar law), where the war
-  score is (their losses - ours) / (sum + 1); a polity makes peace on its
-  own at relation -10 or a score above 0.5. Peace removes its fleets.
-- Defense automation (Automatic by default): idle armed ships fly to the
-  nearest blockaded player colony in their system. Advised proposes the
-  trips.
-- Old saves get the new starting classes and hit points for their ships.
+## Assumptions to confirm
 
-### Military technologies
-
-Decisions (human) on the technologies that do more than add a weapon or
-armor. Code: `internal/sim/military.go`; policies are in
-[politics.md](politics.md#catastrophes-and-decay), costs in
-[economy.md](economy.md#facility-table).
-
-- **Defenses of a colony** fight in this order of taking hits, all before
-  the ships: orbital fortresses (500 firepower, 10 000 hit points each),
-  planetary laser batteries (200 and 500), defense installations (50 and
-  500). Any of them keeps enemy troops from landing. Only defense
-  installations give a garrison and policing, and only their firepower falls
-  with decadence and a disloyal military; distributed command ends the
-  latter. An orbital fortress intercepts impactors like 5 defense
-  installations. Construction automation builds only defense installations.
-- **Minefields** go off when a fleet at war with the player arrives, 250
-  damage each, one after another until the fleet is destroyed or none is
-  left. The ones not needed wait for the next fleet. They keep no troops
-  from landing.
-- **ECM suites** (5 t, 500 kW, 1 crew) each cut the damage enemy fleets deal
-  at the body they orbit, to ships and defenses alike, by 10%. The cuts
-  multiply (two suites let 81% through) and stop at half.
-- **Boarding doctrine** multiplies the strength of the player's landing
-  troops by 1.5, on top of the technology factor. Garrisons are unchanged.
-- **Orbital bombardment** is an order per ship, off at first. An armed ship
-  with the order that orbits a colony of a polity at war with the player,
-  with no enemy fleet there, kills 10 soldiers of the garrison and 100
-  civilians a day per point of firepower (technology, navy policy and power
-  share included). The garrison does not recover on such days, but only
-  troops can take the colony. Each day and bombarded colony costs 1 relation
-  with its polity, 0.2 with every other polity met, and 0.1 loyalty of labor
-  and of the clergy. The order also works against machines, see
-  [politics.md](politics.md#machine-uprisings).
-- **Suggested classes** upgrade weapons in the order kinetic interceptor,
-  coilgun, laser battery, nuclear shaped charge, railgun, particle beam,
-  X-ray laser warhead, relativistic kill vehicle, and armor in the order
-  Whipple shield, composite, reactive, boron nitride. Point defense,
-  heat-sink armor, magnetic shields and ECM suites are left to the player.
-
-## As implemented
-
-The first pass (milestone M5), in `internal/sim` (`component.go`,
-`ship.go`, `travel.go`):
-
-- Components: hull frame, nuclear thermal rocket (start; 9 km/s exhaust
-  velocity, 300 kN), fusion drive (fusion drive technology; 200 km/s,
-  400 kN), pulsed fusion drive (400 km/s, 1 MN, 60 t), antimatter drive
-  (1 000 km/s, 2 MN, 80 t), laser sail (5 t), propellant tank (40 t), supply store (3 000 crew-days), crew
-  quarters (10 berths), autonomous probe core (no crew), survey sensors,
-  survey telescope, cargo bay (200 t), colony module (8 000 colonists
-  and their compact kit), bulk propellant tank (2 000 t),
-  entanglement relay, solar array, fission reactor, fusion reactor (see
-  [ship power](#ship-power)). A class has exactly one kind of drive.
-- Hull frames (decision, human): a new design needs one hull frame per
-  125 t of its other components, not counting colony modules and bulk
-  tanks, which carry themselves. Kilometer-scale trusses cut the need by
-  25%. Suggested classes get the frames they need; classes and ships from
-  before the rule stay valid.
-- Ship construction module (orbital assembly; 50 t, 5 crew, 200 kW): in
-  orbit of one of the player's colonies it works as 0.1 of a construction
-  yard (decision, human), as much as a colony without a yard manages alone.
-- Von Neumann module (self-replicating machines; 50 t, no crew, 200 kW): a
-  ship with it and an autonomous probe core, at an asteroid or comet belt,
-  copies itself on the order "Copy itself" (F7), one order per copy
-  (decision, human). The copy is made of the belt's unmined deposits, in
-  proportion to what is left of each: the raw resources its parts and a full
-  load of propellant take to make, about 2 t per tonne. It takes as long as
-  a ship construction module would need to build the ship: a tenth of a
-  shipyard, so about 10 years per 100 t before construction and ship
-  construction technologies. The copy has no cargo or helium-3. A ship that
-  leaves loses the unfinished copy. Nothing but the belt limits how many
-  ships do this at once (decision, human). Automation does not order copies
-  and gives a ship at work on one no other job.
-- Drone swarm (swarm intelligence; 20 t, firepower 50, no crew, 200 kW).
-- Self-healing hull (10 t, 50 hit points): the ship repairs 5% of its hit
-  points a day anywhere. More than one do not add up.
-- In-orbit additive manufacturing speeds up ship construction by 50%, on top
-  of construction technologies. Metastable metallic hydrogen gives sublight
-  drives 25% more exhaust velocity, on ships already built too.
-- Magnetic nozzles give every sublight drive, on ships already built too,
-  50% more thrust and exhaust velocity (`World.DriveStats`), so ships that
-  coast fly 50% faster on the same propellant.
-- Laser sails (decision, human): a ship with a laser sail pays half the
-  delta-v of speeding up when it leaves a body with a working laser sail
-  station of the player's (staffed, powered, not blockaded), and half of
-  slowing down when it reaches one. With stations at both ends a trip in a
-  system costs half the delta-v. The trip itself is no faster.
-- The starting drive is a nuclear thermal rocket, not a chemical one:
-  ships fly straight lines, which is slower than real transfer orbits, and
-  a chemical drive would take years to reach Mars. With the starting
-  survey ship (about 19 km/s), Earth to Mars takes 7 to 22 months
-  depending on the planets' positions.
-- A trip between bodies that orbit the same planet (a planet and its
-  moons) is planned in that planet's frame: the ship keeps the planet's
-  orbital velocity and moves with it, so Earth to the Moon takes days, not
-  an orbit of the Sun. Other trips use the system frame.
-- Starting classes: Pathfinder survey ship, Mule freighter, Ark colony
-  ship. The Pathfinder carries four supply stores (3 000 days for its crew
-  of 4), enough for a round trip to Mars with a survey.
-- Build time (decided, human: present-day pace; the colony module and bulk
-  tank have their own, below): 3.65 shipyard-days per
-  tonne of dry mass, so one shipyard builds a 100 t ship in a year, about
-  what crewed spacecraft and warships take today. Shipyards work like
-  construction yards (see [economy.md](economy.md#construction)): one
-  ship per whole shipyard, in queue order, a ship whose goods are missing
-  waits, and n shipyards on one ship build it √n times as fast. Ships take crew and colonists from the colony's
-  population, propellant and supplies (as food: one crew-day is one
-  person's daily food) from its stock.
-- A trip uses at most half the ship's delta-v, so it can come back. The
-  acceleration is fixed at departure (the planner ignores the mass burned)
-  and all propellant for the trip is burned at departure. A trip longer
-  than the supplies of the people aboard is refused, except a trip to one of the
-  player's colonies with a spaceport, where the ship can restock, if no
-  colonists or passengers awake would go hungry on the way.
-- Ships at a colony do not use supplies; at a colony with a spaceport they
-  refuel and resupply every day. A ship out of supplies loses 5% of its
-  crew per day (at least one person), and 5% of the colonists and
-  passengers who are awake.
-- Survey: at the start the home world is at landed survey and the rest of
-  the home system is observed. A ship with survey instruments in orbit adds
-  its survey points per day; 30 points complete an orbital survey, which
-  shows the body's deposits. Landed surveys come with life (M8).
-- Colonization (decision, human): only a ship with a colony module founds
-  a colony, a settlement if the body's habitability is 30 or more (20 with
-  pantropy, see [economy.md](economy.md#population)), else a habitat. Its colonists and its crew become the people, since the ship
-  is used up; a module carries 8 000 colonists so that, with the crew and
-  some growth, they fit its compact habitat. Without colonists, the crew
-  alone founds it and breeds, slowly. An automated ship has no crew, but
-  takes colonists aboard when built, like any colony ship; the player can
-  unload them first (Settle, F7), and it then founds an empty colony, which
-  colonists settled there later staff (decision, human). The
-  ship's cargo becomes the colony's stock and its facility kits are
-  assembled. Each colony module unpacks a compact habitat, compact farm
-  and compact nuclear plant (see
-  [economy.md](economy.md#facility-table)) with 360 days of fissiles for
-  the plant, and a ship with an entanglement relay leaves a compact relay.
-  Nothing else comes free. Fleets (F7) offers "Found colony here" only for
-  ships with a colony module.
-- Colony module mass (decision, human): the module weighs and costs what
-  its compact kit costs, plus its own 100 t and, in mass only, 2 920 t of
-  supplies: about 136 kt, mostly silicates. Its build time is its own 100 t at the per-tonne rate plus
-  the compact facilities' construction work (about 26 shipyard-days), not
-  the per-tonne rate for the whole kit. The bulk propellant tank (no
-  technology; 100 t, holds 2 000 t, one shipyard-day to build) lets colony
-  ships lift it: the Ark carries 430 (about 16 km/s, about 1.2 mm/s² at
-  departure, a year or so to Mars) and the Exodus 30. Old saves get the
-  new Ark and Exodus designs; ships already built keep their stats, and
-  colonies keep their facilities.
-- Settling: a ship with colonists in orbit of a player colony can settle
-  them there instead; the colonists join the colony and the ship is kept.
-  A ship with a colony module at a player colony can load colonists, at
-  most half of that colony's people. So colony ships shuttle people
-  between colonies, or go back for more and found another colony. Fleets
-  (F7) offers "Found colony here" only where there is no colony, and
-  "Settle colonists" and "Load colonists" at player colonies.
-- Passenger liners: the passenger cabin (no technology; 2 000 people)
-  carries people between colonies but cannot found one. The Caravel
-  passenger liner (3 cabins, 6 000 people) is a starting class. A cabin
-  weighs 750 t, 730 t of it supplies, and like the colony module it needs
-  no hull frames, and no shipyard time for the supplies.
-- Cryogenic suspension unlocks cryo berths (20 t, 10 000 passengers) and
-  the cryo colony module (as the colony module, but without the supplies,
-  about 133 kt). Suggested classes swap cabins and colony modules for
-  them. Ships built before passengers used supplies keep theirs asleep,
-  and old saves get the new Caravel design.
-- Resettlement automation (Automatic in new games; old saves start in
-  Manual): each colony is marked none, source or destination on F4. An
-  idle liner at a source loads a full cabin load and flies to the nearest
-  destination that can take it: at least 50 stability, not blockaded,
-  housing for the load (plus people already on their way), and daily food
-  production covering its people and the newcomers without a food
-  shortage. A source keeps at least twice the load. With no destination
-  that fits, the liner waits. On arrival it settles its passengers. An
-  idle, empty liner away from a source flies to the nearest source that can
-  spare a load, when some destination can take one. Advised mode proposes
-  the trips.
-- Class designer (M11): "Design a ship class" on F7 opens it. The player
-  starts from an empty design, a copy of any class, or a suggestion; sets
-  component counts with - and +; names it; and sees the derived numbers
-  (mass, delta-v full and loaded, acceleration, crew and berths, supply
-  days, capacities, firepower, hull, warp, cost, build work) and why it
-  cannot be saved, if it cannot. Names are unique (any case), at most 40
-  characters. Saving under an existing class's name overwrites that class
-  if no ships of it are built, queued or ordered (the designer notes it);
-  otherwise it is refused. Classes are never deleted, because shipyard
-  queues refer to them; a retired class is hidden from the shipyard list and can be
-  restored. A class with a component whose technology is not known
-  (starting classes such as the Wayfarer scout or the Sentinel frigate)
-  is hidden from the shipyard list, the designer and suggestions until
-  the technology is known.
-- Class design automation (Advised in new games, Manual in older saves):
-  for each active class it suggests a "Mk N" version with every component
-  swapped for the best known one in its line (thermal rocket to fusion,
-  pulsed fusion and antimatter drive; survey sensors to telescope; interceptor, coilgun, laser, shaped
-  charge; Whipple shield to composite armor), with crew quarters added if
-  the crew outgrows the berths. Suggestions that match an existing class
-  or cannot fly are left out. Advised shows them on the designer;
-  Automatic adds them as classes monthly.
-- Assembling facilities from a ship's cargo was removed (decided, human):
-  moving facilities by freighter does that job. New colonies get their
-  first construction yard that way.
-- Freighters: see [economy.md](economy.md#stockpiles-and-logistics) for
-  automated logistics. Cargo mass lowers delta-v a lot with nuclear thermal
-  rockets, so automated freighters halve their load until the trip fits
-  their delta-v and supplies, and stay home when their loaded trip takes
-  longer than the fastest freighter class's trip + KeepDays. Freighters
-  also move facilities between colonies (see
-  [economy.md](economy.md#stockpiles-and-logistics)). Automated logistics
-  moves facilities above a colony's target to colonies below theirs;
-  otherwise automation leaves ships with facilities aboard alone.
-- Light lag: orders to ships (move, found colony, load cargo) and
-  to colonies other than the capital (construction and shipyard queues)
-  wait in `World.Orders` until light from the capital reaches the target,
-  rounded up to the next tick, and are checked when they arrive; a failed
-  order is reported in the event log. Orders in transit to a colony show
-  under its construction or shipyard queue with their arrival time
-  (`World.OrdersTo`). Orders to the capital, and research
-  and automation settings, apply at once. Automation acts without delay.
-  The map draws ships where they were when the light now arriving left
-  them; the details panel shows the age.
-- Relays: a ship with a relay component, or a colony with a relay station
-  or compact relay, has no light lag if the capital has a relay station
-  and the relay is in contact with it. Range (decision, human): relay
-  stations reach any distance; ship relays and compact relays reach 25 ly
-  (`RelayRange`), 37.5 ly after the compact relays technology and any
-  distance after long-coherence entanglement. Two relays are in contact within the shorter reach of
-  the two, or through a chain of relays in contact (`World.relayNet`), so
-  two stations always are, and limited relays far out need a station or
-  limited relays between. Every relay in contact also retransmits: lag and
-  report age are the light time from the nearest of them or the capital
-  (`World.ReportAge`), and `deliverOrders` moves a pending order's
-  `DeliverAt` earlier every tick if a relay is now nearer its target.
-- Relay lag (decision, human): a colony with too few relays for its people
-  (see [economy.md](economy.md#facility-table)) delays signals by its
-  people over the people its relays serve, in hours, to the nearest hour;
-  half that with delay-tolerant networking.
-  The capital's relay lag applies to every order and report that goes by
-  relay, a colony's to its own; the longer of the two counts. Where light
-  from the capital is faster, light lag applies instead
-  (`World.RelayLag`).
-- Survey automation (Automatic by default): an idle survey ship at a
-  surveyed body flies to the nearest reachable unsurveyed body that no
-  other survey ship is heading for. Advised mode proposes the trips. A
-  crewed ship takes a survey only if its supplies, with a 20% margin,
-  cover the trip there, the survey and the trip on to the nearest colony
-  with a spaceport in its system; when it can take none, it returns there
-  to restock. A trip may use half of the remaining delta-v, so a ship that
-  flies from survey to survey slows down with every trip: a ship whose
-  delta-v is below 40% of a full tank's returns to restock first, and a
-  ship without crew takes no survey trip longer than a year. When its
-  own system is done, a survey ship with an FTL drive scouts detected
-  systems, nearest first, instead: it takes a body there only if it can
-  survey it and fly back to the nearest spaceport in any system, with
-  supplies (with the 20% margin) covering the round trip and warp fuel
-  for both legs; a ship without crew must get back too, and takes no
-  outbound trip longer than a year. An ungenerated system is generated
-  only once cheap warp-fuel and supplies checks pass. Abroad, a ship
-  short of supplies, propellant or warp fuel returns to that spaceport,
-  refining at a local giant first when that fills its tanks sooner.
-- Each ship is automatic (the default, also for older saves) or manual.
-  Survey, logistics, defense and resettlement automation give a manual
-  ship no new job and drop it from proposals; a ship switched to manual
-  finishes the job it has (a freighter delivers and returns, a liner
-  settles its passengers). Player orders do not change the setting. The
-  switch is an order to the ship, so it has light lag.
+- "O'Neill, as asteroid" and "McKendree, as O'Neill" are read as: free in
+  belts, but they can also be built elsewhere for the full price.
+- Free in belts still takes the builder's time.
+- McKendree cylinders come from diamondoid structures, the last Engineering
+  technology; no technology on the list names them.
+- Interception is a fixed amount and jamming a percentage, so that they
+  differ from armor and from each other.
+- Troops travel with a year of supplies in their bay.
+- Warp fuel does not depend on the size of the ship (as now).
 
 ## Open questions
 
-- Ship maintenance and crew experience: needed? Proposed: maintenance yes
-  (simple wear and repair at spaceports), crew experience no.
-- Detection in space: proposed: everything with an active drive is visible
-  inside a system after basic sensor technology (there is no stealth in
-  space); ships in warp are detected by their distortion within a range set
-  by sensor technology.
-- Can ships in warp be intercepted? Proposed: no.
+- Should a construction ship be able to help a colony build facilities? Now
+  it cannot; the human text only names ships and habitats.
+- Can people board or refuel at friendly alien colonies? Not for now.

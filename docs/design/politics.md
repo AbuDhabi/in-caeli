@@ -14,7 +14,15 @@ How politics works. Goals from the [sketch](../sketch.md):
   player: loyalty and control point at the government.
 - No victory condition. The player loses when they have no people left.
 
-Code: `internal/sim` (probably `internal/sim/politics` once it grows).
+Code: `internal/sim`.
+
+**Status:** politics waits for its own rework by the human
+([human_design/politics.md](../human_design/politics.md)). Until then this
+document keeps the current politics and changes only what the redesigned
+economy forces ([roadmap M14](../roadmap.md#m14-redesign)): jobs instead of
+facilities with staff, indulgences instead of consumer goods, decadence
+without prosperity, yes-or-no facilities. Those changes are not built yet;
+the code follows this file as of `cfe0bbf`.
 
 ## The player and the government
 
@@ -96,13 +104,13 @@ until the target's fatigue wears off over about a year.
 **Loyalty** drives what the government must fear: the coalition's loyalty
 is the government's support (elections, reshuffles); a disloyal military
 stages coups; disloyal factions lower stability and so feed unrest and
-revolution; and disloyal factions work less in the facilities they run.
+revolution; and disloyal factions work less in the jobs they run.
 
 ## Stability and unrest
 
 - Each colony has **stability** (0 to 100) from: faction satisfaction,
-  living conditions (food, housing, safety), policing, propaganda, recent
-  events.
+  living conditions (life support, indulgences), policing, propaganda,
+  recent events.
 - Low stability raises **unrest**. Unrest produces, in rising order:
   strikes (lower output), riots (damage), insurgency (armed resistance),
   secession (the colony leaves and becomes an independent polity under
@@ -128,12 +136,11 @@ form changes who holds power and whom it must keep content.
 Long-term threats the sketch names, each a slow-building mechanic, not a
 random strike from nowhere:
 
-- **Demographic collapse**: birth rates fall with prosperity and
-  urbanization; a population that shrinks for decades loses output and
+- **Demographic collapse**: birth rates fall with decadence; a population that shrinks for decades loses output and
   stability. Countered by policy, immigration, artificial wombs (tech).
-- **Decadence**: long peace and prosperity raise private consumption and
-  lower willingness to work and fight. A hidden-but-hinted value per
-  society.
+- **Decadence**: good living raises private consumption and lowers
+  willingness to work and fight; see
+  [economy.md](economy.md#decadence).
 - **World-destroying accidents**: dangerous technologies and industries
   (antimatter, self-replicators, strong AI, bioweapons, large fusion
   plants) carry a small yearly accident risk per facility, raised by low
@@ -145,9 +152,8 @@ random strike from nowhere:
 The difficulty settings scale these (see [settings.md](../settings.md#difficulty)).
 
 Decisions (human, M12): accidents have a tiered risk with a safety
-regulation policy; prosperity drives both falling birth rates and
-decadence, which is hinted, not shown; impacts, stellar flares and
-supervolcanoes exist, and defense installations can intercept impacts;
+regulation policy; decadence is hinted, not shown; impacts, stellar flares
+and supervolcanoes exist, and planetary defenses can intercept impacts;
 technologies can be forgotten (see
 [technology.md](technology.md#knowledge-decay)).
 
@@ -159,7 +165,8 @@ difficulty (rare 0.5, normal 1, frequent 2).
 - **Policies** are empire-wide toggles on the politics screen. Each has a
   consequence instead of a cost:
   - Safety regulation (once a dangerous technology is known): halves the
-    accident risk and the bonuses of the dangerous technologies;
+    risk of accidents and uprisings, and the bonuses of the dangerous
+    technologies, automated factories and automated research labs;
     industrialists' satisfaction target -10.
   - Pronatalism: births x1.5; the working share x0.95.
   - Artificial wombs (after the technology): births never fall below half
@@ -168,8 +175,8 @@ difficulty (rare 0.5, normal 1, frequent 2).
     [below](#society-technologies-and-policies).
   - Longevity treatments (after the technology): deaths x0.7, births
     x0.85.
-  - Alien symbionts (after alien symbiosis): births and farm output x1.25
-    in colonies on worlds with alien life; the clergy's target -15.
+  - Alien symbionts (after alien symbiosis): births and life support
+    output x1.25 in colonies on worlds with alien life; the clergy's target -15.
   - Ageless citizens (after negligible senescence): deaths x0.25, births
     x0.5; labor's target +10, the clergy's -20. It can run together with
     longevity treatments, and both count (decision, human).
@@ -179,10 +186,9 @@ difficulty (rare 0.5, normal 1, frequent 2).
     less often while the player's armed ships, wherever they are, have at
     least 1 000 firepower in all, counting technology and the standing navy;
     relations with aliens settle 5 points lower.
-  - Total mobilization (after the technology, only during a war): ship
-    construction speed x2, industry output x1.25; stability -15 in every
-    colony, and people get at most half of the consumer goods they want, so
-    that need is at most 50% met. It switches off when the last war ends.
+  - Total mobilization (after the technology, only during a war): ships and
+    habitats are built twice as fast, industry x1.25; stability -15 in every
+    colony, and indulgence output x0.5. It switches off when the last war ends.
   - Secure communications (quantum cryptography): coup chance halved;
     scientists -5.
   - Private data commons (homomorphic encryption): research +10%;
@@ -194,45 +200,38 @@ difficulty (rare 0.5, normal 1, frequent 2).
     x1.1; the clergy -20.
   - AI ministers (algorithmic administration): leader traits, corruption
     included, have no effect; scientists +10, labor -10.
-- **Accidents**: antimatter catalysis risks nuclear plants, self-replicating
-  machines factories, strong AI research labs: 0.02% a year per such
-  facility that runs (idle ones are safe, half-staffed ones count half),
-  doubled in a colony below 50 stability. An accident is minor
-  95% of the time (one facility lost, 100 000 dead). The severe 5% depend on
-  the technology (decision, human): antimatter goes off at once, devastating
-  4.5% (half the people and half of each facility lost) or world-ending 0.5%
-  (everyone dies, the facilities and stock are gone, habitability drops to
-  0 and native life dies); strong AI and self-replicating machines start a
-  [machine uprising](#machine-uprisings) instead. An accident cuts the colony's decadence by
-  twice the share of its people killed: a minor one barely, at a big
-  colony, a devastating one to 0.
-- **Prosperity**: years in a row with every need at least 95% met (a
-  month with less takes two months off). Fertility is
-  `1 / (1 + prosperity / 15)`, so births (3% a year at fertility 1) fall
-  below deaths (0.8%) after about 45 prosperous years, sooner in a crowded
-  colony (a crowded home world starts shrinking after about 25).
-- **Decadence** (0 to 1, per colony): rises over 20 years while
-  prosperity is 10 or more and there is no war or blockade (40 under
-  heritage programs; at most to 0.5 with century planning); falls over 5
-  years in hardship (a need below 80%), war or blockade, and by as much as
-  a month of that on each day of ground combat at the colony, against
-  machines or landed aliens (decision, human). It lowers the
-  working share by up to 25% and defense firepower by up to 50%. F4 hints
-  at it ("driven", "comfortable", "complacent", "decadent") and says when
+- **Machine uprisings**: every automated research lab and every automated
+  factory (human) has a chance of 0.2% a year to start a
+  [machine uprising](#machine-uprisings) at its colony. Strong AI doubles
+  it for labs and self-replicating machines for factories; it also doubles
+  in a colony below 50 stability.
+- **Antimatter accidents** (after antimatter catalysis): 0.2% a year in
+  colonies of 10 million people or more, doubled below 50 stability. 95%
+  are minor (100 000 dead, 10% of the project at the front of the queue
+  lost), 4.5% devastating (half the people and each facility with an even
+  chance), 0.5% world-ending (everyone dead, all facilities gone, the
+  oxygen gone and native life dead). An accident cuts decadence by twice
+  the share of the people killed.
+- **Fertility and decadence**: see [economy.md](economy.md#population) and
+  [economy.md](economy.md#decadence). Heritage programs halve every rise of
+  decadence; with century planning it never rises above 0.5. F4 shows it as
+  a word ("driven", "comfortable", "complacent", "decadent") and says when
   births are below deaths.
 - **Natural disasters**:
-  - Impact (any colony, 0.2% a year): each defense installation
-    intercepts with 20%, an orbital fortress like 5 of them (at most 95% in
-    all); otherwise 5% of the people and 10% of each facility are lost.
-  - Stellar flare (colonies in red dwarf systems, 2% a year): 10% of the
-    power plants of the kind the colony has most of (at least one) and half the electronics stock are lost,
-    unless the world has a thick or crushing atmosphere.
-  - Supervolcano (rocky planets and super-Earths, 0.2% a year): farms
-    make half as much for 3 years.
+  - Impact (any colony, 0.2% a year): a defense laser intercepts it with
+    50%, with orbital fortresses 95%; otherwise 5% of the people are lost
+    and each facility with a chance of 10%.
+  - Stellar flare (colonies in red dwarf systems, 2% a year): industry and
+    research x0.5 for 3 months, unless the world has a magnetic field or
+    more than 2 atm of air. Habitats share the field of the body they orbit.
+  - Supervolcano (surface colonies on rocky planets and super-Earths, 0.2%
+    a year): the life support need rises by 10 points of the workers for 3
+    years where habitability is above 0. Precision fermentation prevents
+    it.
 
 ### Machine uprisings
 
-A severe accident of strong AI or self-replicating machines is a war on the
+An uprising of an automated research lab or factory is a war on the
 colony, not a single blow (decision, human). Either side can win, or both
 lose everything. Code: `internal/sim/uprising.go`; the numbers are to be
 tuned in play-testing. A colony has one uprising at a time and no other
@@ -240,44 +239,41 @@ accidents meanwhile.
 
 - **Opening**: its strength is a random number x, the square of an even
   roll from 0 to 1, so weak ones are common. It kills 30% x of the people
-  and wrecks 30% x of each facility. The machines start with x times 2 400
-  soldiers' worth per running research lab (strong AI) or 3 500 per running
-  factory (self-replicating machines), automated ones included; idle ones
-  make no machines. That is multiplied by the player's technology factor
-  ([ships.md](ships.md#as-implemented)): the machines know our weapons, so
+  and destroys each facility with a chance of 30% x. The machines start with
+  x times 2 400 soldiers' worth per million research workers (labs) or 3 500
+  per million industry workers (factories), at least x times a tenth of the
+  garrison. That is multiplied by the player's technology factor
+  ([ships.md](ships.md#conflict)): the machines know our weapons, so
   military technology does not decide the war (decision, human).
 - **Fighting**, daily: the garrison (see
-  [ships.md](ships.md#as-implemented)) and the troops of the player's ships
+  [ships.md](ships.md#conflict)) and the troops of the player's ships
   there, times their technology factors, against the machines. Each side
   loses 0.5% of the other's strength a day. The garrison regains 0.2% of its
   full size from recruits; the machines gain 5% of their strongest opening
   times the share of the colony they hold, which is their part of both
   sides' strength.
 - **Damage**: a day kills 0.4% of the people times the share held, and
-  wrecks up to 0.5% of each facility, most when both sides hold half. Both
-  rise with time: doubled after 90 days, tripled after 180. What the
+  destroys each facility with a chance of up to 0.5%, most when both sides
+  hold half. Both rise with time: doubled after 90 days, tripled after 180. What the
   machines hold makes nothing for the player. The colony loses 20 stability,
   does not secede, and its construction automation stops.
 - **The player's means**: ships with troops there join the fight by
   themselves. Ships there with the bombardment order kill 10 machines and
-  100 civilians a day per point of firepower, wreck a facility per 1 000
-  points, and cost the loyalty that bombing aliens costs. An order on F4
-  closes the labs or factories the machines come from, automated ones too:
-  the machines get no reinforcements, the player none of the output.
+  100 civilians a day per point of firepower, destroy a facility with a
+  chance of 1% per 1 000 points, and cost the loyalty that bombing aliens
+  costs. An order on F4 closes the job the machines come from, research or
+  industry: the machines get no reinforcements, the player none of the
+  output.
 - **The end**: when the machines are gone, the colony goes on with what is
-  left. When the garrison and troops are gone, everyone left dies. The
-  machines then hold the world as a polity at war with the player, unless
-  less than a quarter of the facilities stand: then nothing is left of
-  either side, and the colony is empty but still the player's. Machines
-  build no fleets and make no peace; their garrison is 100 soldiers' worth
-  per facility. Landed troops can take the world back, and bombarding it has
-  no political price.
-- **Balance**, measured over 24 automatic games of 900 years, in which
-  nobody lands troops or bombards: 29 uprisings, 19 put down, 10 home worlds
-  lost. With the source closed from the first day: 36, 27 and 9. They last
-  up to about four months. On a developed world (1 082 labs, technology
-  factor 5.6), strong AI wins from x of about 0.6, or 0.9 with the labs
-  closed.
+  left, without the lab or factory that rose up. When the garrison and
+  troops are gone, everyone left dies. The machines then hold the world as
+  a polity at war with the player, unless no facility stands: then the
+  colony is empty but still the player's. Machines build no fleets and make
+  no peace; their garrison is what they had left at the end. Landed troops
+  can take the world back, and bombarding it has no political price.
+- **Balance** is to be measured again after the redesign. The aim is the
+  old result: over 24 automatic games of 900 years, in which nobody lands
+  troops or bombards, 29 uprisings, 19 put down and 10 home worlds lost.
 
 ## Loss condition
 
@@ -299,10 +295,7 @@ technologies found, the cause of the end.
 
 - Can the player move their steering into another polity (an alien one,
   or a seceded colony)? Proposed: no, at least not at first.
-- Too few relays for a colony's people (see
-  [economy.md](economy.md#facility-table)) now only cause a lag in orders
-  and reports. They should also have political consequences (decision,
-  human); which ones is to be decided in the next rework of politics.
+- With unemployment gone (all workers have a job), labor has one demand less.
 
 
 ## Decisions
@@ -326,31 +319,29 @@ could ignore orders; M11 removed them (a misreading of the sketch).
   are the residents of other colonies. Power is size times a per-form
   multiplier, normalized. The winning coalition is the most powerful
   factions until they hold more than half the power.
-- **Demands:** labor wants needs met at home and work (see unemployment
-  below), colonists want needs met in the colonies,
-  industrialists no shortages, the military military research and defense
-  installations, scientists research in physics, computing and biology,
-  the clergy little biology. Satisfaction closes 20% of the gap to its
+- **Demands:** labor wants needs met at home, colonists want needs met in
+  the colonies, industrialists a fifth or more of all workers in industry,
+  the military fortifications at every colony of a million people and
+  military technology, scientists a fifth or more of all workers in
+  research, the clergy no focus on biology. Satisfaction closes 20% of the gap to its
   target each month. Leader traits (hawk, dove, technophile,
   traditionalist, populist, elitist, reformer, corrupt) shift targets.
-- **Unemployment** (decision, human): the idle share is the workers no
-  facility needs over all the player's workers. Above 25%, labor's
-  satisfaction target falls by 0.4 per 1%, by at most 30. A new home world
-  has about 45% idle workers, so it starts about 8 points lower.
 - **Loyalty:** each faction's loyalty closes 10% of the gap to its
   satisfaction each month. The government's support is the coalition's
-  power-weighted loyalty. Below loyalty 50 a faction's facilities lose
-  output, down to half at 0: factories and refineries (industrialists),
-  research labs (scientists), defense installations' firepower (military,
-  until distributed command is known).
+  power-weighted loyalty. Below loyalty 50 a faction's job loses output,
+  down to half at 0: industry (industrialists), research (scientists), the
+  strength of defense lasers and garrisons (military, until distributed
+  command is known).
 - **Stability:** half of the size-weighted faction satisfaction, half of
-  living conditions, up to +10 from defense installations, -0.2 per point
-  of size-weighted loyalty below 50, -5 away from the capital, -5 under a
-  corrupt leader; policies and administrative centers change it (see
-  below). It closes 30% of the gap each
-  month. Stages: strikes below 50, riots below 35 (one facility destroyed
-  per month), insurgency below 20, secession below 10. Output drops to
-  90%, 75%, 50% and 30%; the safety need falls with it.
+  living conditions (the mean of the shares met of life support and
+  indulgences, each at most 100%), up to +10 from a surplus of indulgences
+  (at 50% surplus), +5 from fortifications,
+  -0.2 per point of size-weighted loyalty below 50, -5 away from the
+  capital, -5 under a corrupt leader; policies and technologies change it
+  (see below). It closes 30% of the gap each
+  month. Stages: strikes below 50, riots below 35 (a random facility
+  is destroyed with a chance of 5% a month), insurgency below 20, secession below 10. Output drops to
+  90%, 75%, 50% and 30%, life support to 97%, 95%, 90% and 85%.
 - **Actions** (free): please (+15 satisfaction; every other faction -2
   loyalty), smear (-15 satisfaction, -5 loyalty), suppress (half power for
   a year, -20 satisfaction and loyalty), reform (+25 progress, four in a
@@ -362,12 +353,12 @@ could ignore orders; M11 removed them (a misreading of the sketch).
   multiplied by 1 + F. Fatigue falls by 1/12 a month.
 - **Scuttling a ship** with people aboard costs labor and the military
   1 loyalty per 10 people (2 to 20); see
-  [ships.md](ships.md#towing-scrapping-and-scuttling).
+  [ships.md](ships.md#towing).
 - **Automation** (one action a month): with a colony below 40 stability,
   it pleases the least satisfied faction of at least 5% power; otherwise
   it courts the least loyal coalition faction below 40 loyalty. It skips
-  factions with fatigue 0.5 or more. Construction and research automation
-  always follow the player's policies.
+  factions with fatigue 0.5 or more. Allocation, construction and
+  research automation always follow the player's policies.
 - **Regime change:** republics and technocracies vote every 4 years, with
   a two-term limit; monarchs die at random; other forms replace leaders
   below 25 support. Military coups happen when the military's loyalty is
@@ -395,27 +386,27 @@ factions' targets.
 
 | Policy | Effect | Satisfaction |
 |--------|--------|--------------|
-| Predictive policing | 4 stability per defense installation instead of 2, same limit | labor -5 |
-| Five-year plans | construction capacity +25%; consumer goods output x0.8 | |
+| Predictive policing | fortifications give 10 stability instead of 5 | labor -5 |
+| Five-year plans | industry +25%; indulgence output x0.8 | |
 | Federation | +5 stability in colonies other than the capital | colonists +10, military -10 |
-| Heritage programs | decadence grows half as fast | clergy +5, scientists -5 |
+| Heritage programs | decadence rises half as fast | clergy +5, scientists -5 |
 | Citizens' assemblies | | labor +10, colonists +10, industrialists -10, military -5 |
-| Total surveillance | policing limit 20 instead of 10; coup chance x0.5 | labor -10, scientists -10 |
-| Basic income | consumer goods use +20%; working share x0.95 | labor +15 |
+| Total surveillance | stability from policing x2; coup chance x0.5 | labor -10, scientists -10 |
+| Basic income | indulgences needed +20%; working share x0.95 | labor +15 |
 | Frontier myth | births x1.5 in colonies under 100 million people | industrialists -5 |
 | Social credit | +10 stability in every colony | labor -5, scientists -10, clergy -5 |
-| Chartered companies | mining and industry output +25% outside the capital | colonists -15 |
+| Chartered companies | industry +25% outside the capital | colonists -15 |
 | Liquid democracy | a reform push makes twice the progress | military -10; in a republic every faction +5 |
 | Cognitive liberty | rules out total surveillance and social credit | scientists +15, labor +5 |
 
 Technologies that work without a policy:
 
-- Administrative center (planetary administration, known from the start):
-  a colony with one has no penalty for its distance from the capital,
-  whether or not it is staffed.
+- Planetary administration: colonies with a relay have no penalty for
+  their distance from the capital.
 - Mass media analytics: propaganda moves satisfaction by 22.5 instead of 15.
 - Memetic engineering: pleasing a faction costs the others no loyalty.
-- Digital government: fatigue falls by 1/6 a month instead of 1/12.
+- Digital government: fatigue falls by 1/6 a month instead of 1/12, and
+  workers change jobs 25% faster.
 - Restorative justice: riots destroy nothing, and a colony below its
   stability target closes 60% of the gap each month. Falls keep their pace.
 - Interstellar law: declaring war costs 15 relation instead of 30, and
@@ -427,11 +418,8 @@ Technologies that work without a policy:
 
 Decisions (human):
 
-- A colony has at most one administrative center, and it cannot be moved.
-  The home world starts with one. Construction automation queues one at
-  every other colony with a million free workers.
 - Turning on cognitive liberty switches off total surveillance and social
   credit, and turning on either of those switches off cognitive liberty.
 - A colony past half decadence when century planning arrives falls to half
-  at the normal pace of hardship (0.2 a year).
+  by 0.2 a year.
 - Interstellar law and narrative warfare also apply to seceded colonies.

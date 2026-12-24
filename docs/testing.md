@@ -123,7 +123,7 @@ them under `-short`.
 ### Replay tests
 
 Once commands exist: record a list of `(tick, command)` pairs, apply them to
-a fresh world, and check key results (population, stockpiles, known
+a fresh world, and check key results (population, points, known
 technologies). These tests catch accidental rule changes. When a rule change
 is intended, update the expected values in the same commit and say so in
 the commit message.
@@ -149,8 +149,8 @@ Check properties that must always hold, over many generated cases:
 
 - planets of a system do not have overlapping orbits
 - moons orbit inside their planet's Hill sphere
-- stockpiles never go negative
-- population is never negative; a colony with zero population is removed
+- job shares are never negative and add up to 100%
+- population is never negative; an empty colony makes and needs nothing
 
 ### Save round-trip tests
 

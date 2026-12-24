@@ -7,6 +7,10 @@ to recognize at first; biology and psychology stay plausible.
 
 Code: generation in `internal/gen`, discovery and contact in `internal/sim`.
 
+**Status:** built, except that the notes on life support, contact and
+habitability follow the redesign ([roadmap M14](../roadmap.md#m14-redesign)).
+The code follows this file as of `cfe0bbf`.
+
 ## Biosphere levels
 
 Each body has a biosphere level:
@@ -161,21 +165,21 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
   Complex life gets a body plan weighted by gravity, air, water and light.
 - Policies for confirmed life (level 2 and 3), set on F8:
   - Study: needs xenobiology and a colony there; 20 research points per
-    day per level; studied after 12 months.
+    day per level, whatever the colony's size; studied after 12 months.
   - Protect: +4 satisfaction for scientists and the clergy per protected
     biosphere (at most +12).
-  - Exploit: needs a colony there; 20 t of biomass per day per level,
-    doubled for studied life with useful compounds; +4 for industrialists
-    and -4 for scientists and the clergy per exploited biosphere (at most
-    12). People eat biomass, processed, when their colony runs out of food
-    (decision, human). Gene drives double the biomass and remove the
+  - Exploit: needs a colony there; +5% life support output of that world's
+    colonies per level, doubled for studied life with useful compounds; +4
+    for industrialists and -4 for scientists and the clergy per exploited
+    biosphere (at most 12). Gene drives double the bonus and remove the
     anger of scientists and the clergy.
   - Sterilize: needs atmospheric processors; destroys the biosphere at
     once; scientists lose 20 satisfaction, the clergy 15. Terraforming a world
     with native life kills it the same way once the world has changed
-    enough ([galaxy.md](galaxy.md#terraforming)).
+    enough ([terraforming.md](terraforming.md#native-life)).
 - Alien symbionts (policy, after alien symbiosis): colonies on worlds with
-  microbial life or more have 25% more births and 25% more farm output;
+  microbial life or more have 25% more births and 25% more life support
+  output;
   the clergy's satisfaction target -15. Prebiotic chemistry and the home
   world's own life do not count, and the bonus ends if the life dies
   (decision, human).
@@ -190,8 +194,9 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
   simple growth and expansion rules. They do not run colonies, facilities
   or ships. Conflict (M10) gives them abstract fleets (see ships.md).
 - Diplomacy is **minimal** in M9: first contact and an attitude label.
-  Treaties and trade come later; trade will be **barter** (fixed amounts of
-  goods per month, no currency).
+  Treaties and trade come later. Trade was to be barter in goods; without
+  goods it needs a new idea (open, see
+  [economy.md](economy.md#open-questions)).
 - The player **can gain technology from aliens**: by exchange, espionage or
   military means. Not all of these are built at once; none are in M9.
 

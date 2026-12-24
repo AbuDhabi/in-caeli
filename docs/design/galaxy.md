@@ -13,6 +13,10 @@ Units: formulas in this document use solar units (M☉, L☉, R☉), AU, Earth
 masses (M⊕) and light-years. `gen` converts to SI when it creates `sim`
 values (see [architecture.md](../architecture.md#space-and-units)).
 
+**Status:** built, except richness (step 6) and the climate and habitability
+formulas, which belong to the redesign ([roadmap M14](../roadmap.md#m14-redesign));
+the code follows this file as of `cfe0bbf`.
+
 ## Pipeline
 
 Generation has a galaxy-level part, which runs once at game start, and a
@@ -39,7 +43,7 @@ and has its own RNG stream, numbered by its step constant (see
 | 3 | Planet details: mass, radius, atmosphere, temperature, hydrosphere |
 | 4 | Moons and belts |
 | 5 | Life (see [life.md](life.md)) |
-| 6 | Resources: deposits per body (see [economy.md](economy.md#deposits)) |
+| 6 | Resources: richness per body (see [economy.md](economy.md#richness)) |
 | 7 | Finish: names and orbit angles (argument of periapsis, mean anomaly at epoch) |
 
 ## Galaxy layout
@@ -222,149 +226,36 @@ Mass ranges do not overlap except where step 4 above decides by a draw.
   ocean (icy moons with tidal heating).
 - **Tidal locking**: bodies close to M dwarfs (inside about 0.3 AU) are
   tidally locked.
-- **Habitability** for humans: a score from 0 to 100 from temperature,
-  pressure, oxygen, water and radiation. 70 or more: humans live outdoors.
-  30 to 69: outdoors with breathing gear. Below 30: habitats only.
-  Gravity does not lower the score: no one knows how much gravity people
-  need for life-long health, so between 0.05 and 2.5 g it strains health
-  instead (see [economy.md](economy.md#population)), and outside that band
-  a world is for habitats only. Research behind the choice: ISS crews lose
-  1 to 2% of hip and spine bone a month despite exercise; mice on the ISS
-  kept their muscles at 0.67 g but not below; a review cited by NASA finds
-  under about 0.4 g likely too little to keep muscle, bone and heart.
-
-### Terraforming
-
-The sketch asks for **limited** terraforming: only what advanced technology
-and enormous amounts of resources could plausibly do. Planet properties
-above can change, but only within physical limits (gravity and the star do
-not change). There are two kinds of option:
-
-- **Quick**: years to decades, local or partial changes, for example
-  greenhouse gases to warm a cold world, or mirrors and shades.
-- **Long**: centuries, large changes, for example building up or removing
-  an atmosphere, or importing water from comets.
-
-Each option raises or lowers temperature, pressure, oxygen or water, and
-habitability is recomputed from the new values. Terraforming belongs to the
-Biology field's terraforming sub-area
-([technology.md](technology.md#fields)) and touches the biosphere policies
-([life.md](life.md#handling-alien-life)).
-
-Decisions (human, M11):
-
-- Seven options. Quick: greenhouse gas factories (warm), orbital mirrors
-  (warm), orbital shades (cool). Long: thicken the atmosphere (volatiles
-  and comets), thin it (for thick and crushing worlds), oxygenate the air,
-  import water from comets.
-- A colony builds **terraformer** facilities and picks one option for
-  them. Terraformers use workers, power and goods every day like other
-  facilities; more terraformers change the world faster.
-- Quick changes need upkeep: they fade back when their terraformers stop.
-  Long changes are permanent. Nothing fails at random.
-- Native life is terraformed over: once the world has changed enough, its
-  biosphere dies, with the same faction anger as sterilizing it.
-
-Decisions (human, after M13):
-
-- A colony runs several options at once. Its terraformers are shared
-  among the options that can work now, by weights the player sets (as
-  construction priorities); an option that cannot work (done, or not
-  possible here) gets no share.
-- Thicken and thin are one **atmosphere** option that moves the pressure
-  toward a target the player sets (0 to 5 atm, default 1) and holds it
-  there.
-- Atmosphere loss is **strictly realistic**. Thermal escape decides which
-  worlds can hold air at all (the "cosmic shoreline"); on any world that
-  can, losses take millions of years, so they do not matter in play.
-- Magnetic fields shield against **radiation**: a world with no field and
-  air under 0.5 atm loses habitability. A natural field, thicker air, or a
-  projected field (a terraforming option with upkeep) removes the penalty.
-- Natural fields: giants always; rocky planets and super-Earths of 0.5
-  Earth masses or more that are neither moons nor tidally locked.
-
-Rules, made concrete in `internal/sim/terraform.go` (tune in play-testing):
-
-- Terraformers need the atmospheric processors technology. They work only
-  on rocky planets, super-Earths, dwarf planets and rocky moons (not icy
-  worlds, giants, belts or stars), and only for the player's colonies.
-  One terraformer: 100 000 workers, 200 MW, 2 000 t alloys and 1 000 t
-  components, 1 460 yard-days (4 years with one yard). Construction automation never
-  builds them.
-- Each day the colony's terraformer output (count times staffing and
-  power) is split among its active options in proportion to their
-  weights. Rates are per terraformer per year at full staff and power, for
-  an Earth-sized world; they scale with Earth's surface area over the
-  world's, so a small moon changes faster. Pioneer microbes make every
-  option but the magnetic shield 50% faster, and biosphere design twice as
-  fast, on the same goods per day.
-
-| Option | Kind | Change per terraformer-year | Limit | Needs | Daily goods per terraformer |
-|---|---|---|---|---|---|
-| Greenhouse gases | quick | +1 K | warming +60 K | at least a thin atmosphere | 50 000 t volatiles |
-| Orbital mirrors | quick | +1 K | warming +60 K | | 5 000 t alloys, 2 000 t components |
-| Orbital shades | quick | -1 K | warming -60 K | | 5 000 t alloys, 2 000 t components |
-| Atmosphere | long | ±0.01 atm toward the target | the target (0 to 5 atm) | adding air: a world that holds air | 500 000 t volatiles when adding, none when venting |
-| Oxygenate | long | +0.05% of the way to N₂-O₂ | done at 100% | thin or denser air, oceans | 10 000 t food (seed organisms) |
-| Import water | long | +0.1% ocean cover | 90% | | 20 000 t propellant |
-| Magnetic shield | upkeep | field while it runs | | no natural field; one terraformer per Earth area (Mars: 0.28) | 5 000 t components, 2 000 t electronics |
-
-- Quick warming from all options adds up, to at most ±60 K, and fades by
-  10% a year, so each running terraformer holds about 10 K at Earth size;
-  stop them and the warming decays away.
-- Retention: the ratio of escape velocity to the thermal speed of N₂ at
-  the surface temperature. Below 3 a world cannot be given air (Ceres:
-  1.6). Above 3, terraformed air leaks 10·exp(-ratio²) of its pressure a
-  year: noticeable only just above 3, nothing by 4 (the Moon is above 6,
-  Mars 14). Non-thermal losses, the ones a magnetic field slows, are left
-  out as too slow to matter.
-- The projected shield holds on a day when it got the work it needs; it
-  fails the day its terraformers stop.
-- Once radioprotective genes are known, radiation costs no habitability
-  anywhere and the shield option stops working, so it uses no goods
-  (decision, human).
-- Temperature is the world's equilibrium temperature, plus the greenhouse
-  warming of its pressure class, plus quick warming. Changing the
-  pressure class changes the temperature. Water is liquid (oceans)
-  between 273 and 373 K under a thin or denser atmosphere, otherwise ice;
-  ice that melts covers at least 30% of the surface. Adding air to an
-  airless world gives it `N₂-CO₂`. Habitability is recomputed every day
-  with the generation formula below.
-- Native life dies when the world has changed enough since terraforming
-  began: temperature by 10 K or more, or a different pressure class,
-  composition or water state. Scientists lose 20 satisfaction and the
-  clergy 15, as for sterilizing.
-- The body details show the magnetic field (natural, projected or none),
-  whether the world is too small or hot to hold air, and what lowers
-  habitability, worst first, with the points each costs
-  (`HabitabilityProblems`). On F4, each option has a weight row whose
-  tooltip describes it (`TerraformOption.Describe`) and says why it is
-  idle, if it is; a last row sets the target pressure.
+- **Habitability** for humans: a score from 0 to 100 from temperature, air,
+  water and radiation, 0 where gravity or pressure is out of bounds or there
+  is no solid surface. The formulas for temperature, radiation and
+  habitability, and the ways to change them, are in
+  [terraforming.md](terraforming.md).
+- **Richness**: how much a body gives to industry, one number; see
+  [economy.md](economy.md#richness).
 
 ### Planet details as implemented
 
 The rules above, made concrete in `internal/gen/details.go`. Tune them in
 play-testing.
 
-- Albedo: 0.3 for rocky bodies, sub-Neptunes and ice giants, 0.35 for gas
-  giants, 0.6 for icy worlds. Equilibrium temperature
+- Albedo: 0.3 for sub-Neptunes and ice giants, 0.35 for gas giants, 0.6 for
+  icy worlds; rocky bodies 0.3, more with ice on them
+  ([terraforming.md](terraforming.md#climate)). Equilibrium temperature
   `278 K × (L × (1 − albedo))^0.25 / sqrt(a)`.
 - Pressure: sub-Neptunes and giants are `H₂-He`, crushing, with no surface
   greenhouse. Rocky bodies of 0.1 M⊕ or more draw `10^U(-2, 2) × M` atm
   (divided by 100 when hotter than 600 K and under 1 M⊕); `CO₂` above
   320 K, otherwise `N₂-CO₂`. Icy worlds of 0.01 M⊕ or more draw
   `10^U(-4, 0.3)` atm of `N₂-CH₄`.
-- Pressure classes (atm): none below 0.001, trace below 0.01, thin below
-  0.5, Earth-like below 2, thick below 10, crushing above. Greenhouse
-  warming: thin +5 K, Earth-like +33 K, thick +100 K, crushing +400 K.
+- Pressure classes (atm), for display: none below 0.001, trace below 0.01,
+  thin below 0.5, Earth-like below 2, thick below 10, crushing above.
+  Greenhouse warming grows with the pressure itself
+  ([terraforming.md](terraforming.md#climate)), at strength 1 for natural
+  air.
 - Water: icy worlds are ice. Other solid bodies with at least a thin
   atmosphere and a surface between 273 and 373 K have oceans on 5 to 100%
   of the surface; colder ones have ice half of the time.
-- Habitability starts at 100 and loses `1.5` per kelvin beyond 288 ± 15 K, `10 × |log2 P|` (P in
-  atm; 60 with no air), 25 without oceans, and up to 20 for ocean cover
-  outside 50 to 80%, and 15 for radiation with no magnetic field under
-  0.5 atm. Without `N₂-O₂` the score is at most 69; below 0.1 or above 5
-  atm, or surface gravity below 0.05 or above 2.5 g, at most 29.
 - Magnetic field: giants, and rocky planets and super-Earths of 0.5 M⊕ or
   more that are not tidally locked (moons never have one).
 - Moons: giants' moons 1e-6 to 0.03 M⊕, other moons 1e-6 to 0.02 M⊕,

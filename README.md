@@ -47,5 +47,6 @@ go run .
   [technology](docs/design/technology.md),
   [politics](docs/design/politics.md),
   [economy](docs/design/economy.md),
-  [ships](docs/design/ships.md).
+  [ships](docs/design/ships.md),
+  [terraforming](docs/design/terraforming.md).
 - [AGENTS.md](AGENTS.md) - rules for AI coding agents.

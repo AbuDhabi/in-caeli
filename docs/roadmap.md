@@ -40,6 +40,7 @@ task, in order, unless a task says it can run in parallel.
 | M11 Sketch revisions | Politics without influence over the government, ship class designer, terraforming | steer the government directly, design ships, reshape worlds |
 | M12 Catastrophes and depth | Accidents, decadence, demography, disasters | fall apart in interesting ways |
 | M13 Polish | Art, audio, balance, tutorial hints | enjoy it |
+| M14 Redesign | Jobs instead of goods, yes-or-no facilities, orbital habitats, new modules, climate | run colonies by allocating people |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -215,7 +216,7 @@ construction. See [design/economy.md](design/economy.md).
   IDs and every facility has inputs, outputs, workers and power defined.
 
 - [x] **M2.5 Production step.** Daily production per the 4-step process in
-  [design/economy.md](design/economy.md#colonies-and-installations),
+  [design/economy.md](design/economy.md#colonies),
   including power balance.
   Done when: table-driven tests cover full supply, a short input (output
   scales down), a power shortfall (all output scales down), and no workers.
@@ -567,7 +568,7 @@ an attitude. Treaties, trade (barter) and technology from aliens come later.
 ## M10 Conflict
 
 Goal: war with alien polities and seceded colonies, per the decisions in
-[design/ships.md](design/ships.md#decisions-m10).
+[design/ships.md](design/ships.md#conflict).
 
 - [x] **M10.1 Warships.** Weapon, armor and troop bay components unlocked
   by military technologies; ships have hit points and troops; Sentinel,
@@ -623,7 +624,7 @@ open questions in the design docs first.
 - [x] **M11.5 Terraforming rules.** Terraformer facility, seven options,
   quick warming that fades, permanent long changes, recomputed
   temperature, water and habitability, native life terraformed over. See
-  [design/galaxy.md](design/galaxy.md#terraforming).
+  design/galaxy.md at `cfe0bbf`. Replaced by M14.7.
   Done when: tests cover each option's change and limits, fading, the
   needs of each option, and native life.
 - [ ] **M11.6 Terraforming screen.** Pick the option on F4; body details
@@ -692,3 +693,94 @@ bindings, new-player hints and other species wait.
   [architecture.md](architecture.md#audio).
   Done when: synthesis and settings tests pass and a human confirms the
   music plays and sounds right.
+
+## M14 Redesign
+
+Goal: the human's redesign of the economy, terraforming, ships and
+technology ([human_design/](human_design/)), as specified in
+[economy.md](design/economy.md), [terraforming.md](design/terraforming.md),
+[ships.md](design/ships.md), [technology.md](design/technology.md),
+[tech-list.md](tech-list.md) and [interface.md](interface.md#economy-screen-f4).
+Politics and combat wait for the human's rework; here they only follow the
+new economy.
+
+Decided (human): output grows with the square root of workers and each
+colony builds with its own industry; no light lag, only contact or none; the
+list of 11 facilities is complete; saves need not work across versions.
+
+Rules for this milestone:
+
+- Work on one branch, `redesign`, merged when M14.10 is done: between M14.3
+  and M14.9 the game builds and passes its tests but is not balanced and
+  some screens are bare.
+- Delete what a task replaces in the same task, tests included. Do not keep
+  old and new side by side.
+- Every task updates the documents where it finds them wrong, and removes
+  "not built yet" from the parts it builds.
+- Before M14.1, the human confirms the "Assumptions to confirm" in the
+  design documents and the effects in tech-list.md.
+
+- [ ] **M14.1 Saves without migrations.** Raise `SaveVersion`, refuse other
+  versions with a clear message on the load screen, delete the migration
+  functions and the flags in `World` that serve only them.
+  Done when: a round-trip test passes and a test shows an old version is
+  refused.
+- [ ] **M14.2 Climate and richness.** One climate function in `sim` for
+  temperature, albedo, radiation and habitability, used by `gen` and the
+  daily step; richness per body instead of deposits; health strain;
+  population limits; home worlds in their new ranges.
+  Done when: table tests give the values of the examples in terraforming.md
+  within 1 K and 1 point, generation statistics still pass, and every home
+  quality lands in its range over 200 seeds.
+- [ ] **M14.3 Jobs.** The four jobs with targets, actual shares and labor
+  movement; needs, industry and research points; population growth and
+  decadence from them; allocation automation. Removes goods, stockpiles,
+  production, power, staffing, logistics, freighters, cargo and mines, with
+  their screens reduced to plain numbers. Until M14.4 and M14.5, old
+  facilities that remain and ships cost points at a flat rate per tonne.
+  Done when: tests cover each need below and above 1, the square root, the
+  speed of movement by government and stability, open-space habitats at 0,
+  and an automatic home world that stays stable for 100 years.
+- [ ] **M14.4 Facilities and projects.** The 11 facilities as yes or no,
+  one project queue per colony for facilities and ships,
+  construction automation, tearing down.
+  Done when: tests cover the queue's order and carry-over, prices by area,
+  the automation's order and what it never builds.
+- [ ] **M14.5 Ship modules and fuel.** The 46 modules, hulls and automation
+  by size, prices in points, new starting classes, designer rules, free
+  fuel and supplies at colonies, helium-3 only from giants, fuel scoops,
+  repairs. Removes the old components.
+  Done when: tests check every module against the table in ships.md, all
+  starting classes are valid with the delta-v given there, and a warp scout
+  refuels at a giant and comes home.
+- [ ] **M14.6 Habitats and construction ships.** Several colonies per body,
+  the six habitat types, building by shipyard, by construction ship and in
+  belts, moving people at a body, von Neumann copies in points. A colony is
+  found by its ID, never by its body.
+  Done when: tests cover each place and price, half richness, a helium-3
+  supply from a giant's habitat, and an empty habitat filled from below.
+- [ ] **M14.7 Terraforming.** Atmospheric processor targets and effort,
+  magnetic field generator, comets and asteroids by tug with their
+  automation, native life. Removes the seven options.
+  Done when: tests take Mars through the steps of the table in
+  terraforming.md, cover leaking air, a field that fails, and life that dies.
+- [ ] **M14.8 Contact.** Contact or none for ships and colonies, refusal of
+  orders, last known state, relay chains and ranges, behavior out of
+  contact. Removes `lag.go` and pending orders.
+  Done when: tests cover a chain of relay ships, a lost link, a colony that
+  builds its own relay, and commands refused.
+- [ ] **M14.9 Technology.** Lines with new starts and cores, focus switch,
+  thresholds, all effects of tech-list.md; politics, disasters, uprisings,
+  life and defense follow the new economy.
+  Done when: a test checks the effects table against tech-list.md, every
+  module, facility and habitat has exactly one source, tests cover the
+  focus shares and each changed rule in politics.md, and the end of
+  all lines comes after 400 to 500 years on average over 12 automatic games.
+- [ ] **M14.10 Screens.** F3, F4, F5, F7 and F9 as specified, body details,
+  galaxy list, new game and load screens; icons of removed things deleted.
+  Done when: layout tests pass and a human confirms the screens.
+- [ ] **M14.11 Balance.** Automatic games over 900 years on several seeds:
+  population, decadence, stability, building times, technology dates,
+  uprisings; the numbers in the documents follow.
+  Done when: the results are written into the design documents and a human
+  has played a game.
