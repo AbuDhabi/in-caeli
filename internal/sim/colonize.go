@@ -6,7 +6,7 @@ import (
 )
 
 // ModuleRoom is how many people live in a habitat for each colony module it
-// was founded with: the module's colonists, the crew and some growth.
+// was founded with.
 // Habitats get their real sizes, and more room, in roadmap M14.6.
 const ModuleRoom = 10000
 
@@ -15,8 +15,8 @@ const ModuleRoom = 10000
 // settle there; a ship without colonists leaves its crew, and an automated
 // ship without colonists founds an empty colony that people can join later. The
 // colony is on the surface of a body that has one, and elsewhere in compact
-// habitats, one from each colony module. A relay on board becomes a compact
-// relay, and the ship is used up.
+// habitats, one from each colony module. A relay on board becomes the
+// relay of the colony, and the ship is used up.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -39,7 +39,7 @@ func (c FoundColony) apply(w *World) error {
 	if w.ColonyAt(s.Body) != nil {
 		return fmt.Errorf("%s already has a colony", body.Name)
 	}
-	modules := int(s.Stats.Colonists / ShipComponents[CompColonyModule].Colonists)
+	modules := int(s.Stats.Colonists / ShipComponents[CompColony].Colonists)
 	if modules == 0 {
 		return fmt.Errorf("%s has no colony module", s.Name)
 	}
@@ -123,7 +123,7 @@ func (c *Colony) addPeople(n int64) {
 	c.Pops = append(c.Pops, Pop{Species: "human", Size: n})
 }
 
-// LoadColonists fills a ship's colony module or passenger cabins with
+// LoadColonists fills a ship's colony or passenger modules with
 // people from the player colony it orbits. It takes at most half the
 // colony's people.
 type LoadColonists struct{ Ship ShipID }

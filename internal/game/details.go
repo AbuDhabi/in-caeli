@@ -158,6 +158,9 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	st := &s.Stats
 	line("Delta-v     %.1f km/s", w.DriveStats(st).DeltaV(s.Propellant, 0)/1e3)
 	line("Propellant  %.0f of %.0f t", s.Propellant/1000, st.Propellant/1000)
+	if st.WarpFuel > 0 {
+		line("Helium-3    %.0f of %.0f t", s.WarpFuel, st.WarpFuel)
+	}
 	switch {
 	case st.Automated:
 		line("Automated, no crew")
@@ -190,8 +193,8 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	if st.Survey > 0 {
 		line("Survey      %g points per day", w.SurveyRate(s))
 	}
-	if st.PowerUse > 0 {
-		line("Power       %.0f%% of %.0f kW", 100*w.ShipPower(s), st.PowerUse/1e3)
+	if use, _, _ := w.Power(st); use > 0 {
+		line("Power       %.0f%% of %.0f kW", 100*w.ShipPower(s), use/1e3)
 	}
 	if st.Relay {
 		line("FTL relay on board")
@@ -204,6 +207,9 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	}
 	if st.Attack > 0 {
 		line("Firepower   %.0f", w.ShipFirepower(s))
+	}
+	if st.Intercept > 0 {
+		line("Interception %g damage an hour", st.Intercept)
 	}
 	if st.Jamming > 0 {
 		line("Jamming     %.0f%% of enemy damage", 100*min(st.Jamming, 0.5))

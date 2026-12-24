@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-// tugWorld is solarWorld with a tug (thermal rocket, tanks, tow rig) and an
+// tugWorld is solarWorld with a tug (thermal rocket, tanks, tug module) and an
 // empty-tanked Pathfinder at home.
 func tugWorld() (w *World, tug, wreck ShipID) {
 	w = solarWorld()
 	home := &w.Colonies[0]
-	cl := ShipClass{Name: "Tug", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 6}, {CompQuarters, 1}, {CompSupplies, 4}, {CompTowRig, 1}}}
+	cl := ShipClass{Name: "Tug", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 2}, {CompQuarters, 1}, {CompSupplies, 4}, {CompTug, 1}}}
 	w.launch(home, &cl, cl.Stats())
 	tug = w.Ships[len(w.Ships)-1].ID
 	w.launch(home, &w.Classes[0], w.Classes[0].Stats())
@@ -22,7 +22,7 @@ func tugWorld() (w *World, tug, wreck ShipID) {
 func TestTow(t *testing.T) {
 	w, tug, wreck := tugWorld()
 	if applyNow(w, TowShip{Tug: wreck, Target: tug}) == nil {
-		t.Error("a ship without a tow rig took another in tow")
+		t.Error("a ship without a tug module took another in tow")
 	}
 	alone, _, err := w.PlanTrip(w.Ship(tug), 2)
 	if err != nil {
@@ -101,7 +101,7 @@ func TestTowInWarp(t *testing.T) {
 	w := twoSystems()
 	home := &w.Colonies[0]
 	cl := w.Classes[wayfarer]
-	cl.Parts = append(append([]Part(nil), cl.Parts...), Part{CompTowRig, 1}, Part{CompSupplies, 2})
+	cl.Parts = append(append([]Part(nil), cl.Parts...), Part{CompTug, 1}, Part{CompSupplies, 2})
 	w.launch(home, &cl, cl.Stats())
 	tug := &w.Ships[len(w.Ships)-1]
 	tug.WarpFuel = tug.Stats.WarpFuel

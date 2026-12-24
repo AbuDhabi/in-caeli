@@ -191,10 +191,10 @@ func TestPassengersEat(t *testing.T) {
 		eaten     float64 // crew-days a day, without the crew
 		tech      bool
 	}{
-		{"cabin", CompPassengerCabin, 2000, 2000, false},
-		{"colony module", CompColonyModule, 8000, 8000, false},
-		{"cryo berths", CompCryoBerths, 10000, 0, true},
-		{"cryo colony module", CompCryoColonyModule, 8000, 0, true},
+		{"passenger", CompPassenger, 10000, 10000, false},
+		{"colony", CompColony, 10000, 10000, false},
+		{"cryo passenger", CompCryoPassenger, 10000, 0, true},
+		{"cryo colony", CompCryoColony, 10000, 0, true},
 	} {
 		w := solarWorld()
 		if w.ComponentAvailable(tt.component) == tt.tech {
@@ -226,9 +226,6 @@ func TestPassengersEat(t *testing.T) {
 		if s.Colonists != want {
 			t.Errorf("%s: %d left after a day without supplies, want %d", tt.name, s.Colonists, want)
 		}
-	}
-	if c, b := ShipComponents[CompPassengerCabin], ShipComponents[CompCryoBerths]; !near(c.Mass, 750*tonne) || b.Mass != 20*tonne {
-		t.Errorf("cabin %g kg, berths %g kg", c.Mass, b.Mass)
 	}
 }
 

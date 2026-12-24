@@ -55,7 +55,8 @@ func TestSurveyAutomationSupplies(t *testing.T) {
 		t.Fatalf("did not return home: %+v", s.Trip)
 	}
 
-	// With full supplies it surveys.
+	// With supplies for so long a trip it surveys.
+	s.Stats.Supplies *= 4
 	s.Trip, s.Body, s.Supplies, s.Propellant = nil, 1, s.Stats.Supplies, s.Stats.Propellant
 	w.surveyAutomation()
 	if s.Trip == nil || s.Trip.Target != 3 {
@@ -180,7 +181,7 @@ func TestSurveyFTLRefused(t *testing.T) {
 	if err := w.EnsureSystem(1); err != nil {
 		t.Fatal(err)
 	}
-	base := w.surveyBase(s)
+	base := w.surveyBase(s, false)
 	if base == nil {
 		t.Fatal("no base")
 	}
@@ -206,6 +207,7 @@ func TestSurveyAbroadReturnsHome(t *testing.T) {
 		s.Body = w.Systems[1].FirstBody + 1
 		w.Surveys[s.Body].Level = OrbitalSurvey
 		s.WarpFuel, s.Propellant = warpFuel, propellantShare*s.Stats.Propellant
+		s.Supplies *= 0.9
 		return w, s
 	}
 	w, s := setup(5, 1)
@@ -247,62 +249,65 @@ func farGiantWorld(t *testing.T) *World {
 	return w
 }
 
-// warpRefiner launches a warp-capable survey ship with a refinery (and a
-// skimmer if skim) at Far b with a fifth of its propellant and no warp fuel.
-func warpRefiner(t *testing.T, w *World, skim bool) *Ship {
-	t.Helper()
-	parts := []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 12},
-		{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompSurveySensors, 1}, {CompRefinery, 1}, {CompAutomationCore, 1}, {CompFusionReactor, 1}}
-	if skim {
-		parts = append(parts, Part{CompSkimmer, 1})
-	}
-	cl := ShipClass{Name: "warp refiner", Parts: parts}
-	w.launch(&w.Colonies[0], &cl, cl.Stats())
-	s := &w.Ships[len(w.Ships)-1]
-	s.Body, s.Propellant, s.WarpFuel = w.Systems[1].FirstBody+1, s.Stats.Propellant/5, 0
-	return s
-}
-
-// TestSurveyRefuelsAbroad checks that a low-propellant warp survey ship in
-// a foreign system refines at the local giant and stays until its tanks
-// (propellant and, with a skimmer, warp fuel) are full, even though its
-// only colony is an FTL leg away.
+// TestSurveyRefuelsAbroad checks that a warp scout without fuel in a foreign
+// system fills its tanks at the giant there, even though its only colony is
+// an FTL leg away, and that one without scoops stays where it is.
 func TestSurveyRefuelsAbroad(t *testing.T) {
 	w := farGiantWorld(t)
-	s := warpRefiner(t, w, true)
+	s := scout(w)
 	giant := w.Systems[1].FirstBody + 2
+	s.Body, s.Propellant, s.WarpFuel = w.Systems[1].FirstBody+1, s.Stats.Propellant/5, 0
+	dry := *s
+	dry.ID, dry.Stats.Scoop = s.ID+1, 0
+	w.Ships = append(w.Ships, dry)
+	s = &w.Ships[0]
 	w.surveyAutomation()
 	if s.Trip == nil || s.Trip.Target != giant {
-		t.Fatalf("did not go to the giant to refine: %+v", s.Trip)
+		t.Fatalf("did not go to the giant to refuel: %+v", s.Trip)
+	}
+	if w.Ships[1].Trip != nil {
+		t.Errorf("a ship without scoops or warp fuel left: %+v", w.Ships[1].Trip)
 	}
 	for end := s.Trip.Arrive + Day; w.Time < end; {
 		w.Tick()
 	}
-	base := w.surveyBase(s)
+	base := w.surveyBase(s, false)
 	if !w.refuelling(s, base) {
 		t.Fatalf("left the giant before its tanks are full: propellant %g, warp fuel %g", s.Propellant, s.WarpFuel)
 	}
-	for days := 0; w.refuelling(s, base) && days < 100; days++ {
+	before := *s
+	for days := 0; s.Trip == nil && days < 100; days++ {
+		before = *s
 		runDays(w, 1)
 	}
-	if s.Propellant < s.Stats.Propellant-10*tonne || s.WarpFuel < s.Stats.WarpFuel-0.1 {
-		t.Errorf("left with propellant %g of %g and warp fuel %g of %g", s.Propellant, s.Stats.Propellant, s.WarpFuel, s.Stats.WarpFuel)
+	if s.Trip == nil || before.Propellant < s.Stats.Propellant-50*tonne || before.WarpFuel != s.Stats.WarpFuel {
+		t.Errorf("left with propellant %g of %g and warp fuel %g of %g", before.Propellant, s.Stats.Propellant, before.WarpFuel, s.Stats.WarpFuel)
 	}
 }
 
-// TestRefuelGiantAbroadNeedsWarpFuel checks the warp-fuel half of that
-// return check: a refinery-only ship with empty warp tanks cannot plan
-// the FTL leg home on a full propellant tank, so it stays put instead of
-// refining and stranding itself.
-func TestRefuelGiantAbroadNeedsWarpFuel(t *testing.T) {
+// TestScoutRoundTrip launches a warp scout without helium-3, as every ship
+// built at home is, and leaves it to the automation: it fills up at the
+// giant of the home system, surveys the far system and comes home.
+func TestScoutRoundTrip(t *testing.T) {
 	w := farGiantWorld(t)
-	s := warpRefiner(t, w, false)
-	w.surveyAutomation()
-	if s.Trip != nil {
-		t.Errorf("refinery-only ship with no warp fuel left: %+v", s.Trip)
+	w.Bodies[2].Kind = KindGasGiant
+	w.Surveys[2].Level = OrbitalSurvey
+	far := w.Systems[1].FirstBody
+	w.Surveys[far+1].Level = Observed
+	w.launch(&w.Colonies[0], &w.Classes[wayfarer], w.Classes[wayfarer].Stats())
+	s := &w.Ships[0]
+	if s.WarpFuel != 0 || s.Propellant != s.Stats.Propellant {
+		t.Fatalf("launched with %g t of helium-3 and %g kg of propellant", s.WarpFuel, s.Propellant)
 	}
-	if _, ok := w.refuelGiant(s, w.surveyBase(s)); ok {
-		t.Error("refuelGiant offered a giant the ship cannot fly home from")
+	visited := map[BodyID]bool{}
+	for w.Time < 5*Year && !(visited[far+1] && s.Trip == nil && s.Body == w.Home) {
+		runDays(w, 1)
+		if s = &w.Ships[0]; s.Trip == nil {
+			visited[s.Body] = true
+		}
+	}
+	if !visited[2] || !visited[far+1] || !w.Surveyed(far+1) || s.Trip != nil || s.Body != w.Home || s.Crew != s.Stats.Crew {
+		t.Errorf("visited %v, now at %d with %d crew, trip %+v", visited, s.Body, s.Crew, s.Trip)
 	}
 }
 

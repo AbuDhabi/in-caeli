@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Warp fuel use, t of helium-3 (docs/design/ships.md#ftl-travel).
@@ -143,6 +144,14 @@ func (w *World) unusedWarpFuel(s *Ship) float64 {
 		return (1 - k) * math.Hypot(f.ToX-f.FromX, f.ToY-f.FromY) * warpFuelPerLy
 	}
 	return 0
+}
+
+// KnownGiant reports whether the player knows of a gas or ice giant in
+// system id, where a ship with fuel scoops can take on helium-3.
+func (w *World) KnownGiant(id SystemID) bool {
+	return slices.ContainsFunc(w.Bodies, func(b Body) bool {
+		return b.System == id && b.Kind.IsGiant() && w.SurveyOf(b.ID).Level >= Observed
+	})
 }
 
 // visit marks a system as visited by the player.

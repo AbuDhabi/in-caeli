@@ -46,7 +46,7 @@ func (w *World) carried(s *Ship) float64 {
 func (w *World) CanTow(tug, target *Ship) error {
 	switch {
 	case !tug.Stats.Tow:
-		return fmt.Errorf("%s has no tow rig", tug.Name)
+		return fmt.Errorf("%s has no tug module", tug.Name)
 	case tug.ID == target.ID:
 		return fmt.Errorf("a ship cannot tow itself")
 	case tug.Trip != nil || target.Trip != nil || tug.Body != target.Body:
@@ -154,7 +154,7 @@ func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
 	c.credit(scrapReturn * s.Stats.Points)
 	if len(c.Pops) > 0 {
-		c.Pops[0].Size += int64(s.Crew) + s.Colonists
+		c.Pops[0].Size += int64(s.Crew) + s.Colonists + int64(s.Troops)
 	}
 	w.event(EventShipArrived, c.ID, false, "%s was scrapped at %s", s.Name, c.Name)
 	w.dropShip(s)

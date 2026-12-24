@@ -17,8 +17,11 @@ type fleetsScreen struct {
 	g      *Game
 	scroll [4]float64 // rows scrolled in each column's list
 
-	draft  *sim.ShipClass // the class being designed; nil when the designer is closed
-	naming bool           // typing the draft's name
+	draft   *sim.ShipClass // the class being designed; nil when the designer is closed
+	naming  bool           // typing the draft's name
+	modules float64        // rows scrolled in the designer's module list
+	// The player set these numbers of the draft; the designer leaves them.
+	hullsByHand, automationByHand bool
 }
 
 // fleetShares are the column widths of the fleets screen, as shares.
@@ -215,8 +218,13 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		here := w.ShipPlace(sh, w.Time).System
 		if sh.Stats.WarpSpeed > 0 {
 			if g.star >= 0 && g.star != here {
-				its = append(its, item{r: row(), text: w.Systems[g.star].Name + " (galaxy map selection)",
-					cmd: sim.SendToSystem{Ship: sh.ID, System: g.star}, tip: "Warps to the system selected on F2."})
+				mark, tip := " (galaxy map selection)", "Warps to the system selected on F2."
+				if !w.KnownGiant(g.star) {
+					mark += ", no known giant"
+					tip += "\nWarning: we know of no gas or ice giant there to refuel at. The ship may not get back."
+				}
+				its = append(its, item{r: row(), text: w.Systems[g.star].Name + mark,
+					cmd: sim.SendToSystem{Ship: sh.ID, System: g.star}, tip: tip})
 			}
 			if here != w.HomeSystem() {
 				its = append(its, item{r: row(), text: "Home: " + w.Bodies[w.Home].Name, cmd: sim.MoveShip{Ship: sh.ID, Target: w.Home}})
@@ -258,7 +266,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if c == nil {
 		return its, top
 	}
-	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.draft = &sim.ShipClass{Name: "New class"} },
+	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.design(sim.ShipClass{Name: "New class"}) },
 		tip: "Opens the class designer."})
 	its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
 	if !c.Has(sim.Shipyard) {
@@ -294,7 +302,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 const (
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. On a world with a solid surface people live on it, elsewhere in an orbital habitat: with room for 10 000 people per colony module, cryo or not. A relay on board becomes the entanglement relay of the colony."
-	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
+	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
 	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
 	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project at the front of the queue."
@@ -320,26 +328,25 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 	if st.Survey > 0 {
 		lines = append(lines, fmt.Sprintf("Survey %g points a day.", st.Survey))
 	}
-	if st.PowerUse > 0 || st.Reactor > 0 || st.Solar > 0 {
-		lines = append(lines, fmt.Sprintf("Power %s kW used, %s kW from reactors, %s kW from solar arrays at 1 AU.",
-			formatNumber(st.PowerUse/1e3), formatNumber(st.Reactor/1e3), formatNumber(st.Solar/1e3)))
+	if use, nuclear, solar := w.Power(&base); use+nuclear+solar > 0 {
+		lines = append(lines, fmt.Sprintf("Power %s kW used, %s kW from nuclear reactors, %s kW from solar reactors at 1 AU.",
+			formatNumber(use/1e3), formatNumber(nuclear/1e3), formatNumber(solar/1e3)))
 	}
 	if st.Attack > 0 {
 		lines = append(lines, fmt.Sprintf("Firepower %.0f.", st.Attack))
 	}
 	if n := st.PeopleCapacity(); n > 0 {
-		lines = append(lines, fmt.Sprintf("Berths %s.", formatNumber(float64(n))))
+		lines = append(lines, fmt.Sprintf("Carries %s people.", formatNumber(float64(n))))
 	}
-	if st.Skim > 0 {
-		lines = append(lines, "Skims helium-3.")
-	}
-	if st.Refine > 0 {
-		lines = append(lines, "Refines propellant at giants.")
+	if st.Scoop > 0 {
+		lines = append(lines, "Refuels at giants.")
 	}
 	if st.Replicate > 0 {
 		lines = append(lines, "Copies itself at belts.")
 	}
-	if st.WarpSpeed > 0 {
+	if st.WarpSpeed > 0 && st.Scoop == 0 {
+		lines = append(lines, "Warp drive, but no fuel scoops: needs helium-3 from a refinery of ours at a gas or ice giant.")
+	} else if st.WarpSpeed > 0 {
 		lines = append(lines, "Warp drive.")
 	}
 	return strings.Join(lines, " ")
@@ -438,7 +445,11 @@ func pickShips(order, sel []sim.ShipID, anchor, id sim.ShipID, ctrl, shift bool)
 func (s *fleetsScreen) Update() error {
 	g := s.g
 	if s.draft != nil {
-		its := s.designItems()
+		its, top := s.designItems()
+		s.modules = top
+		if _, wy := ebiten.Wheel(); wy != 0 && g.frame.main.Contains(g.in.X, g.in.Y) {
+			s.modules = max(0, s.modules-wy)
+		}
 		if s.naming {
 			i := slices.IndexFunc(its, func(it item) bool { return it.box != nil })
 			g.editText(&s.naming, its[i].r, &s.draft.Name, 40, nil)
@@ -468,7 +479,8 @@ func (s *fleetsScreen) Update() error {
 
 func (s *fleetsScreen) Draw(dst *ebiten.Image) {
 	if s.draft != nil {
-		s.g.drawItems(dst, s.designItems())
+		its, _ := s.designItems()
+		s.g.drawItems(dst, its)
 		return
 	}
 	its, _ := s.items()

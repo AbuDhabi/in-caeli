@@ -169,12 +169,31 @@ func TestJamming(t *testing.T) {
 	}{{0, 100}, {2, 81}, {6, 53.1441}, {7, 50}, {9, 50}} {
 		w, p := warWorld()
 		only(&w.Colonies[0])
-		cl := ShipClass{Name: "Jammer", Parts: []Part{{CompHull, 4}, {CompFusionReactor, 1}, {CompECM, tc.suites}}}
+		cl := ShipClass{Name: "Jammer", Parts: []Part{{CompHull, 4}, {CompReactor, 5}, {CompECM, tc.suites}}}
 		w.launch(&w.Colonies[0], &cl, cl.Stats())
 		w.Fleets = []Fleet{testFleet(w.Home)}
 		w.combatStep()
 		if got := w.Ships[0].Stats.HP - w.Ships[0].HP; !near(got, tc.want) || !near(p.Inflicted, tc.want) {
 			t.Errorf("%d suites: damage %g, counted as %g, want %g", tc.suites, got, p.Inflicted, tc.want)
+		}
+	}
+}
+
+// Interception takes a fixed number of points off, at most half, and jamming
+// a share of the rest.
+func TestInterception(t *testing.T) {
+	for _, tc := range []struct {
+		shields, suites int
+		want            float64 // damage of an hour of 100 fire
+	}{{4, 0, 80}, {4, 1, 72}, {10, 0, 50}, {30, 0, 50}, {30, 9, 25}} {
+		w, _ := warWorld()
+		only(&w.Colonies[0])
+		cl := ShipClass{Name: "Shield", Parts: []Part{{CompHull, 4}, {CompReactor, 5}, {CompWhipple, tc.shields}, {CompECM, tc.suites}}}
+		w.launch(&w.Colonies[0], &cl, cl.Stats())
+		w.Fleets = []Fleet{testFleet(w.Home)}
+		w.combatStep()
+		if got := w.Ships[0].Stats.HP - w.Ships[0].HP; !near(got, tc.want) {
+			t.Errorf("%d shields, %d suites: damage %g, want %g", tc.shields, tc.suites, got, tc.want)
 		}
 	}
 }
@@ -389,7 +408,8 @@ func TestMilitaryUpgrades(t *testing.T) {
 		{TechRailguns, CompInterceptors, CompRailgun},
 		{TechRelativisticWeapons, CompCoilgun, CompKillVehicle},
 		{TechReactiveArmor, CompArmor, CompReactiveArmor},
-		{TechBoronNitrideArmor, CompWhipple, CompBoronNitrideArmor},
+		{TechBoronNitrideArmor, CompArmor, CompBoronNitrideArmor},
+		{TechPlasmaMagnetospheres, CompWhipple, CompMagneticShield},
 	} {
 		w := solarWorld()
 		w.learn(tc.known)

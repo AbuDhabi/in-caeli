@@ -19,7 +19,7 @@ type Ship struct {
 	Trip       *Trip      // current trip, or nil
 	Task       Task       // automated job
 	Crew       int
-	Supplies   float64 // crew-days
+	Supplies   float64 // person-days
 	Propellant float64 // kg
 	WarpFuel   float64 // t of helium-3
 	Colonists  int64
@@ -52,7 +52,7 @@ func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
 	sh.Colonists = c.takePeople(s.Colonists)
 	sh.Troops = float64(c.takePeople(int64(s.Troops)))
 	sh.HP = s.HP
-	sh.service()
+	w.service(&sh, c)
 	w.Ships = append(w.Ships, sh)
 	w.event(EventShipBuilt, c.ID, false, "%s: launched %s (%s)", c.Name, sh.Name, cl.Name)
 }
@@ -63,12 +63,17 @@ func shipName(class string, id ShipID) string {
 	return fmt.Sprintf("%s %d", name, id)
 }
 
-// service refuels and resupplies ship s at one of our colonies, for free. An
-// automated ship that can carry people awake takes supplies before anyone is
-// aboard.
-func (s *Ship) service() {
-	s.Propellant = s.Stats.Propellant
-	s.WarpFuel = s.Stats.WarpFuel
+// service resupplies ship s at colony c of ours, for free, and fills its
+// tanks if c has a fuel refinery: with propellant, and at a gas or ice giant
+// also with helium-3, which comes from nowhere else (human). An automated
+// ship that can carry people awake takes supplies before anyone is aboard.
+func (w *World) service(s *Ship, c *Colony) {
+	if c.Has(Refinery) {
+		s.Propellant = s.Stats.Propellant
+		if w.Bodies[c.Body].Kind.IsGiant() {
+			s.WarpFuel = s.Stats.WarpFuel
+		}
+	}
 	if s.Crew > 0 || s.Stats.Eaters() > 0 {
 		s.Supplies = s.Stats.Supplies
 	}
@@ -113,11 +118,12 @@ func (c AddShipOrder) apply(w *World) error {
 	return nil
 }
 
-// repairPerDay is the share of a ship's hit points one of our colonies restores per day.
+// repairPerDay is the share of a ship's hit points a shipyard of ours or a
+// construction ship restores per day.
 const repairPerDay = 0.1
 
-// crewLossPerDay is the share of the crew, and of the colonists and
-// passengers awake, lost each day without supplies.
+// crewLossPerDay is the share of the crew, and of the colonists, passengers
+// and soldiers awake, lost each day without supplies.
 const crewLossPerDay = 0.05
 
 // ColonyAt returns the first colony on body b, or nil.
@@ -131,22 +137,25 @@ func (w *World) ColonyAt(b BodyID) *Colony {
 }
 
 // supplyShips runs the daily supply step: ships at a colony of ours that is
-// not blockaded are serviced and repaired; ships away from colonies use one
-// crew-day for each of the crew and of the colonists and passengers who are
-// awake, and lose people when supplies run out. Self-healing hulls repair
-// themselves anywhere, and ships with a refinery or skimmer harvest the giant
-// they orbit.
-// TODO(M12): supply ships also resupply.
+// not blockaded are serviced; ships away from our colonies use a person-day
+// for everyone aboard who is awake, and lose people when supplies run out.
+// Shipyards and construction ships repair the ships at their body,
+// self-healing hulls repair themselves anywhere, and fuel scoops fill the
+// tanks of ships at a giant.
 func (w *World) supplyShips() {
+	repair := w.repairs()
 	for i := range w.Ships {
 		s := &w.Ships[i]
 		w.harvest(s, false)
-		s.HP = min(s.Stats.HP, s.HP+s.Stats.Repair*s.Stats.HP)
+		heal := s.Stats.Repair
 		if s.Trip == nil {
-			if c := w.ColonyAt(s.Body); c != nil {
-				if c.Owner == 0 && !c.Blockaded {
-					s.service()
-					s.HP = min(s.Stats.HP, s.HP+repairPerDay*s.Stats.HP)
+			heal += repair[s.Body]
+		}
+		s.HP = min(s.Stats.HP, s.HP+heal*s.Stats.HP)
+		if s.Trip == nil {
+			if c := w.ColonyAt(s.Body); c != nil && c.Owner == 0 {
+				if !c.Blockaded {
+					w.service(s, c)
 				}
 				continue
 			}
@@ -168,7 +177,34 @@ func (w *World) supplyShips() {
 		if n := s.awake(); n > 0 {
 			s.Colonists -= max(1, int64(float64(n)*crewLossPerDay))
 		}
+		if n := s.awakeTroops(); n > 0 {
+			s.Troops = max(0, s.Troops-max(1, n*crewLossPerDay))
+		}
 	}
+}
+
+// repairs returns the share of their hit points that ships at each body get
+// back today from a shipyard of ours that is not blockaded, or from a
+// construction ship, which works at the share of power it has.
+func (w *World) repairs() map[BodyID]float64 {
+	at := map[BodyID]float64{}
+	for i := range w.Ships {
+		if s := &w.Ships[i]; s.constructs() {
+			at[s.Body] = max(at[s.Body], repairPerDay*w.ShipPower(s))
+		}
+	}
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Owner == 0 && !c.Blockaded && c.Has(Shipyard) {
+			at[c.Body] = repairPerDay
+		}
+	}
+	return at
+}
+
+// constructs reports whether s has a construction module that can work: it
+// orbits a body and someone runs it.
+func (s *Ship) constructs() bool {
+	return s.Stats.Build > 0 && s.Trip == nil && (s.Crew > 0 || s.Stats.Automated)
 }
 
 // SetShipManual takes a ship off automation (Manual true) or puts it back.

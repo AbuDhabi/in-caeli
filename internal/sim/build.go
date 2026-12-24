@@ -57,7 +57,7 @@ func (w *World) BuildPoints(c *Colony) float64 {
 		module *= swarmBuild
 	}
 	for i := range w.Ships {
-		if s := &w.Ships[i]; s.Stats.Build > 0 && s.Trip == nil && s.Body == c.Body && (s.Crew > 0 || s.Stats.Automated) {
+		if s := &w.Ships[i]; s.constructs() && s.Body == c.Body {
 			points += s.Stats.Build * module * w.ShipPower(s)
 		}
 	}

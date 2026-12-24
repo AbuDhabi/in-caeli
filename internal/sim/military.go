@@ -10,6 +10,7 @@ import (
 const (
 	troopTraining = 0.5 // strength added to landing troops by the boarding doctrine
 	jammingMax    = 0.5 // most of an enemy fleet's damage that ECM suites stop
+	interceptMax  = 0.5 // most of an enemy fleet's damage that ships' defenses intercept
 	mineDamage    = 250 // damage points orbital minefields deal to a fleet that arrives
 
 	bombardSoldiers  = 10  // garrison soldiers killed per firepower point per day
@@ -72,19 +73,30 @@ func (w *World) moraleFactor(c *Colony) float64 {
 	return f
 }
 
-// navyFactor multiplies the firepower of the player's ships under a
-// standing navy.
+// navyFactor multiplies the firepower of the player's ships: technologies
+// for ships alone, and a standing navy.
 func (w *World) navyFactor() float64 {
+	f := w.Modifier(ModFirepower)
 	if w.policyOn(PolicyNavy) {
-		return 1 + navyFirepower
+		f *= 1 + navyFirepower
 	}
-	return 1
+	return f
 }
 
 // ShipFirepower returns the firepower of the player's ship s at full
 // power, with technology and policies.
 func (w *World) ShipFirepower(s *Ship) float64 {
 	return s.Stats.Attack * w.PlayerFactor() * w.navyFactor()
+}
+
+// intercepted returns how much of d damage an hour the defenses of ships
+// stop: a fixed number of points, at most a share of interceptMax.
+func (w *World) intercepted(ships []*Ship, d float64) float64 {
+	stop := 0.0
+	for _, s := range ships {
+		stop += s.Stats.Intercept * w.ShipPower(s)
+	}
+	return min(stop, interceptMax*d)
 }
 
 // jamming returns the share of enemy fleets' damage that the ECM suites of

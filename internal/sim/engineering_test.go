@@ -2,6 +2,7 @@ package sim
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -74,37 +75,45 @@ func TestReleaseAsteroid(t *testing.T) {
 	}
 }
 
-func TestHullFrames(t *testing.T) {
+func TestHulls(t *testing.T) {
 	w := solarWorld()
-	for _, id := range []TechID{TechFusionReactor, TechFusionDrive, TechWarpDrive, TechGasGiantHarvesting, TechCoilguns, TechCompositeArmor, TechMilitaryDoctrine} {
-		w.learn(id)
-	}
-	for _, cl := range StartingClasses() {
-		cl.Name += " test"
-		if err := w.ValidateClass(&cl); err != nil {
-			t.Error(err)
-		}
-	}
-	// 10 t rocket, 8 t reactors, 332 t tanks: 350 t.
-	c := ShipClass{Name: "Hauler", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 1}, {CompFissionReactor, 2},
-		{CompTank, 166}, {CompBulkTank, 5}, {CompAutomationCore, 0}}}
-	if n := w.FramesNeeded(&c); n != 3 {
-		t.Errorf("needs %d frames, want 3", n)
+	// 10 t rocket, 20 t reactor, 320 t tanks: 350 t.
+	c := ShipClass{Name: "Hauler", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 1}, {CompReactor, 1}, {CompTank, 16}}}
+	if n := w.HullsNeeded(&c); n != 3 {
+		t.Errorf("needs %d hulls, want 3", n)
 	}
 	w.learn(TechKilometerTrusses)
-	if n := w.FramesNeeded(&c); n != 3 { // 2.1
-		t.Errorf("with trusses needs %d frames, want 3", n)
+	if n := w.HullsNeeded(&c); n != 3 { // 2.1
+		t.Errorf("with trusses needs %d hulls, want 3", n)
 	}
-	c.Parts[3].Count = 156 // 330 t: 1.98
-	if n := w.FramesNeeded(&c); n != 2 {
-		t.Errorf("with trusses needs %d frames, want 2", n)
+	c.Set(CompTank, 15) // 330 t: 1.98
+	if n := w.HullsNeeded(&c); n != 2 {
+		t.Errorf("with trusses needs %d hulls, want 2", n)
 	}
-	c.Parts[0].Count = 1
-	if w.ValidateClass(&c) == nil {
-		t.Error("a class short of frames can be saved")
+	c.Set(CompHull, 1)
+	if err := c.validate(w); err == nil || !strings.Contains(err.Error(), "2 hulls") {
+		t.Errorf("a class short of hulls: %v", err)
 	}
-	if w.fitFrames(&c); c.Frames() != 2 {
-		t.Errorf("fitted %d frames, want 2", c.Frames())
+}
+
+// Hulls and automation carry each other: the numbers fit both rules, and
+// one less of either does not.
+func TestFitStructure(t *testing.T) {
+	w := solarWorld()
+	c := fitted(w, Part{CompColony, 1}, Part{CompTank, 100}, Part{CompThermalRocket, 8}, Part{CompReactor, 2}, Part{CompAutomation, 1})
+	hulls, auto := c.Count(CompHull), c.Count(CompAutomation)
+	// 12 120 t and a tonne for each automation module.
+	if hulls != 98 || auto != 15 || !c.Stats().Automated || w.HullsNeeded(&c) != hulls {
+		t.Errorf("%d hulls, %d automation modules", hulls, auto)
+	}
+	c.Set(CompAutomation, auto-1)
+	if c.Stats().Automated {
+		t.Error("one automation module less still does")
+	}
+	c.Set(CompAutomation, 0)
+	c.Set(CompHull, 200)
+	if w.FitStructure(&c, false, true); c.Count(CompHull) != 200 || c.Count(CompAutomation) != 0 {
+		t.Error("changed hulls set by hand, or added automation nobody asked for")
 	}
 }
 

@@ -107,7 +107,7 @@ func (w *World) battle(b BodyID) {
 
 	// Their fire: the colony's defense laser shields the ships.
 	dealt := 0.0
-	d := alien * (1 - w.jamming(ships))
+	d := (alien - w.intercepted(ships, alien)) * (1 - w.jamming(ships))
 	if laser {
 		full, left := w.LaserHP(c)
 		take := min(d, left)

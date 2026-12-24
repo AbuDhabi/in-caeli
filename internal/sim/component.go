@@ -3,196 +3,179 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
-// NoTech marks a component available from the start.
+// NoTech marks a module available from the start.
 const NoTech TechID = -1
 
-// ComponentType identifies a ship component. It is the index in ShipComponents.
+// ComponentType identifies a ship module. It is the index in ShipComponents.
 type ComponentType uint8
 
 const (
+	// Structure and crew.
 	CompHull ComponentType = iota
+	CompQuarters
+	CompSupplies
+	CompAutomation
+	CompSolarReactor
+	CompReactor
+	CompSelfHealingHull
+	// Propulsion.
 	CompThermalRocket
 	CompFusionDrive
+	CompPulsedFusionDrive
+	CompAntimatterDrive
 	CompTank
-	CompSupplies
-	CompQuarters
-	CompAutomationCore
-	CompSurveySensors
-	CompSurveyTelescope
-	CompColonyModule
-	CompRelay
+	CompLaserSail
 	CompWarpDrive
+	CompTunedWarpDrive
+	CompShapedWarpDrive
+	CompLatticeWarpDrive
 	CompWarpTank
+	CompScoops
+	// People.
+	CompColony
+	CompCryoColony
+	CompPassenger
+	CompCryoPassenger
+	CompTroopBay
+	CompCryoTroopBay
+	// Work.
+	CompSurvey
+	CompConstruction
+	CompRelay
+	CompTug
+	CompVonNeumann
+	// Weapons.
 	CompInterceptors
 	CompCoilgun
 	CompLaser
 	CompShapedCharge
-	CompArmor
-	CompWhipple
-	CompTroopBay
-	CompPassengerCabin
-	CompTowRig
-	CompSkimmer
-	CompRefinery
-	CompSolarArray
-	CompFissionReactor
-	CompFusionReactor
-	CompTunedWarpDrive
-	CompShapedWarpDrive
-	CompLatticeWarpDrive
-	CompPointDefense
 	CompRailgun
+	CompParticleBeam
+	CompXRayLaser
+	CompKillVehicle
+	// Defenses.
+	CompArmor
 	CompReactiveArmor
 	CompHeatSinkArmor
-	CompParticleBeam
 	CompBoronNitrideArmor
-	CompXRayLaser
+	CompWhipple
+	CompPointDefense
 	CompMagneticShield
-	CompKillVehicle
-	CompBulkTank
-	CompLaserSail
-	CompPulsedFusionDrive
-	CompAntimatterDrive
-	CompConstructionModule
-	CompSelfHealingHull
-	CompCryoBerths
-	CompCryoColonyModule
 	CompECM
-	CompVonNeumann
-	CompDroneSwarm
 
 	NumComponents
 )
 
-// Component is a part of a ship. See docs/design/ships.md.
+// Component is a module of a ship. See docs/design/ships.md#modules.
 type Component struct {
 	Name            string
 	Tech            TechID  // unlocking technology, or NoTech
 	Mass            float64 // kg, dry
 	Crew            int     // people needed to run it
+	Power           float64 // W it uses while working
+	Points          float64 // industry points it costs
 	Berths          int     // people it houses
 	Thrust          float64 // N
 	ExhaustVelocity float64 // m/s
 	Propellant      float64 // kg of propellant it holds
-	Supplies        float64 // crew-days of supplies it holds
-	Automation      bool    // the ship needs no crew
+	Supplies        float64 // person-days of supplies it holds
+	Automates       float64 // kg of dry ship mass it flies without a crew
 	Survey          float64 // survey points per day
 	Colonists       int64   // people it carries to a new colony
 	Passengers      int64   // people it carries between colonies; cannot found one
-	Cryo            bool    // its colonists or passengers sleep and use no supplies
+	Troops          float64 // soldiers it carries
+	Cryo            bool    // the people it carries sleep and use no supplies
 	Relay           bool    // FTL communication
-	Sail            bool    // laser sail stations push the ship
+	Sail            bool    // propulsion lasers push the ship
 	WarpSpeed       float64 // ly/day
 	WarpFuel        float64 // t of helium-3 it holds
+	Scoop           float64 // t/day each of propellant and of helium-3 it takes from a giant
 	Attack          float64 // firepower points; see docs/design/ships.md#conflict
 	HP              float64 // damage it absorbs, points
+	Intercept       float64 // damage points an hour it stops
 	Jamming         float64 // share of enemy fleets' damage it stops at the body it orbits
-	Troops          float64 // soldiers it carries
 	Tow             bool    // can take another ship in tow
-	Skim            float64 // t/day of helium-3 it scoops from a giant at richness 1
-	Refine          float64 // t/day of propellant it makes from a giant's volatiles at richness 1
-	Power           float64 // W it uses while working
-	Reactor         float64 // W a reactor makes anywhere
-	Solar           float64 // W a solar array makes in Earth's starlight (1 AU from the Sun)
+	Reactor         float64 // W a nuclear reactor makes anywhere
+	Solar           float64 // W a solar reactor makes in Earth's starlight (1 AU from the Sun)
 	Build           float64 // industry points a day it adds at a colony it orbits
 	Repair          float64 // share of the ship's hit points it restores per day
 	Replicate       float64 // industry points a day it makes toward a copy of its ship
-	SelfCarried     bool    // has its own structure, so it needs no hull frames
 }
 
-// IsDrive reports whether c is a drive.
+// IsDrive reports whether c is a sublight drive.
 func (c *Component) IsDrive() bool { return c.Thrust > 0 }
 
-const tonne = 1000 // kg
-
-// ShipComponents is the component table, indexed by ComponentType. Ships fly
-// straight lines, which is slower than real transfer orbits, so the starting
-// drive is a nuclear thermal rocket (about 19 km/s with full tanks): about
-// six months to Mars at a good alignment, as ships.md asks.
-var ShipComponents = [NumComponents]Component{
-	CompHull: {Name: "hull frame", Tech: NoTech, Mass: 20 * tonne, HP: 50},
-	CompThermalRocket: {Name: "nuclear thermal rocket", Tech: NoTech, Mass: 10 * tonne, Crew: 2,
-		Thrust: 3e5, ExhaustVelocity: 9000},
-	CompFusionDrive: {Name: "fusion drive", Tech: TechFusionDrive, Mass: 40 * tonne, Crew: 4,
-		Thrust: 4e5, ExhaustVelocity: 2e5},
-	CompTank:            {Name: "propellant tank", Tech: NoTech, Mass: 2 * tonne, Propellant: 40 * tonne},
-	CompSupplies:        {Name: "supply store", Tech: NoTech, Mass: 2 * tonne, Supplies: 3000},
-	CompQuarters:        {Name: "crew quarters", Tech: NoTech, Mass: 10 * tonne, Power: 30e3, Berths: 10},
-	CompAutomationCore:  {Name: "autonomous probe core", Tech: TechAutonomousProbes, Mass: 1 * tonne, Power: 1e3, Automation: true},
-	CompSurveySensors:   {Name: "survey sensors", Tech: NoTech, Mass: 3 * tonne, Power: 10e3, Crew: 2, Survey: 1},
-	CompSurveyTelescope: {Name: "survey telescope", Tech: TechSurveyTelescopes, Mass: 5 * tonne, Power: 20e3, Crew: 2, Survey: 3},
-	CompColonyModule:    {Name: "colony module", Tech: NoTech, Mass: 10000 * tonne, Power: 100e3, Crew: 2, Colonists: 8000, Supplies: 8000 * passengerDays, SelfCarried: true},
-	CompRelay:           {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Power: 20e3, Relay: true},
-	CompWarpDrive:       {Name: "warp drive", Tech: TechWarpDrive, Mass: 60 * tonne, Crew: 4, WarpSpeed: 0.1},
-	CompWarpTank:        {Name: "warp fuel tank", Tech: TechWarpDrive, Mass: 2 * tonne, WarpFuel: 20},
-	CompInterceptors:    {Name: "kinetic interceptor", Tech: TechKineticInterceptors, Mass: 10 * tonne, Power: 20e3, Crew: 2, Attack: 10},
-	CompCoilgun:         {Name: "coilgun", Tech: TechCoilguns, Mass: 20 * tonne, Power: 500e3, Crew: 3, Attack: 25},
-	CompLaser:           {Name: "laser battery", Tech: TechLasers, Mass: 15 * tonne, Power: 1e6, Crew: 2, Attack: 30},
-	CompShapedCharge:    {Name: "nuclear shaped charge", Tech: TechShapedCharges, Mass: 10 * tonne, Power: 10e3, Crew: 2, Attack: 40},
-	CompArmor:           {Name: "composite armor", Tech: TechCompositeArmor, Mass: 20 * tonne, HP: 100},
-	CompWhipple:         {Name: "Whipple shield", Tech: TechWhippleShielding, Mass: 5 * tonne, HP: 40},
-	// 20 t of cabin and 730 t of supplies, which take no shipyard work.
-	CompPassengerCabin: {Name: "passenger cabin", Tech: NoTech, Mass: (20 + 2000*passengerDays*personSupplies) * tonne, Power: 20e3, Crew: 1,
-		Passengers: 2000, Supplies: 2000 * passengerDays, SelfCarried: true},
-	CompTroopBay: {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 20 * tonne, Power: 50e3, Crew: 1, Troops: 1000},
-	CompTowRig:   {Name: "tow rig", Tech: NoTech, Mass: 5 * tonne, Crew: 1, Tow: true},
-	CompSkimmer:  {Name: "helium-3 skimmer", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Power: 200e3, Crew: 2, Skim: 50},
-	CompRefinery: {Name: "propellant refinery", Tech: TechGasGiantHarvesting, Mass: 15 * tonne, Power: 1e6, Crew: 2, Refine: 20},
-	// Roll-out arrays of about 100 W/kg; output falls with the square of
-	// the distance from the star.
-	CompSolarArray: {Name: "solar array", Tech: NoTech, Mass: 1 * tonne, Solar: 100e3},
-	// A space fission reactor with its radiators, about 50 W/kg; its core
-	// load lasts the ship's life.
-	CompFissionReactor: {Name: "fission reactor", Tech: NoTech, Mass: 4 * tonne, Reactor: 200e3},
-	CompFusionReactor:  {Name: "fusion reactor", Tech: TechFusionReactor, Mass: 20 * tonne, Reactor: 5e6},
-	// Warp drive upgrades from random Physics technologies. A class flies at
-	// the speed of its fastest drive, so old designs must be redone.
-	CompTunedWarpDrive:   {Name: "tuned warp drive", Tech: TechTunedWarpCoils, Mass: 60 * tonne, Crew: 4, WarpSpeed: 0.15},
-	CompShapedWarpDrive:  {Name: "shaped-field warp drive", Tech: TechShapedFieldWarp, Mass: 60 * tonne, Crew: 4, WarpSpeed: 0.25},
-	CompLatticeWarpDrive: {Name: "lattice warp drive", Tech: TechLatticeWarp, Mass: 70 * tonne, Crew: 4, WarpSpeed: 0.4},
-	// Later weapons and armor from random Military technologies. Point
-	// defense counts as armor: it stops hits rather than dealing them.
-	CompPointDefense:      {Name: "point defense laser", Tech: TechPointDefense, Mass: 8 * tonne, Power: 500e3, Crew: 1, HP: 60},
-	CompRailgun:           {Name: "railgun", Tech: TechRailguns, Mass: 25 * tonne, Power: 2e6, Crew: 3, Attack: 45},
-	CompReactiveArmor:     {Name: "reactive armor", Tech: TechReactiveArmor, Mass: 25 * tonne, HP: 150},
-	CompHeatSinkArmor:     {Name: "heat-sink armor", Tech: TechDropletRadiators, Mass: 10 * tonne, Power: 50e3, HP: 70},
-	CompParticleBeam:      {Name: "particle beam", Tech: TechParticleBeams, Mass: 30 * tonne, Power: 5e6, Crew: 3, Attack: 60},
-	CompBoronNitrideArmor: {Name: "boron nitride armor", Tech: TechBoronNitrideArmor, Mass: 20 * tonne, HP: 200},
-	CompXRayLaser:         {Name: "X-ray laser warhead", Tech: TechXRayLasers, Mass: 12 * tonne, Power: 10e3, Crew: 2, Attack: 70},
-	CompMagneticShield:    {Name: "magnetic shield", Tech: TechPlasmaMagnetospheres, Mass: 10 * tonne, Power: 2e6, Crew: 1, HP: 120},
-	CompKillVehicle:       {Name: "relativistic kill vehicle", Tech: TechRelativisticWeapons, Mass: 30 * tonne, Power: 20e3, Crew: 2, Attack: 120},
-	// A plain welded tank for ships that carry a colony module.
-	CompBulkTank:  {Name: "bulk propellant tank", Tech: NoTech, Mass: 100 * tonne, Propellant: 2000 * tonne, SelfCarried: true},
-	CompLaserSail: {Name: "laser sail", Tech: TechLaserSails, Mass: 5 * tonne, Sail: true},
-	// Later sublight drives from random Physics technologies.
-	CompPulsedFusionDrive: {Name: "pulsed fusion drive", Tech: TechPulsedFusion, Mass: 60 * tonne, Crew: 4,
-		Thrust: 1e6, ExhaustVelocity: 4e5},
-	CompAntimatterDrive: {Name: "antimatter drive", Tech: TechAntimatterDrive, Mass: 80 * tonne, Crew: 6,
-		Thrust: 2e6, ExhaustVelocity: 1e6},
-	CompConstructionModule: {Name: "ship construction module", Tech: TechOrbitalAssembly, Mass: 50 * tonne, Power: 200e3, Crew: 5, Build: 2},
-	CompSelfHealingHull:    {Name: "self-healing hull", Tech: TechSelfHealingAlloys, Mass: 10 * tonne, HP: 50, Repair: 0.05},
-	CompCryoBerths:         {Name: "cryo berths", Tech: TechCryoSuspension, Mass: 20 * tonne, Power: 20e3, Crew: 1, Passengers: 10000, Cryo: true},
-	CompCryoColonyModule:   {Name: "cryo colony module", Tech: TechCryoSuspension, Mass: 6350 * tonne, Power: 100e3, Crew: 2, Colonists: 8000, Cryo: true, SelfCarried: true},
-	CompECM:                {Name: "ECM suite", Tech: TechElectronicWarfare, Mass: 5 * tonne, Power: 500e3, Crew: 1, Jamming: 0.1},
-	CompVonNeumann:         {Name: "von Neumann module", Tech: TechSelfReplicators, Mass: 50 * tonne, Power: 200e3, Replicate: 5},
-	CompDroneSwarm:         {Name: "drone swarm", Tech: TechSwarmIntelligence, Mass: 20 * tonne, Power: 200e3, Attack: 50},
-}
-
-// passengerDays is the days of supplies colony modules and passenger cabins
-// hold for the people they carry.
-const passengerDays = 730
+const (
+	tonne    = 1000                 // kg
+	kilowatt = 1000                 // W
+	peopleIn = 10000                // people in a colony or passenger module
+	peopleBy = peopleIn * 730       // person-days of supplies for them: two years
+	troopsBy = 180 / personSupplies // person-days of supplies in a troop bay: a year
+)
 
 // personSupplies is the mass of the supplies one person uses a day, t.
 const personSupplies = 5e-4
 
-// ShipPointsPerTonne is the industry points one tonne of dry ship mass
-// costs, whatever the component, until the modules of roadmap M14.5 have
-// prices of their own.
-const ShipPointsPerTonne = 10
+// ShipComponents is the module table, indexed by ComponentType. A test
+// compares it with the tables in docs/design/ships.md.
+var ShipComponents = [NumComponents]Component{
+	CompHull:            {Name: "hull", Tech: NoTech, Mass: 20 * tonne, Points: 500, HP: 50},
+	CompQuarters:        {Name: "crew quarters", Tech: NoTech, Mass: 15 * tonne, Power: 40 * kilowatt, Points: 500, Berths: 20},
+	CompSupplies:        {Name: "supply store", Tech: NoTech, Mass: 4 * tonne, Points: 250, Supplies: 3000},
+	CompAutomation:      {Name: "automation", Tech: TechAutonomousProbes, Mass: 1 * tonne, Power: 1 * kilowatt, Points: 1000, Automates: 1000 * tonne},
+	CompSolarReactor:    {Name: "solar reactor", Tech: NoTech, Mass: 1 * tonne, Points: 100, Solar: 100 * kilowatt},
+	CompReactor:         {Name: "nuclear reactor", Tech: NoTech, Mass: 20 * tonne, Crew: 1, Points: 2500, Reactor: 1000 * kilowatt},
+	CompSelfHealingHull: {Name: "self-healing hull", Tech: TechSelfHealingAlloys, Mass: 10 * tonne, Points: 4000, HP: 50, Repair: 0.05},
 
-// Part is a component and how many of it a class has.
+	CompThermalRocket:     {Name: "nuclear thermal rocket", Tech: NoTech, Mass: 10 * tonne, Crew: 2, Points: 2500, Thrust: 3e5, ExhaustVelocity: 9000},
+	CompFusionDrive:       {Name: "fusion drive", Tech: TechFusionDrive, Mass: 40 * tonne, Crew: 4, Points: 12000, Thrust: 4e5, ExhaustVelocity: 2e5},
+	CompPulsedFusionDrive: {Name: "pulsed fusion drive", Tech: TechPulsedFusion, Mass: 60 * tonne, Crew: 4, Points: 25000, Thrust: 1e6, ExhaustVelocity: 4e5},
+	CompAntimatterDrive:   {Name: "antimatter drive", Tech: TechAntimatterDrive, Mass: 80 * tonne, Crew: 6, Points: 50000, Thrust: 2e6, ExhaustVelocity: 1e6},
+	CompTank:              {Name: "propellant tank", Tech: NoTech, Mass: 20 * tonne, Points: 250, Propellant: 500 * tonne},
+	CompLaserSail:         {Name: "laser sail", Tech: TechLaserSails, Mass: 5 * tonne, Points: 1500, Sail: true},
+	CompWarpDrive:         {Name: "warp drive", Tech: TechWarpDrive, Mass: 60 * tonne, Crew: 4, Points: 25000, WarpSpeed: 0.1},
+	CompTunedWarpDrive:    {Name: "tuned warp drive", Tech: TechTunedWarpCoils, Mass: 60 * tonne, Crew: 4, Points: 32000, WarpSpeed: 0.15},
+	CompShapedWarpDrive:   {Name: "shaped-field warp drive", Tech: TechShapedFieldWarp, Mass: 60 * tonne, Crew: 4, Points: 42000, WarpSpeed: 0.25},
+	CompLatticeWarpDrive:  {Name: "lattice warp drive", Tech: TechLatticeWarp, Mass: 70 * tonne, Crew: 4, Points: 60000, WarpSpeed: 0.4},
+	CompWarpTank:          {Name: "warp fuel tank", Tech: TechWarpDrive, Mass: 2 * tonne, Points: 500, WarpFuel: 20},
+	CompScoops:            {Name: "fuel scoops", Tech: TechGasGiantHarvesting, Mass: 30 * tonne, Crew: 4, Power: 800 * kilowatt, Points: 7500, Scoop: 50},
+
+	CompColony:        {Name: "colony", Tech: NoTech, Mass: 10000 * tonne, Crew: 20, Power: 1000 * kilowatt, Points: 100000, Colonists: peopleIn, Supplies: peopleBy},
+	CompCryoColony:    {Name: "cryo colony", Tech: TechCryoSuspension, Mass: 6350 * tonne, Crew: 20, Power: 1000 * kilowatt, Points: 125000, Colonists: peopleIn, Cryo: true},
+	CompPassenger:     {Name: "passenger", Tech: NoTech, Mass: 6000 * tonne, Crew: 20, Power: 500 * kilowatt, Points: 40000, Passengers: peopleIn, Supplies: peopleBy},
+	CompCryoPassenger: {Name: "cryo passenger", Tech: TechCryoSuspension, Mass: 2350 * tonne, Crew: 10, Power: 500 * kilowatt, Points: 50000, Passengers: peopleIn, Cryo: true},
+	CompTroopBay:      {Name: "troop bay", Tech: TechMilitaryDoctrine, Mass: 200 * tonne, Crew: 1, Power: 50 * kilowatt, Points: 2000, Troops: 1000, Supplies: troopsBy},
+	CompCryoTroopBay:  {Name: "cryo troop bay", Tech: TechCryoSuspension, Mass: 30 * tonne, Crew: 1, Power: 50 * kilowatt, Points: 3000, Troops: 1000, Cryo: true},
+
+	CompSurvey:       {Name: "survey", Tech: NoTech, Mass: 3 * tonne, Crew: 2, Power: 10 * kilowatt, Points: 2500, Survey: 1},
+	CompConstruction: {Name: "construction", Tech: TechOrbitalAssembly, Mass: 2000 * tonne, Crew: 200, Power: 1000 * kilowatt, Points: 100000, Build: 2},
+	CompRelay:        {Name: "entanglement relay", Tech: TechEntanglementRelay, Mass: 2 * tonne, Power: 20 * kilowatt, Points: 2500, Relay: true},
+	CompTug:          {Name: "tug", Tech: TechAsteroidCapture, Mass: 5 * tonne, Crew: 1, Points: 1500, Tow: true},
+	CompVonNeumann:   {Name: "von Neumann", Tech: TechSelfReplicators, Mass: 50 * tonne, Power: 200 * kilowatt, Points: 25000, Replicate: 5},
+
+	CompInterceptors: {Name: "kinetic interceptor", Tech: TechKineticInterceptors, Mass: 10 * tonne, Crew: 2, Power: 20 * kilowatt, Points: 2500, Attack: 10},
+	CompCoilgun:      {Name: "coilgun", Tech: TechCoilguns, Mass: 20 * tonne, Crew: 3, Power: 500 * kilowatt, Points: 4000, Attack: 25},
+	CompLaser:        {Name: "laser battery", Tech: TechLasers, Mass: 15 * tonne, Crew: 2, Power: 1000 * kilowatt, Points: 5000, Attack: 30},
+	CompShapedCharge: {Name: "nuclear shaped charge", Tech: TechShapedCharges, Mass: 10 * tonne, Crew: 2, Power: 10 * kilowatt, Points: 6000, Attack: 40},
+	CompRailgun:      {Name: "railgun", Tech: TechRailguns, Mass: 25 * tonne, Crew: 3, Power: 2000 * kilowatt, Points: 7000, Attack: 45},
+	CompParticleBeam: {Name: "particle beam", Tech: TechParticleBeams, Mass: 30 * tonne, Crew: 3, Power: 5000 * kilowatt, Points: 9000, Attack: 60},
+	CompXRayLaser:    {Name: "X-ray laser missile", Tech: TechXRayLasers, Mass: 12 * tonne, Crew: 2, Power: 10 * kilowatt, Points: 11000, Attack: 70},
+	CompKillVehicle:  {Name: "relativistic kill vehicle", Tech: TechRelativisticWeapons, Mass: 30 * tonne, Crew: 2, Power: 20 * kilowatt, Points: 18000, Attack: 120},
+
+	CompArmor:             {Name: "composite armor", Tech: TechCompositeArmor, Mass: 20 * tonne, Points: 1500, HP: 100},
+	CompReactiveArmor:     {Name: "reactive armor", Tech: TechReactiveArmor, Mass: 25 * tonne, Points: 2500, HP: 150},
+	CompHeatSinkArmor:     {Name: "heat-sink armor", Tech: TechDropletRadiators, Mass: 20 * tonne, Power: 50 * kilowatt, Points: 3000, HP: 175},
+	CompBoronNitrideArmor: {Name: "boron nitride armor", Tech: TechBoronNitrideArmor, Mass: 20 * tonne, Points: 4000, HP: 200},
+	CompWhipple:           {Name: "Whipple shield", Tech: TechWhippleShielding, Mass: 5 * tonne, Points: 750, Intercept: 5},
+	CompPointDefense:      {Name: "point defense laser", Tech: TechPointDefense, Mass: 8 * tonne, Crew: 1, Power: 500 * kilowatt, Points: 2500, Intercept: 8},
+	CompMagneticShield:    {Name: "magnetic shield", Tech: TechPlasmaMagnetospheres, Mass: 10 * tonne, Crew: 1, Power: 2000 * kilowatt, Points: 5000, Intercept: 15},
+	CompECM:               {Name: "ECM suite", Tech: TechElectronicWarfare, Mass: 5 * tonne, Crew: 1, Power: 500 * kilowatt, Points: 3000, Jamming: 0.1},
+}
+
+// Part is a module and how many of it a class has.
 type Part struct {
 	Component ComponentType
 	Count     int
@@ -211,25 +194,26 @@ type ClassStats struct {
 	Thrust          float64 // N
 	ExhaustVelocity float64 // m/s
 	Propellant      float64 // kg capacity
-	Supplies        float64 // crew-days capacity
+	Supplies        float64 // person-days capacity
 	Crew, Berths    int
-	Automated       bool
+	Automated       bool    // needs no crew: enough automation for its mass
 	Survey          float64 // survey points per day
 	Colonists       int64
 	Passengers      int64
-	Asleep          int64 // of the colonists and passengers it can carry, those who use no supplies
+	Asleep          int64   // of the colonists and passengers it can carry, those who use no supplies
+	Troops          float64 // soldiers carried
+	TroopsAsleep    float64 // of the soldiers it can carry, those who use no supplies
 	Relay           bool
 	Sail            bool
 	WarpSpeed       float64 // ly/day; 0 without a warp drive
 	WarpFuel        float64 // t of helium-3 capacity
 	Attack          float64 // firepower points
 	HP              float64 // damage it absorbs, points
+	Intercept       float64 // damage points an hour it stops
 	Jamming         float64 // share of enemy fleets' damage it stops
-	Troops          float64 // soldiers carried
 	Tow             bool
-	Skim            float64 // t/day of helium-3 at richness 1
-	Refine          float64 // t/day of propellant at richness 1
-	PowerUse        float64 // W
+	Scoop           float64 // t/day each of propellant and of helium-3 at a giant
+	PowerUse        float64 // W; see World.Power for what technologies change
 	Reactor         float64 // W made anywhere
 	Solar           float64 // W made in Earth's starlight
 	Build           float64 // industry points a day it adds at a colony
@@ -241,6 +225,7 @@ type ClassStats struct {
 // Stats derives the class numbers.
 func (c *ShipClass) Stats() ClassStats {
 	var s ClassStats
+	automates := 0.0 // kg
 	for _, p := range c.Parts {
 		comp := &ShipComponents[p.Component]
 		n := float64(p.Count)
@@ -253,12 +238,13 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Supplies += comp.Supplies * n
 		s.Crew += comp.Crew * p.Count
 		s.Berths += comp.Berths * p.Count
-		s.Automated = s.Automated || comp.Automation
+		automates += comp.Automates * n
 		s.Survey += comp.Survey * n
 		s.Colonists += comp.Colonists * int64(p.Count)
 		s.Passengers += comp.Passengers * int64(p.Count)
 		if comp.Cryo {
 			s.Asleep += (comp.Colonists + comp.Passengers) * int64(p.Count)
+			s.TroopsAsleep += comp.Troops * n
 		}
 		s.Relay = s.Relay || comp.Relay
 		s.Sail = s.Sail || comp.Sail
@@ -266,20 +252,20 @@ func (c *ShipClass) Stats() ClassStats {
 		s.WarpFuel += comp.WarpFuel * n
 		s.Attack += comp.Attack * n
 		s.HP += comp.HP * n
+		s.Intercept += comp.Intercept * n
 		s.Jamming = 1 - (1-s.Jamming)*math.Pow(1-comp.Jamming, n)
 		s.Troops += comp.Troops * n
 		s.Tow = s.Tow || comp.Tow
-		s.Skim += comp.Skim * n
-		s.Refine += comp.Refine * n
+		s.Scoop += comp.Scoop * n
 		s.Build += comp.Build * n
 		s.Repair = max(s.Repair, comp.Repair)
 		s.Replicate += comp.Replicate * n
 		s.PowerUse += comp.Power * n
+		s.Points += comp.Points * n
 		s.Reactor += comp.Reactor * n
 		s.Solar += comp.Solar * n
 	}
-	s.Points = s.DryMass / tonne * ShipPointsPerTonne
-	if s.Automated {
+	if s.Automated = automates >= s.DryMass; s.Automated {
 		s.Crew = 0
 	}
 	return s
@@ -314,7 +300,7 @@ func (c *ShipClass) validate(w *World) error {
 	if c.Name == "" {
 		return fmt.Errorf("ship class needs a name")
 	}
-	hulls, drives := 0, map[ComponentType]bool{}
+	drives := map[ComponentType]bool{}
 	for _, p := range c.Parts {
 		if p.Component >= NumComponents || p.Count <= 0 {
 			return fmt.Errorf("%s: bad part %+v", c.Name, p)
@@ -322,55 +308,89 @@ func (c *ShipClass) validate(w *World) error {
 		if !w.ComponentAvailable(p.Component) {
 			return fmt.Errorf("%s: %s needs a technology first", c.Name, ShipComponents[p.Component].Name)
 		}
-		if p.Component == CompHull {
-			hulls += p.Count
-		}
 		if ShipComponents[p.Component].IsDrive() {
 			drives[p.Component] = true
 		}
 	}
 	s := c.Stats()
 	switch {
-	case hulls == 0:
-		return fmt.Errorf("%s needs a hull frame", c.Name)
 	case len(drives) != 1:
-		return fmt.Errorf("%s needs exactly one kind of drive", c.Name)
+		return fmt.Errorf("%s needs exactly one kind of sublight drive", c.Name)
 	case s.Propellant == 0:
 		return fmt.Errorf("%s needs a propellant tank", c.Name)
+	case c.Count(CompHull) < w.HullsNeeded(c):
+		return fmt.Errorf("%s needs %d hulls for its mass, has %d", c.Name, w.HullsNeeded(c), c.Count(CompHull))
+	case !s.Automated && s.Berths < s.Crew && c.Count(CompAutomation) > 0:
+		return fmt.Errorf("%s needs %d automation modules for its mass, has %d", c.Name, c.automationNeeded(), c.Count(CompAutomation))
 	case !s.Automated && s.Berths < s.Crew:
 		return fmt.Errorf("%s needs berths for %d crew, has %d", c.Name, s.Crew, s.Berths)
 	case !s.Automated && s.Supplies == 0:
 		return fmt.Errorf("%s needs supplies for its crew", c.Name)
-	case s.Reactor+s.Solar < s.PowerUse:
-		return fmt.Errorf("%s needs %.0f kW of power, has %.0f kW", c.Name, s.PowerUse/1e3, (s.Reactor+s.Solar)/1e3)
+	}
+	if use, nuclear, solar := w.Power(&s); nuclear+solar < use {
+		return fmt.Errorf("%s needs %.0f kW of power, has %.0f kW", c.Name, use/kilowatt, (nuclear+solar)/kilowatt)
 	}
 	return nil
 }
 
-// framePayload is the dry mass one hull frame carries, kg.
-const framePayload = 125 * tonne
-
-// FramesNeeded returns how many hull frames class c needs to carry its
-// other components, except those with a structure of their own.
-func (w *World) FramesNeeded(c *ShipClass) int {
-	load := 0.0
-	for _, p := range c.Parts {
-		if comp := &ShipComponents[p.Component]; p.Component != CompHull && !comp.SelfCarried {
-			load += comp.Mass * float64(p.Count)
-		}
-	}
-	return max(1, int(math.Ceil(load/framePayload*w.Modifier(ModHullNeed)-1e-9)))
-}
-
-// Frames returns how many hull frames class c has.
-func (c *ShipClass) Frames() int {
+// Count returns how many modules of type t class c has.
+func (c *ShipClass) Count(t ComponentType) int {
 	n := 0
 	for _, p := range c.Parts {
-		if p.Component == CompHull {
+		if p.Component == t {
 			n += p.Count
 		}
 	}
 	return n
+}
+
+// Set gives class c exactly n modules of type t, none if n is negative.
+func (c *ShipClass) Set(t ComponentType, n int) {
+	i := slices.IndexFunc(c.Parts, func(p Part) bool { return p.Component == t })
+	c.Parts = slices.DeleteFunc(c.Parts, func(p Part) bool { return p.Component == t })
+	if n > 0 {
+		if i < 0 {
+			i = len(c.Parts)
+		}
+		c.Parts = slices.Insert(c.Parts, i, Part{t, n})
+	}
+}
+
+// hullPayload is the dry mass of other modules one hull carries, kg.
+const hullPayload = 125 * tonne
+
+// HullsNeeded returns how many hulls class c needs to carry its other
+// modules.
+func (w *World) HullsNeeded(c *ShipClass) int {
+	load := c.Stats().DryMass - float64(c.Count(CompHull))*ShipComponents[CompHull].Mass
+	return max(1, int(math.Ceil(load/hullPayload*w.Modifier(ModHullNeed)-1e-9)))
+}
+
+// automationNeeded returns how many automation modules class c needs to fly
+// without a crew. They must cover their own mass too.
+func (c *ShipClass) automationNeeded() int {
+	a := &ShipComponents[CompAutomation]
+	rest := c.Stats().DryMass - float64(c.Count(CompAutomation))*a.Mass
+	return max(1, int(math.Ceil(rest/(a.Automates-a.Mass)-1e-9)))
+}
+
+// FitStructure sets the number of hulls class c needs and, if it has any
+// automation, that of its automation modules. Either is left alone if its
+// flag is false. Each adds to what the other needs, so it repeats until both
+// fit.
+func (w *World) FitStructure(c *ShipClass, hulls, automation bool) {
+	for {
+		h, a := c.Count(CompHull), c.Count(CompAutomation)
+		if hulls {
+			c.Set(CompHull, w.HullsNeeded(c))
+		}
+		if automation && a > 0 {
+			c.Set(CompAutomation, c.automationNeeded())
+		}
+		if c.Count(CompHull) == h && c.Count(CompAutomation) == a {
+			return
+		}
+	}
 }
 
 // ComponentAvailable reports whether component t can be built.
@@ -392,29 +412,33 @@ func (w *World) ClassAvailable(c *ShipClass) bool {
 }
 
 // StartingClasses are the ship classes every game starts with. Those whose
-// components need unknown technologies are hidden until they are known.
+// modules need unknown technologies are hidden until they are known. A test
+// compares them with the table in docs/design/ships.md.
 func StartingClasses() []ShipClass {
 	return []ShipClass{
-		{Name: "Pathfinder survey ship", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 12},
-			{CompSurveySensors, 1}, {CompQuarters, 1}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
-		{Name: "Ark colony ship", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompBulkTank, 36},
-			{CompColonyModule, 1}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
-		{Name: "Wayfarer scout", Parts: []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 12},
-			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompSurveySensors, 1}, {CompRelay, 1},
-			{CompQuarters, 2}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
-		{Name: "Exodus FTL colony ship", Parts: []Part{{CompHull, 5}, {CompFusionDrive, 3}, {CompBulkTank, 3},
-			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColonyModule, 1},
-			{CompQuarters, 2}, {CompSupplies, 4}, {CompFissionReactor, 1}}},
-		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompBulkTank, 10},
-			{CompPassengerCabin, 3}, {CompQuarters, 1}, {CompSupplies, 2}, {CompSolarArray, 1}}},
-		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 2}, {CompTank, 30},
-			{CompInterceptors, 3}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
-		{Name: "Lancer warp gunship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
-			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompCoilgun, 4}, {CompArmor, 3},
-			{CompQuarters, 3}, {CompSupplies, 3}, {CompFusionReactor, 1}}},
-		{Name: "Legion troop ship", Parts: []Part{{CompHull, 3}, {CompFusionDrive, 2}, {CompTank, 8},
-			{CompWarpDrive, 1}, {CompWarpTank, 4}, {CompTroopBay, 2}, {CompQuarters, 2}, {CompSupplies, 3}, {CompFissionReactor, 1}}},
-		{Name: "Prospector survey ship", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 4},
-			{CompSurveySensors, 1}, {CompRefinery, 1}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFusionReactor, 1}}},
+		{Name: "Pathfinder survey ship", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 1},
+			{CompSurvey, 1}, {CompQuarters, 1}, {CompSupplies, 6}, {CompReactor, 1}}},
+		{Name: "Ark colony ship", Parts: []Part{{CompHull, 103}, {CompThermalRocket, 8}, {CompTank, 130},
+			{CompColony, 1}, {CompQuarters, 6}, {CompSupplies, 8}, {CompReactor, 2}}},
+		{Name: "Wayfarer warp scout", Parts: []Part{{CompHull, 2}, {CompFusionDrive, 1}, {CompTank, 1},
+			{CompWarpDrive, 1}, {CompWarpTank, 2}, {CompScoops, 1}, {CompSurvey, 1}, {CompRelay, 1},
+			{CompQuarters, 1}, {CompSupplies, 8}, {CompReactor, 1}}},
+		{Name: "Exodus warp colony ship", Parts: []Part{{CompHull, 87}, {CompFusionDrive, 8}, {CompTank, 12},
+			{CompWarpDrive, 1}, {CompWarpTank, 6}, {CompColony, 1}, {CompRelay, 1},
+			{CompQuarters, 8}, {CompSupplies, 16}, {CompReactor, 2}}},
+		{Name: "Caravel passenger liner", Parts: []Part{{CompHull, 63}, {CompThermalRocket, 6}, {CompTank, 80},
+			{CompPassenger, 1}, {CompQuarters, 2}, {CompSupplies, 6}, {CompReactor, 2}}},
+		{Name: "Sentinel frigate", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 2}, {CompTank, 3},
+			{CompInterceptors, 3}, {CompQuarters, 1}, {CompSupplies, 4}, {CompReactor, 1}}},
+		{Name: "Lancer warp gunship", Parts: []Part{{CompHull, 4}, {CompFusionDrive, 2}, {CompTank, 1},
+			{CompWarpDrive, 1}, {CompWarpTank, 2}, {CompScoops, 1}, {CompRelay, 1}, {CompCoilgun, 4}, {CompArmor, 3},
+			{CompQuarters, 2}, {CompSupplies, 6}, {CompReactor, 3}}},
+		{Name: "Legion warp troop ship", Parts: []Part{{CompHull, 6}, {CompFusionDrive, 2}, {CompTank, 2},
+			{CompWarpDrive, 1}, {CompWarpTank, 2}, {CompScoops, 1}, {CompRelay, 1}, {CompTroopBay, 2},
+			{CompQuarters, 1}, {CompSupplies, 2}, {CompReactor, 1}}},
+		{Name: "Mason construction ship", Parts: []Part{{CompHull, 25}, {CompThermalRocket, 4}, {CompTank, 30},
+			{CompConstruction, 1}, {CompQuarters, 11}, {CompSupplies, 60}, {CompReactor, 3}}},
+		{Name: "Drover tug", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 3},
+			{CompTug, 1}, {CompQuarters, 1}, {CompSupplies, 6}, {CompSolarReactor, 1}}},
 	}
 }

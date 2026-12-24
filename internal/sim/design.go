@@ -22,14 +22,7 @@ func (w *World) ValidateClass(c *ShipClass) error {
 	if i := w.ClassIndex(c.Name); i >= 0 && w.classInUse(i) {
 		return fmt.Errorf("a class named %s has ships built or queued", c.Name)
 	}
-	if err := c.validate(w); err != nil {
-		return err
-	}
-	// Only new designs: classes saved before this rule can still be built.
-	if n := w.FramesNeeded(c); c.Frames() < n {
-		return fmt.Errorf("%s needs %d hull frames for its mass, has %d", c.Name, n, c.Frames())
-	}
-	return nil
+	return c.validate(w)
 }
 
 // ClassIndex returns the index of the class named name, in any case, or -1.
@@ -90,18 +83,20 @@ func (c RetireClass) apply(w *World) error {
 	return nil
 }
 
-// upgrades are the components a suggestion swaps for better ones once
-// their technologies are known, best last.
+// upgrades are the lines of modules in which a suggestion swaps one for a
+// better one once its technology is known, best last.
 var upgrades = [][]ComponentType{
 	{CompThermalRocket, CompFusionDrive, CompPulsedFusionDrive, CompAntimatterDrive},
-	{CompSurveySensors, CompSurveyTelescope},
+	{CompWarpDrive, CompTunedWarpDrive, CompShapedWarpDrive, CompLatticeWarpDrive},
+	{CompColony, CompCryoColony},
+	{CompPassenger, CompCryoPassenger},
+	{CompTroopBay, CompCryoTroopBay},
 	{CompInterceptors, CompCoilgun, CompLaser, CompShapedCharge, CompRailgun, CompParticleBeam, CompXRayLaser, CompKillVehicle},
-	{CompWhipple, CompArmor, CompReactiveArmor, CompBoronNitrideArmor},
-	{CompPassengerCabin, CompCryoBerths},
-	{CompColonyModule, CompCryoColonyModule},
+	{CompArmor, CompReactiveArmor, CompHeatSinkArmor, CompBoronNitrideArmor},
+	{CompWhipple, CompPointDefense, CompMagneticShield},
 }
 
-// best returns the best known component in t's upgrade line, or t.
+// best returns the best known module in t's upgrade line, or t.
 func (w *World) best(t ComponentType) ComponentType {
 	for _, line := range upgrades {
 		if !slices.Contains(line, t) {
@@ -117,7 +112,7 @@ func (w *World) best(t ComponentType) ComponentType {
 }
 
 // SuggestedClasses returns upgraded versions of the player's active
-// classes: each component swapped for the best known one in its line.
+// classes: each module swapped for the best known one in its line.
 // Only designs that differ from every existing class and are valid are
 // returned. This is the class design automation.
 func (w *World) SuggestedClasses() []ShipClass {
@@ -126,24 +121,17 @@ func (w *World) SuggestedClasses() []ShipClass {
 		if cl.Retired || !w.ClassAvailable(&cl) {
 			continue
 		}
-		var parts []Part
+		s := ShipClass{Name: nextMark(w, cl.Name)}
 		changed := false
 		for _, p := range cl.Parts {
 			b := w.best(p.Component)
 			changed = changed || b != p.Component
-			if i := slices.IndexFunc(parts, func(q Part) bool { return q.Component == b }); i >= 0 {
-				parts[i].Count += p.Count
-			} else {
-				parts = append(parts, Part{b, p.Count})
-			}
+			s.Set(b, s.Count(b)+p.Count)
 		}
 		if !changed {
 			continue
 		}
-		s := ShipClass{Name: nextMark(w, cl.Name), Parts: parts}
-		s.fitCrew()
-		w.fitPower(&s)
-		w.fitFrames(&s)
+		w.fit(&s)
 		if w.hasParts(s.Parts) || slices.ContainsFunc(out, func(o ShipClass) bool { return samePart(o.Parts, s.Parts) }) {
 			continue
 		}
@@ -154,22 +142,23 @@ func (w *World) SuggestedClasses() []ShipClass {
 	return out
 }
 
-// fitCrew adds crew quarters until the berths cover the crew: better
-// components may need more hands.
-func (c *ShipClass) fitCrew() {
-	for st := c.Stats(); !st.Automated && st.Berths < st.Crew; st = c.Stats() {
-		if i := slices.IndexFunc(c.Parts, func(p Part) bool { return p.Component == CompQuarters }); i >= 0 {
-			c.Parts[i].Count++
-		} else {
-			c.Parts = append(c.Parts, Part{CompQuarters, 1})
+// fit adds the crew quarters and nuclear reactors class c lacks, since better
+// modules may need more hands and power, and sets its hulls and automation.
+// Each can need more of the others, so it repeats until nothing changes.
+func (w *World) fit(c *ShipClass) {
+	for {
+		before := slices.Clone(c.Parts)
+		w.FitStructure(c, true, true)
+		if st := c.Stats(); !st.Automated && st.Berths < st.Crew {
+			c.Set(CompQuarters, c.Count(CompQuarters)+1)
 		}
-	}
-}
-
-// fitFrames adds the hull frames c lacks: better components may be heavier.
-func (w *World) fitFrames(c *ShipClass) {
-	if i := slices.IndexFunc(c.Parts, func(p Part) bool { return p.Component == CompHull }); i >= 0 {
-		c.Parts[i].Count += max(0, w.FramesNeeded(c)-c.Frames())
+		st := c.Stats()
+		if use, nuclear, solar := w.Power(&st); nuclear+solar < use {
+			c.Set(CompReactor, c.Count(CompReactor)+1)
+		}
+		if samePart(before, c.Parts) {
+			return
+		}
 	}
 }
 

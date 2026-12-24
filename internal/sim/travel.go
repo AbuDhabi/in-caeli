@@ -174,9 +174,9 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 		used *= rockSlowdown // the ship pays what the trip costs without a rock
 	}
 	// A ship may always head for a colony of ours to restock, even if the crew
-	// goes hungry on the way, but not with hungry passengers.
+	// goes hungry on the way, but not with hungry passengers or soldiers.
 	restock := false
-	if c := w.ColonyAt(target); c != nil && s.awake() == 0 && c.Owner == 0 {
+	if c := w.ColonyAt(target); c != nil && s.awake() == 0 && s.awakeTroops() == 0 && c.Owner == 0 {
 		restock = true
 	}
 	if s.Eaters() > 0 && !restock && float64(tr.Arrive-tr.Depart)/float64(Day) > s.SupplyDays() {
@@ -255,11 +255,11 @@ func (w *World) DriveStats(st *ClassStats) *ClassStats {
 }
 
 // sailShare is the share of the delta-v for leaving or reaching a body that
-// a laser sail station there gives a ship with a laser sail.
+// a propulsion laser there gives a ship with a laser sail.
 const sailShare = 0.5
 
-// sailSaves returns the delta-v (m/s) of trip tr, about to start, that laser
-// sail stations give ship s: at the body it leaves while it speeds up, and
+// sailSaves returns the delta-v (m/s) of trip tr, about to start, that
+// propulsion lasers give ship s: at the body it leaves while it speeds up, and
 // at the target while it slows down.
 func (w *World) sailSaves(s *Ship, tr *Trip) float64 {
 	if !s.Stats.Sail {

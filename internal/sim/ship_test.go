@@ -113,25 +113,77 @@ func TestSupplies(t *testing.T) {
 	}
 }
 
-func TestServiceNeedsOurs(t *testing.T) {
+// Any colony of ours feeds the crew; propellant takes a refinery, helium-3 a
+// refinery at a giant, repairs a shipyard. None works in a blockade.
+func TestService(t *testing.T) {
 	for _, tt := range []struct {
-		name string
-		edit func(c *Colony)
-		want bool
+		name                           string
+		edit                           func(w *World, c *Colony)
+		supplies, fuel, helium, repair bool
 	}{
-		{"ours", func(c *Colony) { only(c) }, true},
-		{"blockaded", func(c *Colony) { c.Blockaded = true }, false},
-		{"seceded", func(c *Colony) { c.Owner = 1 }, false},
+		{"bare", func(w *World, c *Colony) { only(c) }, true, false, false, false},
+		{"refinery", func(w *World, c *Colony) { only(c, Refinery) }, true, true, false, false},
+		{"refinery at a giant", func(w *World, c *Colony) { only(c, Refinery); w.Bodies[c.Body].Kind = KindGasGiant }, true, true, true, false},
+		{"shipyard", func(w *World, c *Colony) { only(c, Shipyard) }, true, false, false, true},
+		{"blockaded", func(w *World, c *Colony) { c.Blockaded = true }, false, false, false, false},
+		{"seceded", func(w *World, c *Colony) { c.Owner = 1 }, false, false, false, false},
 	} {
 		w := solarWorld()
 		c := &w.Colonies[0]
-		w.launch(c, &w.Classes[0], w.Classes[0].Stats())
-		s := &w.Ships[0]
-		s.Propellant = 0
-		tt.edit(c)
+		s := scout(w)
+		s.Stats.Scoop = 0
+		s.Propellant, s.WarpFuel, s.Supplies, s.HP = 0, 0, 1000, 1
+		tt.edit(w, c)
 		w.supplyShips()
-		if got := s.Propellant == s.Stats.Propellant; got != tt.want {
-			t.Errorf("%s: refuelled %v, want %v", tt.name, got, tt.want)
+		if got := s.Supplies == s.Stats.Supplies; got != tt.supplies {
+			t.Errorf("%s: resupplied %v", tt.name, got)
+		}
+		if got := s.Propellant == s.Stats.Propellant; got != tt.fuel {
+			t.Errorf("%s: refuelled %v", tt.name, got)
+		}
+		if got := s.WarpFuel == s.Stats.WarpFuel; got != tt.helium {
+			t.Errorf("%s: helium-3 %v", tt.name, got)
+		}
+		if got := s.HP > 1; got != tt.repair {
+			t.Errorf("%s: repaired %v", tt.name, got)
+		}
+	}
+}
+
+func TestConstructionShipRepairs(t *testing.T) {
+	w := solarWorld()
+	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
+	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
+	hurt, yard := &w.Ships[0], &w.Ships[1]
+	hurt.Body, yard.Body, yard.Stats.Build = 2, 2, 2
+	hurt.HP = 0.5 * hurt.Stats.HP
+	if w.supplyShips(); !near(hurt.HP, 0.6*hurt.Stats.HP) {
+		t.Errorf("%g of %g points", hurt.HP, hurt.Stats.HP)
+	}
+	yard.Body = 1
+	if w.supplyShips(); !near(hurt.HP, 0.6*hurt.Stats.HP) {
+		t.Error("repaired from another body")
+	}
+}
+
+// Soldiers eat, except in cryo bays, and starve like everyone else.
+func TestTroopsEat(t *testing.T) {
+	for _, tt := range []struct {
+		bay  ComponentType
+		eats float64
+	}{{CompTroopBay, 1000}, {CompCryoTroopBay, 0}} {
+		w := solarWorld()
+		cl := fitted(w, Part{CompThermalRocket, 1}, Part{CompTank, 1}, Part{CompQuarters, 1}, Part{CompSupplies, 1}, Part{CompReactor, 1}, Part{tt.bay, 1})
+		w.launch(&w.Colonies[0], &cl, cl.Stats())
+		s := &w.Ships[0]
+		s.Body = 2
+		before := s.Supplies
+		if w.supplyShips(); before-s.Supplies != tt.eats+float64(s.Crew) {
+			t.Errorf("%s: used %g person-days with %d crew", ShipComponents[tt.bay].Name, before-s.Supplies, s.Crew)
+		}
+		s.Supplies = 0
+		if w.supplyShips(); !near(s.Troops, 1000-tt.eats*crewLossPerDay) {
+			t.Errorf("%s: %g soldiers left", ShipComponents[tt.bay].Name, s.Troops)
 		}
 	}
 }

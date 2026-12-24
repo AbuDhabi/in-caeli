@@ -10,7 +10,7 @@ import (
 
 // SaveVersion is the save file format version. Bump it on any incompatible
 // change to World: saves of other versions are refused, not converted.
-const SaveVersion = 5
+const SaveVersion = 6
 
 // VersionError reports a save of another version, which cannot be loaded.
 type VersionError int

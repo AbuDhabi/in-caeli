@@ -191,10 +191,11 @@ func TestCodebreaking(t *testing.T) {
 	}
 }
 
-func TestDroneSwarm(t *testing.T) {
-	c := ShipClass{Parts: []Part{{CompDroneSwarm, 2}}}
-	if st := c.Stats(); st.Attack != 100 || st.Crew != 0 {
-		t.Errorf("two drone swarms: firepower %g, crew %d", st.Attack, st.Crew)
+func TestSwarmIntelligence(t *testing.T) {
+	w := solarWorld()
+	before := w.navyFactor()
+	if w.learn(TechSwarmIntelligence); !near(w.navyFactor(), 1.25*before) {
+		t.Errorf("firepower factor %g, was %g", w.navyFactor(), before)
 	}
 }
 
@@ -202,8 +203,7 @@ func TestCloneShip(t *testing.T) {
 	w, _ := beltWorld()
 	w.learn(TechSelfReplicators)
 	w.learn(TechAutonomousProbes)
-	cl := ShipClass{Name: "Seed ship", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 2},
-		{CompVonNeumann, 1}, {CompAutomationCore, 1}, {CompFissionReactor, 2}}}
+	cl := fitted(w, Part{CompThermalRocket, 1}, Part{CompTank, 2}, Part{CompVonNeumann, 1}, Part{CompAutomation, 1}, Part{CompReactor, 1})
 	if err := w.ValidateClass(&cl); err != nil {
 		t.Fatal(err)
 	}

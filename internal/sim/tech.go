@@ -36,7 +36,7 @@ type EffectKind uint8
 
 const (
 	UnlockFacility  EffectKind = iota // Facility can be built
-	UnlockComponent                   // ship component Name (used from M5)
+	UnlockComponent                   // ship module Name
 	UnlockPolicy                      // policy Name (used from M6)
 	UnlockAction                      // action Name
 	Modify                            // Modifier is multiplied by 1 + Value (a share: 0.1 is +10%)
@@ -59,7 +59,11 @@ const (
 	ModDetection                      // detection range: steps of sensorGain, not a share
 	ModDrive                          // thrust and exhaust velocity of sublight drives
 	ModExhaust                        // exhaust velocity of sublight drives, on top of ModDrive
-	ModHullNeed                       // hull frames a ship needs for its mass
+	ModHullNeed                       // hulls a ship needs for its mass
+	ModReactor                        // power of nuclear reactor modules
+	ModSolar                          // power of solar reactor modules
+	ModPowerUse                       // power that ship modules use
+	ModFirepower                      // firepower of ships
 	ModRelayRange                     // reach of relay modules
 	ModTerraforming                   // speed of atmospheric processors
 	ModWorkforce                      // share of the people who work
@@ -71,7 +75,7 @@ const (
 var modifierNames = [NumModifiers]string{"life support output", "indulgence output", "indulgences needed",
 	"industry", "research", "speed of changing jobs", "facility cost", "ship construction speed",
 	"gravity strain", "survey speed", "detection range", "sublight drives", "exhaust velocity",
-	"hull frames needed", "relay module range", "terraforming speed",
+	"hulls needed", "nuclear reactor power", "solar reactor power", "power used by modules", "ship firepower", "relay module range", "terraforming speed",
 	"working share", "people a world holds"}
 
 func (m Modifier) String() string { return modifierNames[m] }
@@ -318,8 +322,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("FTL communication"), component("entanglement relay"), facility(Relay)},
 		Text:    "Stable entangled particle pairs carry information instantly between paired relays."},
 	{ID: TechFusionReactor, Name: "fusion reactor", Field: Physics, SubArea: "energy", Core: true,
-		Effects: []Effect{modify(ModIndustry, 0.1), component("fusion reactor")},
-		Text:    "Magnetic confinement finally breaks even at commercial scale. Industry +10%, and ships can carry fusion reactors."},
+		Effects: []Effect{modify(ModReactor, 2), modify(ModIndustry, 0.1)},
+		Text:    "Magnetic confinement finally breaks even at commercial scale. Nuclear reactor modules make 3 times the power. Industry +10%."},
 	{ID: TechFusionDrive, Name: "fusion drive", Field: Physics, SubArea: "propulsion", Core: true,
 		Effects: []Effect{component("fusion drive")},
 		Text:    "A fusion plasma exhaust gives ships high thrust and high exhaust velocity."},
@@ -330,8 +334,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{component("warp drive"), component("warp fuel tank")},
 		Text:    "The drive compresses spacetime ahead of a ship and expands it behind. Ships can leave the home system."},
 	{ID: TechGasGiantHarvesting, Name: "gas giant harvesting", Field: Physics, SubArea: "energy", Core: true,
-		Effects: []Effect{action("gas giant skimming"), component("helium-3 skimmer"), component("propellant refinery")},
-		Text:    "Scoops in the upper atmospheres of gas and ice giants collect helium-3 for fusion fuel and volatiles that ships refine into propellant."},
+		Effects: []Effect{component("fuel scoops")},
+		Text:    "Scoops in the upper atmospheres of gas and ice giants collect helium-3 for warp drives and propellant for the rest. A ship fills its own tanks there."},
 	{ID: TechRelayBandwidth, Name: "multiplexed entanglement", Field: Physics, SubArea: "FTL",
 		Effects: []Effect{action("contact through colony relays")},
 		Text:    "One relay pair carries many channels at once. The relay of a colony keeps ships without a relay in contact anywhere in its system."},
@@ -339,8 +343,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModRelayRange, 0.5)},
 		Text:    "Better pairs in the same small casing. Relay modules on ships reach 50% farther."},
 	{ID: TechSurveyTelescopes, Name: "interferometric telescopes", Field: Physics, SubArea: "sensors",
-		Effects: []Effect{modify(ModDetection, 1), component("survey telescope")},
-		Text:    "Linked telescopes resolve planets around nearby stars. Detection range +1."},
+		Effects: []Effect{modify(ModDetection, 1), modify(ModSurvey, 1)},
+		Text:    "Linked telescopes resolve planets around nearby stars. Detection range +1, survey speed +100%."},
 	{ID: TechSuperconductors, Name: "room-temperature superconductors", Field: Physics, SubArea: "energy",
 		Effects: []Effect{modify(ModIndustry, 0.15), facility(FieldGenerator)},
 		Text:    "Lossless power lines and cheap strong magnets. Industry +15%. Magnetic field generators, which shield a world from radiation, can be built."},
@@ -349,7 +353,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Traces of antimatter ignite fusion in small reactors. Industry +30%. Containment failures are catastrophic: colonies of 10 million people or more risk accidents."},
 
 	{ID: TechOrbitalAssembly, Name: "orbital assembly", Field: Engineering, SubArea: "spacecraft", Core: true,
-		Effects: []Effect{component("ship construction module")},
+		Effects: []Effect{component("construction")},
 		Text:    "Robotic yards in orbit build large spacecraft. Ships can carry a construction module that helps the colony they orbit."},
 	{ID: TechLifeSupport, Name: "closed-loop life support", Field: Engineering, SubArea: "habitats", Core: true,
 		Effects: []Effect{modify(ModLifeSupport, 0.1)},
@@ -367,8 +371,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("space elevators")},
 		Text:    "A tether to geostationary orbit makes lifting cargo cheap. Habitats at a world get 75% of its richness instead of half."},
 	{ID: TechAsteroidCapture, Name: "asteroid capture", Field: Engineering, SubArea: "mining", Core: true,
-		Effects: []Effect{action("asteroid capture")},
-		Text:    "Ships with a tow rig can push asteroids and comets out of their belts. A captured rock throws out part of its own mass to move, and the water in it helps a dry world where it arrives."},
+		Effects: []Effect{action("asteroid capture"), component("tug")},
+		Text:    "Ships with a tug module can tow other ships, and push asteroids and comets out of their belts. A captured rock throws out part of its own mass to move, and the water in it helps a dry world where it arrives."},
 	{ID: TechMetallicHydrogen, Name: "metastable metallic hydrogen", Field: Engineering, SubArea: "materials",
 		Effects: []Effect{modify(ModExhaust, 0.25)},
 		Text:    "Hydrogen squeezed into a metal that stays solid at low pressure makes a fierce propellant. Exhaust velocity of sublight drives +25%."},
@@ -389,8 +393,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModLifeSupport, 0.1)},
 		Text:    "Power plants that run themselves. Life support output +10%."},
 	{ID: TechAutonomousProbes, Name: "autonomous probes", Field: Computing, SubArea: "automation", Core: true,
-		Effects: []Effect{component("autonomous probe core")},
-		Text:    "Probes that plan their own work without waiting for orders. A ship with an autonomous probe core needs no crew."},
+		Effects: []Effect{component("automation")},
+		Text:    "Probes that plan their own work without waiting for orders. A ship with enough automation modules for its mass needs no crew."},
 	{ID: TechQuantumCryptography, Name: "quantum cryptography", Field: Computing, SubArea: "cryptography",
 		Effects: []Effect{policy("secure communications")},
 		Text:    "Eavesdropping on quantum links is detectable. The secure communications policy halves the chance of a coup, but scientists dislike the secrecy."},
@@ -401,7 +405,7 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModResearch, 0.5)},
 		Text:    "Minds that think as well as people, and faster. Research +50%. Their goals may not stay ours: automated research labs rise up twice as often."},
 	{ID: TechSelfReplicators, Name: "self-replicating machines", Field: Computing, SubArea: "automation",
-		Effects: []Effect{modify(ModIndustry, 1), component("von Neumann module")},
+		Effects: []Effect{modify(ModIndustry, 1), component("von Neumann")},
 		Text:    "Factories that build copies of themselves. Industry +100%, and ships with a von Neumann module copy themselves from the rocks of a belt. Runaway replication is a real risk: automated factories rise up twice as often."},
 	{ID: TechExocortex, Name: "exocortex implants", Field: Computing, SubArea: "networks",
 		Effects: []Effect{modify(ModResearch, 0.25)},
@@ -423,8 +427,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("study alien biospheres")},
 		Text:    "Methods for studying life that does not share our chemistry. Surveys from orbit can find signs of life, and colonies can study it."},
 	{ID: TechCryoSuspension, Name: "cryogenic suspension", Field: Biology, SubArea: "medicine", Core: true,
-		Effects: []Effect{component("cryo berths"), component("cryo colony module")},
-		Text:    "People can sleep through long voyages. Cryo berths carry five times the passengers of a cabin, and people in cryo ship modules use no supplies."},
+		Effects: []Effect{component("cryo colony"), component("cryo passenger"), component("cryo troop bay")},
+		Text:    "People can sleep through long voyages. Cryo modules for colonists, passengers and troops are far lighter, and the people in them use no supplies."},
 	{ID: TechArtificialWombs, Name: "artificial wombs", Field: Biology, SubArea: "genetics",
 		Effects: []Effect{policy("artificial wombs")},
 		Text:    "Children can be grown outside the body. A policy becomes available that keeps births from falling below half, against the wishes of the clergy."},
@@ -489,7 +493,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Megawatt lasers burn targets at light speed. Laser batteries have firepower 30."},
 	{ID: TechWhippleShielding, Name: "Whipple shielding", Field: Military, SubArea: "armor",
 		Effects: []Effect{component("Whipple shield")},
-		Text:    "Thin spaced layers vaporize debris before it reaches the hull. 40 hit points each, at little mass."},
+		Text:    "Thin spaced layers vaporize debris before it reaches the hull. Each shield intercepts 5 damage an hour."},
 	{ID: TechShapedCharges, Name: "nuclear shaped charges", Field: Military, SubArea: "weapons",
 		Effects: []Effect{component("nuclear shaped charge")},
 		Text:    "Nuclear explosions focused into narrow jets of plasma. Firepower 40."},
@@ -505,8 +509,8 @@ var Techs = [NumTechs]Tech{
 		Text:    "Loading exercise, bone drugs and gene therapy keep bodies sound in low and high gravity. Gravity strain -50%."},
 
 	{ID: TechPerovskiteSolar, Name: "perovskite solar cells", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModLifeSupport, 0.05)},
-		Text:    "Cheap printed cells stacked on silicon catch more of the spectrum. Life support output +5%."},
+		Effects: []Effect{modify(ModSolar, 0.25), modify(ModLifeSupport, 0.05)},
+		Text:    "Cheap printed cells stacked on silicon catch more of the spectrum. Solar reactor modules make 25% more power. Life support output +5%."},
 	{ID: TechLaserSails, Name: "laser sails", Field: Physics, SubArea: "propulsion",
 		Effects: []Effect{facility(PropulsionLaser), component("laser sail")},
 		Text:    "Banks of lasers push ships that carry a light sail. A ship with a sail saves propellant leaving or reaching a body with a propulsion laser."},
@@ -526,8 +530,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("unlimited relay modules")},
 		Text:    "Entangled pairs that stay linked for years need no bulky upkeep. Relay modules on ships reach any distance."},
 	{ID: TechAneutronicFusion, Name: "aneutronic fusion", Field: Physics, SubArea: "energy",
-		Effects: []Effect{modify(ModIndustry, 0.1)},
-		Text:    "Proton-boron fusion makes almost no neutrons and turns straight into electricity. Industry +10%."},
+		Effects: []Effect{modify(ModReactor, 0.5), modify(ModIndustry, 0.1)},
+		Text:    "Proton-boron fusion makes almost no neutrons and turns straight into electricity. Nuclear reactor modules make 50% more power. Industry +10%."},
 	{ID: TechShapedFieldWarp, Name: "shaped-field warp drive", Field: Physics, SubArea: "FTL",
 		Effects: []Effect{component("shaped-field warp drive")},
 		Text:    "A thinner, better-shaped warp bubble costs less energy for the same distortion. Shaped-field warp drives fly 0.25 light-years a day."},
@@ -564,7 +568,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Sheets of carbon one atom thick, stacked into light, strong, conductive parts. Industry output +20%."},
 	{ID: TechKilometerTrusses, Name: "kilometer-scale trusses", Field: Engineering, SubArea: "spacecraft",
 		Effects: []Effect{modify(ModHullNeed, -0.25)},
-		Text:    "Robots weave trusses kilometers long, the spine of very large ships. Ships need 25% fewer hull frames for their size."},
+		Text:    "Robots weave trusses kilometers long, the spine of very large ships. Ships need 25% fewer hulls for their size."},
 	{ID: TechAsteroidHollowing, Name: "asteroid hollowing", Field: Engineering, SubArea: "habitats",
 		Effects: []Effect{action("hollow asteroid habitats")},
 		Text:    "Asteroids and comets become shielded habitats, spun for gravity. Colonies in a belt can carve habitats out of its rocks without any other materials."},
@@ -624,8 +628,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("shared quantum research")},
 		Text:    "Quantum computers linked by entanglement work as one. Research +2% for each colony in relay contact with the capital, up to +20%."},
 	{ID: TechSwarmIntelligence, Name: "swarm intelligence", Field: Computing, SubArea: "networks",
-		Effects: []Effect{component("drone swarm")},
-		Text:    "Simple machines that follow simple rules act together with purpose. Drone swarms fight for a ship without any crew."},
+		Effects: []Effect{modify(ModFirepower, 0.25)},
+		Text:    "Simple machines that follow simple rules act together with purpose. Ship firepower +25%."},
 	{ID: TechBrainEmulation, Name: "whole-brain emulation", Field: Computing, SubArea: "AI",
 		Effects: []Effect{policy("uploaded minds")},
 		Text:    "A scanned brain runs as software. The uploaded minds policy cuts deaths by 25% and adds 10% to the working share, but the clergy holds that a copy is no person."},
@@ -636,8 +640,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{action("codebreaking")},
 		Text:    "Old ciphers fall to quantum attacks, and alien ones too. Firepower +20% against alien fleets, and their targets and arrival dates are known when they set out."},
 	{ID: TechReversibleComputing, Name: "reversible computing", Field: Computing, SubArea: "automation",
-		Effects: []Effect{modify(ModResearch, 0.1)},
-		Text:    "Logic that erases nothing wastes almost no heat. Research +10%."},
+		Effects: []Effect{modify(ModPowerUse, -0.25), modify(ModResearch, 0.1)},
+		Text:    "Logic that erases nothing wastes almost no heat. Ship modules use 25% less power. Research +10%."},
 
 	{ID: TechPrecisionFermentation, Name: "precision fermentation", Field: Biology, SubArea: "agriculture",
 		Effects: []Effect{modify(ModLifeSupport, 0.1), action("food without sunlight")},
@@ -730,7 +734,7 @@ var Techs = [NumTechs]Tech{
 
 	{ID: TechPointDefense, Name: "close-in laser defense", Field: Military, SubArea: "defenses",
 		Effects: []Effect{component("point defense laser")},
-		Text:    "Fast-tracking lasers burn down missiles and slugs before they hit. Point defense lasers are worth 60 hit points."},
+		Text:    "Fast-tracking lasers burn down missiles and slugs before they hit. Each point defense laser intercepts 8 damage an hour."},
 	{ID: TechMinefields, Name: "orbital minefields", Field: Military, SubArea: "defenses",
 		Effects: []Effect{action("orbital minefields")},
 		Text:    "Clouds of smart mines deny an orbit to anyone without the codes. An enemy fleet that arrives at a colony with fortifications takes 250 damage."},
@@ -742,7 +746,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Plates that blast outward to break up incoming slugs and jets. 150 hit points each."},
 	{ID: TechDropletRadiators, Name: "droplet radiators", Field: Military, SubArea: "armor",
 		Effects: []Effect{component("heat-sink armor")},
-		Text:    "Sprays of molten droplets shed heat fast, so armor can soak up laser hits. Heat-sink armor is worth 70 hit points."},
+		Text:    "Sprays of molten droplets shed heat fast, so armor can soak up laser hits. Heat-sink armor is worth 175 hit points."},
 	{ID: TechDistributedCommand, Name: "distributed command", Field: Military, SubArea: "doctrine",
 		Effects: []Effect{action("distributed command")},
 		Text:    "Captains act on intent rather than orders, which light lag makes stale. Blockades cost half the stability, and disloyalty of the military no longer weakens defenses."},
@@ -762,14 +766,14 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{policy("deterrence")},
 		Text:    "Weapons kept to make an attack too costly to start. A deterrence policy makes aliens declare war less often if the fleet is strong enough, but sours relations."},
 	{ID: TechXRayLasers, Name: "bomb-pumped X-ray lasers", Field: Military, SubArea: "weapons",
-		Effects: []Effect{component("X-ray laser warhead")},
+		Effects: []Effect{component("X-ray laser missile")},
 		Text:    "A nuclear blast drives a burst of X-ray lasers at many targets at once. Firepower 70."},
 	{ID: TechOrbitalFortresses, Name: "orbital fortresses", Field: Military, SubArea: "defenses",
 		Effects: []Effect{action("orbital fortresses")},
 		Text:    "Armored stations that hold an orbit against fleets and shoot down impactors. Defense lasers have 3 times the firepower and hit points, and almost always stop impactors."},
 	{ID: TechPlasmaMagnetospheres, Name: "plasma magnetospheres", Field: Military, SubArea: "armor",
 		Effects: []Effect{component("magnetic shield")},
-		Text:    "A bubble of magnetized plasma around a ship deflects charged particles and slows debris. Magnetic shields are worth 120 hit points."},
+		Text:    "A bubble of magnetized plasma around a ship deflects charged particles and slows debris. Each magnetic shield intercepts 15 damage an hour."},
 	{ID: TechRelativisticWeapons, Name: "relativistic kinetic weapons", Field: Military, SubArea: "weapons",
 		Effects: []Effect{component("relativistic kill vehicle")},
 		Text:    "Projectiles at a fair share of light speed strike with the energy of nuclear weapons. Relativistic kill vehicles have firepower 120."},

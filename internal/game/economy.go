@@ -617,8 +617,8 @@ const atmStep = 0.25
 // facilityRoles says what each facility type does.
 var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Relay:            "Orders and reports have no light lag, at any distance. With planetary administration also no stability penalty for distance from the capital.",
-	sim.Shipyard:         "Lets the colony build ships (F7). Scraps ships for half their points.",
-	sim.Refinery:         "Fuels ships. Not needed yet: for now every colony of ours does.",
+	sim.Shipyard:         "Lets the colony build ships (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
+	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
 	sim.Fortifications:   "Garrison ×2 and +5 stability from policing.",
 	sim.Processor:        "Works the terraforming options chosen on F4.",
 	sim.FieldGenerator:   "Shields the world from radiation while life support covers the need.",

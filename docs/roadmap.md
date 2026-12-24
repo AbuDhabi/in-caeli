@@ -746,7 +746,7 @@ Rules for this milestone:
   construction automation, tearing down.
   Done when: tests cover the queue's order and carry-over, prices by area,
   the automation's order and what it never builds.
-- [ ] **M14.5 Ship modules and fuel.** The 46 modules, hulls and automation
+- [x] **M14.5 Ship modules and fuel.** The 46 modules, hulls and automation
   by size, prices in points, new starting classes, designer rules, free
   fuel and supplies at colonies, helium-3 only from giants, fuel scoops,
   repairs. Removes the old components.

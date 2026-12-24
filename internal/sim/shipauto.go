@@ -70,68 +70,68 @@ func (w *World) surveyAutomation() {
 			continue
 		}
 		home := w.restockColony(s)
-		base := w.surveyBase(s) // nearest colony of ours, any system; home when home != nil
+		base := w.surveyBase(s, false) // nearest colony of ours, any system; home when home != nil
 		if w.refuelling(s, base) {
 			continue
 		}
-		if w.lowFuel(s) && (base == nil || s.Body != base.Body) {
-			// Refine propellant at a giant here if that fills the tanks
-			// sooner than the flight to a base, else go to the base.
-			if g, ok := w.refuelGiant(s, base); ok {
-				if a.Mode == Advised {
-					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: g})
-				} else if err := (MoveShip{Ship: s.ID, Target: g}).apply(w); err == nil {
-					w.event(EventLogistics, -1, true, "%s flies to %s to refine propellant", s.Name, w.Bodies[g].Name)
-				}
-				continue
+		if w.lowFuel(s) {
+			// Fill up in this system if it can, else at the nearest
+			// refinery, else at least restock at the base.
+			to, ok := w.fuelStop(s, base, false)
+			if depot := w.surveyBase(s, true); !ok && depot != nil {
+				to, ok = depot.Body, true
+			} else if !ok && base != nil {
+				to, ok = base.Body, true
 			}
-			if base != nil {
-				if a.Mode == Advised {
-					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: base.Body})
-				} else if err := (MoveShip{Ship: s.ID, Target: base.Body}).apply(w); err == nil {
-					w.event(EventLogistics, -1, true, "%s returns to %s to restock", s.Name, w.Bodies[base.Body].Name)
-				}
+			if ok && to != s.Body {
+				w.sendSurvey(s, to, a, "to refuel at")
 			}
 			continue
 		}
 		if target, ok := w.nearestUnsurveyed(s, claimed, home); ok {
 			claimed[target] = true
-			w.sendSurvey(s, target, a)
+			w.sendSurvey(s, target, a, "to survey")
 			continue
 		}
-		if s.Stats.WarpSpeed > 0 && base != nil {
-			if target, ok := w.nearestFTLTarget(s, claimed, base, ftl); ok {
-				claimed[target] = true
-				w.sendSurvey(s, target, a)
-				continue
+		if s.Stats.WarpSpeed > 0 {
+			if s.Stats.WarpFuel-s.WarpFuel >= 1 {
+				if to, ok := w.fuelStop(s, base, true); ok {
+					w.sendSurvey(s, to, a, "to take on helium-3 at")
+					continue
+				}
+			}
+			if base != nil {
+				if target, ok := w.nearestFTLTarget(s, claimed, base, ftl); ok {
+					claimed[target] = true
+					w.sendSurvey(s, target, a, "to survey")
+					continue
+				}
 			}
 		}
-		// Nothing to survey: restock at the base if short of supplies,
-		// propellant or warp fuel. A ship at its base is serviced daily.
-		if base != nil && s.Body != base.Body && (s.Supplies < s.Stats.Supplies || s.Propellant < s.Stats.Propellant || s.WarpFuel < s.Stats.WarpFuel) {
-			if a.Mode == Advised {
-				a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: base.Body})
-			} else if err := (MoveShip{Ship: s.ID, Target: base.Body}).apply(w); err == nil {
-				w.event(EventLogistics, -1, true, "%s returns to %s to restock", s.Name, w.Bodies[base.Body].Name)
-			}
+		// Nothing to survey: restock at the base if short of what it has. A
+		// ship at its base is serviced daily.
+		if base != nil && s.Body != base.Body && (s.Supplies < s.Stats.Supplies || base.Has(Refinery) && s.Propellant < s.Stats.Propellant) {
+			w.sendSurvey(s, base.Body, a, "to restock at")
 		}
 	}
 }
 
-// sendSurvey proposes or sends surveyor s to survey target.
-func (w *World) sendSurvey(s *Ship, target BodyID, a *ShipAutomation) {
+// sendSurvey proposes or sends surveyor s to body target; why says what for,
+// such as "to survey".
+func (w *World) sendSurvey(s *Ship, target BodyID, a *ShipAutomation, why string) {
 	if a.Mode == Advised {
 		a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: target})
 		return
 	}
 	from := w.SystemOf(s.Body)
-	if err := (MoveShip{Ship: s.ID, Target: target}).apply(w); err == nil {
-		if w.SystemOf(target) != from {
-			w.event(EventLogistics, -1, true, "%s leaves to survey %s in %s", s.Name, w.Bodies[target].Name, w.Systems[w.SystemOf(target)].Name)
-		} else {
-			w.event(EventLogistics, -1, true, "%s leaves to survey %s", s.Name, w.Bodies[target].Name)
-		}
+	if (MoveShip{Ship: s.ID, Target: target}).apply(w) != nil {
+		return
 	}
+	where := w.Bodies[target].Name
+	if to := w.SystemOf(target); to != from {
+		where += " in " + w.Systems[to].Name
+	}
+	w.event(EventLogistics, -1, true, "%s leaves %s %s", s.Name, why, where)
 }
 
 // supplyMargin is how much more supply a crewed survey ship must carry than
@@ -174,15 +174,15 @@ func (w *World) restockColony(s *Ship) *Colony {
 }
 
 // surveyBase returns the unblockaded player colony nearest to s, in any
-// system, or nil. restockColony is the same search limited to s's
-// system; FTL surveyors and ships refuelling abroad need the wider one.
-func (w *World) surveyBase(s *Ship) *Colony {
+// system, or nil; with refinery true, the nearest that has a fuel refinery.
+// restockColony is the same search limited to s's system.
+func (w *World) surveyBase(s *Ship, refinery bool) *Colony {
 	p := w.ShipPlace(s, w.Time)
 	var best *Colony
 	bestD := math.Inf(1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c.Blockaded {
+		if c.Owner != 0 || c.Blockaded || refinery && !c.Has(Refinery) {
 			continue
 		}
 		if d := distance(p, w.bodyPlace(c.Body, w.Time)); d < bestD {
@@ -210,10 +210,11 @@ func (w *World) tripFrom(s *Ship, from BodyID, t0 Time, to BodyID) (Trip, error)
 func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 	t := *s
 	t.Crew = 0 // supplies are checked here, for the whole round trip
-	out, _, err := w.PlanTrip(&t, target)
+	out, dv, err := w.PlanTrip(&t, target)
 	if err != nil || s.Crew == 0 {
 		return err == nil && out.Arrive-out.Depart <= maxUncrewedSurvey
 	}
+	t.Propellant -= w.tripBurn(&t, &out, dv) // what is left for the way back
 	if home == nil {
 		return false
 	}
@@ -237,19 +238,18 @@ func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 
 // canSurveyFTL reports whether s can fly by FTL to target in another
 // system, survey it and fly back to base. The return leg departs after
-// the survey work and is planned on full propellant, as canSurvey does;
-// the warp fuel, though, is checked on the balance the outbound leg
-// leaves, since each leg costs a fixed amount and a refinery or skimmer
-// abroad does not count. A ship without crew must be able to get back
-// too, not just reach the target, and takes no outbound trip longer than
-// maxUncrewedSurvey.
+// the survey work, on the propellant and warp fuel the outbound leg leaves:
+// what fuel scoops could take abroad does not count. A ship without
+// crew must be able to get back too, not just reach the target, and takes no
+// outbound trip longer than maxUncrewedSurvey.
 func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 	t := *s
 	t.Crew = 0 // supplies are checked here, for the whole round trip
-	out, _, err := w.PlanTrip(&t, target)
+	out, dv, err := w.PlanTrip(&t, target)
 	if err != nil {
 		return false
 	}
+	t.Propellant -= w.tripBurn(&t, &out, dv)
 	if s.Crew == 0 && out.Arrive-out.Depart > maxUncrewedSurvey {
 		return false
 	}

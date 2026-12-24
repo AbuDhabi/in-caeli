@@ -83,7 +83,7 @@ func (w *World) CanClone(s *Ship) error {
 	case s.Stats.Replicate == 0:
 		return fmt.Errorf("%s has no von Neumann module", s.Name)
 	case !s.Stats.Automated:
-		return fmt.Errorf("%s needs an autonomous probe core: nobody would crew the copy", s.Name)
+		return fmt.Errorf("%s needs automation modules: nobody would crew the copy", s.Name)
 	case s.Trip != nil || !w.Bodies[s.Body].Kind.IsBelt():
 		return fmt.Errorf("%s is not at an asteroid or comet belt", s.Name)
 	case s.Task.Kind == TaskClone:

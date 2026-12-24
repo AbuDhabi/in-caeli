@@ -8,24 +8,20 @@ that document wins and this one gets fixed. Combat waits for its own rework
 what the new modules and facilities need.
 
 **Status: specification of the redesign (roadmap
-[M14](../roadmap.md#m14-redesign)), not built yet**, except where a section
-says "unchanged". The old specification is in git at `cfe0bbf`. Until
-roadmap M14.5 the code keeps the old components, without cargo bays and
-freighters, and with these changes:
+[M14](../roadmap.md#m14-redesign)).** Built: the modules, ship design, power,
+starting classes and designer; ships in the project queue of a colony with a
+shipyard; fuel, supplies and repairs; survey; interception and jamming; the
+defense laser, garrisons, orbital minefields and fortresses; the propulsion
+laser; the relay of a colony, which reaches any distance. Not built yet, and
+what the code does until then:
 
-- A ship costs 10 industry points per tonne of dry mass and nothing else.
-- Every own colony that is not blockaded refuels and resupplies ships at once
-  and for free, helium-3 included, and repairs 10% of the hull a day.
-- A colony module weighs 10 000 t (6 350 t with cryogenic suspension) and
-  founds a colony by itself; off a solid surface, a habitat for 10 000 people.
-- Skimmers and refineries fill only the ship's own tanks.
-- A construction module adds 2 points a day to the colony it orbits, and a
-  von Neumann module makes 5 points a day toward a copy of its ship.
-- Scrapping a ship gives half its points to the item at the front of the colony's queue.
-- Built already: ships in the project queue of a colony with a shipyard, the
-  defense laser, garrisons, orbital minefields and fortresses, the propulsion
-  laser, and the relay of a colony, which reaches any distance. Light lag
-  remains for whatever has no relay in contact (until M14.8).
+- Construction ships have no queue of their own: a construction module adds 2
+  points a day to the colony it orbits (until M14.6).
+- A colony module founds a habitat for 10 000 people off a solid surface
+  (until M14.6).
+- A von Neumann module copies its ship as specified; a tug tows ships and
+  moves asteroids and comets by hand, without automation (until M14.7).
+- Light lag remains for whatever has no relay in contact (until M14.8).
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.
@@ -142,16 +138,16 @@ Drives power themselves.
 
 | Class | Main modules | Dry mass | Points | Delta-v |
 |-------|--------------|----------|--------|---------|
-| Pathfinder survey ship | survey, 1 rocket, 1 tank | 104 t | 9 800 | 15.8 km/s |
+| Pathfinder survey ship | survey, 1 rocket, 1 tank | 112 t | 10 300 | 15.3 km/s |
 | Ark colony ship | colony, 8 rockets, 130 tanks | 14 900 t | 214 000 | 15 km/s |
 | Caravel passenger liner | passenger, 6 rockets, 80 tanks | 9 000 t | 114 000 | 15 km/s |
 | Mason construction ship | construction, 4 rockets, 30 tanks | 3 600 t | 158 000 | 15 km/s |
-| Wayfarer warp scout | survey, fusion drive, warp drive, relay, scoops | 250 t | 56 000 | 219 km/s |
+| Wayfarer warp scout | survey, fusion drive, warp drive, relay, scoops | 266 t | 56 800 | 212 km/s |
 | Exodus warp colony ship | colony, 8 fusion drives, warp drive, relay | 12 600 t | 286 000 | 78 km/s |
 
 Also a Sentinel frigate, a Lancer warp gunship, a Legion warp troop ship and
 a Drover tug. A class shows once all of its technologies are known. The home
-world needs about 9 days of all its starting industry for a Pathfinder and
+world needs about 10 days of all its starting industry for a Pathfinder and
 six months for an Ark.
 
 ### Class designer
@@ -162,6 +158,7 @@ name it, see the derived numbers and why it cannot be saved. Changes:
 - Hulls and automation modules are filled in by the designer to the number
   the design needs, unless the player sets them by hand.
 - - and + change a count by 10 with Shift held, for tanks.
+- Setting hulls or automation to 0 hands them back to the designer.
 - Costs show as industry points and as the build time at the chosen colony.
 - Suggestions swap each module for the best known one of its line. Lines:
   sublight drives; warp drives; colony, passenger and troop modules to their
@@ -249,8 +246,8 @@ A habitat is built like a ship but is a colony (see
 - Out of supplies, a ship loses 5% of its crew, passengers and soldiers who
   are awake per day, at least one person.
 - Automated ships need supplies only for the people they carry.
-- A trip longer than the supplies last is refused, except one that ends at a
-  player colony without anyone going hungry on the way.
+- A trip longer than the supplies last is refused, except that a ship may
+  always head for a player colony when only its crew goes hungry on the way.
 
 ## Sublight travel
 
@@ -327,7 +324,8 @@ contact**, seen and commanded at once, or **out of contact**.
 | Landed survey | 60 more points by a crewed ship, or a colony | confirmed life |
 
 Survey automation is unchanged in its choice of targets and its safety
-margins. A survey ship low on fuel goes to the nearest colony with a refinery
+margins. The way back is planned on the fuel that the way out leaves. A
+survey ship low on fuel goes to the nearest colony with a refinery
 or, with fuel scoops, to a giant. For helium-3 it uses giants and habitats
 with a refinery there.
 

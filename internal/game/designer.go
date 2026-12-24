@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
@@ -13,13 +15,13 @@ import (
 var designShares = []float64{0.3, 0.36, 0.34}
 
 // designItems lays out the class designer that replaces the fleets screen
-// while s.draft is set: classes to start from and suggestions, components
-// with counts, and the draft's derived numbers.
-func (s *fleetsScreen) designItems() []item {
+// while s.draft is set: classes to start from and suggestions, modules
+// with counts, and the draft's derived numbers. top is the scroll of the
+// module list, clamped to it.
+func (s *fleetsScreen) designItems() (its []item, top float64) {
 	g, p, w := s.g, &s.g.p, s.g.world
 	area := g.frame.main.Inset(p.Pad())
 	rowH := p.RowHeight() + 2*g.scale
-	var its []item
 	var col ui.Rect
 	y := 0.0
 	setCol := func(i int) {
@@ -51,7 +53,7 @@ func (s *fleetsScreen) designItems() []item {
 		}
 		its = append(its,
 			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw - p.Pad()/2, H: r.H}, text: name, dim: cl.Retired,
-				do: func() { *d = sim.ShipClass{Name: name + " variant", Parts: parts} }, tip: "Start a new design from a copy of it."},
+				do: func() { s.design(sim.ShipClass{Name: name + " variant", Parts: parts}) }, tip: "Start a new design from a copy of it."},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: retire,
 				cmd: sim.RetireClass{Class: i, Retired: !cl.Retired}, tip: retireTip(cl.Retired)})
 	}
@@ -60,29 +62,29 @@ func (s *fleetsScreen) designItems() []item {
 	if sg := w.SuggestedClasses(); w.DesignAuto != sim.Manual && len(sg) > 0 {
 		label("Suggested upgrades")
 		for _, c := range sg {
-			its = append(its, item{r: row(), text: c.Name, do: func() { *d = c }, tip: "Start from this suggestion."})
+			its = append(its, item{r: row(), text: c.Name, do: func() { s.design(c) }, tip: "Start from this suggestion."})
 		}
 	}
 
-	// Column 2: components.
+	// Column 2: modules.
 	setCol(1)
-	label("Components")
+	its = append(its, item{r: row(), text: "Modules", tip: "Hold Shift to add or remove 10 at a time."})
+	from := len(its)
 	for t := range sim.NumComponents {
 		if !w.ComponentAvailable(t) {
 			continue
 		}
-		n := 0
-		if i := slices.IndexFunc(d.Parts, func(p sim.Part) bool { return p.Component == t }); i >= 0 {
-			n = d.Parts[i].Count
-		}
+		n := d.Count(t)
 		r := row()
 		bw := r.H * 1.4
 		its = append(its,
 			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: fmt.Sprintf("%d  %s", n, sim.ShipComponents[t].Name), dim: n == 0,
 				tip: componentTip(&sim.ShipComponents[t])},
-			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", do: func() { setPart(d, t, n-1) }},
-			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", do: func() { setPart(d, t, n+1) }})
+			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", do: func() { s.setModule(t, n-moduleStep()) }},
+			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", do: func() { s.setModule(t, n+moduleStep()) }})
 	}
+	rows, top := scrollRows(its[from:], s.modules, col.Y+col.H, rowH)
+	its = append(its[:from], rows...)
 
 	// Column 3: name, numbers, save.
 	setCol(2)
@@ -91,7 +93,12 @@ func (s *fleetsScreen) designItems() []item {
 	} else {
 		its = append(its, item{r: row(), text: "Name: " + d.Name, do: func() { s.naming = true }, tip: "Click to rename."})
 	}
-	for _, l := range classLines(g.world, d) {
+	lines := classLines(w, d)
+	if c := g.selectedColony(); c != nil {
+		st := d.Stats()
+		lines = append(lines, "Build time  "+formatBuildTime(w.ShipBuildDays(c, &st))+" at "+c.Name)
+	}
+	for _, l := range lines {
 		text(l)
 		for prefix, tip := range classLineTips {
 			if strings.HasPrefix(l, prefix) {
@@ -112,21 +119,21 @@ func (s *fleetsScreen) designItems() []item {
 		s.draft, s.naming = nil, false
 	}})
 	its = append(its, item{r: row(), text: "Close designer", do: func() { s.draft, s.naming = nil, false }})
-	return its
+	return its, top
 }
 
 // Tooltips of the class designer.
-const designAutoTip = "Suggests a \"Mk N\" of each class with every component swapped for the best known one in its line.\nManual: none. Advised: listed here. Automatic: added as classes monthly."
+const designAutoTip = "Suggests a \"Mk N\" of each class with every module swapped for the best known one in its line.\nManual: none. Advised: listed here. Automatic: added as classes monthly."
 
 // classLineTips explains the designer's numbers, by line prefix.
 var classLineTips = map[string]string{
-	"Hull frames": "One frame carries 125 t of other components, more with kilometer-scale trusses. Colony modules and bulk tanks carry themselves.",
-	"Delta-v":     "Total speed change the propellant allows: with full tanks. A trip may use half of it.",
-	"Accel.":      "Acceleration with full tanks; sets trip times.",
-	"Supplies":    "Days the crew and a full load of colonists or passengers can go before restocking at a colony. People in cryo modules use none.",
-	"Warp":        "Light-years a day between systems, burning helium-3 warp fuel.",
-	"Power":       "Kilowatts the components use, and what reactors (anywhere) and solar arrays (at 1 AU from a Sun-like star) make. Farther out, solar arrays make less, and instruments, skimmers, refineries and weapons slow down.",
-	"Price":       "Industry points to build one. In-orbit additive manufacturing and other technologies make each point count for more.",
+	"Hulls":    "One hull carries 125 t of other modules, more with kilometer-scale trusses, and adds 50 hull points. The designer keeps as many hulls as the ship needs, and as many automation modules (one per 1 000 t of dry mass) if it has any. Set a number by hand to overrule that, or set it to 0 to hand it back.",
+	"Delta-v":  "Total speed change the propellant allows: with full tanks. A trip may use half of it.",
+	"Accel.":   "Acceleration with full tanks; sets trip times.",
+	"Supplies": "Days the crew and a full load of colonists or passengers can go before restocking at a colony of ours. People in cryo modules use none.",
+	"Warp":     "Light-years a day between systems, burning helium-3 from the warp fuel tanks: 1 t to start and 0.5 t per light-year. Only giants supply it, to fuel scoops or to a refinery of ours in orbit.",
+	"Power":    "Kilowatts the modules use, and what nuclear reactors (anywhere) and solar reactors (at 1 AU from a Sun-like star) make. Farther out, solar reactors make less, and survey instruments, fuel scoops, construction modules, weapons and defenses slow down.",
+	"Price":    "Industry points to build one. In-orbit additive manufacturing and other technologies make each point count for more.",
 }
 
 func retireTip(retired bool) string {
@@ -136,7 +143,7 @@ func retireTip(retired bool) string {
 	return "Hide it from build lists. Ships of the class keep flying."
 }
 
-// componentTip lists what a ship component adds to a ship.
+// componentTip lists what a ship module adds to a ship.
 func componentTip(c *sim.Component) string {
 	var ls []string
 	add := func(ok bool, format string, args ...any) {
@@ -144,49 +151,68 @@ func componentTip(c *sim.Component) string {
 			ls = append(ls, fmt.Sprintf(format, args...))
 		}
 	}
-	add(true, "Mass %g t.", c.Mass/1000)
+	add(true, "Mass %g t, %s industry points.", c.Mass/1000, formatNumber(c.Points))
 	add(c.Thrust > 0, "Thrust %g kN, exhaust %g km/s.", c.Thrust/1000, c.ExhaustVelocity/1000)
 	add(c.Propellant > 0, "Propellant %g t.", c.Propellant/1000)
 	add(c.Crew > 0, "Crew %d.", c.Crew)
 	add(c.Berths > 0, "Berths %d.", c.Berths)
-	add(c.Supplies > 0, "Supplies %g crew-days.", c.Supplies)
-	add(c.Automation, "Ship needs no crew.")
+	add(c.Supplies > 0, "Supplies %g person-days.", c.Supplies)
+	add(c.Automates > 0, "Flies %g t of dry ship mass without a crew. The designer adds as many as the ship needs.", c.Automates/1000)
 	add(c.Survey > 0, "Survey %g points a day.", c.Survey)
 	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
 	add(c.Passengers > 0, "Passengers %d, between colonies only.", c.Passengers)
 	add(c.Cryo, "They sleep and use no supplies.")
 	add(c.Relay, "FTL communication.")
-	add(c.Sail, "Halves the propellant for leaving or reaching a body with a laser sail station of ours.")
+	add(c.Sail, "Halves the propellant for leaving or reaching a body with a propulsion laser of ours.")
 	add(c.WarpSpeed > 0, "Warp %g ly/day.", c.WarpSpeed)
 	add(c.WarpFuel > 0, "Warp fuel %g t.", c.WarpFuel)
 	add(c.Attack > 0, "Firepower %g.", c.Attack)
 	add(c.HP > 0, "Hull %g points.", c.HP)
+	add(c.Intercept > 0, "Intercepts %g damage an hour at the body it orbits; all together at most half of it.", c.Intercept)
 	add(c.Jamming > 0, "Cuts the damage enemy fleets deal at the body it orbits by %g%%; each further suite cuts what is left, down to half.", 100*c.Jamming)
 	add(c.Troops > 0, "Troops %g.", c.Troops)
-	add(c.Tow, "Can tow another ship, and asteroids once asteroid capture is known.")
-	add(c.Build > 0, "Adds %g industry points a day to a colony of ours the ship orbits.", c.Build)
+	add(c.Tow, "Tows another ship, or an asteroid or comet out of its belt.")
+	add(c.Build > 0, "Adds %g industry points a day to a colony of ours the ship orbits, and repairs ships at its body by 10%% a day.", c.Build)
 	add(c.Repair > 0, "Repairs %g%% of the ship's hull points a day, anywhere; more of them do not add up.", 100*c.Repair)
-	add(c.Replicate > 0, "At an asteroid or comet belt, copies its ship from the belt's rocks with %g industry points a day; the ship needs an autonomous probe core.", c.Replicate)
-	add(c.SelfCarried, "Needs no hull frames to carry it.")
-	add(c.Skim > 0, "Skims %g t of helium-3 a day from a giant at richness 1 into the warp fuel tanks.", c.Skim)
+	add(c.Replicate > 0, "At an asteroid or comet belt, copies its ship from the belt's rocks with %g industry points a day; the ship needs enough automation modules.", c.Replicate)
+	add(c.Scoop > 0, "Collects %g t of propellant and as much helium-3 a day at a gas or ice giant into the ship's own tanks.", c.Scoop)
 	add(c.Power > 0, "Uses %g kW.", c.Power/1000)
 	add(c.Reactor > 0, "Makes %g kW anywhere.", c.Reactor/1000)
 	add(c.Solar > 0, "Makes %g kW at 1 AU from a Sun-like star, less farther out (with the square of the distance).", c.Solar/1000)
-	add(c.Refine > 0, "Refines %g t of propellant a day from a giant's volatiles at richness 1 into the propellant tanks.", c.Refine)
 	return strings.Join(ls, "\n")
 }
 
-// setPart sets the count of component t in class d, removing it at 0.
-func setPart(d *sim.ShipClass, t sim.ComponentType, n int) {
-	i := slices.IndexFunc(d.Parts, func(p sim.Part) bool { return p.Component == t })
-	switch {
-	case n <= 0 && i >= 0:
-		d.Parts = slices.Delete(d.Parts, i, i+1)
-	case n > 0 && i >= 0:
-		d.Parts[i].Count = n
-	case n > 0:
-		d.Parts = append(d.Parts, sim.Part{Component: t, Count: n})
+// moduleStep is how many modules a click on - or + changes: 10 with Shift.
+func moduleStep() int {
+	if ebiten.IsKeyPressed(ebiten.KeyShift) {
+		return 10
 	}
+	return 1
+}
+
+// design opens the class designer on class c. Hulls and automation modules
+// follow the rest of the design, unless c has another number of them than it
+// needs.
+func (s *fleetsScreen) design(c sim.ShipClass) {
+	fit := sim.ShipClass{Parts: slices.Clone(c.Parts)}
+	s.g.world.FitStructure(&fit, true, true)
+	byHand := func(t sim.ComponentType) bool { return c.Count(t) > 0 && c.Count(t) != fit.Count(t) }
+	s.draft, s.hullsByHand, s.automationByHand = &c, byHand(sim.CompHull), byHand(sim.CompAutomation)
+	s.g.world.FitStructure(s.draft, !s.hullsByHand, !s.automationByHand)
+}
+
+// setModule gives the draft n modules of type t. The hulls and automation
+// modules follow, unless the player set them by hand; setting them to 0
+// hands them back to the designer.
+func (s *fleetsScreen) setModule(t sim.ComponentType, n int) {
+	switch t {
+	case sim.CompHull:
+		s.hullsByHand = n > 0
+	case sim.CompAutomation:
+		s.automationByHand = n > 0 && s.draft.Count(t) > 0
+	}
+	s.draft.Set(t, n)
+	s.g.world.FitStructure(s.draft, !s.hullsByHand, !s.automationByHand)
 }
 
 // classLines describes a class's derived numbers for the designer, with the
@@ -196,7 +222,7 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	st := w.DriveStats(&base)
 	ls := []string{
 		fmt.Sprintf("Dry mass    %.0f t", st.DryMass/1000),
-		fmt.Sprintf("Hull frames %d of %d needed", c.Frames(), w.FramesNeeded(c)),
+		fmt.Sprintf("Hulls       %d of %d needed", c.Count(sim.CompHull), w.HullsNeeded(c)),
 		fmt.Sprintf("Delta-v     %.1f km/s", st.DeltaV(st.Propellant, 0)/1e3),
 		fmt.Sprintf("Accel.      %.2f m/s² full", st.Acceleration(st.Propellant, 0)),
 	}
@@ -218,15 +244,15 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	add(st.Survey > 0, "Survey      %g points a day", st.Survey)
 	add(st.Attack > 0, "Firepower   %.0f", st.Attack)
 	add(st.HP > 0, "Hull        %.0f points", st.HP)
+	add(st.Intercept > 0, "Interception %g damage an hour", st.Intercept)
 	add(st.Jamming > 0, "Jamming     %.0f%% of enemy damage", 100*min(st.Jamming, 0.5))
 	add(st.Build > 0, "Builds      %g points a day at a colony", st.Build)
 	add(st.Repair > 0, "Self-repair %g%% a day", 100*st.Repair)
 	add(st.Replicate > 0, "Copies itself with %g points a day", st.Replicate)
 	add(st.Troops > 0, "Troops      %.0f", st.Troops)
-	add(st.Skim > 0, "Skimming    %g t/day at richness 1", st.Skim)
-	add(st.Refine > 0, "Refining    %g t/day at richness 1", st.Refine)
-	if st.PowerUse > 0 || st.Reactor > 0 || st.Solar > 0 {
-		ls = append(ls, fmt.Sprintf("Power       %.0f of %.0f kW", st.PowerUse/1e3, (st.Reactor+st.Solar)/1e3))
+	add(st.Scoop > 0, "Scoops      %g t/day of each fuel at a giant", st.Scoop)
+	if use, nuclear, solar := w.Power(&base); use+nuclear+solar > 0 {
+		ls = append(ls, fmt.Sprintf("Power       %.0f of %.0f kW", use/1e3, (nuclear+solar)/1e3))
 	}
 	add(st.WarpSpeed > 0, "Warp        %.2f ly/day", st.WarpSpeed)
 	add(st.WarpFuel > 0, "Warp fuel   %.0f t", st.WarpFuel)

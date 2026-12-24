@@ -5,7 +5,7 @@ import "testing"
 func TestAddClass(t *testing.T) {
 	w := solarWorld()
 	n := len(w.Classes)
-	probe := ShipClass{Name: "Probe", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 5}, {CompQuarters, 1}, {CompSupplies, 1}, {CompSolarArray, 1}}}
+	probe := ShipClass{Name: "Probe", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 1}, {CompQuarters, 1}, {CompSupplies, 1}, {CompSolarReactor, 1}}}
 	if err := applyNow(w, AddClass{Class: probe}); err != nil || len(w.Classes) != n+1 {
 		t.Fatalf("add: %v", err)
 	}
@@ -19,7 +19,7 @@ func TestAddClass(t *testing.T) {
 		}
 	}
 	// An unused class is overwritten in place, matching the name in any case.
-	bigger := append([]Part{{CompTank, 5}}, probe.Parts...)
+	bigger := append([]Part{{CompTank, 1}}, probe.Parts...)
 	if err := applyNow(w, AddClass{Class: ShipClass{Name: "probe", Parts: bigger}}); err != nil || len(w.Classes) != n+1 || w.Classes[n].Name != "probe" {
 		t.Fatalf("overwrite unused: %v, %d classes", err, len(w.Classes))
 	}

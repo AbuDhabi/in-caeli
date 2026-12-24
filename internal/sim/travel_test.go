@@ -77,7 +77,7 @@ func TestTripToMovingTarget(t *testing.T) {
 		t.Errorf("misses Mars by %.3g m on a %.3g m trip", miss, length)
 	}
 	days := float64(tr.Arrive-tr.Depart) / float64(Day)
-	if days < 30 || days > 700 {
+	if days < 30 || days > 1000 {
 		t.Errorf("trip to Mars takes %.0f days", days)
 	}
 	// Half the delta-v, so the burn leaves this much propellant.

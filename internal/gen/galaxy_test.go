@@ -171,6 +171,7 @@ func TestFTLToGeneratedSystem(t *testing.T) {
 	if err := w.Apply(sim.AddShipOrder{Colony: 0, Class: wayfarer}); err != nil {
 		t.Fatal(err)
 	}
+	w.SurveyAuto.Mode = sim.Manual
 	for len(w.Ships) == 0 || w.Ships[len(w.Ships)-1].Class != w.Classes[wayfarer].Name {
 		w.Tick()
 		if w.Time > 3*sim.Year {
@@ -178,10 +179,20 @@ func TestFTLToGeneratedSystem(t *testing.T) {
 		}
 	}
 	s := &w.Ships[len(w.Ships)-1]
-	if s.WarpFuel != s.Stats.WarpFuel {
-		t.Errorf("launched with %g t of warp fuel", s.WarpFuel)
+	if s.WarpFuel != 0 || s.Propellant != s.Stats.Propellant {
+		t.Errorf("launched with %g t of helium-3 and %g kg of propellant", s.WarpFuel, s.Propellant)
 	}
-	w.SurveyAuto.Mode = sim.Manual
+	// Helium-3 comes from a giant; the home system always has one.
+	giant := slices.IndexFunc(w.Bodies, func(b sim.Body) bool { return b.System == w.HomeSystem() && b.Kind.IsGiant() })
+	if err := w.Apply(sim.MoveShip{Ship: s.ID, Target: sim.BodyID(giant)}); err != nil {
+		t.Fatal(err)
+	}
+	for start := w.Time; w.Ship(s.ID).WarpFuel < s.Stats.WarpFuel; w.Tick() {
+		if w.Time > start+5*sim.Year {
+			t.Fatal("no helium-3 after 5 years")
+		}
+	}
+	s = w.Ship(s.ID)
 	if err := w.Apply(sim.SendToSystem{Ship: s.ID, System: near}); err != nil {
 		t.Fatalf("send %.1f ly: %v", nearD, err)
 	}

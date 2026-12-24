@@ -16,7 +16,7 @@ func (w *World) CanCapture(s *Ship) error {
 	case !w.Research.Known[TechAsteroidCapture]:
 		return fmt.Errorf("asteroid capture needs a technology first")
 	case !s.Stats.Tow:
-		return fmt.Errorf("%s has no tow rig", s.Name)
+		return fmt.Errorf("%s has no tug module", s.Name)
 	case s.Trip != nil || !w.Bodies[s.Body].Kind.IsBelt():
 		return fmt.Errorf("%s is not at an asteroid or comet belt", s.Name)
 	case w.Towed(s) != nil || w.Tug(s) != nil:
@@ -27,7 +27,7 @@ func (w *World) CanCapture(s *Ship) error {
 	return nil
 }
 
-// CaptureAsteroid has a ship with a tow rig at a belt take hold of an
+// CaptureAsteroid has a ship with a tug module at a belt take hold of an
 // asteroid or comet. The ship pushes it wherever it flies next in the system.
 type CaptureAsteroid struct{ Ship ShipID }
 

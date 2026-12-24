@@ -14,10 +14,8 @@ need from life support. Until those roadmap tasks the code does this instead:
 
 - A habitat is founded by a colony ship, holds 10 000 people per colony
   module and cannot grow (until M14.6).
-- The fuel refinery has no effect: every colony fuels ships (until M14.5).
 - The two terraforming facilities work as [terraforming.md](terraforming.md)
   says in its status (until M14.7).
-- A ship costs 10 points per tonne of dry mass (until M14.5).
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.

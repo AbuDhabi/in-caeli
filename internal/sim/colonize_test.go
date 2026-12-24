@@ -34,7 +34,7 @@ func TestFoundColony(t *testing.T) {
 			s.Colonists = 0
 		}
 		want := s.Colonists + int64(s.Crew) // the crew stays with the colonists
-		if tt.colonists && s.Colonists != 8000 {
+		if tt.colonists && s.Colonists != 10000 {
 			t.Fatalf("%s: ark carries %d colonists", tt.name, s.Colonists)
 		}
 		if err := applyNow(w, FoundColony{Ship: id}); err != nil {
@@ -76,15 +76,13 @@ func TestFoundColonyNeedsModule(t *testing.T) {
 // calm until people come.
 func TestFoundEmptyColony(t *testing.T) {
 	w := solarWorld()
-	w.learn(TechAutonomousProbes) // the automation core needs it
+	w.learn(TechAutonomousProbes) // automation modules need it
 	w.Bodies[2].Habitability = 60
-	w.Classes = append(w.Classes, ShipClass{Name: "Probe ark", Parts: []Part{
-		{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
-		{CompAutomationCore, 1}, {CompColonyModule, 1}, {CompRelay, 1},
-	}})
+	w.Classes = append(w.Classes, fitted(w, Part{CompThermalRocket, 4}, Part{CompTank, 40},
+		Part{CompAutomation, 1}, Part{CompColony, 1}, Part{CompRelay, 1}))
 	id := shipAtMars(w, len(w.Classes)-1)
 	s := w.Ship(id)
-	if !s.Stats.Automated || s.Colonists != 8000 || s.Crew != 0 || !near(s.SupplyDays(), passengerDays) {
+	if !s.Stats.Automated || s.Colonists != 10000 || s.Crew != 0 || !near(s.SupplyDays(), 730) {
 		t.Fatalf("automated ship launched with %d colonists, %d crew, %g days of supplies", s.Colonists, s.Crew, s.SupplyDays())
 	}
 	s.Body = w.Home // unload at home
@@ -115,17 +113,16 @@ func TestFoundEmptyColony(t *testing.T) {
 func TestAutomatedShipsFeedPeople(t *testing.T) {
 	w := solarWorld()
 	w.learn(TechAutonomousProbes)
-	cl := ShipClass{Name: "Probe liner", Parts: []Part{{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 100},
-		{CompAutomationCore, 1}, {CompPassengerCabin, 1}, {CompFissionReactor, 1}}}
+	cl := fitted(w, Part{CompThermalRocket, 4}, Part{CompTank, 40}, Part{CompAutomation, 1}, Part{CompPassenger, 1}, Part{CompReactor, 1})
 	w.launch(&w.Colonies[0], &cl, cl.Stats())
 	s := &w.Ships[0]
 	if !near(s.Supplies, s.Stats.Supplies) {
 		t.Errorf("%g of %g crew-days aboard", s.Supplies, s.Stats.Supplies)
 	}
-	if err := (LoadColonists{Ship: s.ID}).apply(w); err != nil || s.Colonists != 2000 {
+	if err := (LoadColonists{Ship: s.ID}).apply(w); err != nil || s.Colonists != 10000 {
 		t.Fatalf("%d passengers: %v", s.Colonists, err)
 	}
-	s.Supplies = 2000 * 2000 // days enough for this slow ship
+	s.Supplies = 10000 * 2000 // days enough for this slow ship
 	if _, _, err := w.PlanTrip(s, 2); err != nil {
 		t.Errorf("supplied passengers stay: %v", err)
 	}
@@ -142,22 +139,17 @@ func TestAutomatedShipsFeedPeople(t *testing.T) {
 // Off a surface each colony module unpacks one compact habitat.
 func TestHabitatPerModule(t *testing.T) {
 	w := solarWorld()
-	w.Classes = append(w.Classes, ShipClass{Name: "Twin ark", Parts: []Part{
-		{CompHull, 4}, {CompThermalRocket, 4}, {CompBulkTank, 10},
-		{CompColonyModule, 2}, {CompQuarters, 1}, {CompSupplies, 3}, {CompFissionReactor, 2},
-	}})
+	w.Classes = append(w.Classes, fitted(w, Part{CompThermalRocket, 4}, Part{CompTank, 40},
+		Part{CompColony, 2}, Part{CompQuarters, 3}, Part{CompSupplies, 3}, Part{CompReactor, 3}))
 	id := shipAtMars(w, len(w.Classes)-1)
 	w.Bodies[2].Kind = KindGasGiant
-	want := 16000 + int64(w.Ship(id).Crew)
+	want := 20000 + int64(w.Ship(id).Crew)
 	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
 		t.Fatal(err)
 	}
 	c := w.ColonyAt(2)
 	if c.Population() != want || c.Room != 2*ModuleRoom {
 		t.Errorf("%d people, room %g", c.Population(), c.Room)
-	}
-	if c.capacity(w) < float64(want) {
-		t.Errorf("houses %g of %d", c.capacity(w), want)
 	}
 }
 

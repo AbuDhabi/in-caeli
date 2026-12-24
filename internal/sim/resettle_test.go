@@ -32,7 +32,7 @@ func TestCanTake(t *testing.T) {
 	for _, tt := range tests {
 		w, mars, _ := resettleWorld()
 		tt.edit(mars)
-		if got := w.canTake(mars, 6000); got != tt.want {
+		if got := w.canTake(mars, 10000); got != tt.want {
 			t.Errorf("%s: %v", tt.name, got)
 		}
 	}
@@ -40,17 +40,17 @@ func TestCanTake(t *testing.T) {
 
 func TestResettlement(t *testing.T) {
 	w, mars, s := resettleWorld()
-	if s.Stats.Passengers != 6000 || applyNow(w, FoundColony{Ship: s.ID}) == nil {
+	if s.Stats.Passengers != 10000 || applyNow(w, FoundColony{Ship: s.ID}) == nil {
 		t.Fatal("liner stats, or a liner founded a colony")
 	}
 	pop := mars.Population()
 	w.resettlement()
-	if s.Colonists != 6000 || s.Trip == nil || s.Trip.Target != mars.Body || s.Task.Kind != TaskResettle {
+	if s.Colonists != 10000 || s.Trip == nil || s.Trip.Target != mars.Body || s.Task.Kind != TaskResettle {
 		t.Fatalf("liner did not load and leave: %d aboard, task %v", s.Colonists, s.Task)
 	}
 	s.Trip, s.Body = nil, mars.Body
 	w.resettlement()
-	if mars.Population() != pop+6000 || s.Colonists != 0 || s.Task.Kind != TaskNone {
+	if mars.Population() != pop+10000 || s.Colonists != 0 || s.Task.Kind != TaskNone {
 		t.Errorf("not settled: Mars %d (was %d), %d aboard", mars.Population(), pop, s.Colonists)
 	}
 	// Mars could take more: the empty liner flies back to the source.

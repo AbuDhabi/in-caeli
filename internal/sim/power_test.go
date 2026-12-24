@@ -22,7 +22,7 @@ func powerWorld() *World {
 
 func TestShipPower(t *testing.T) {
 	w := powerWorld()
-	cl := ShipClass{Parts: []Part{{CompHull, 1}, {CompSurveySensors, 1}, {CompAutomationCore, 1}, {CompSolarArray, 1}}}
+	cl := ShipClass{Parts: []Part{{CompHull, 1}, {CompSurvey, 1}, {CompAutomation, 1}, {CompSolarReactor, 1}}}
 	s := Ship{Stats: cl.Stats(), Body: 3}
 	if got := w.ShipPower(&s); got != 1 {
 		t.Errorf("solar at 1 AU: %g", got)
@@ -31,7 +31,7 @@ func TestShipPower(t *testing.T) {
 	if got, want := w.ShipPower(&s), 100e3/25/11e3; math.Abs(got-want) > 1e-9 {
 		t.Errorf("solar at 5 AU: %g, want %g", got, want)
 	}
-	cl.Parts[3] = Part{CompFissionReactor, 1}
+	cl.Parts[3] = Part{CompReactor, 1}
 	s.Stats = cl.Stats()
 	if got := w.ShipPower(&s); got != 1 {
 		t.Errorf("reactor at 5 AU: %g", got)
@@ -42,11 +42,25 @@ func TestShipPower(t *testing.T) {
 	}
 }
 
-func TestFitPower(t *testing.T) {
+func TestFit(t *testing.T) {
 	w := powerWorld()
-	cl := ShipClass{Parts: []Part{{CompHull, 1}, {CompRefinery, 1}, {CompAutomationCore, 1}}}
-	w.fitPower(&cl)
-	if st := cl.Stats(); st.Reactor < st.PowerUse || cl.Parts[3] != (Part{CompFissionReactor, 6}) {
+	cl := ShipClass{Parts: []Part{{CompParticleBeam, 4}, {CompThermalRocket, 1}, {CompTank, 1}}}
+	w.fit(&cl)
+	st := cl.Stats()
+	// 20 000 kW for the beams and 160 kW for quarters; 35 crew.
+	if n := cl.Count(CompReactor); n != 21 || cl.Count(CompQuarters) != 2 || st.Berths < st.Crew || cl.Count(CompHull) != w.HullsNeeded(&cl) {
 		t.Errorf("fitted %v", cl.Parts)
+	}
+}
+
+// Technologies change the power of ships already built.
+func TestPowerTechnologies(t *testing.T) {
+	w := powerWorld()
+	st := ClassStats{PowerUse: 100, Reactor: 10, Solar: 10}
+	for _, id := range []TechID{TechFusionReactor, TechAneutronicFusion, TechPerovskiteSolar, TechReversibleComputing} {
+		w.learn(id)
+	}
+	if use, nuclear, solar := w.Power(&st); !near(use, 75) || !near(nuclear, 45) || !near(solar, 12.5) {
+		t.Errorf("uses %g, makes %g and %g", use, nuclear, solar)
 	}
 }

@@ -1,41 +1,45 @@
 package sim
 
-import (
-	"slices"
-	"testing"
-)
+import "testing"
 
 // refineWorld returns the solar test world with Mars replaced by a surveyed
-// gas giant of richness 0.5, a surveyed moon of it, and a
-// Prospector at the moon with a fifth of its propellant.
+// gas giant, a surveyed moon of it, and a
+// Wayfarer at the moon with a fifth of its propellant and no warp fuel.
 func refineWorld(t *testing.T) (*World, *Ship) {
 	t.Helper()
 	w := solarWorld()
-	w.Research.Known[TechGasGiantHarvesting] = true
-	w.Research.Known[TechFusionDrive] = true
 	g := &w.Bodies[2]
 	g.Name, g.Kind = "Giant", KindGasGiant
 	w.Surveys[2].Level = OrbitalSurvey
-	g.Richness = 0.5
 	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Moon", Kind: KindIcyWorld, Parent: 2, System: g.System,
 		Orbit: Orbit{A: 1e9, GM: 1.27e17}})
 	w.Surveys = append(w.Surveys, Survey{Level: OrbitalSurvey})
-	i := slices.IndexFunc(w.Classes, func(c ShipClass) bool { return c.Name == "Prospector survey ship" })
-	w.launch(&w.Colonies[0], &w.Classes[i], w.Classes[i].Stats())
-	s := &w.Ships[0]
-	s.Body, s.Propellant = 3, s.Stats.Propellant/5
+	s := scout(w)
+	s.Body, s.Propellant, s.WarpFuel = 3, s.Stats.Propellant/5, 0
 	w.SurveyAuto.Mode = Automatic
 	return w, s
 }
 
-func TestRefine(t *testing.T) {
+// Each scoop module fills both kinds of tanks and stops when they are full.
+func TestHarvest(t *testing.T) {
 	w, s := refineWorld(t)
-	s.Body = 2
-	p0 := s.Propellant
-	w.supplyShips()
-	// One refinery: 20 t/day × richness 0.5.
-	if got := (s.Propellant - p0) / tonne; !near(got, 10) {
-		t.Errorf("refined %g t, want 10", got)
+	s.Body, s.Propellant = 2, 0
+	s.Stats.WarpFuel = 200
+	w.harvest(s, false)
+	if !near(s.Propellant, 50*tonne) || !near(s.WarpFuel, 50) {
+		t.Errorf("from empty: propellant %g kg, warp fuel %g t", s.Propellant, s.WarpFuel)
+	}
+	s.Propellant, s.WarpFuel = s.Stats.Propellant-5*tonne, 197.5
+	if got := w.harvest(s, true); !near(got, 7.5) || s.WarpFuel != 197.5 {
+		t.Errorf("a dry run gives %g t, tanks at %g t", got, s.WarpFuel)
+	}
+	w.harvest(s, false)
+	if s.Propellant != s.Stats.Propellant || s.WarpFuel != 200 {
+		t.Errorf("tanks %g kg, %g t", s.Propellant, s.WarpFuel)
+	}
+	s.Body, s.Propellant = 1, 0
+	if w.harvest(s, false); s.Propellant != 0 {
+		t.Error("harvested a rocky world")
 	}
 }
 
@@ -43,7 +47,7 @@ func TestSurveyRefuelsAtGiant(t *testing.T) {
 	w, s := refineWorld(t)
 	w.surveyAutomation()
 	if s.Trip == nil || s.Trip.Target != 2 {
-		t.Fatalf("did not go to the giant to refine: %+v", s.Trip)
+		t.Fatalf("did not go to the giant to refuel: %+v", s.Trip)
 	}
 	for end := s.Trip.Arrive + Day; w.Time < end; {
 		w.Tick()
@@ -54,17 +58,44 @@ func TestSurveyRefuelsAtGiant(t *testing.T) {
 		before = s.Propellant
 		w.Tick()
 	}
-	if s.Trip == nil || before < s.Stats.Propellant-10*tonne { // the last day refines up to 10 t
-		t.Errorf("left with %.0f of %.0f kg propellant", before, s.Stats.Propellant)
+	if s.Trip == nil || before < s.Stats.Propellant-50*tonne || s.WarpFuel != s.Stats.WarpFuel { // the last day scoops up to 50 t
+		t.Errorf("left with %.0f of %.0f kg propellant, %g t of helium-3", before, s.Stats.Propellant, s.WarpFuel)
 	}
 
-	// With supplies too short to refine and get home, it goes home: a ship
+	// With supplies too short to refuel and get home, it goes home: a ship
 	// may always fly to a colony to restock.
 	w, s = refineWorld(t)
 	s.Supplies = float64(s.Crew) * 5
 	w.surveyAutomation()
 	if s.Trip == nil || s.Trip.Target != 1 {
 		t.Errorf("short of supplies, did not go home: %+v", s.Trip)
+	}
+}
+
+// A warp scout without scoops takes its helium-3 from a colony of ours at the
+// giant, once that has a refinery.
+func TestFuelStopAtDepot(t *testing.T) {
+	w, s := refineWorld(t)
+	s.Body, s.Stats.Scoop, s.Propellant = 1, 0, s.Stats.Propellant
+	base := &w.Colonies[0]
+	if b, ok := w.fuelStop(s, base, true); ok {
+		t.Errorf("helium-3 at body %d without scoops or a depot", b)
+	}
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Depot", Body: 2, Type: Habitat})
+	if _, ok := w.fuelStop(s, base, true); ok {
+		t.Error("helium-3 at a colony without a refinery")
+	}
+	w.Colonies[1].Facilities[Refinery] = true
+	if b, ok := w.fuelStop(s, base, true); !ok || b != 2 {
+		t.Errorf("helium-3 at %d, %v, want the giant", b, ok)
+	}
+	s.Body = 3 // Earth's refinery has propellant, but the depot is nearer
+	if b, _ := w.fuelStop(s, base, false); b != 2 {
+		t.Errorf("propellant at %d, want the giant", b)
+	}
+	w.Colonies[1].Blockaded = true
+	if b, _ := w.fuelStop(s, base, false); b != 1 {
+		t.Errorf("propellant at %d, want Earth", b)
 	}
 }
 
@@ -84,7 +115,7 @@ func TestSurveyRefuelsWithoutColony(t *testing.T) {
 	w.Surveys = append(w.Surveys, Survey{Level: Observed})
 	w.surveyAutomation()
 	if s.Trip == nil || s.Trip.Target != 2 {
-		t.Fatalf("did not go to the giant to refine: %+v", s.Trip)
+		t.Fatalf("did not go to the giant to refuel: %+v", s.Trip)
 	}
 	for end := s.Trip.Arrive + Day; w.Time < end; {
 		w.Tick()
@@ -98,31 +129,7 @@ func TestSurveyRefuelsWithoutColony(t *testing.T) {
 	if s.Trip == nil || s.Trip.Target != 4 {
 		t.Errorf("did not leave to survey Moon2: %+v", s.Trip)
 	}
-	if before < s.Stats.Propellant-10*tonne { // the last day refines up to 10 t
+	if before < s.Stats.Propellant-50*tonne { // the last day scoops up to 50 t
 		t.Errorf("left with %.0f of %.0f kg propellant", before, s.Stats.Propellant)
-	}
-}
-
-// TestHarvest checks that refineries and skimmers fill the
-// ship's tanks and stop when they are full.
-func TestHarvest(t *testing.T) {
-	w, _ := refineWorld(t) // giant of richness 0.5
-	cl := ShipClass{Name: "both", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 1},
-		{CompRefinery, 1}, {CompSkimmer, 1}, {CompWarpTank, 1}, {CompAutomationCore, 1}, {CompFusionReactor, 1}}}
-	st := cl.Stats()
-	s := Ship{Stats: st, Body: 2, Propellant: st.Propellant - 5*tonne, WarpFuel: st.WarpFuel - 2.5}
-	w.harvest(&s, false)
-	if !near(s.Propellant, st.Propellant) || !near(s.WarpFuel, st.WarpFuel) {
-		t.Errorf("tanks %g/%g kg, %g/%g t", s.Propellant, st.Propellant, s.WarpFuel, st.WarpFuel)
-	}
-	// Refinery 20 × 0.5 = 10 t a day, skimmer 50 × 0.5 = 25 t.
-	s.Propellant, s.WarpFuel = 0, 0
-	w.harvest(&s, false)
-	if !near(s.Propellant, 10*tonne) || !near(s.WarpFuel, min(25, st.WarpFuel)) {
-		t.Errorf("from empty: propellant %g kg, warp fuel %g t", s.Propellant, s.WarpFuel)
-	}
-	s.Body, s.Propellant = 1, 0
-	if w.harvest(&s, false); s.Propellant != 0 {
-		t.Error("harvested a rocky world")
 	}
 }

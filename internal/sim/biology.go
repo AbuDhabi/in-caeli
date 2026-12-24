@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 // Rules of the Biology technologies. See docs/tech-list.md#biology.
 
 const (
@@ -59,19 +61,24 @@ func (w *World) symbiotic(c *Colony) bool {
 }
 
 // awake returns the colonists and passengers aboard s who use supplies:
-// those who do not fit its cryo berths.
+// those who do not fit its cryo modules.
 func (s *Ship) awake() int64 { return max(0, s.Colonists-s.Stats.Asleep) }
 
+// awakeTroops returns the soldiers aboard s who use supplies.
+func (s *Ship) awakeTroops() float64 { return max(0, s.Troops-s.Stats.TroopsAsleep) }
+
 // Eaters returns how many people aboard s use supplies. An automated ship
-// has some too when it carries colonists or passengers awake.
-func (s *Ship) Eaters() int64 { return int64(s.Crew) + s.awake() }
+// has some too when it carries people awake.
+func (s *Ship) Eaters() int64 { return int64(s.Crew) + s.awake() + int64(math.Ceil(s.awakeTroops())) }
 
 // SupplyDays returns how many days s's supplies last the people aboard.
 // The ship must have eaters.
 func (s *Ship) SupplyDays() float64 { return s.Supplies / float64(s.Eaters()) }
 
 // Eaters returns how many people use supplies on a full ship.
-func (s *ClassStats) Eaters() int64 { return int64(s.Crew) + s.PeopleCapacity() - s.Asleep }
+func (s *ClassStats) Eaters() int64 {
+	return int64(s.Crew) + s.PeopleCapacity() - s.Asleep + int64(s.Troops-s.TroopsAsleep)
+}
 
 // SupplyDays returns how many days full supplies last a full ship, which
 // must have eaters.
