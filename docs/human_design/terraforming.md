@@ -26,7 +26,7 @@ Habitability does not define how many people can live on a world; world size alo
 ## Health
 
 Non-optimal gravity, temperature, moisture, radiation and atmospheric factors also affect the death and 
-fertility rates of populations on a world, and can in combination make a world a net.
+fertility rates of populations on a world, and can in combination make a world a net population sink.
 
 ## Orbital habitats
 

@@ -59,7 +59,7 @@ is used to build them.
 1. Atmospheric processor (changes atmosphere, see [human_design/terraforming.md](human_design/terraforming.md)).
 2. Magnetic field generator (generates magnetic field, see [human_design/terraforming.md](human_design/terraforming.md)).
 3. Shipyard (allows construction of space ships, see [human_design/ships.md](human_design/ships.md)).
-4. Entanglement relay (allows instant communication without range limits, in non-capital colonies, a certain amount per population is needed to avoid political problems).
+4. Entanglement relay (allows instant communication without range limits).
 5. Propulsion laser (combined with the laser sail ship module, allows reducing propellant costs to/from world, see [human_design/ships.md](human_design/ships.md)).
 6. Automated mine (increases industry output by 25%).
 7. Automated research lab (increases research output by 25%, dangerous: can cause AI uprising).

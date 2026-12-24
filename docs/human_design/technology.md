@@ -24,6 +24,7 @@ At start of game, the following modules can be built without having to unlock th
 11. Hull.
 12. Supply store.
 13. Crew quarters.
+14. Kinetic interceptor.
 
 ## Starting world facilities
 
@@ -55,3 +56,5 @@ The guaranteed modules are:
 The guaranteed facilities are:
 
 1. Atmospheric processor.
+
+Additionally the standard habitat is guaranteed.
