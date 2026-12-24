@@ -63,6 +63,89 @@ func TestAsteroidCapture(t *testing.T) {
 	}
 }
 
+// dryWorld has an idle tug at home, a colony with a processor on dry Mars and
+// an asteroid belt.
+func dryWorld() (*World, *Ship) {
+	w, s := beltWorld()
+	w.learn(TechAsteroidCapture)
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
+	w.Colonies[1].Facilities[Processor] = true
+	w.TowingAuto.Mode = Automatic
+	s.Body, s.Stats.Survey, s.Stats.Supplies = 1, 0, 1e6
+	return w, s
+}
+
+func TestTowingAutomation(t *testing.T) {
+	w, s := dryWorld()
+	arrive := func() {
+		w.Time = s.Trip.Arrive
+		w.moveShips()
+		s.Propellant, s.Supplies = s.Stats.Propellant, 1e6
+	}
+	w.towingAutomation()
+	if s.Trip == nil || s.Trip.Target != 3 {
+		t.Fatalf("trip %+v, want one to the belt", s.Trip)
+	}
+	arrive()
+	w.towingAutomation()
+	if s.Trip == nil || s.Trip.Target != 2 || s.Asteroid != KindAsteroidBelt {
+		t.Fatalf("trip %+v with %v, want one to Mars with a rock", s.Trip, s.Asteroid)
+	}
+	water := w.Bodies[2].Water
+	arrive()
+	if got := w.Bodies[2].Water - water; !near(got, 0.005/w.Bodies[2].area()) || s.Asteroid != 0 {
+		t.Errorf("brought %g water", got)
+	}
+	// A comet belt is better, even farther away.
+	w.Bodies = append(w.Bodies, Body{ID: 4, Name: "Far belt", Kind: KindCometBelt, Parent: 0, Orbit: Orbit{A: 4 * AU, GM: SolarGM}})
+	w.startSurveys()
+	if w.towingAutomation(); s.Trip == nil || s.Trip.Target != 4 {
+		t.Fatalf("trip %+v, want one to the comet belt", s.Trip)
+	}
+	arrive()
+
+	// Advised: the trip is proposed, and taken with a rock when accepted.
+	w.TowingAuto.Mode = Advised
+	w.towingAutomation()
+	if p := w.TowingAuto.Proposals; s.Trip != nil || len(p) != 1 || p[0] != (ShipProposal{Ship: s.ID, Target: 2, Rock: true}) {
+		t.Fatalf("advised: trip %v, proposals %+v", s.Trip, p)
+	}
+	idle := *s
+	if err := applyNow(w, AcceptTowingProposals{}); err != nil || s.Trip == nil || s.Asteroid != KindCometBelt || len(w.TowingAuto.Proposals) != 0 {
+		t.Errorf("accepted: %v, trip %v with %v", err, s.Trip, s.Asteroid)
+	}
+
+	// Water on its way counts, and each reason to stay home.
+	w.TowingAuto.Mode = Automatic
+	mars := &w.Bodies[2]
+	for _, tt := range []struct {
+		name string
+		edit func()
+		goes bool
+	}{
+		{"dry", func() { mars.Water = 0.3 }, true},
+		{"wet enough", func() { mars.Water = 0.4 }, false},
+		{"the last comet is on its way", func() {
+			mars.Water = 0.36
+			w.Ships = append(w.Ships, Ship{ID: 99, Asteroid: KindCometBelt, Trip: &Trip{Target: 2}})
+		}, false},
+		{"no processor", func() { mars.Water = 0; w.Colonies[1].Facilities[Processor] = false }, false},
+		{"blockaded", func() { w.Colonies[1].Facilities[Processor] = true; w.Colonies[1].Blockaded = true }, false},
+		{"hungry", func() { w.Colonies[1].Blockaded = false; idle.Supplies, idle.Stats.Supplies = 1, 1 }, false},
+	} {
+		tt.edit()
+		s = &w.Ships[0]
+		*s = idle
+		w.towingAutomation()
+		if goes := s.Asteroid != 0 && s.Trip != nil; goes != tt.goes {
+			t.Errorf("%s: trip %v with %v", tt.name, s.Trip, s.Asteroid)
+		}
+	}
+	if applyNow(w, SetTowingMode{Mode: numAutoModes}) == nil {
+		t.Error("unknown mode accepted")
+	}
+}
+
 func TestReleaseAsteroid(t *testing.T) {
 	w, s := beltWorld()
 	w.learn(TechAsteroidCapture)

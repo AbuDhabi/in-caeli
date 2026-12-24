@@ -6,18 +6,8 @@ Follows the human-written
 two disagree, that document wins and this one gets fixed.
 
 **Status: specification of the redesign (roadmap
-[M14](../roadmap.md#m14-redesign)).** Built: climate, habitability and health
-(`internal/sim/climate.go`). Not built yet: the processor's targets and
-effort, the generator's need for workers and its switch, water by ships,
-sterilization and the rest. Until roadmap M14.7 the code does this instead:
-
-- An atmospheric processor works the six old terraforming options (greenhouse
-  gases, mirrors, shades, atmosphere, oxygen, water), whose specification is
-  in git at `cfe0bbf`, sharing its work by weights the player sets. Alone, an
-  option changes 4 K, 0.04 atm, 0.2 points of oxygen or 0.4 points of ocean
-  cover a year, on a world of any size.
-- A magnetic field generator shields its world on every day when life support
-  covers the need. It takes no workers.
+[M14](../roadmap.md#m14-redesign)).** Built (`internal/sim/climate.go`,
+`terraform.go`, `asteroid.go`).
 
 All numbers are first-pass values to tune in play-testing. They were checked
 with a small model for Earth, Mars, Venus, the Moon and a planet of a red
@@ -119,13 +109,21 @@ Changes the air toward three targets the player sets:
 - `effort = √(surplus workers / 1000) × terraforming technologies / area`,
   where the surplus workers are the life support workers beyond the need and
   `area` is the world's surface over Earth's.
-- Effort is split evenly over the targets that are not reached yet. Once all
-  are, the processor needs nothing: changes are permanent, apart from air
+- Effort is split evenly over the targets that are not reached yet; what one
+  of them does not need goes to the others. The surplus is what neither the
+  people nor a magnetic field generator need. Once all targets are reached, the processor needs nothing: changes are permanent, apart from air
   that leaks from small worlds.
 - Automatic targets (default): 1 atm, 100% oxygen, and the greenhouse
-  strength that brings the world closest to 288 K. The player can set each
-  by hand.
-- Oxygen needs at least 0.1 atm.
+  strength that brings the world closest to 288 K. While its water is frozen
+  the greenhouse target is at least what melts the ice. The player can set
+  each by hand.
+- With automatic allocation, a fifth of the workers that the needs leave over
+  become surplus while there is work (see
+  [economy.md](economy.md#allocation-automation)).
+- Construction automation builds a processor only where the targets would
+  raise habitability, and never on a world with native life.
+- Oxygen needs at least 0.1 atm, greenhouse strength any air at all, and a
+  world that cannot hold air gets no more of it.
 
 Mars (0.28 of Earth's area) with a tenth of all workers as surplus, to 1 atm
 of breathable, warm air:
@@ -142,10 +140,10 @@ large, advanced ones: both kinds the sketch asks for.
 
 ### Magnetic field generator
 
-A field while it runs. It adds 5 points to the share of workers the colony
-needs for life support, before technology. On a day when life support is not
-fully met, there is no field. The player can switch it off. It does nothing
-on a world with a natural field.
+A field while it runs. It takes life support work of 5% of the workers, before
+technology, on top of what the people need. On a day when that is not there,
+there is no field; the people come first and nobody dies for it. The player
+can switch it off. It does nothing on a world with a natural field.
 
 ## Water
 
@@ -155,7 +153,12 @@ from the belts with a ship that has a tug module (see
 
 - A comet adds 2% cover on an Earth-sized world, an asteroid 0.5%, both
   divided by `area`: a comet covers 7% of Mars.
-- Six comets bring Mars to the best range. Belts do not run out.
+- Six comets or 23 asteroids bring Mars to the best range. Belts do not run
+  out.
+- Comet belts are mostly far out. In the Solar System the Drover tug cannot
+  reach the Kuiper belt and return; an asteroid for Mars takes it 12 to 20
+  years. Five automatic Drovers and a colony of 10 million bring Mars to
+  habitability 89 in about 110 years (measured).
 - A "comet" stands for a whole campaign of diverted bodies: a single real
   comet holds far too little water.
 - Native life is not harmed by the impact itself.
@@ -163,8 +166,9 @@ from the belts with a ship that has a tug module (see
 ## Native life
 
 A world's own life dies when terraforming has changed it enough: the
-temperature by 10 K, liquid water to ice or back, the pressure or oxygen
-across a class boundary. The factions react as to sterilizing it (see
+temperature by 10 K, liquid water to ice or back, the pressure across a class
+boundary (0.001, 0.01, 0.5, 2 and 10 atm) or the oxygen pressure across one
+(0.06, 0.16 and 0.5 atm). Water on a dry world does no harm. The factions react as to sterilizing it (see
 [life.md](life.md#handling-alien-life)).
 
 ## Examples

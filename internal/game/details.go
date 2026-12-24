@@ -55,6 +55,9 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		if b.Oxygen > 0 && b.Oxygen < 1 {
 			line("Oxygen      %.1f%% of Earth's", 100*b.Oxygen)
 		}
+		if b.Greenhouse != 0 {
+			line("Greenhouse  ×%.2f of natural air", 1+b.Greenhouse)
+		}
 	}
 	if b.Water > 0 && b.Hydrosphere != sim.HydroNone {
 		line("Water       %v, %.0f%%", b.Hydrosphere, 100*b.Water)
@@ -72,7 +75,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		field = "projected"
 	}
 	line("Magnetic    %s", field)
-	if sim.Terraformable(b) && !b.HoldsAir() {
+	if b.Kind.IsSolid() && !b.HoldsAir() {
 		line("Too small or hot to hold air")
 	}
 	line("Habitability %d", b.Habitability)
@@ -84,7 +87,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		}
 	}
 	if t := b.Terraform; t != nil {
-		line("Terraformed %+.1f K since start, warming %+.1f K", b.Temperature-t.Temperature0, t.Warming)
+		line("Terraformed %+.1f K since start", b.Temperature-t.Temperature0)
 	}
 	for i := range w.Fleets {
 		if f := &w.Fleets[i]; f.Body == id {

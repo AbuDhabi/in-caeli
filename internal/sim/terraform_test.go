@@ -2,7 +2,6 @@ package sim
 
 import (
 	"math"
-	"strings"
 	"testing"
 )
 
@@ -22,176 +21,315 @@ func terraWorld(t *testing.T) (*World, *Colony, *Body) {
 	return w, c, b
 }
 
-// work runs the processor on option o at c for days, without the daily
-// step.
-func work(w *World, c *Colony, o TerraformOption, days int) {
-	c.Terraform = [NumTerraformOptions]float64{}
-	c.Terraform[o] = 1
-	for range days {
+// spare gives colony c a surplus of life support of share of its workers.
+func spare(w *World, c *Colony, share float64) {
+	c.Share = [NumJobs]float64{}
+	c.Share[JobLifeSupport] = w.JobNeed(c, JobLifeSupport) + w.fieldNeed(c) + share
+}
+
+// terraform runs c's processor for years with a tenth of the workers to
+// spare.
+func terraform(w *World, c *Colony, years float64) {
+	for range int(years * daysPerYear) {
+		spare(w, c, 0.1)
 		w.terraformWork(c)
+		w.terraformStep()
 	}
 }
 
-func TestCanTerraform(t *testing.T) {
-	tests := []struct {
+// TestMars takes Mars through the steps of the examples in
+// docs/design/terraforming.md, in the time its table of years gives.
+func TestMars(t *testing.T) {
+	w, c, b := terraWorld(t)
+	b.Water = 0
+	w.Bodies[0].Star.Age = 4.6e9 * JulianYear
+	w.updateClimate(b)
+	for _, tt := range []struct{ people, years float64 }{{1e6, 570}, {1e7, 180}, {1e8, 57}, {1e9, 18}} {
+		c.Pops = []Pop{{Species: "human", Size: int64(tt.people)}}
+		spare(w, c, 0.1)
+		if got := w.TerraformYears(c); math.Abs(got-tt.years) > 0.05*tt.years {
+			t.Errorf("%g people: %.0f years, want %g", tt.people, got, tt.years)
+		}
+	}
+	w.rateBody(b)
+	if b.Habitability != 0 {
+		t.Errorf("habitability %d today", b.Habitability)
+	}
+	want := w.HabitabilityAtTargets(c)
+	terraform(w, c, 19)
+	if b.atm() != 1 || b.Oxygen != 1 || !near(b.Temperature, idealTemp) || b.Habitability != want || w.Terraforming(c) {
+		t.Errorf("after 19 years: %g atm, oxygen %g, %g K, habitability %d, want %d", b.atm(), b.Oxygen, b.Temperature, b.Habitability, want)
+	}
+	if b.Composition != breathableComp || w.TerraformYears(c) != 0 {
+		t.Errorf("air %q, %g years left", b.Composition, w.TerraformYears(c))
+	}
+	// Six comets of 7% each. Ice melts at once in this air.
+	if n := CometsNeeded(b); n != 6 {
+		t.Errorf("needs %d comets, want 6", n)
+	}
+	for range 6 {
+		w.deliverAsteroid(&Ship{Body: b.ID, Asteroid: KindCometBelt})
+	}
+	w.terraformStep()
+	if b.Hydrosphere != HydroOceans || b.Habitability < 88 || b.Habitability > 91 || CometsNeeded(b) != 0 {
+		t.Errorf("with water: %v on %g, habitability %d, want about 89", b.Hydrosphere, b.Water, b.Habitability)
+	}
+	c.Facilities[FieldGenerator] = true
+	spare(w, c, 0)
+	if w.terraformStep(); b.Habitability != 100 {
+		t.Errorf("with a magnetic field: habitability %d", b.Habitability)
+	}
+}
+
+// The effort is split evenly over what is not at its target; what one does not
+// need goes to the others.
+func TestEffortSplit(t *testing.T) {
+	w, c, b := terraWorld(t)
+	c.Pops = []Pop{{Species: "human", Size: 1e7}}
+	for _, cmd := range []Command{
+		SetAirTarget{Colony: c.ID, Target: AirPressure, Value: 2}, SetAirTarget{Colony: c.ID, Target: AirOxygen, Value: 0.5},
+		SetAirTarget{Colony: c.ID, Target: AirGreenhouse, Value: 0.5}} {
+		if err := applyNow(w, cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	spare(w, c, 0.1)
+	want := math.Sqrt(0.1*w.Workers(c)/1000) / b.area()
+	if got := w.TerraformEffort(c); !near(got, want) {
+		t.Fatalf("effort %g, want %g", got, want)
+	}
+	day := want / daysPerYear
+	if w.CanChangeAir(c, AirOxygen) == nil || !near(w.AirRate(c, AirPressure), want/2*0.0002) || !near(w.AirRate(c, AirGreenhouse), -want/2*0.0005) ||
+		w.AirRate(c, AirOxygen) != 0 {
+		t.Errorf("in thin air: rates %g, %g, %g", w.AirRate(c, AirPressure), w.AirRate(c, AirOxygen), w.AirRate(c, AirGreenhouse))
+	}
+	atm := b.atm()
+	if w.terraformWork(c); !near(b.atm(), atm+day/2*0.0002) || !near(b.Greenhouse, -day/2*0.0005) || b.Oxygen != 0 {
+		t.Errorf("two targets: %g atm, oxygen %g, greenhouse %g", b.atm(), b.Oxygen, b.Greenhouse)
+	}
+	// Oxygen is a tenth of its share of a day away.
+	b.Pressure, b.Oxygen = StandardAtmosphere, 0.5-day/30*0.0002
+	g := b.Greenhouse
+	left := (day - day/30) / 2
+	if w.terraformWork(c); b.Oxygen != 0.5 || !near(b.atm(), 1+left*0.0002) || !near(b.Greenhouse, g-left*0.0005) {
+		t.Errorf("three targets: %g atm, oxygen %g, greenhouse %g", b.atm(), b.Oxygen, b.Greenhouse)
+	}
+	// Down as well as up, and exactly to the target.
+	b.Pressure = 2*StandardAtmosphere + 1
+	if w.terraformWork(c); b.atm() != 2 {
+		t.Errorf("thinned to %g atm", b.atm())
+	}
+	// Without a surplus nothing happens, and it takes forever.
+	spare(w, c, 0)
+	g = b.Greenhouse
+	if w.terraformWork(c); b.Greenhouse != g || !math.IsInf(w.TerraformYears(c), 1) {
+		t.Errorf("without a surplus: greenhouse %g, %g years", b.Greenhouse, w.TerraformYears(c))
+	}
+	// Back to automation.
+	if err := applyNow(w, SetAirTarget{Colony: c.ID, Target: AirPressure, Auto: true}); err != nil || w.AirGoal(c, AirPressure) != 1 {
+		t.Errorf("automatic: %v, target %g", err, w.AirGoal(c, AirPressure))
+	}
+	for _, cmd := range []SetAirTarget{{Colony: 9}, {Target: NumAirTargets}, {Value: 5.1}, {Value: -1}, {Value: math.NaN()},
+		{Target: AirOxygen, Value: 1.1}, {Target: AirGreenhouse, Value: 0.4}, {Target: AirGreenhouse, Value: 3.1}} {
+		if cmd.Colony == 0 {
+			cmd.Colony = c.ID
+		}
+		if applyNow(w, cmd) == nil {
+			t.Errorf("%+v accepted", cmd)
+		}
+	}
+}
+
+func TestCanChangeAir(t *testing.T) {
+	for _, tt := range []struct {
 		name string
-		edit func(c *Colony, b *Body)
-		o    TerraformOption
+		edit func(b *Body)
+		t    AirTarget
 		ok   bool
 	}{
-		{"mirrors", func(c *Colony, b *Body) {}, TerraformMirrors, true},
-		{"no processor", func(c *Colony, b *Body) { c.Facilities[Processor] = false }, TerraformMirrors, false},
-		{"icy world", func(c *Colony, b *Body) { b.Kind = KindIcyWorld }, TerraformMirrors, false},
-		{"greenhouse in trace air", func(c *Colony, b *Body) {}, TerraformGreenhouse, false},
-		{"greenhouse in thin air", func(c *Colony, b *Body) { b.Atmosphere = AtmThin }, TerraformGreenhouse, true},
-		{"add air", func(c *Colony, b *Body) {}, TerraformAtmosphere, true},
-		{"add air to a Ceres", func(c *Colony, b *Body) { b.Mass, b.Radius = 1.6e-4*EarthMass, 0.074*EarthRadius }, TerraformAtmosphere, false},
-		{"air at the target", func(c *Colony, b *Body) { b.Pressure = StandardAtmosphere }, TerraformAtmosphere, false},
-		{"vent thick air", func(c *Colony, b *Body) { b.Pressure = 90 * StandardAtmosphere }, TerraformAtmosphere, true},
-		{"oxygenate without oceans", func(c *Colony, b *Body) {}, TerraformOxygenate, false},
-		{"oxygenate", func(c *Colony, b *Body) { b.Atmosphere, b.Hydrosphere = AtmEarthlike, HydroOceans }, TerraformOxygenate, true},
-		{"water", func(c *Colony, b *Body) {}, TerraformWater, true},
-		{"water at the limit", func(c *Colony, b *Body) { b.Water = maxOceanCover }, TerraformWater, false},
-	}
-	for _, tt := range tests {
+		{"add air", func(b *Body) {}, AirPressure, true},
+		{"add air to a Ceres", func(b *Body) { b.Mass, b.Radius = 1.6e-4*EarthMass, 0.074*EarthRadius }, AirPressure, false},
+		{"thin the air of a Ceres", func(b *Body) {
+			b.Mass, b.Radius, b.Pressure = 1.6e-4*EarthMass, 0.074*EarthRadius, 2*StandardAtmosphere
+		}, AirPressure, true},
+		{"icy world", func(b *Body) { b.Kind = KindIcyWorld }, AirPressure, true},
+		{"oxygen in trace air", func(b *Body) {}, AirOxygen, false},
+		{"oxygen", func(b *Body) { b.Pressure = 0.1 * StandardAtmosphere }, AirOxygen, true},
+		{"greenhouse", func(b *Body) {}, AirGreenhouse, true},
+		{"greenhouse without air", func(b *Body) { b.Pressure = 0 }, AirGreenhouse, false},
+	} {
 		w, c, b := terraWorld(t)
-		tt.edit(c, b)
-		err := w.CanTerraform(c, tt.o)
-		if (err == nil) != tt.ok {
+		tt.edit(b)
+		if err := w.CanChangeAir(c, tt.t); (err == nil) != tt.ok {
 			t.Errorf("%s: %v", tt.name, err)
 		}
 	}
 }
 
-func TestTerraformRates(t *testing.T) {
-	near := func(got, want float64) bool { return math.Abs(got-want) <= 1e-6*math.Abs(want) }
+// A world under ice first gets a greenhouse strong enough to melt it, then
+// the weaker one that keeps it at its best.
+func TestThaw(t *testing.T) {
 	w, c, b := terraWorld(t)
-	work(w, c, TerraformMirrors, 365)
-	if got, want := b.Terraform.Warming, 4*365/daysPerYear; !near(got, want) {
-		t.Errorf("mirrors: %g K after a year, want %g", got, want)
+	b.Pressure, b.Water = 2*StandardAtmosphere, 1
+	if err := applyNow(w, SetAirTarget{Colony: c.ID, Target: AirPressure, Value: 2}); err != nil {
+		t.Fatal(err)
 	}
-	work(w, c, TerraformShades, 365*100)
-	if b.Terraform.Warming != -maxWarming {
-		t.Errorf("shades stop at %g K, want -%d", b.Terraform.Warming, maxWarming)
+	w.updateClimate(b)
+	frozen := w.AirGoal(c, AirGreenhouse)
+	b.Greenhouse = frozen - 1
+	if w.updateClimate(b); b.Hydrosphere != HydroOceans {
+		t.Fatalf("still %v at %g K", b.Hydrosphere, b.Temperature)
 	}
-
-	w, c, b = terraWorld(t)
-	work(w, c, TerraformAtmosphere, 365)
-	if got, want := b.atm(), 0.006+0.04*365/daysPerYear; !near(got, want) {
-		t.Errorf("thicken: %g atm after a year, want %g", got, want)
+	if thawed := w.AirGoal(c, AirGreenhouse); thawed >= frozen {
+		t.Errorf("greenhouse target %g after the thaw, %g before", thawed, frozen)
+	} else {
+		b.Greenhouse = thawed - 1
 	}
-	work(w, c, TerraformAtmosphere, 365*1000)
-	if b.atm() != DefaultAtmTarget {
-		t.Errorf("thickening stops at %g atm, want the target", b.atm())
+	if w.updateClimate(b); b.Hydrosphere != HydroOceans || !near(b.Temperature, idealTemp) {
+		t.Errorf("%v at %g K", b.Hydrosphere, b.Temperature)
 	}
-	c.AtmTarget = 0.5
-	work(w, c, TerraformAtmosphere, 365*1000)
-	if b.atm() != 0.5 {
-		t.Errorf("thinning stops at %g atm", b.atm())
-	}
-
-	w, c, b = terraWorld(t)
-	work(w, c, TerraformWater, 365*1000)
-	if b.Water != maxOceanCover {
-		t.Errorf("water stops at %g", b.Water)
-	}
-	b.Composition, b.Atmosphere, b.Hydrosphere = "N₂-CO₂", AtmEarthlike, HydroOceans
-	work(w, c, TerraformOxygenate, 365*1000)
-	if b.Composition != "N₂-O₂" || b.Oxygen != 1 {
-		t.Errorf("oxygenated air %q, %g done", b.Composition, b.Oxygen)
+	// An ocean under ice stays one while the surface is frozen.
+	b.Greenhouse, b.Hydrosphere = 0, HydroSubsurface
+	if w.updateClimate(b); b.Hydrosphere != HydroSubsurface {
+		t.Errorf("subsurface ocean became %v", b.Hydrosphere)
 	}
 }
 
-func TestTerraformStep(t *testing.T) {
+// Added air leaks from a small world, and the processor puts it back.
+func TestLeak(t *testing.T) {
 	w, c, b := terraWorld(t)
-	hab := b.Habitability
-	// Thicken to an Earth-like atmosphere: the greenhouse warms the world
-	// and the ice melts.
-	b.Pressure = 0.4 * StandardAtmosphere
-	work(w, c, TerraformAtmosphere, 1)
-	work(w, c, TerraformMirrors, 365*20) // warm it into the liquid range
+	b.Mass, b.Radius, b.Pressure = 8.6e-4*EarthMass, 0.08*EarthRadius, StandardAtmosphere
+	w.updateClimate(b)
+	b.startTerraform()
+	if !b.HoldsAir() || b.airLeak() < 1e-4 {
+		t.Fatalf("ratio %g, leak %g a year", b.RetentionRatio(), b.airLeak())
+	}
+	leak := b.airLeak()
 	w.terraformStep()
-	if b.Atmosphere != AtmThin && b.Atmosphere != AtmEarthlike {
-		t.Fatalf("pressure class %v", b.Atmosphere)
+	if want := 1 - leak/daysPerYear; !near(b.atm(), want) {
+		t.Errorf("%g atm after a day, want %g", b.atm(), want)
 	}
-	want := EquilibriumTemperature(w.Starlight(2), 0.3) + 33*math.Pow(b.atm(), 0.6) + b.Terraform.Warming
-	if !near(b.Temperature, want) {
-		t.Errorf("temperature %g, want %g", b.Temperature, want)
+	b.Oxygen, b.Greenhouse = 1, w.AirGoal(c, AirGreenhouse)-1
+	if w.Terraforming(c) {
+		t.Error("a trifle of leaked air counts as work for the workers")
 	}
-	if b.Temperature < 273 || b.Hydrosphere != HydroOceans || b.Water != 0.3 || b.Habitability <= hab {
-		t.Errorf("after warming: %g K, %v, cover %g, habitability %d (was %d)", b.Temperature, b.Hydrosphere, b.Water, b.Habitability, hab)
-	}
-
-	// Quick warming fades without upkeep: 10% a year.
-	before := b.Terraform.Warming
-	for range 365 {
-		w.terraformStep()
-	}
-	if got, want := b.Terraform.Warming, before*math.Pow(1-warmingFade/daysPerYear, 365); math.Abs(got-want) > 1e-9*want {
-		t.Errorf("faded to %g K, want %g", got, want)
+	c.Pops = []Pop{{Species: "human", Size: 1e7}}
+	spare(w, c, 0.1)
+	if w.terraformWork(c); b.atm() != 1 {
+		t.Errorf("not topped up: %g atm", b.atm())
 	}
 }
 
 func TestTerraformKillsLife(t *testing.T) {
-	w, c, b := terraWorld(t)
+	for _, tt := range []struct {
+		name string
+		edit func(b *Body)
+		dies bool
+	}{
+		{"nothing", func(b *Body) {}, false},
+		{"9 K", func(b *Body) { b.Greenhouse += 9.0 / 33 }, false},
+		{"10 K", func(b *Body) { b.Greenhouse += 10.1 / 33 }, true},
+		{"thinner air of the same class", func(b *Body) { b.Pressure *= 0.9 }, false},
+		{"thin air", func(b *Body) { b.Pressure *= 0.49 }, true},
+		{"less oxygen", func(b *Body) { b.Oxygen = 0.7 }, true},
+		{"a little less oxygen", func(b *Body) { b.Oxygen = 0.9 }, false},
+		{"ice", func(b *Body) { b.Greenhouse -= 1.1 }, true},
+		{"water", func(b *Body) { b.Water += 0.1 }, false},
+	} {
+		w, _, b := terraWorld(t)
+		b.Pressure, b.Oxygen, b.Greenhouse, b.Hydrosphere = StandardAtmosphere, 1, 1.4, HydroOceans
+		w.updateClimate(b)
+		b.Biosphere = Microbial
+		b.startTerraform()
+		tt.edit(b)
+		w.terraformStep()
+		if dead := b.Biosphere == 0; dead != tt.dies || dead && w.Surveys[2].Policy != BioSterilize {
+			t.Errorf("%s: biosphere %d at %g K, %v", tt.name, b.Biosphere, b.Temperature, b.Hydrosphere)
+		}
+	}
+	// Water on a dry world.
+	w, _, b := terraWorld(t)
+	b.Pressure, b.Greenhouse, b.Water = StandardAtmosphere, 1.4, 0
+	w.updateClimate(b)
 	b.Biosphere = Microbial
-	work(w, c, TerraformMirrors, 365) // 4 K: not enough yet
-	w.terraformStep()
-	if b.Biosphere != Microbial {
-		t.Fatal("life died from a small change")
-	}
-	work(w, c, TerraformMirrors, 365*3)
-	w.terraformStep()
-	if b.Biosphere != 0 || w.Surveys[2].Policy != BioSterilize {
-		t.Errorf("life survives %g K of warming", b.Temperature-b.Terraform.Temperature0)
+	w.deliverAsteroid(&Ship{Body: b.ID, Asteroid: KindCometBelt})
+	if w.terraformStep(); b.Hydrosphere != HydroOceans || b.Biosphere != Microbial {
+		t.Errorf("a comet: %v, biosphere %d", b.Hydrosphere, b.Biosphere)
 	}
 }
 
-func TestProcessorWorksDaily(t *testing.T) {
+func TestMagneticField(t *testing.T) {
 	w, c, b := terraWorld(t)
-	c.Terraform[TerraformMirrors] = 1
-	runDays(w, 1)
-	if b.Terraform == nil || b.Terraform.Warming <= 0 {
-		t.Error("a day with a processor did nothing")
-	}
-}
-
-func TestTerraformWeights(t *testing.T) {
-	// Mirrors at weight 3 and water at weight 1 share the processor.
-	w, c, b := terraWorld(t)
-	c.Terraform[TerraformMirrors], c.Terraform[TerraformWater] = 3, 1
-	c.Terraform[TerraformOxygenate] = 5 // cannot work here: no share
-	w.terraformWork(c)
-	near := func(got, want float64) bool { return math.Abs(got-want) <= 1e-6*want }
-	if got, want := b.Terraform.Warming, 0.75*4/daysPerYear; !near(got, want) {
-		t.Errorf("mirrors warmed %g K, want %g", got, want)
-	}
-	if got, want := b.Water-0.3, 0.25*0.004/daysPerYear; !near(got, want) {
-		t.Errorf("water added %g, want %g", got, want)
-	}
-}
-
-func TestShieldAndRadiation(t *testing.T) {
-	w, c, b := terraWorld(t)
-	b.Pressure, b.Oxygen = 0.7*StandardAtmosphere, 1
+	b.Pressure, b.Oxygen, b.Greenhouse = 0.7*StandardAtmosphere, 1, 2
 	b.Hydrosphere, b.Water = HydroOceans, 0.6
-	b.startTerraform().Warming = 55 // keeps it from freezing
-	w.terraformStep()
-	bare := b.Habitability
+	w.updateClimate(b)
+	w.rateBody(b)
+	bare, need := b.Habitability, w.JobNeed(c, JobLifeSupport)
 	c.Facilities[FieldGenerator] = true
+	target := w.AutoTarget(c)[JobLifeSupport]
+	spare(w, c, 0)
+	if !near(c.Share[JobLifeSupport], need+0.05/w.Modifier(ModLifeSupport)) || target < c.Share[JobLifeSupport] {
+		t.Errorf("life support %g for a need of %g, automatic target %g", c.Share[JobLifeSupport], need, target)
+	}
 	w.terraformStep()
 	if !b.Shielded() || b.Habitability <= bare {
 		t.Errorf("shielded habitability %d, bare %d", b.Habitability, bare)
 	}
-	c.Failing = true // no life support to spare
-	if w.terraformStep(); b.Shielded() || b.Habitability != bare {
-		t.Errorf("the field holds without life support: habitability %d (was %d)", b.Habitability, bare)
+	// Enough for the people, not for the field: no field, and nobody dies.
+	for range 2 { // the need rises when the field fails
+		c.Share[JobLifeSupport] = w.JobNeed(c, JobLifeSupport) + 0.01
+		w.terraformStep()
 	}
-	c.Failing = false
-	w.terraformStep()
-	c.Facilities[FieldGenerator] = false
+	if w.checkLifeSupport(c); b.Shielded() || b.Habitability != bare || c.Failing {
+		t.Errorf("without a surplus: shielded %v, habitability %d (was %d), failing %v", b.Shielded(), b.Habitability, bare, c.Failing)
+	}
+	spare(w, c, 0.1)
+	if w.terraformStep(); !b.Shielded() {
+		t.Error("the field did not come back")
+	}
+	if err := applyNow(w, SetField{Colony: c.ID}); err != nil || w.fieldNeed(c) != 0 {
+		t.Errorf("switched off: %v, need %g", err, w.fieldNeed(c))
+	}
 	if w.terraformStep(); b.Shielded() {
-		t.Error("the field holds without its generator")
+		t.Error("the field holds while switched off")
+	}
+	c.Facilities[FieldGenerator] = false
+	if applyNow(w, SetField{Colony: c.ID, On: true}) == nil {
+		t.Error("switched on without a generator")
+	}
+}
+
+// Automatic targets give a fifth of what the needs leave to terraforming, as
+// long as there is work.
+func TestTerraformAllocation(t *testing.T) {
+	w, c, b := terraWorld(t)
+	rest := func() float64 { x := w.AutoTarget(c); return x[JobIndustry] + x[JobResearch] }
+	busy := rest()
+	b.Pressure, b.Oxygen = StandardAtmosphere, 1
+	b.Greenhouse = w.AirGoal(c, AirGreenhouse) - 1
+	if done := rest(); w.Terraforming(c) || !near(busy, 0.8*done) {
+		t.Errorf("%g left for industry and research with work, %g without", busy, done)
+	}
+}
+
+func TestProcessorAutomation(t *testing.T) {
+	w, c, b := terraWorld(t)
+	only(c, Relay)
+	c.Pops = []Pop{{Species: "human", Size: 1e9}}
+	w.startJobs(c)
+	for _, tt := range []struct {
+		name string
+		edit func()
+		want bool
+	}{
+		{"Mars", func() {}, true},
+		{"native life", func() { b.Biosphere = Microbial }, false},
+		{"too little gravity", func() { b.Biosphere = 0; b.Mass /= 20 }, false},
+	} {
+		tt.edit()
+		if got, ok := w.chooseBuild(c); !ok || (got == Processor) != tt.want {
+			t.Errorf("%s: builds %v, %v", tt.name, got, ok)
+		}
 	}
 }
 
@@ -241,15 +379,6 @@ func TestNaturalField(t *testing.T) {
 	}
 }
 
-func TestTerraformDescribe(t *testing.T) {
-	for o := range NumTerraformOptions {
-		d := o.Describe()
-		if d == "" || o.Quick() != strings.Contains(d, "fades") {
-			t.Errorf("%v: %q", o, d)
-		}
-	}
-}
-
 func TestShowTerraform(t *testing.T) {
 	w, c, _ := terraWorld(t)
 	if err := applyNow(w, ShowTerraform{Colony: c.ID}); err != nil || !c.HideTerraform {
@@ -257,53 +386,5 @@ func TestShowTerraform(t *testing.T) {
 	}
 	if err := applyNow(w, ShowTerraform{Colony: c.ID, Show: true}); err != nil || c.HideTerraform {
 		t.Errorf("show: %v, hidden %v", err, c.HideTerraform)
-	}
-}
-
-func TestTerraformStatus(t *testing.T) {
-	w, c, b := terraWorld(t) // cold, trace air, ice, no field
-	want := map[TerraformOption]string{
-		TerraformGreenhouse: "n/a", TerraformMirrors: "needed", TerraformShades: "no need",
-		TerraformAtmosphere: "too thin", TerraformOxygenate: "n/a", TerraformWater: "needed",
-	}
-	for o, s := range want {
-		if got := w.TerraformStatus(c, o); got != s {
-			t.Errorf("%v: %q, want %q", o, got, s)
-		}
-	}
-	// Warmed into the comfortable range by mirrors: kept only by upkeep.
-	b.startTerraform().Warming = 80
-	b.Temperature = 290
-	b.Pressure = StandardAtmosphere
-	b.Oxygen, b.Water, b.MagneticField = 1, 0.6, true
-	for o, s := range map[TerraformOption]string{
-		TerraformMirrors: "upkeep", TerraformShades: "ok", TerraformAtmosphere: "ok",
-		TerraformOxygenate: "done", TerraformWater: "ok",
-	} {
-		if got := w.TerraformStatus(c, o); got != s {
-			t.Errorf("warmed %v: %q, want %q", o, got, s)
-		}
-	}
-	b.Pressure = 1.1 * StandardAtmosphere
-	if got := w.TerraformStatus(c, TerraformAtmosphere); got != "too thick" {
-		t.Errorf("1.1 atm for a 1 atm target: %q", got)
-	}
-	// Within 1% of the target is at the target: Kahalsa sat at
-	// 0.9999983 atm (the slow air leak since its terraformers stopped)
-	// and was still listed as "too thin".
-	for _, tt := range []struct {
-		atm  float64
-		want string
-	}{
-		{1 - 1.68e-6, "ok"},
-		{0.995, "ok"},
-		{1.005, "ok"},
-		{0.98, "too thin"},
-		{1.02, "too thick"},
-	} {
-		b.Pressure = tt.atm * StandardAtmosphere
-		if got := w.TerraformStatus(c, TerraformAtmosphere); got != tt.want {
-			t.Errorf("%g atm for a 1 atm target: %q, want %q", tt.atm, got, tt.want)
-		}
 	}
 }

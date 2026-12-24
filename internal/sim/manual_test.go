@@ -20,6 +20,10 @@ func TestManualShipsSkipped(t *testing.T) {
 			w, _, s := resettleWorld()
 			return w, s
 		}, func(w *World) { w.resettlement() }},
+		{"towing", func(t *testing.T) (*World, *Ship) {
+			w, s := dryWorld()
+			return w, s
+		}, func(w *World) { w.towingAutomation() }},
 		{"defense", func(t *testing.T) (*World, *Ship) {
 			w, _ := warWorld()
 			w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})

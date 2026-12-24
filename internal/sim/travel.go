@@ -140,15 +140,8 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	if s.Propellant <= 0 {
 		return Trip{}, 0, fmt.Errorf("%s has no propellant", s.Name)
 	}
-	cargo := w.carried(s)
-	st := w.DriveStats(&s.Stats)
-	a := st.Acceleration(s.Propellant, cargo)
-	dv := tripDeltaVShare * st.DeltaV(s.Propellant, cargo)
+	a, dv := w.drive(s)
 	rock := s.Asteroid != 0
-	if rock {
-		// The rock throws out its own mass, slowly (decision, human).
-		a, dv = a/(rockSlowdown*rockSlowdown), dv/rockSlowdown
-	}
 	t0 := w.Time
 	p := w.ShipPlace(s, t0)
 	var tr Trip
@@ -184,6 +177,18 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 			s.Name, s.SupplyDays(), float64(tr.Arrive-tr.Depart)/float64(Day))
 	}
 	return tr, used, nil
+}
+
+// drive returns the acceleration, m/s², and the delta-v, m/s, that s can put
+// into a trip with the propellant and load it has now.
+func (w *World) drive(s *Ship) (a, dv float64) {
+	cargo, st := w.carried(s), w.DriveStats(&s.Stats)
+	a, dv = st.Acceleration(s.Propellant, cargo), tripDeltaVShare*st.DeltaV(s.Propellant, cargo)
+	if s.Asteroid != 0 {
+		// The rock throws out its own mass, slowly (decision, human).
+		a, dv = a/(rockSlowdown*rockSlowdown), dv/rockSlowdown
+	}
+	return a, dv
 }
 
 // sublight plans a sublight flight from (x0, y0) at time t0 to target,

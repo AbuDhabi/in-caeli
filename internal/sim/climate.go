@@ -29,6 +29,7 @@ const (
 	fieldShare     = 0.3  // of the radiation that passes a magnetic field
 	harmlessDose   = 0.1  // radiation below it does nothing
 	habRadiation   = 0.6  // habitability lost to full radiation
+	enoughWater    = 0.4  // share of the surface under water that costs nothing
 	peoplePerEarth = 2e10 // people an Earth-sized world holds
 	habitatGravity = 0.65 // health strain of weightless life in standard habitats
 )
@@ -36,13 +37,13 @@ const (
 // SurfaceClimate returns the surface temperature, K, and the state of the
 // water of a world with a solid surface. light is the starlight (Earth's is
 // 1), atm the pressure, greenhouse the strength of its greenhouse effect (1
-// for natural air), warming what is added on top, K, and water the share of
+// for natural air) and water the share of
 // the surface under water or ice. Ice cools a world, so in a narrow range a
 // frozen world stays frozen and a thawed one thawed.
-func SurfaceClimate(light, atm, greenhouse, warming, water float64, frozen bool) (float64, Hydrosphere) {
+func SurfaceClimate(light, atm, greenhouse, water float64, frozen bool) (float64, Hydrosphere) {
 	at := func(ice float64) float64 {
 		return EquilibriumTemperature(light, bareAlbedo+iceAlbedo*ice) +
-			greenhouseWarm*math.Pow(atm, greenhousePow)*greenhouse + warming
+			greenhouseWarm*math.Pow(atm, greenhousePow)*greenhouse
 	}
 	t := at(0)
 	if t < freezing || frozen && at(water) < freezing {
@@ -109,7 +110,7 @@ func (b *Body) Conditions(light, activity float64, hardy bool) Conditions {
 	}
 	c.Water = 0.5
 	if b.Hydrosphere == HydroOceans {
-		c.Water = min(1, 0.5+0.5*b.Water/0.4, 1-(b.Water-0.8))
+		c.Water = min(1, 0.5+0.5*b.Water/enoughWater, 1-(b.Water-0.8))
 	}
 	dose := (0.5 + 0.5*light*activity) * math.Exp(-atm)
 	if b.Shielded() {
@@ -173,17 +174,19 @@ func (w *World) rateBodies() {
 	}
 }
 
-// updateClimate lets b's temperature and water follow from its air, its
-// water and what terraforming adds.
+// updateClimate lets b's temperature and the state of its water follow from
+// its air and water.
 func (w *World) updateClimate(b *Body) {
-	warming := 0.0
-	if b.Terraform != nil {
-		warming = b.Terraform.Warming
-	}
-	frozen := b.Hydrosphere == HydroIce || b.Hydrosphere == HydroSubsurface
+	was := b.Hydrosphere
 	b.Atmosphere = PressureClass(b.atm())
-	b.Temperature, b.Hydrosphere = SurfaceClimate(w.Starlight(b.ID), b.atm(), 1+b.Greenhouse, warming, b.Water, frozen)
+	b.Temperature, b.Hydrosphere = SurfaceClimate(w.Starlight(b.ID), b.atm(), 1+b.Greenhouse, b.Water, b.frozen())
+	if was == HydroSubsurface && b.Hydrosphere == HydroIce {
+		b.Hydrosphere = was // warmed from below
+	}
 }
+
+// frozen reports whether ice covers b's water.
+func (b *Body) frozen() bool { return b.Hydrosphere == HydroIce || b.Hydrosphere == HydroSubsurface }
 
 // HealthStrain returns what life at colony c divides births and multiplies
 // the base death rate by: 1 on a world like Earth. Habitats are
@@ -248,7 +251,7 @@ func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
 	f = c
 	f.Water = 1
 	switch {
-	case b.Hydrosphere == HydroOceans && b.Water < 0.4:
+	case b.Hydrosphere == HydroOceans && b.Water < enoughWater:
 		add(c.Water, f, fmt.Sprintf("dry, %.0f%% water", 100*b.Water))
 	case b.Hydrosphere == HydroOceans:
 		add(c.Water, f, fmt.Sprintf("little land, %.0f%% water", 100*b.Water))

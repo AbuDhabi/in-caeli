@@ -165,21 +165,22 @@ func TestRadioprotectiveGenes(t *testing.T) {
 }
 
 func TestTerraformingSpeed(t *testing.T) {
-	warmed := func(tech ...TechID) float64 {
-		w, c, b := terraWorld(t)
+	effort := func(tech ...TechID) float64 {
+		w, c, _ := terraWorld(t)
 		for _, id := range tech {
 			w.learn(id)
 		}
-		c.Terraform[TerraformMirrors] = 1
-		w.terraformWork(c)
-		return b.Terraform.Warming
+		spare(w, c, 0.1)
+		return w.TerraformEffort(c)
 	}
-	base := warmed()
-	if got := warmed(TechPioneerMicrobes); !near(got, 1.5*base) {
-		t.Errorf("pioneer microbes: ×%g", got/base)
-	}
-	if got := warmed(TechBiosphereDesign); !near(got, 2*base) {
-		t.Errorf("biosphere design: ×%g", got/base)
+	base := effort()
+	for _, tt := range []struct {
+		tech []TechID
+		want float64
+	}{{[]TechID{TechPioneerMicrobes}, 1.5}, {[]TechID{TechBiosphereDesign}, 2}, {[]TechID{TechPioneerMicrobes, TechBiosphereDesign}, 3}} {
+		if got := effort(tt.tech...); !near(got, tt.want*base) {
+			t.Errorf("%v: ×%g, want %g", tt.tech, got/base, tt.want)
+		}
 	}
 }
 

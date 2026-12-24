@@ -56,19 +56,19 @@ func TestClimateExamples(t *testing.T) {
 
 // A frozen world needs a push to thaw and then stays warm by itself.
 func TestIceHoldsCold(t *testing.T) {
-	warm, h := SurfaceClimate(1, 1, 1, 0, 0.71, false)
-	cold, f := SurfaceClimate(1, 1, 1, 0, 0.71, true)
+	warm, h := SurfaceClimate(1, 1, 1, 0.71, false)
+	cold, f := SurfaceClimate(1, 1, 1, 0.71, true)
 	if h != HydroOceans || f != HydroIce || cold >= freezing || warm < freezing {
 		t.Errorf("Earth: %v at %g K; frozen: %v at %g K", h, warm, f, cold)
 	}
-	if temp, h := SurfaceClimate(1, 1, 1, freezing-cold+1, 0.71, true); h != HydroOceans || temp <= warm {
+	if temp, h := SurfaceClimate(1, 1, 1+(freezing-cold+1)/greenhouseWarm, 0.71, true); h != HydroOceans || temp <= warm {
 		t.Errorf("pushed: %v at %g K", h, temp)
 	}
 	for _, tt := range []struct {
-		atm, warming, water float64
-		want                Hydrosphere
-	}{{1, 0, 0, HydroNone}, {1, 200, 0.5, HydroNone}, {0.001, 60, 0.5, HydroNone}, {0, 0, 0.5, HydroIce}} {
-		if _, got := SurfaceClimate(1, tt.atm, 1, tt.warming, tt.water, false); got != tt.want {
+		atm, greenhouse, water float64
+		want                   Hydrosphere
+	}{{1, 1, 0, HydroNone}, {1, 7, 0.5, HydroNone}, {0.001, 80, 0.5, HydroNone}, {0, 1, 0.5, HydroIce}} {
+		if _, got := SurfaceClimate(1, tt.atm, tt.greenhouse, tt.water, false); got != tt.want {
 			t.Errorf("%+v: %v", tt, got)
 		}
 	}

@@ -438,7 +438,7 @@ func StartingClasses() []ShipClass {
 			{CompQuarters, 1}, {CompSupplies, 2}, {CompReactor, 1}}},
 		{Name: "Mason construction ship", Parts: []Part{{CompHull, 25}, {CompThermalRocket, 4}, {CompTank, 30},
 			{CompConstruction, 1}, {CompQuarters, 11}, {CompSupplies, 60}, {CompReactor, 3}}},
-		{Name: "Drover tug", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 3},
-			{CompTug, 1}, {CompQuarters, 1}, {CompSupplies, 6}, {CompSolarReactor, 1}}},
+		{Name: "Drover tug", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 1}, {CompTank, 5},
+			{CompTug, 1}, {CompQuarters, 1}, {CompSupplies, 9}, {CompSolarReactor, 1}}},
 	}
 }

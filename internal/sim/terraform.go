@@ -1,64 +1,57 @@
 package sim
 
 import (
+	"cmp"
 	"fmt"
 	"math"
-	"strings"
+	"slices"
 )
 
-// Terraforming. See docs/design/galaxy.md#terraforming.
+// Terraforming. See docs/design/terraforming.md#facilities.
 
-// TerraformOption is one kind of work a colony's atmospheric processor
-// can do. A colony runs several at once, sharing it by weight. Roadmap M14.7
-// replaces the options.
-type TerraformOption uint8
+// AirTarget is something about the air that an atmospheric processor changes
+// toward a target.
+type AirTarget uint8
 
 const (
-	TerraformGreenhouse TerraformOption = iota
-	TerraformMirrors
-	TerraformShades
-	TerraformAtmosphere // add or remove air toward the colony's target pressure
-	TerraformOxygenate
-	TerraformWater
+	AirPressure   AirTarget = iota // atm
+	AirOxygen                      // share of Earth's
+	AirGreenhouse                  // strength of the greenhouse effect; natural air has 1
 
-	NumTerraformOptions
+	NumAirTargets
 )
 
-// terraformInfo describes an option. Rate is what a processor that works
-// on it alone changes per year, on a world of any size: K for quick options, atm
-// for the atmosphere, share for oxygen and ocean cover.
-type terraformInfo struct {
-	Name  string
-	Quick bool
-	Rate  float64
+// AirTargetInfo describes a target.
+type AirTargetInfo struct {
+	Name     string
+	Min, Max float64 // what the player can set
+	Rate     float64 // change per unit of effort and year
 }
 
-var terraformInfos = [NumTerraformOptions]terraformInfo{
-	TerraformGreenhouse: {Name: "greenhouse gases", Quick: true, Rate: 4},
-	TerraformMirrors:    {Name: "orbital mirrors", Quick: true, Rate: 4},
-	TerraformShades:     {Name: "orbital shades", Quick: true, Rate: -4},
-	TerraformAtmosphere: {Name: "atmosphere", Rate: 0.04},
-	TerraformOxygenate:  {Name: "oxygenate", Rate: 0.002},
-	TerraformWater:      {Name: "import water", Rate: 0.004},
+// AirTargets is indexed by AirTarget.
+var AirTargets = [NumAirTargets]AirTargetInfo{
+	AirPressure:   {Name: "pressure", Max: 5, Rate: 0.0002},
+	AirOxygen:     {Name: "oxygen", Max: 1, Rate: 0.0002},
+	AirGreenhouse: {Name: "greenhouse", Min: 0.5, Max: 3, Rate: 0.0005},
 }
 
-func (o TerraformOption) String() string { return terraformInfos[o].Name }
+func (t AirTarget) String() string { return AirTargets[t].Name }
 
-// Quick reports whether o is a quick option, whose change fades without
-// upkeep.
-func (o TerraformOption) Quick() bool { return terraformInfos[o].Quick }
+// AirSetting is a colony's target for its world's air.
+type AirSetting struct {
+	Manual bool    // the player set Value; else automation picks it
+	Value  float64 // in the target's unit
+}
 
-// Limits and constants of terraforming.
 const (
-	maxWarming       = 60     // K, either way
-	warmingFade      = 0.1    // share of quick warming lost per year
-	MaxAtmTarget     = 5.0    // atm; the highest target pressure
-	DefaultAtmTarget = 1.0    // atm
-	maxOceanCover    = 0.9    // importing water stops here
-	lifeKillWarming  = 10     // K of change that kills native life
-	daysPerYear      = 365.25 // for yearly rates
-	oxygenComp       = "N₂-O₂"
-	thickenedAirComp = "N₂-CO₂"
+	oxygenMinAtm    = 0.1    // atm, the least air that oxygen can be made in
+	fieldLife       = 0.05   // share of the workers a magnetic field generator takes, at life support output 1
+	terraformShare  = 0.2    // of the workers the needs leave over, that automatic targets give to terraforming
+	atTarget        = 0.01   // share of a target that counts as reached for automatic allocation
+	lifeKillWarming = 10     // K of change that kills native life
+	daysPerYear     = 365.25 // for yearly rates
+	breathableComp  = "N₂-O₂"
+	thickenedComp   = "N₂-CO₂"
 
 	// Atmosphere retention: the ratio of escape velocity to the thermal
 	// speed of nitrogen at the surface temperature. Thermal (Jeans) escape
@@ -79,22 +72,12 @@ const (
 // Terraform is a body's terraforming state. It is set when terraforming
 // first changes the body.
 type Terraform struct {
-	Warming float64 // K from quick options
-	Shield  bool    // a magnetic field generator ran today
+	Shield bool // a magnetic field generator ran today
 	// The body as it was before terraforming, to tell when native life dies.
 	Temperature0 float64 // K
 	Atmosphere0  Atmosphere
-	Composition0 string
+	Oxygen0      int // oxygenClass
 	Hydrosphere0 Hydrosphere
-}
-
-// Terraformable reports whether an atmospheric processor can work on body b.
-func Terraformable(b *Body) bool {
-	switch b.Kind {
-	case KindRocky, KindSuperEarth, KindDwarfPlanet:
-		return true
-	}
-	return false
 }
 
 // NaturalField reports whether a body has its own magnetic field: giants
@@ -145,152 +128,232 @@ func (b *Body) airLeak() float64 {
 	return math.Min(1, leakScale*math.Exp(-r*r))
 }
 
-// CanTerraform reports why colony c's processor cannot work on option o
-// now, or nil.
-func (w *World) CanTerraform(c *Colony, o TerraformOption) error {
-	b := &w.Bodies[c.Body]
-	switch {
-	case o >= NumTerraformOptions:
-		return fmt.Errorf("unknown terraforming option %d", o)
-	case !c.Has(Processor):
-		return fmt.Errorf("terraforming needs an atmospheric processor")
-	case !Terraformable(b):
-		return fmt.Errorf("%s (%v) cannot be terraformed", b.Name, b.Kind)
+// Air returns the present value of what t changes about b.
+func (b *Body) Air(t AirTarget) float64 {
+	switch t {
+	case AirPressure:
+		return b.atm()
+	case AirOxygen:
+		return b.Oxygen
 	}
-	switch o {
-	case TerraformGreenhouse:
-		if b.Atmosphere < AtmThin {
-			return fmt.Errorf("greenhouse gases need at least a thin atmosphere")
+	return 1 + b.Greenhouse
+}
+
+// setAir sets it.
+func (b *Body) setAir(t AirTarget, v float64) {
+	switch t {
+	case AirPressure:
+		if v > b.atm() && (b.Composition == "" || b.Composition == "CO₂") {
+			b.Composition = thickenedComp
 		}
-	case TerraformAtmosphere:
-		target := c.atmTarget()
-		if target > b.atm() && !b.HoldsAir() {
-			return fmt.Errorf("%s is too small or hot to hold air", b.Name)
-		}
-		// Tighter than the display tolerance in TerraformStatus: work
-		// runs until the pressure is clamped exactly on the target.
-		if math.Abs(target-b.atm()) < 1e-6 {
-			return fmt.Errorf("the air of %s is at the target", b.Name)
-		}
-	case TerraformOxygenate:
+		b.Pressure = v * StandardAtmosphere
+	case AirOxygen:
+		b.Oxygen = v
 		switch {
-		case b.Oxygen >= 1:
-			return fmt.Errorf("%s already has oxygen", b.Name)
-		case b.Atmosphere < AtmThin || b.Hydrosphere != HydroOceans:
-			return fmt.Errorf("oxygenating needs at least a thin atmosphere and oceans")
+		case v >= 0.5:
+			b.Composition = breathableComp
+		case b.Composition == breathableComp:
+			b.Composition = thickenedComp
 		}
-	case TerraformWater:
-		if b.Water >= maxOceanCover {
-			return fmt.Errorf("%s has water enough", b.Name)
-		}
+	case AirGreenhouse:
+		b.Greenhouse = v - 1
+	}
+}
+
+// AirGoal returns the target for t that colony c's atmospheric processor
+// works toward.
+func (w *World) AirGoal(c *Colony, t AirTarget) float64 { return w.airGoal(c, &w.Bodies[c.Body], t) }
+
+func (w *World) airGoal(c *Colony, b *Body, t AirTarget) float64 {
+	switch {
+	case c.Air[t].Manual:
+		return c.Air[t].Value
+	case t == AirGreenhouse:
+		return w.idealGreenhouse(b, w.airGoal(c, b, AirPressure))
+	}
+	return 1
+}
+
+// idealGreenhouse returns the greenhouse strength that brings b closest to
+// idealTemp at a pressure of atm. While its water is frozen it is at least
+// what melts the ice, which reflects sunlight; after that b stays warm with
+// less.
+func (w *World) idealGreenhouse(b *Body, atm float64) float64 {
+	air := greenhouseWarm * math.Pow(atm, greenhousePow)
+	if air == 0 {
+		return 1
+	}
+	light := w.Starlight(b.ID)
+	g := (idealTemp - EquilibriumTemperature(light, bareAlbedo)) / air
+	if b.Water > 0 && b.frozen() {
+		g = max(g, (freezing+1-EquilibriumTemperature(light, bareAlbedo+iceAlbedo*b.Water))/air)
+	}
+	return min(max(g, AirTargets[AirGreenhouse].Min), AirTargets[AirGreenhouse].Max)
+}
+
+// canChange reports why no processor can move b's air toward goal for t now,
+// or nil.
+func (b *Body) canChange(t AirTarget, goal float64) error {
+	switch {
+	case t == AirPressure && goal > b.atm() && !b.HoldsAir():
+		return fmt.Errorf("%s is too small or hot to hold air", b.Name)
+	case t == AirOxygen && b.atm() < oxygenMinAtm:
+		return fmt.Errorf("oxygen needs at least %g atm of air", oxygenMinAtm)
+	case t == AirGreenhouse && b.Pressure == 0:
+		return fmt.Errorf("%s has no air", b.Name)
 	}
 	return nil
 }
 
-// Temperatures without a habitability penalty, K.
-const (
-	comfortMin = 273
-	comfortMax = 303
-)
-
-// TerraformStatus says in a word whether option o is needed at colony c's
-// body: "needed" ("too thin" or "too thick" against the target pressure
-// for the atmosphere), "done", "ok" (at its best, and it stays there without
-// this option), "upkeep" (at its best only while this option keeps
-// running), "no need" (it would only make things worse) or "n/a" (needed
-// but cannot work here now).
-func (w *World) TerraformStatus(c *Colony, o TerraformOption) string {
-	b := &w.Bodies[c.Body]
-	var t Terraform
-	if b.Terraform != nil {
-		t = *b.Terraform
-	}
-	upkeep := func(running bool) string {
-		if running {
-			return "upkeep"
-		}
-		return "ok"
-	}
-	var s string
-	switch o {
-	case TerraformGreenhouse, TerraformMirrors, TerraformShades:
-		warms := terraformInfos[o].Rate > 0
-		switch {
-		case b.Temperature < comfortMin && warms, b.Temperature > comfortMax && !warms:
-			s = "needed"
-		case b.Temperature < comfortMin, b.Temperature > comfortMax:
-			s = "no need"
-		default:
-			s = upkeep(warms && t.Warming >= 0.5 || !warms && t.Warming <= -0.5)
-		}
-	case TerraformAtmosphere:
-		switch {
-		case atTarget(c.atmTarget(), b.atm()):
-			s = upkeep(b.atm() > 0 && b.airLeak() > 1e-4)
-		case c.atmTarget() > b.atm():
-			s = "too thin"
-		default:
-			s = "too thick"
-		}
-	case TerraformOxygenate:
-		if b.Oxygen >= 1 {
-			s = "done"
-		} else {
-			s = "needed"
-		}
-	case TerraformWater:
-		switch {
-		case b.Water < 0.4:
-			s = "needed"
-		case b.Water > 0.8:
-			s = "no need"
-		default:
-			s = "ok"
-		}
-	}
-	if (s == "needed" || s == "too thin") && w.CanTerraform(c, o) != nil {
-		s = "n/a"
-	}
-	return s
+// CanChangeAir reports why colony c's processor cannot work on t now, or nil.
+func (w *World) CanChangeAir(c *Colony, t AirTarget) error {
+	return w.Bodies[c.Body].canChange(t, w.AirGoal(c, t))
 }
 
-// TerraformStatusHelp explains the words of TerraformStatus.
-const TerraformStatusHelp = "Status: needed (air: too thin or too thick for the target), ok (stays without it), upkeep (ok only while it runs), done, no need, n/a (cannot work here now)."
+// airWork returns the effort in years that t still takes at colony c.
+func (w *World) airWork(c *Colony, t AirTarget) float64 {
+	return math.Abs(w.AirGoal(c, t)-w.Bodies[c.Body].Air(t)) / AirTargets[t].Rate
+}
 
-// atmTarget returns c's target pressure, atm.
-func (c *Colony) atmTarget() float64 {
-	if c.AtmTarget <= 0 {
-		return DefaultAtmTarget
+// fieldOn reports whether colony c wants its magnetic field generator to run.
+func (w *World) fieldOn(c *Colony) bool {
+	return c.Has(FieldGenerator) && !c.FieldOff && !w.Bodies[c.Body].MagneticField
+}
+
+// fieldNeed returns the share of colony c's workers its magnetic field
+// generator takes in life support, on top of what the people need.
+func (w *World) fieldNeed(c *Colony) float64 {
+	if !w.fieldOn(c) {
+		return 0
 	}
-	return c.AtmTarget
+	return fieldLife / w.output(c, JobLifeSupport) // infinite where nothing works
 }
 
-// TargetPressure returns colony c's target pressure for the atmosphere option, atm.
-func (c *Colony) TargetPressure() float64 { return c.atmTarget() }
-
-// atTarget reports whether atm is close enough to target to count as
-// reached: within 1%. A tighter cutoff only flags the slow air leak of a
-// world that has long since arrived.
-func atTarget(target, atm float64) bool {
-	return math.Abs(target-atm) <= 0.01*max(target, atm)
+// TerraformEffort returns the effort of colony c's atmospheric processor: the
+// square root of the thousands of life support workers that neither the
+// people nor the magnetic field need, over the world's area.
+func (w *World) TerraformEffort(c *Colony) float64 {
+	if !c.Has(Processor) || c.Owner != 0 {
+		return 0
+	}
+	surplus := c.Share[JobLifeSupport] - w.JobNeed(c, JobLifeSupport) - w.fieldNeed(c)
+	return math.Sqrt(max(0, surplus)*w.Workers(c)/crowd) * w.Modifier(ModTerraforming) / w.Bodies[c.Body].area()
 }
 
-// SetTerraformWeight sets how much of colony Colony's processor works on
-// Option, as a weight against its other options (0 stops it).
-type SetTerraformWeight struct {
+// AirRate returns how much t changes in a year at colony c at the present
+// effort, toward its target: 0 if it is reached or out of reach.
+func (w *World) AirRate(c *Colony, t AirTarget) float64 {
+	n := 0
+	for o := range NumAirTargets {
+		if w.airNeedsWork(c, o) {
+			n++
+		} else if o == t {
+			return 0
+		}
+	}
+	rate := w.TerraformEffort(c) / float64(n) * AirTargets[t].Rate
+	return math.Copysign(rate, w.AirGoal(c, t)-w.Bodies[c.Body].Air(t))
+}
+
+// TerraformYears returns how long colony c's processor needs for all its
+// targets at the present effort, in years: infinite without a surplus. What
+// waits for thicker air counts if the air is getting thicker.
+func (w *World) TerraformYears(c *Colony) float64 {
+	thickens := w.CanChangeAir(c, AirPressure) == nil && w.AirGoal(c, AirPressure) >= oxygenMinAtm
+	work := 0.0
+	for t := range NumAirTargets {
+		if w.CanChangeAir(c, t) == nil || t != AirPressure && thickens {
+			work += w.airWork(c, t)
+		}
+	}
+	if work == 0 {
+		return 0
+	}
+	return work / w.TerraformEffort(c)
+}
+
+// airNeedsWork reports whether t is clearly off its target at colony c, and
+// a processor can change it. What leaks away from a small world after its
+// target was reached does not count.
+func (w *World) airNeedsWork(c *Colony, t AirTarget) bool {
+	goal, now := w.AirGoal(c, t), w.Bodies[c.Body].Air(t)
+	return math.Abs(goal-now) > atTarget*max(goal, now) && w.CanChangeAir(c, t) == nil
+}
+
+// Terraforming reports whether colony c's processor has work worth workers.
+func (w *World) Terraforming(c *Colony) bool {
+	for t := range NumAirTargets {
+		if c.Has(Processor) && w.airNeedsWork(c, t) {
+			return true
+		}
+	}
+	return false
+}
+
+// HabitabilityAtTargets returns the habitability of colony c's world once
+// its air is at the targets, with the water and magnetic field of today.
+func (w *World) HabitabilityAtTargets(c *Colony) int {
+	b := w.Bodies[c.Body]
+	for range 2 { // the greenhouse target changes when the ice melts
+		for t := range NumAirTargets {
+			if goal := w.airGoal(c, &b, t); b.canChange(t, goal) == nil {
+				b.setAir(t, goal)
+			}
+		}
+		w.updateClimate(&b)
+	}
+	cond := w.Conditions(&b)
+	return cond.Habitability()
+}
+
+// CometsNeeded returns how many comets bring b's water to the best range.
+func CometsNeeded(b *Body) int {
+	return int(math.Ceil(max(0, enoughWater-b.Water) * b.area() / cometWater))
+}
+
+// SetAirTarget sets colony Colony's target for Target to Value, or gives it
+// back to automation.
+type SetAirTarget struct {
 	Colony ColonyID
-	Option TerraformOption
-	Weight float64
+	Target AirTarget
+	Auto   bool
+	Value  float64 // in the target's unit; ignored with Auto
 }
 
-func (c SetTerraformWeight) apply(w *World) error {
-	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) || w.Colonies[c.Colony].Owner != 0 {
-		return fmt.Errorf("no colony %d of yours", c.Colony)
+func (c SetAirTarget) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
 	}
-	if c.Option >= NumTerraformOptions || c.Weight < 0 {
-		return fmt.Errorf("bad terraforming weight %g for option %d", c.Weight, c.Option)
+	if c.Target >= NumAirTargets {
+		return fmt.Errorf("unknown terraforming target %d", c.Target)
 	}
-	w.Colonies[c.Colony].Terraform[c.Option] = c.Weight
+	if c.Auto {
+		col.Air[c.Target] = AirSetting{}
+		return nil
+	}
+	if info := AirTargets[c.Target]; !(c.Value >= info.Min && c.Value <= info.Max) {
+		return fmt.Errorf("target %s %g is outside %g to %g", info.Name, c.Value, info.Min, info.Max)
+	}
+	col.Air[c.Target] = AirSetting{Manual: true, Value: c.Value}
+	return nil
+}
+
+// SetField switches colony Colony's magnetic field generator on or off.
+type SetField struct {
+	Colony ColonyID
+	On     bool
+}
+
+func (c SetField) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	if err != nil {
+		return err
+	}
+	if !col.Has(FieldGenerator) {
+		return fmt.Errorf("%s has no magnetic field generator", col.Name)
+	}
+	col.FieldOff = !c.On
 	return nil
 }
 
@@ -308,78 +371,39 @@ func (c ShowTerraform) apply(w *World) error {
 	return nil
 }
 
-// SetAtmTarget sets colony Colony's target pressure, atm (0 to MaxAtmTarget).
-type SetAtmTarget struct {
-	Colony ColonyID
-	Atm    float64
-}
-
-func (c SetAtmTarget) apply(w *World) error {
-	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) || w.Colonies[c.Colony].Owner != 0 {
-		return fmt.Errorf("no colony %d of yours", c.Colony)
-	}
-	if c.Atm < 0 || c.Atm > MaxAtmTarget {
-		return fmt.Errorf("target pressure %g atm is outside 0 to %g", c.Atm, MaxAtmTarget)
-	}
-	w.Colonies[c.Colony].AtmTarget = math.Max(c.Atm, 1e-9) // 0 would mean the default
-	return nil
-}
-
-// terraformWork runs colony c's atmospheric processor for a day, shared by weight
-// among the options that can work now. Unrest slows them like any work.
+// terraformWork runs colony c's atmospheric processor for a day. Its effort
+// is split evenly over the targets not reached yet; what one of them does not
+// need goes to the others.
 func (w *World) terraformWork(c *Colony) {
-	if !c.Has(Processor) {
+	effort := w.TerraformEffort(c) / daysPerYear
+	if effort <= 0 {
 		return
 	}
-	scale := unrestOutput[c.Unrest]
-	if c.Uprising != nil {
-		scale *= 1 - c.Uprising.Held
+	type job struct {
+		t          AirTarget
+		goal, work float64
 	}
-	if scale <= 0 || c.Owner != 0 || c.Population() == 0 {
-		return
-	}
-	total := 0.0
-	var active []TerraformOption
-	for o := range NumTerraformOptions {
-		if c.Terraform[o] > 0 && w.CanTerraform(c, o) == nil {
-			active = append(active, o)
-			total += c.Terraform[o]
+	var jobs []job
+	for t := range NumAirTargets {
+		if work := w.airWork(c, t); work > 0 && w.CanChangeAir(c, t) == nil {
+			jobs = append(jobs, job{t, w.AirGoal(c, t), work})
 		}
 	}
-	for _, o := range active {
-		w.terraformOption(c, o, scale*c.Terraform[o]/total)
+	if len(jobs) == 0 {
+		return
 	}
-}
-
-// terraformOption runs option o at c for a day at scale.
-func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64) {
 	b := &w.Bodies[c.Body]
-	info := &terraformInfos[o]
-	target := c.atmTarget()
-	t := b.startTerraform()
-	d := info.Rate * w.Modifier(ModTerraforming) * scale / daysPerYear
-	switch o {
-	case TerraformGreenhouse, TerraformMirrors:
-		t.Warming = min(t.Warming+d, maxWarming)
-	case TerraformShades:
-		t.Warming = max(t.Warming+d, -maxWarming)
-	case TerraformAtmosphere:
-		atm := b.atm()
-		if target > atm {
-			atm = min(atm+d, target)
-			if b.Composition == "" {
-				b.Composition = thickenedAirComp
-			}
-		} else {
-			atm = max(atm-d, target)
+	b.startTerraform()
+	slices.SortStableFunc(jobs, func(a, b job) int { return cmp.Compare(a.work, b.work) })
+	for i, j := range jobs {
+		e := effort / float64(len(jobs)-i)
+		if e >= j.work {
+			b.setAir(j.t, j.goal)
+			effort -= j.work
+			continue
 		}
-		b.Pressure = atm * StandardAtmosphere
-	case TerraformOxygenate:
-		if b.Oxygen = min(b.Oxygen+d, 1); b.Oxygen == 1 {
-			b.Composition = oxygenComp
-		}
-	case TerraformWater:
-		b.Water = min(b.Water+d, maxOceanCover)
+		b.setAir(j.t, b.Air(j.t)+math.Copysign(e*AirTargets[j.t].Rate, j.goal-b.Air(j.t)))
+		effort -= e
 	}
 }
 
@@ -389,20 +413,21 @@ func (b *Body) startTerraform() *Terraform {
 	if b.Terraform == nil {
 		b.Terraform = &Terraform{
 			Temperature0: b.Temperature, Atmosphere0: b.Atmosphere,
-			Composition0: b.Composition, Hydrosphere0: b.Hydrosphere,
+			Oxygen0: b.oxygenClass(), Hydrosphere0: b.Hydrosphere,
 		}
 	}
 	return b.Terraform
 }
 
-// terraformStep runs daily after production: quick warming fades, air
-// leaks from small worlds, magnetic field generators run where life support
-// covers the need, and each terraformed body's temperature, water, habitability and
+// terraformStep runs daily after production: magnetic field generators run
+// where life support covers the people and them, air leaks from small
+// worlds, and each terraformed body's temperature, water, habitability and
 // native life follow its new state.
 func (w *World) terraformStep() {
 	field := map[BodyID]bool{}
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Has(FieldGenerator) && !c.Failing {
+		c := &w.Colonies[i]
+		if w.fieldOn(c) && c.Population() > 0 && c.Share[JobLifeSupport] >= w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c) {
 			field[c.Body] = true
 			w.Bodies[c.Body].startTerraform()
 		}
@@ -413,16 +438,35 @@ func (w *World) terraformStep() {
 		if t == nil {
 			continue
 		}
-		t.Warming *= 1 - warmingFade/daysPerYear
 		t.Shield = field[BodyID(i)]
 		b.Pressure *= 1 - b.airLeak()/daysPerYear
 		w.updateClimate(b)
 		w.rateBody(b)
-		if b.Biosphere >= Microbial && (math.Abs(b.Temperature-t.Temperature0) >= lifeKillWarming ||
-			b.Atmosphere != t.Atmosphere0 || b.Composition != t.Composition0 || b.Hydrosphere != t.Hydrosphere0) {
+		if b.Biosphere >= Microbial && b.changed() {
 			w.killBiosphere(BodyID(i), "was terraformed over")
 		}
 	}
+}
+
+// changed reports whether terraforming has changed b too much for its native
+// life. Water brought to a dry world does it no harm.
+func (b *Body) changed() bool {
+	t := b.Terraform
+	return math.Abs(b.Temperature-t.Temperature0) >= lifeKillWarming ||
+		b.Atmosphere != t.Atmosphere0 || b.oxygenClass() != t.Oxygen0 ||
+		t.Hydrosphere0 != HydroNone && (b.Hydrosphere == HydroOceans) != (t.Hydrosphere0 == HydroOceans)
+}
+
+// oxygenClass returns how b's oxygen is to breathe: 0 for none to speak of,
+// 1 for too little, 2 for enough, 3 for toxic.
+func (b *Body) oxygenClass() int {
+	o, n := earthOxygen*b.Oxygen*b.atm(), 0
+	for _, limit := range []float64{oxygenNone, oxygenEnough, oxygenToxic} {
+		if o >= limit {
+			n++
+		}
+	}
+	return n
 }
 
 // PressureClass returns the atmosphere class for a surface pressure in atm.
@@ -440,30 +484,4 @@ func PressureClass(atm float64) Atmosphere {
 		return AtmThick
 	}
 	return AtmCrushing
-}
-
-// Describe returns a short reference for option o: what it does, how fast,
-// and its limits. Rates are those of a processor that works on o alone.
-func (o TerraformOption) Describe() string {
-	info := &terraformInfos[o]
-	var s string
-	switch o {
-	case TerraformGreenhouse:
-		s = fmt.Sprintf("Warms %g K/year. Needs at least a thin atmosphere.", info.Rate)
-	case TerraformMirrors:
-		s = fmt.Sprintf("Warms %g K/year.", info.Rate)
-	case TerraformShades:
-		s = fmt.Sprintf("Cools %g K/year.", -info.Rate)
-	case TerraformAtmosphere:
-		s = fmt.Sprintf("Adds or removes %g atm/year toward the target pressure, then holds it. Adding needs a world that can hold air. Permanent.", info.Rate)
-	case TerraformOxygenate:
-		s = fmt.Sprintf("Oxygenates the air, %g%%/year; at 100%% the air is breathable. Needs a thin atmosphere and oceans. Permanent.", 100*info.Rate)
-	case TerraformWater:
-		s = fmt.Sprintf("Adds %g%% ocean cover/year, up to %.0f%%. Permanent.", 100*info.Rate, 100*maxOceanCover)
-	}
-	if o.Quick() {
-		s += fmt.Sprintf(" Up to %d K either way, all options together; fades %.0f%%/year without upkeep.", maxWarming, 100*warmingFade)
-	}
-	s += fmt.Sprintf("\nA change of %d K or more, or of air or water, kills native life.", lifeKillWarming)
-	return strings.ReplaceAll(s, ". ", ".\n") // one sentence a line
 }

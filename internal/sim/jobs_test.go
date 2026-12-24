@@ -39,7 +39,7 @@ func only(c *Colony, fs ...FacilityType) {
 	}
 }
 
-func near(got, want float64) bool { return got-want <= 1e-9*want && want-got <= 1e-9*want }
+func near(got, want float64) bool { return math.Abs(got-want) <= 1e-9*math.Abs(want) }
 
 // TestJobNeeds checks the needs of docs/design/economy.md#life-support and
 // #indulgences for the places in its table, and that what is out of reach

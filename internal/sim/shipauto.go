@@ -7,16 +7,17 @@ import (
 	"slices"
 )
 
-// ShipAutomation is the automation setting for survey ships.
+// ShipAutomation is an automation setting for ships of one kind.
 type ShipAutomation struct {
 	Mode      AutoMode
 	Proposals []ShipProposal // Advised mode
 }
 
-// ShipProposal is a trip the survey automation proposes.
+// ShipProposal is a trip that automation proposes.
 type ShipProposal struct {
 	Ship   ShipID
 	Target BodyID
+	Rock   bool // the ship first captures a rock where it is
 }
 
 // TaskKind is what an automated ship is doing.
@@ -71,54 +72,66 @@ func (w *World) surveyAutomation() {
 		}
 		home := w.restockColony(s)
 		base := w.surveyBase(s, false) // nearest colony of ours, any system; home when home != nil
-		if w.refuelling(s, base) {
-			continue
-		}
-		if w.lowFuel(s) {
-			// Fill up in this system if it can, else at the nearest
-			// refinery, else at least restock at the base.
-			to, ok := w.fuelStop(s, base, false)
-			if depot := w.surveyBase(s, true); !ok && depot != nil {
-				to, ok = depot.Body, true
-			} else if !ok && base != nil {
-				to, ok = base.Body, true
-			}
-			if ok && to != s.Body {
-				w.sendSurvey(s, to, a, "to refuel at")
-			}
+		if w.refuel(s, base, a) {
 			continue
 		}
 		if target, ok := w.nearestUnsurveyed(s, claimed, home); ok {
 			claimed[target] = true
-			w.sendSurvey(s, target, a, "to survey")
+			w.send(s, target, a, "to survey")
 			continue
 		}
 		if s.Stats.WarpSpeed > 0 {
 			if s.Stats.WarpFuel-s.WarpFuel >= 1 {
 				if to, ok := w.fuelStop(s, base, true); ok {
-					w.sendSurvey(s, to, a, "to take on helium-3 at")
+					w.send(s, to, a, "to take on helium-3 at")
 					continue
 				}
 			}
 			if base != nil {
 				if target, ok := w.nearestFTLTarget(s, claimed, base, ftl); ok {
 					claimed[target] = true
-					w.sendSurvey(s, target, a, "to survey")
+					w.send(s, target, a, "to survey")
 					continue
 				}
 			}
 		}
-		// Nothing to survey: restock at the base if short of what it has. A
-		// ship at its base is serviced daily.
-		if base != nil && s.Body != base.Body && (s.Supplies < s.Stats.Supplies || base.Has(Refinery) && s.Propellant < s.Stats.Propellant) {
-			w.sendSurvey(s, base.Body, a, "to restock at")
-		}
+		w.restock(s, base, a) // nothing to survey
 	}
 }
 
-// sendSurvey proposes or sends surveyor s to body target; why says what for,
+// refuel has idle ship s fill its tanks if they are low, for automation a,
+// and reports whether that keeps it from other work: in its system if it
+// can, else at the nearest refinery, else it at least restocks at base.
+func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
+	if w.refuelling(s, base) {
+		return true
+	}
+	if !w.lowFuel(s) {
+		return false
+	}
+	to, ok := w.fuelStop(s, base, false)
+	if depot := w.surveyBase(s, true); !ok && depot != nil {
+		to, ok = depot.Body, true
+	} else if !ok && base != nil {
+		to, ok = base.Body, true
+	}
+	if ok && to != s.Body {
+		w.send(s, to, a, "to refuel at")
+	}
+	return true
+}
+
+// restock sends s, which has nothing to do, to base if it is short of what
+// base has. A ship at its base is serviced daily.
+func (w *World) restock(s *Ship, base *Colony, a *ShipAutomation) {
+	if base != nil && s.Body != base.Body && (s.Supplies < s.Stats.Supplies || base.Has(Refinery) && s.Propellant < s.Stats.Propellant) {
+		w.send(s, base.Body, a, "to restock at")
+	}
+}
+
+// send proposes or sends ship s to body target; why says what for,
 // such as "to survey".
-func (w *World) sendSurvey(s *Ship, target BodyID, a *ShipAutomation, why string) {
+func (w *World) send(s *Ship, target BodyID, a *ShipAutomation, why string) {
 	if a.Mode == Advised {
 		a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: target})
 		return
@@ -198,9 +211,8 @@ func (w *World) tripFrom(s *Ship, from BodyID, t0 Time, to BodyID) (Trip, error)
 	frame := w.commonFrame(from, to)
 	x, y := w.BodyPosition(from, t0)
 	fx, fy := w.framePos(frame, t0)
-	cargo, st := w.carried(s), w.DriveStats(&s.Stats)
-	tr, _, err := w.sublight(s, x-fx, y-fy, t0, to, frame,
-		st.Acceleration(s.Propellant, cargo), tripDeltaVShare*st.DeltaV(s.Propellant, cargo))
+	a, dv := w.drive(s)
+	tr, _, err := w.sublight(s, x-fx, y-fy, t0, to, frame, a, dv)
 	return tr, err
 }
 

@@ -259,6 +259,11 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if len(w.DefenseAuto.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d defense trips", len(w.DefenseAuto.Proposals)), cmd: sim.AcceptDefenseProposals{}})
 	}
+	its = append(its, item{r: row(), text: "Comet towing: " + w.TowingAuto.Mode.String(), cmd: sim.SetTowingMode{Mode: next(w.TowingAuto.Mode)},
+		tip: towingAutoTip})
+	if len(w.TowingAuto.Proposals) > 0 {
+		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d towing trips", len(w.TowingAuto.Proposals)), cmd: sim.AcceptTowingProposals{}})
+	}
 	its = append(its, item{r: row(), text: "Resettlement: " + w.Resettlement.Mode.String(), cmd: sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)},
 		tip: resettleAutoTip})
 	if len(w.Resettlement.Proposals) > 0 {
@@ -348,6 +353,7 @@ const (
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
+	towingAutoTip   = "Idle ships with a tug module bring comets or asteroids, whichever gives more water for the time, to your worlds in their system that have an atmospheric processor and less than 40% water.\n" + autoModesTip
 	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
 	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project at the front of the queue."
 )

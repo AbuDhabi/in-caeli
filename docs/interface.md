@@ -64,8 +64,8 @@ All in-game screens share one frame:
   selection itself is kept across screens. A body with a colony starts
   with a few lines on it: for the player's own colonies the type,
   population and whole facilities, for others the owner.
-  For a body, habitability comes with its problems and the terraforming
-  options that fix each. Long lines wrap to the panel's width, preferring
+  For a body, habitability comes with its problems and what fixing each
+  alone would gain. Long lines wrap to the panel's width, preferring
   to break after a comma; a "Label   value" line continues under its
   value. Details too tall for the panel scroll with the mouse wheel (three
   lines a step), with a scroll bar at the right edge; the scroll resets
@@ -177,7 +177,9 @@ numbers: a table of the jobs with share, target and result, where - and +
 change a target by 1% of the workers; under it the allocation mode, the
 weights, births and deaths, decadence and stability; a table of the
 facilities that stand, each with a button that tears it down after a
-confirmation; and a column with construction, terraforming weights, build
+confirmation; and a column with construction, terraforming (targets with - and
++, a click on one set by hand makes it automatic again; years left,
+habitability at the targets, water, magnetic field), build
 buttons and the project queue. Ships are ordered on F7, which also lists
 those in the queue.
 

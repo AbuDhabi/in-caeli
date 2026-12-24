@@ -759,7 +759,7 @@ Rules for this milestone:
   found by its ID, never by its body.
   Done when: tests cover each place and price, half richness, a helium-3
   supply from a giant's habitat, and an empty habitat filled from below.
-- [ ] **M14.7 Terraforming.** Atmospheric processor targets and effort,
+- [x] **M14.7 Terraforming.** Atmospheric processor targets and effort,
   magnetic field generator, comets and asteroids by tug with their
   automation, native life. Removes the old options.
   Done when: tests take Mars through the steps of the table in

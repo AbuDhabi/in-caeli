@@ -29,6 +29,7 @@ type World struct {
 	Polities       []Polity // computer polities; ID is index+1
 	Fleets         []Fleet  // alien fleets
 	DefenseAuto    ShipAutomation
+	TowingAuto     ShipAutomation // tugs fetching comets
 	Resettlement   ShipAutomation
 	DesignAuto     AutoMode // ship class design automation
 	Policies       [NumPolicies]bool
@@ -73,6 +74,7 @@ func (w *World) Tick() {
 		w.surveyAutomation()
 		w.groundStep()
 		w.defenseAutomation()
+		w.towingAutomation()
 		w.resettlement()
 		w.terraformStep()
 	}

@@ -399,6 +399,73 @@ func (s *economyScreen) tearItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item 
 	return its
 }
 
+// terraformItems lists colony c's terraforming targets, water and magnetic
+// field, one row each.
+func (s *economyScreen) terraformItems(c *sim.Colony, row func() ui.Rect) (its []item) {
+	w := s.g.world
+	b := &w.Bodies[c.Body]
+	label := func(text, tip string) { its = append(its, item{r: row(), text: text, tip: tip, dim: true}) }
+	if c.Has(sim.Processor) {
+		for t := range sim.NumAirTargets {
+			now, goal, info := b.Air(t), w.AirGoal(c, t), &sim.AirTargets[t]
+			tip := "Set by automation. - and + set it by hand."
+			if c.Air[t].Manual {
+				tip = "Set by hand. Click to give it back to automation."
+			}
+			if err := w.CanChangeAir(c, t); err != nil {
+				tip += "\nIdle: " + err.Error() + "."
+			} else {
+				tip += "\nChanges " + formatAir(t, w.AirRate(c, t)) + " a year."
+			}
+			set := func(d float64) sim.Command {
+				step := airSteps[t]
+				v := (math.Round(goal/step) + d) * step
+				return sim.SetAirTarget{Colony: c.ID, Target: t, Value: min(max(v, info.Min), info.Max)}
+			}
+			row := stepper(row(), fmt.Sprintf("%v %s to %s", t, strings.TrimSuffix(formatAir(t, now), " atm"), formatAir(t, goal)), tip, set(-1), set(1))
+			if c.Air[t].Manual {
+				row[0].cmd, row[0].on = sim.SetAirTarget{Colony: c.ID, Target: t, Auto: true}, true
+			}
+			its = append(its, row...)
+		}
+		left := "all targets reached"
+		if w.Terraforming(c) {
+			left = "no surplus of life support"
+			if y := w.TerraformYears(c); !math.IsInf(y, 1) {
+				left = fmt.Sprintf("%.0f years left", math.Ceil(y))
+			}
+		}
+		label("  "+left, "At the present surplus of life support workers. Four times the surplus: twice as fast.")
+		label(fmt.Sprintf("  habitability %d, at targets %d", b.Habitability, w.HabitabilityAtTargets(c)), "With the water and magnetic field of today.")
+	}
+	water := fmt.Sprintf("  water %.0f%%", 100*b.Water)
+	if n := sim.CometsNeeded(b); n > 0 {
+		water += fmt.Sprintf(", %d comets to 40%%", n)
+	}
+	label(water, "Ships with a tug module bring comets and asteroids (F7). An asteroid has a quarter of a comet's water.")
+	if c.Has(sim.FieldGenerator) {
+		text := "Magnetic field: on"
+		if c.FieldOff {
+			text = "Magnetic field: off"
+		} else if !b.Shielded() {
+			text = "Magnetic field: no surplus"
+		}
+		its = append(its, item{r: row(), text: text, cmd: sim.SetField{Colony: c.ID, On: c.FieldOff}, tip: facilityRoles[sim.FieldGenerator]})
+	}
+	return its
+}
+
+// formatAir formats a value of t.
+func formatAir(t sim.AirTarget, v float64) string {
+	switch t {
+	case sim.AirPressure:
+		return fmt.Sprintf("%.3g atm", v)
+	case sim.AirOxygen:
+		return fmt.Sprintf("%.3g%%", 100*v)
+	}
+	return fmt.Sprintf("×%.3g", v)
+}
+
 // items lays out the construction column for colony c: automation, then
 // the build buttons and the queue, each a scrolling list. top returns the
 // lists' scroll clamped, and lists their areas, for the mouse wheel.
@@ -434,23 +501,11 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	its = append(its, item{r: row(), text: "Construction: " + a.String(), tip: constructionTip,
 		cmd: sim.SetConstructionMode{Colony: c.ID, Mode: (a + 1) % 3}})
 	its = append(its, item{r: row(), text: "Resettlement: " + c.Migration.String(), cmd: sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)}, tip: migrationTip})
-	if c.Has(sim.Processor) {
-		toggled("Terraforming (weights)", "The atmospheric processor shares its work by these weights among the options that can work now.",
-			nil, c.HideTerraform, sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform})
-	}
-	if w := s.g.world; c.Has(sim.Processor) && !c.HideTerraform {
-		for o := range sim.NumTerraformOptions {
-			wt := c.Terraform[o]
-			text, tip := fmt.Sprintf("  %v: %g (%s)", o, wt, w.TerraformStatus(c, o)), o.Describe()+"\n"+sim.TerraformStatusHelp
-			if err := w.CanTerraform(c, o); err != nil {
-				tip += "\nIdle: " + err.Error() + "."
-			}
-			its = append(its, stepper(row(), text, tip, sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: max(0, wt-1)},
-				sim.SetTerraformWeight{Colony: c.ID, Option: o, Weight: wt + 1})...)
+	if c.Has(sim.Processor) || c.Has(sim.FieldGenerator) {
+		toggled("Terraforming", terraformTip, nil, c.HideTerraform, sim.ShowTerraform{Colony: c.ID, Show: c.HideTerraform})
+		if !c.HideTerraform {
+			its = append(its, s.terraformItems(c, row)...)
 		}
-		t := c.TargetPressure()
-		its = append(its, stepper(row(), fmt.Sprintf("  target %.2f atm", t), "Target pressure of the atmosphere option.",
-			sim.SetAtmTarget{Colony: c.ID, Atm: max(0, t-atmStep)}, sim.SetAtmTarget{Colony: c.ID, Atm: min(sim.MaxAtmTarget, t+atmStep)})...)
 	}
 	// Build buttons in the upper half of what is left, then the queue. Either
 	// list collapses with its header's show/hide button; the other then takes
@@ -608,11 +663,12 @@ const (
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In standard habitats: ×1.65 for lack of gravity. In all others: none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
 	migrationTip    = "People leave sources for destinations that have room, life support and stability: up to 0.5% a month between colonies at the same body, without ships, and by passenger liner to others."
+	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
 	queueTip        = "Built in order with the colony's industry points; what one project leaves goes to the next. Ships and habitats (from F7) wait without a shipyard and during a blockade."
 )
 
-// atmStep is how much one target pressure button moves, atm.
-const atmStep = 0.25
+// airSteps is how much one button moves each terraforming target.
+var airSteps = [sim.NumAirTargets]float64{sim.AirPressure: 0.25, sim.AirOxygen: 0.05, sim.AirGreenhouse: 0.1}
 
 // facilityRoles says what each facility type does.
 var facilityRoles = [sim.NumFacilityTypes]string{
@@ -620,8 +676,8 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Shipyard:         "Lets the colony build ships and habitats (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
 	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
 	sim.Fortifications:   "Garrison ×2 and +5 stability from policing.",
-	sim.Processor:        "Works the terraforming options chosen on F4.",
-	sim.FieldGenerator:   "Shields the world from radiation while life support covers the need.",
+	sim.Processor:        "Changes the air of the world toward the targets on F4, with the life support workers the colony does not need.",
+	sim.FieldGenerator:   "Shields the world from radiation. Takes life support workers, 5% of all before technology; without them to spare there is no field.",
 	sim.PropulsionLaser:  "Pushes ships with a laser sail: they use half the propellant to leave or reach this body.",
 	sim.AutomatedMine:    "Industry +25%.",
 	sim.AutomatedLab:     "Research +25%. Dangerous: its machines may rise up.",

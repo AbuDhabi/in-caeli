@@ -37,7 +37,8 @@ func (w *World) automate(c *Colony) {
 }
 
 // chooseBuild returns the first facility automation wants at colony c, if
-// any. It never builds automated factories and research labs, which can rise
+// any. It leaves worlds with native life as they are, which terraforming
+// kills. It never builds automated factories and research labs, which can rise
 // up, nor propulsion lasers and ships: those are the player's.
 func (w *World) chooseBuild(c *Colony) (FacilityType, bool) {
 	if len(c.Queue) > 0 {
@@ -49,7 +50,7 @@ func (w *World) chooseBuild(c *Colony) (FacilityType, bool) {
 		wants bool
 	}{
 		{Relay, home == nil || w.SystemOf(home.Body) != b.System},
-		{Processor, Terraformable(b) && b.Habitability < 100},
+		{Processor, b.Biosphere < Microbial && w.HabitabilityAtTargets(c) > b.Habitability},
 		{Shipyard, true},
 		{Refinery, true},
 		{AutomatedMine, true},

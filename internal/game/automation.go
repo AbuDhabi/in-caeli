@@ -57,6 +57,8 @@ func (s *automationScreen) items() (its []item, top float64) {
 	accept(len(w.SurveyAuto.Proposals), "survey trips", sim.AcceptSurveyProposals{})
 	button("Defense (F7): "+w.DefenseAuto.Mode.String(), sim.SetDefenseMode{Mode: next(w.DefenseAuto.Mode)}, defenseAutoTip)
 	accept(len(w.DefenseAuto.Proposals), "defense trips", sim.AcceptDefenseProposals{})
+	button("Comet towing (F7): "+w.TowingAuto.Mode.String(), sim.SetTowingMode{Mode: next(w.TowingAuto.Mode)}, towingAutoTip)
+	accept(len(w.TowingAuto.Proposals), "towing trips", sim.AcceptTowingProposals{})
 	button("Resettlement (F7): "+w.Resettlement.Mode.String(), sim.SetResettlementMode{Mode: next(w.Resettlement.Mode)}, resettleAutoTip)
 	accept(len(w.Resettlement.Proposals), "resettlement trips", sim.AcceptResettlement{})
 

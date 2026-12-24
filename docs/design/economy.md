@@ -8,12 +8,8 @@ disagree, that document wins and this one gets fixed.
 [M14](../roadmap.md#m14-redesign)).** Built: the two kinds of colony, the
 population limit, richness, workers and allocation, life support,
 indulgences, industry, research, growth and decadence, facilities, projects,
-construction automation, habitats, several colonies per body and moving at a
-body. Not built yet: what the terraforming facilities need from life support.
-Until then the code does this instead:
-
-- The two terraforming facilities work as [terraforming.md](terraforming.md)
-  says in its status (until M14.7).
+construction automation, habitats, several colonies per body, moving at a
+body, and what terraforming takes from life support.
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.
@@ -240,8 +236,8 @@ time when nothing else is queued, the first of this list that the colony
 lacks and can build:
 
 1. entanglement relay, outside the capital's system
-2. atmospheric processor, if the world can be terraformed and its
-   habitability is below 100
+2. atmospheric processor, if its automatic targets would raise the world's
+   habitability and it has no native life
 3. shipyard, fuel refinery
 4. automated mine
 5. fortifications, defense laser

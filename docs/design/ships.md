@@ -13,10 +13,8 @@ starting classes and designer; ships in the project queue of a colony with a
 shipyard; fuel, supplies and repairs; survey; interception and jamming; the
 defense laser, garrisons, orbital minefields and fortresses; the propulsion
 laser; the relay of a colony, which reaches any distance; construction ships
-and habitats. Not built yet, and what the code does until then:
+and habitats; towing with its automation; von Neumann copies. Not built yet, and what the code does until then:
 
-- A von Neumann module copies its ship as specified; a tug tows ships and
-  moves asteroids and comets by hand, without automation (until M14.7).
 - Light lag remains for whatever has no relay in contact (until M14.8).
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
@@ -356,10 +354,11 @@ with a refinery there.
   (see [terraforming.md](terraforming.md#water)). The rock throws out its
   own mass, so it costs the ship no extra delta-v, but the trip takes four
   times as long. Not through warp.
-- **Comet automation**: an automatic tug with nothing to do brings comets, or
-  asteroids where there is no comet belt, to a player world in its system
-  with a running atmospheric processor and less than 40% water. Automatic by
-  default, empire-wide.
+- **Comet automation**: an automatic tug with nothing to do brings comets or
+  asteroids to a player world in its system with an atmospheric processor and
+  less than 40% water, the oldest colony first. It picks the belt that gives
+  the most water for the time and that its supplies allow, and refuels like a
+  survey ship. Automatic by default, empire-wide.
 - **Scuttling** a ship with people aboard costs labor and military loyalty,
   unchanged.
 

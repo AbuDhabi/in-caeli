@@ -215,15 +215,20 @@ func (w *World) baseResearch(c *Colony) float64 {
 }
 
 // AutoTarget returns how allocation automation shares out colony c's
-// workers: its needs first, life support before indulgences, and the rest by
-// the weights of industry and research.
+// workers: its needs first, life support (with that of a magnetic field)
+// before indulgences, then a share for terraforming, and the rest by the
+// weights of industry and research.
 func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
-	t[JobLifeSupport] = min(1, targetMargin*w.JobNeed(c, JobLifeSupport))
+	t[JobLifeSupport] = min(1, targetMargin*(w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c)))
 	left := 1 - t[JobLifeSupport]
 	if n := w.JobNeed(c, JobIndulgences); !math.IsInf(n, 1) {
 		t[JobIndulgences] = min(left, n)
 	}
 	left -= t[JobIndulgences]
+	if w.Terraforming(c) {
+		t[JobLifeSupport] += terraformShare * left
+		left -= terraformShare * left
+	}
 	a := 0.5
 	if sum := c.IndustryWeight + c.ResearchWeight; sum > 0 {
 		a = c.IndustryWeight / sum

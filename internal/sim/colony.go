@@ -59,18 +59,18 @@ type Colony struct {
 	Uprising *Uprising // machines at war with the people here, or nil
 	Machines float64   // strength of the machines that hold the colony and killed its people; 0 if none do
 
-	Construction  AutoMode                     // of the construction queue
-	Proposals     []BuildItem                  // Advised mode: items proposed for the queue
-	Migration     MigrationRole                // for automated resettlement
-	Terraform     [NumTerraformOptions]float64 // how its atmospheric processor shares its work, by weight
-	AtmTarget     float64                      // atm, target of the atmosphere option; 0 means DefaultAtmTarget
-	HideTerraform bool                         // F4 shows the terraforming weights collapsed; a display choice kept with the save
-	HideBuild     bool                         // F4 shows the build buttons collapsed; a display choice kept with the save
-	HideQueue     bool                         // F4 shows the queue collapsed; a display choice kept with the save
-	Decadence     float64                      // 0 to 1; see demography.go
-	VolcanoUntil  Time                         // a volcanic winter raises the life support need until then
-	FlareUntil    Time                         // a stellar flare keeps industry and research down until then
-	Milestone     int64                        // last population milestone reported, people
+	Construction  AutoMode                  // of the construction queue
+	Proposals     []BuildItem               // Advised mode: items proposed for the queue
+	Migration     MigrationRole             // for automated resettlement
+	Air           [NumAirTargets]AirSetting // targets of its atmospheric processor
+	FieldOff      bool                      // the player switched its magnetic field generator off
+	HideTerraform bool                      // F4 shows the terraforming section collapsed; a display choice kept with the save
+	HideBuild     bool                      // F4 shows the build buttons collapsed; a display choice kept with the save
+	HideQueue     bool                      // F4 shows the queue collapsed; a display choice kept with the save
+	Decadence     float64                   // 0 to 1; see demography.go
+	VolcanoUntil  Time                      // a volcanic winter raises the life support need until then
+	FlareUntil    Time                      // a stellar flare keeps industry and research down until then
+	Milestone     int64                     // last population milestone reported, people
 }
 
 // Population returns the number of people in the colony.
@@ -121,6 +121,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.startSurveys()
 	w.SurveyAuto.Mode = Automatic
 	w.DefenseAuto.Mode = Automatic
+	w.TowingAuto.Mode = Automatic
 	w.Resettlement.Mode = Automatic
 	w.DesignAuto = Advised
 	w.startPolitics()

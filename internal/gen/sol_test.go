@@ -38,7 +38,7 @@ func TestHomeQualities(t *testing.T) {
 				}
 			}
 			// Placed where its temperature follows from the star.
-			if k, _ := sim.SurfaceClimate(sun.Luminosity/(h.a*h.a), h.pressure, 1, 0, h.water, false); math.Abs(k-h.temperature) > 1e-6*k {
+			if k, _ := sim.SurfaceClimate(sun.Luminosity/(h.a*h.a), h.pressure, 1, h.water, false); math.Abs(k-h.temperature) > 1e-6*k {
 				t.Fatalf("%v seed %d: %g K at %g AU", q, seed, h.temperature, h.a)
 			}
 		}

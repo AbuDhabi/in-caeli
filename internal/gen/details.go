@@ -48,7 +48,7 @@ func details(r *rand.Rand, p *planet, s *Star, a float64) {
 	case p.kind == sim.KindIcyWorld:
 		p.water = 1
 	default:
-		switch _, h := sim.SurfaceClimate(light, p.pressure, 1, 0, 1, false); {
+		switch _, h := sim.SurfaceClimate(light, p.pressure, 1, 1, false); {
 		case h == sim.HydroOceans:
 			p.water = uniform(r, 0.05, 1)
 		case h == sim.HydroIce && r.Float64() < 0.5:
@@ -65,7 +65,7 @@ func details(r *rand.Rand, p *planet, s *Star, a float64) {
 // from its air, water and starlight; a is the distance to star s (AU).
 func (p *planet) climate(s *Star, a float64) {
 	light := s.Luminosity / (a * a)
-	p.temperature, p.hydro = sim.SurfaceClimate(light, p.pressure, 1, 0, p.water, false)
+	p.temperature, p.hydro = sim.SurfaceClimate(light, p.pressure, 1, p.water, false)
 	if !p.kind.IsSolid() {
 		albedo := 0.3
 		if p.kind == sim.KindGasGiant {
