@@ -33,6 +33,11 @@ go run .
 - [docs/building.md](docs/building.md) - reference on building the code.
 - [docs/testing.md](docs/testing.md) - how tests should work.
 - [docs/sketch.md](docs/sketch.md) - broad, human-written outline of the project.
+  [docs/human_design/economy.md](docs/human_design/economy.md) - human-written economy design,
+  [docs/human_design/politics.md](docs/human_design/politics.md) - human-written politics design,
+  [docs/human_design/technology.md](docs/human_design/technology.md) - human-written technology design,
+  [docs/human_design/terraforming.md](docs/human_design/terraforming.md) - human-written terraforming design,
+  [docs/human_design/ships.md](docs/human_design/ships.md) - human-written ships design.
 - [docs/roadmap.md](docs/roadmap.md) - detailed implementation plan.
 - [docs/interface.md](docs/interface.md) - user interface specification.
 - [docs/settings.md](docs/settings.md) - game settings reference.

@@ -2,6 +2,8 @@
 
 In Caeli is a space colonization and exploration simulator. Player leads a planetary (then interplanetary and interstellar) government.
 
+
+
 ## Inspirations
 
 Sid Meier's Alpha Cenutauri, Master of Orion 1, Steve Walmsley's Aurora 4x, Dwarf Fortress, The Dictator's Handbook.
@@ -19,6 +21,8 @@ The game has no victory condition, you can only lose (or stop playing), but the 
 
 2D graphics. Mouse and keyboard input. There should be plenty of options to automate almost anything, so that the player can focus
 on what they find interesting to manage, as opposed to micromanagement of everything.
+
+Saves do not need to be compatible between versions.
 
 ## Game universe
 
@@ -39,6 +43,8 @@ such as stellar classes, should be familiar to people interested in the topic.
 Limited terraforming should be possible, within reasonable plausibility of what advanced technology and enormous amounts of resources
 can do. Both relatively quick and long terraforming options should exist. 
 
+More detail in [docs/human_design/terraforming.md](docs/human_design/terraforming.md)
+
 #### Alien life
 
 Should be there, but not particularly commonplace. Most celestial bodies are to be completely lifeless just as in the real world. A
@@ -54,9 +60,9 @@ Based on real world concepts, including theoretical ones which are plausible but
 2. Faster-than-light travel. A sacrifice to gameplay, since we don't want a "waiting 500 years" simulator here to get anywhere.
 
 Those two exceptions should be low-hanging fruit; FTL comms should be a research project the player can do shortly after starting
-the game, but not truly necessary for single system play initially. FTL travel needs to be gated after FTL comms, and allows
-leaving the home system to explore, exploit and colonize. Only one kind of FTL technology should be possible, not multiple competing
-ways of getting around, but upgrades on the basic technologies should be possible to obtain. What I'm thinking is some kind of 
+the game (or just unlocked at start); necessary for command and control out of system. FTL travel needs to be gated after FTL comms, 
+and allows leaving the home system to explore, exploit and colonize. Only one kind of FTL technology should be possible, not multiple 
+competing ways of getting around, but upgrades on the basic technologies should be possible to obtain. What I'm thinking is some kind of 
 "entangled particle" technobabble for FTL comms and "spacetime warping" for FTL travel. Sublight travel should also have a place for
 in-system movement.
 
@@ -68,6 +74,8 @@ time.
 
 Space craft are to designable by the user from components unlocked with technology.
 
+More detail in [docs/human_design/technology.md](docs/human_design/technology.md) and [docs/human_design/ships.md](docs/human_design/ships.md)
+
 #### Politics
 
 Known, abstract principles of politics apply and much of the player's job is to keep control and focus, preventing unrest, rebellion,
@@ -76,3 +84,12 @@ and the like. While the player will remain in control of the game even through c
 the player represents a sort of abstract shadowy cabal steering things from behind the scenes; not literally, loyalty and control are
 towards the government, it's just a bullshit explanation how the player steers things), they will lose the game if they lose all their
 people.
+
+More detail in [docs/human_design/politics.md](docs/human_design/politics.md)
+
+
+#### Economy
+
+Some planetary economy management needs to be present, but not micromanaging building farm #3526.
+
+More detail in [docs/human_design/economy.md](docs/human_design/economy.md)

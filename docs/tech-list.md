@@ -1,7 +1,7 @@
 # Technologies
 
 All 150 technologies, by field, in line order (the order breakthroughs reach
-them). "Core" technologies are always unlocked. Human and AI curated.
+them). "Core" technologies are always unlocked.
 
 ## Physics
 

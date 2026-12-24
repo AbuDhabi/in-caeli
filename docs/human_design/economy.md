@@ -1,0 +1,71 @@
+# Economy
+
+Planetary economies need to have a population with accurate number of people; no abstract pops. 
+Allocation of these people into jobs is the bulk of the economic gameplay. Only a fraction of the
+population is mature and fit to work (children, elderly, ill, etc - might not be). Manipulation of
+the knobs does not yield instant results; political and technological factors affect the rate at
+which actual worker allocations align with targets.
+
+## Worker allocation
+
+The jobs are:
+1. Life Support: the bare necessities of subsistence.
+    - On high habitability worlds, this means food production and distribution, sanitation and 
+      pollution control.
+    - On low habilitability worlds, this additionally means keeping air inside and breathable, 
+      water available, temperature right, etc.
+    - On maximum habitability worlds, it's a small fraction of the population. On minimally 
+      habitable ones, vast majority must do this to survive.
+    - Above required levels, small bonus to population growth. Below required levels - deaths, 
+      loss of decadence, instability.
+2. Indulgences: consumer goods and services people want but don't need.
+    - Minimum required level set primarily by decadence.
+    - Below required levels, instability and loss of decadence.
+    - Above required levels, stability and gain of decadence.
+3. Industry: production capacity available to the government.
+    - Required to build facitilies and space ships.
+4. Research: generates research points which unlock new technologies.
+
+Each of these has an output, and the output for a given amount of people can change with 
+location (eg. world richness) and unlocked technology.
+
+## Decadence
+
+Decadence is a measure of how collectively effective a population is. With low decadence, the
+population reproduces quickly and desires few luxuries; indulgences allocation is low. With 
+high decadence, population reproduces slowly (which can be too slow for replacement, never mind
+growth) and requires massive allocation of indulgences. Decadence is independent of stability,
+but tends to coincide with it. Over time, decadence tends to rise, possibly kept in check by low
+world habitability, ground combat and policies.
+
+## Stability
+
+Stability represents the placidity and obedience of the population to the government. Low
+stability means unrest, disorder and disobedience. High stability means order, internal peace
+and following orders.
+
+## Resources
+
+Natural resources are treated abstractly, per type of world. Rocky worlds have abundant mineral
+and/or liquid resources to fuel spacefaring economies. Icy worlds are poor, but still capable of
+supporting industry to a lesser extent. Richer worlds provide more output of every job allocated,
+it's much the same kind of effect that technologies have (but technologies only improve things).
+
+## Facilities
+
+Facilities are a binary distinction; either a world has something, or it doesn't. Industry output
+is used to build them.
+
+1. Atmospheric processor (changes atmosphere, see [human_design/terraforming.md](human_design/terraforming.md)).
+2. Magnetic field generator (generates magnetic field, see [human_design/terraforming.md](human_design/terraforming.md)).
+3. Shipyard (allows construction of space ships, see [human_design/ships.md](human_design/ships.md)).
+4. Entanglement relay (allows instant communication without range limits, in non-capital colonies, a certain amount per population is needed to avoid political problems).
+5. Propulsion laser (combined with the laser sail ship module, allows reducing propellant costs to/from world, see [human_design/ships.md](human_design/ships.md)).
+6. Automated mine (increases industry output by 25%).
+7. Automated research lab (increases research output by 25%, dangerous: can cause AI uprising).
+8. Automated factory (increases industry output by 25%, dangerous: can cause AI uprising).
+9. Fortifications (doubles ground combat power).
+10. Defense laser (can attack enemy ships in orbit).
+11. Fuel refinery (supplies propellant for ships, and helium-3 if in a habitat around a ice or gas giant).
+
+
