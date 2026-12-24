@@ -9,8 +9,8 @@ import (
 // body; other places take habitats. Only a ship with a colony module can
 // (decision, human). Its colonists and crew settle there; a ship without
 // colonists leaves its crew, and an automated ship without colonists founds an
-// empty colony that people can join later. A relay on board becomes the relay
-// of the colony, and the ship is used up.
+// empty colony that people can join later. The colony module leaves an
+// entanglement relay (human), and the ship is used up.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -47,9 +47,7 @@ func (c FoundColony) apply(w *World) error {
 	} else {
 		col.Stability = 100 // empty: no one to grow discontent
 	}
-	if s.Stats.Relay {
-		col.Facilities[Relay] = true
-	}
+	col.Facilities[Relay] = true // part of the colony module
 	w.startJobs(&col)
 	if people > 0 {
 		col.Stability = w.StabilityTarget(&col)

@@ -336,7 +336,11 @@ func (s *fleetsScreen) buildColumn(l *rowList) int {
 // habitatTip is the tooltip of the build button of a habitat of type t at
 // body b.
 func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
-	tip := fmt.Sprintf("Costs %s industry points. Room for %s people", formatNumber(w.HabitatPoints(t, b)), formatNumber(sim.Habitats[t].People))
+	tip := fmt.Sprintf("Costs %s industry points", formatNumber(sim.Habitats[t].Points))
+	if w.FreeHabitat(t, b) {
+		tip = fmt.Sprintf("Free: made from local rock, next to the other projects. It takes as long as %s industry points would", formatNumber(sim.Habitats[t].Points))
+	}
+	tip += fmt.Sprintf(". Room for %s people", formatNumber(sim.Habitats[t].People))
 	if t == sim.StandardHabitat {
 		tip += ", whose health suffers without gravity"
 	}
@@ -349,7 +353,7 @@ const (
 	shipSilentTip   = "Outside the capital's system a ship needs a relay module in range of the capital, a colony's relay or another ship in contact, or a colony's relay at its body. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. A relay on board becomes the entanglement relay of the colony."
+	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip

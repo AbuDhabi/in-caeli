@@ -18,12 +18,8 @@ type HabitatInfo struct {
 	Points float64 // industry points to build it
 	Tech   TechID
 	Belt   bool // built only in belts
-	Rock   bool // in a belt made from local rock, for beltWork of the price
+	Rock   bool // in a belt made from local rock, which is free
 }
-
-// beltWork is the share of its price that a habitat hollowed out of a belt's
-// rock costs: moving the rock is the only work left.
-const beltWork = 0.02
 
 // Habitats is the habitat table, indexed by ColonyType. Surface is no habitat
 // and has only a name.
@@ -37,14 +33,11 @@ var Habitats = [NumColonyTypes]HabitatInfo{
 	McKendreeCylinder: {Name: "McKendree cylinder", People: 1e10, Points: 2e8, Tech: TechDiamondoid, Rock: true},
 }
 
-// HabitatPoints returns the industry points a habitat of type t costs at
-// body b.
-func (w *World) HabitatPoints(t ColonyType, b BodyID) float64 {
-	h := &Habitats[t]
-	if h.Rock && w.Bodies[b].Kind.IsBelt() {
-		return h.Points * beltWork
-	}
-	return h.Points
+// FreeHabitat reports whether a habitat of type t at body b is made from local
+// rock. It then costs no industry points, but takes the builder as long as if
+// it did (human).
+func (w *World) FreeHabitat(t ColonyType, b BodyID) bool {
+	return Habitats[t].Rock && w.Bodies[b].Kind.IsBelt()
 }
 
 // SuitsHabitat reports why no habitat of type t can be built at body b, or

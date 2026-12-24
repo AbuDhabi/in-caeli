@@ -71,7 +71,7 @@ industry points (see [economy.md](economy.md#projects)).
 
 | Module | From | Mass (t) | Crew | Power (kW) | Points | Does |
 |--------|------|----------|------|------------|--------|------|
-| Colony | start | 10 000 | 20 | 1 000 | 100 000 | founds a colony, 10 000 colonists |
+| Colony | start | 10 000 | 20 | 1 000 | 100 000 | founds a colony with a relay, 10 000 colonists |
 | Cryo colony | cryogenic suspension | 6 350 | 20 | 1 000 | 125 000 | the same, asleep |
 | Passenger | start | 6 000 | 20 | 500 | 40 000 | 10 000 passengers |
 | Cryo passenger | cryogenic suspension | 2 350 | 10 | 500 | 50 000 | the same, asleep |
@@ -199,16 +199,17 @@ A habitat is built like a ship but is a colony (see
 | Standard | closed-loop life support (core) | 100 000 | 150 000 | microgravity strains health |
 | Rotating | rotating habitats | 100 000 | 250 000 | no strain, as all below |
 | Inflatable | inflatable habitats | 100 000 | 80 000 | |
-| Asteroid | asteroid hollowing | 1 million | belts only | |
+| Asteroid | asteroid hollowing | 1 million | 250 000 | belts only |
 | O'Neill cylinder | O'Neill cylinders | 10 million | 5 000 000 | |
 | McKendree cylinder | diamondoid structures | 10 billion | 200 000 000 | |
 
 - **Where**: in orbit of the builder's body, a star included (open space), or
   in the belt the builder is in. A shipyard builds at its own body.
 - **In a belt**, asteroid habitats, O'Neill and McKendree cylinders are made
-  from local rock: they are free (human). Only the work of moving it is
-  left, 2% of the price: 5 000 points for an asteroid habitat (2% of a
-  rotating one's price), 100 000 and 4 000 000.
+  from local rock: they are free, but take as long as if they cost their
+  points (human). So the builder makes one at a time next to its other
+  projects, at the speed all its points would give, and the other projects
+  lose none.
 - A new habitat is empty, and named after its body and a number ("Mars
   habitat 1"). Its body counts as surveyed from orbit. People come by ship, or without one from a colony
   at the same body (see [economy.md](economy.md#moving-people)).
@@ -336,8 +337,10 @@ with a refinery there.
 - A ship with a colony module founds a surface colony on any world with a
   solid surface that has none, whatever its habitability. Not at giants,
   stars or belts: those take habitats.
-- The ship is used up (human). Its colonists and crew become the people. A
-  relay module aboard becomes the colony's relay; nothing else is left.
+- The ship is used up (human). Its colonists and crew become the people. The
+  colony gets an entanglement relay, whose price is part of the colony
+  module's, whether or not the ship had a relay module (human). Nothing else
+  is left.
 - An automated colony ship takes colonists aboard like any other. The player
   can unload them first; the ship then founds an empty colony (human).
 
@@ -410,7 +413,8 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
 
 - "O'Neill, as asteroid" and "McKendree, as O'Neill" are read as: free in
   belts, but they can also be built elsewhere for the full price.
-- Free in belts still takes the builder's time.
+- The full price of an asteroid habitat, which sets its build time, is that
+  of a rotating habitat.
 - McKendree cylinders come from diamondoid structures, the last Engineering
   technology; no technology on the list names them.
 - Interception is a fixed amount and jamming a percentage, so that they

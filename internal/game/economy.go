@@ -695,7 +695,9 @@ func (g *Game) queueRows(l *rowList, colony sim.ColonyID, ship sim.ShipID, at si
 		}
 		l.add(item{r: remove, text: "x", tip: "Remove; points spent on it are lost", cmd: sim.RemoveBuildItem{Colony: colony, Ship: ship, Index: i}})
 		text := "Under way"
-		if at != sim.NoBody {
+		if at != sim.NoBody && w.FreeHabitat(q.Habitat, at) {
+			text = fmt.Sprintf("Free, %.0f%%", 100*q.Progress/w.ItemPoints(at, &q))
+		} else if at != sim.NoBody {
 			text = ui.Compact(q.Progress) + " of " + ui.Compact(w.ItemPoints(at, &q))
 		}
 		if days != nil && math.IsInf(days[i], 1) {
@@ -703,7 +705,7 @@ func (g *Game) queueRows(l *rowList, colony sim.ColonyID, ship sim.ShipID, at si
 		} else if days != nil {
 			text += ", " + formatBuildTime(days[i])
 		}
-		l.line("    "+text, "Industry points spent of all, and when it is done at today's output, after the projects before it.", ui.ColorDim)
+		l.line("    "+text, "Industry points spent of all, and when it is done at today's output, after the projects before it. A free habitat takes no points and goes on next to the others, one at a time.", ui.ColorDim)
 	}
 }
 
@@ -712,23 +714,27 @@ func (g *Game) queueRows(l *rowList, colony sim.ColonyID, ship sim.ShipID, at si
 // points a day: a button, with the price and time.
 func (g *Game) orbitalRows(l *rowList, colony sim.ColonyID, ship sim.ShipID, at sim.BodyID, rate float64) {
 	w := g.world
-	row := func(name, tip string, points float64, cmd sim.Command) {
+	row := func(name, tip string, points float64, free bool, cmd sim.Command) {
+		cost := ui.Compact(points)
+		if free {
+			cost = "free"
+		}
 		r := l.next()
 		button, price := r.SplitLeft(0.54 * r.W)
 		price.X += g.p.Pad()
 		price.W -= g.p.Pad()
 		l.add(item{r: button, text: name, tip: tip, cmd: cmd},
-			item{r: price, text: ui.Compact(points) + ", " + formatBuildTime(w.OrbitalDays(points, rate)), dim: true, tip: "Industry points, and the time alone at today's output."})
+			item{r: price, text: cost + ", " + formatBuildTime(w.OrbitalDays(points, rate)), dim: true, tip: "Industry points, and the time alone at today's output."})
 	}
 	for i, cl := range w.Classes {
 		if cl.Retired || !w.ClassAvailable(&cl) || ship != 0 && !w.CanCrew(&cl, at) {
 			continue
 		}
-		row(cl.Name, classTip(w, &cl), cl.Stats().Points, sim.AddShipOrder{Colony: colony, Ship: ship, Class: i})
+		row(cl.Name, classTip(w, &cl), cl.Stats().Points, false, sim.AddShipOrder{Colony: colony, Ship: ship, Class: i})
 	}
 	for t := sim.StandardHabitat; t < sim.NumColonyTypes; t++ {
 		if w.SuitsHabitat(t, at) == nil {
-			row(t.String(), habitatTip(w, t, at), w.HabitatPoints(t, at), sim.AddHabitatOrder{Colony: colony, Ship: ship, Type: t})
+			row(t.String(), habitatTip(w, t, at), sim.Habitats[t].Points, w.FreeHabitat(t, at), sim.AddHabitatOrder{Colony: colony, Ship: ship, Type: t})
 		}
 	}
 }

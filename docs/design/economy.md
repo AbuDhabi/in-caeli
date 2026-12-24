@@ -221,8 +221,8 @@ buildings give a plain effect instead.
   facilities work only at surface colonies; the others also in habitats. A
   body has one of each terraforming facility at most.
 - Each is built once per colony. Facilities need no staff, and cannot be
-  moved. A colony ship with a relay module leaves a relay at the colony it
-  founds.
+  moved. A colony founded by a ship starts with an entanglement relay
+  (human); a habitat starts with nothing.
 - Build times follow from the points: a shipyard takes the home world about
   six weeks and a colony of a million on Mars about 19 years, with half of
   the free workers in industry and no technology.

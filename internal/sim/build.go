@@ -29,14 +29,15 @@ func (w *World) FacilityPoints(c *Colony, t FacilityType) float64 {
 	return w.ItemPoints(c.Body, &BuildItem{Type: t})
 }
 
-// ItemPoints returns the industry points project it costs at body b.
+// ItemPoints returns the industry points project it costs at body b, or for a
+// free habitat those that its build time is worth.
 func (w *World) ItemPoints(b BodyID, it *BuildItem) float64 {
 	switch {
 	case it.Ship:
 		st := w.Classes[it.Class].Stats()
 		return st.Points
 	case it.Habitat != Surface:
-		return w.HabitatPoints(it.Habitat, b)
+		return Habitats[it.Habitat].Points
 	}
 	points := Facilities[it.Type].Points * w.Modifier(ModFacilityCost)
 	if Facilities[it.Type].Planetary {
@@ -89,22 +90,28 @@ func (c *Colony) canBuild(it *BuildItem) bool {
 }
 
 // QueueDays returns in how many days each project in colony c's queue is done
-// at today's output: infinite for one that waits.
+// at today's output: infinite for one that waits. Free habitats go on next to
+// the rest, one after the other.
 func (w *World) QueueDays(c *Colony) []float64 {
-	days, rate, sum := make([]float64, len(c.Queue)), w.IndustryPoints(c), 0.0
+	days, rate := make([]float64, len(c.Queue)), w.IndustryPoints(c)
+	var paid, free float64
 	for i := range c.Queue {
 		it := &c.Queue[i]
 		if !c.canBuild(it) {
 			days[i] = math.Inf(1)
 			continue
 		}
+		sum := &paid
+		if w.FreeHabitat(it.Habitat, c.Body) {
+			sum = &free
+		}
 		left := max(0, w.ItemPoints(c.Body, it)-it.Progress)
 		if it.orbital() {
-			sum += w.OrbitalDays(left, rate)
+			*sum += w.OrbitalDays(left, rate)
 		} else {
-			sum += left / rate
+			*sum += left / rate
 		}
-		days[i] = sum
+		days[i] = *sum
 	}
 	return days
 }
@@ -138,11 +145,23 @@ func (w *World) shipsBuild() {
 
 // work spends points on queue q of a builder at body b, in order, skipping
 // what can says has to wait. What an item leaves goes to the next one; points
-// left over are lost. c is the builder if it is a colony, else nil.
+// left over are lost. The first free habitat goes on next to that, as fast as
+// all the points would build it. c is the builder if it is a colony, else nil.
 func (w *World) work(q *[]BuildItem, points float64, b BodyID, c *Colony, builder string, can func(*BuildItem) bool) {
 	var habitats []ColonyType
+	next := func(free bool) int {
+		return slices.IndexFunc(*q, func(it BuildItem) bool { return w.FreeHabitat(it.Habitat, b) == free && can(&it) })
+	}
+	if i := next(true); i >= 0 {
+		it := &(*q)[i]
+		it.Progress += points * w.Modifier(ModShipbuilding)
+		if it.Progress >= w.ItemPoints(b, it) {
+			habitats = append(habitats, it.Habitat)
+			*q = slices.Delete(*q, i, i+1)
+		}
+	}
 	for points > 0 {
-		i := slices.IndexFunc(*q, func(it BuildItem) bool { return can(&it) })
+		i := next(false)
 		if i < 0 {
 			break
 		}

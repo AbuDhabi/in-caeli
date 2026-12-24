@@ -21,26 +21,26 @@ func TestHabitatsMatchDocs(t *testing.T) {
 		if h.People != people[r[2]] {
 			t.Errorf("%s: %g people, docs say %s", h.Name, h.People, r[2])
 		}
-		if !h.Belt && h.Points != number(t, r[3]) {
+		if h.Points != number(t, r[3]) {
 			t.Errorf("%s: %g points, docs say %s", h.Name, h.Points, r[3])
 		}
 	}
 }
 
-// TestHabitatPlaces checks where each type can be built and its price in
-// orbit and in a belt.
+// TestHabitatPlaces checks where each type can be built and where it
+// is free.
 func TestHabitatPlaces(t *testing.T) {
 	w := solarWorld()
 	for _, tt := range []struct {
 		typ         ColonyType
-		orbit, belt float64 // points; 0 where it cannot be built
+		orbit, free bool // can be built outside belts; costs nothing in one
 	}{
-		{StandardHabitat, 150000, 150000},
-		{RotatingHabitat, 250000, 250000},
-		{InflatableHabitat, 80000, 80000},
-		{AsteroidHabitat, 0, 5000},
-		{ONeillCylinder, 5e6, 1e5},
-		{McKendreeCylinder, 2e8, 4e6},
+		{StandardHabitat, true, false},
+		{RotatingHabitat, true, false},
+		{InflatableHabitat, true, false},
+		{AsteroidHabitat, false, true},
+		{ONeillCylinder, true, true},
+		{McKendreeCylinder, true, true},
 	} {
 		w.Research.Known[Habitats[tt.typ].Tech] = false
 		if w.SuitsHabitat(tt.typ, 2) == nil {
@@ -49,15 +49,11 @@ func TestHabitatPlaces(t *testing.T) {
 		w.learn(Habitats[tt.typ].Tech)
 		for _, k := range []BodyKind{KindRocky, KindGasGiant, KindStar, KindAsteroidBelt, KindCometBelt} {
 			w.Bodies[2].Kind = k
-			want := tt.orbit
-			if k.IsBelt() {
-				want = tt.belt
-			}
-			if err := w.SuitsHabitat(tt.typ, 2); (err == nil) != (want > 0) {
+			if err := w.SuitsHabitat(tt.typ, 2); (err == nil) != (tt.orbit || k.IsBelt()) {
 				t.Errorf("%v at a %v: %v", tt.typ, k, err)
 			}
-			if got := w.ItemPoints(2, &BuildItem{Habitat: tt.typ}); want > 0 && !near(got, want) {
-				t.Errorf("%v at a %v: %g points, want %g", tt.typ, k, got, want)
+			if got := w.FreeHabitat(tt.typ, 2); got != (tt.free && k.IsBelt()) {
+				t.Errorf("%v at a %v: free %v", tt.typ, k, got)
 			}
 		}
 	}
@@ -100,6 +96,32 @@ func TestShipyardBuildsHabitats(t *testing.T) {
 	runDays(w, 40) // empty habitats run without trouble
 	if c := w.Colonies[1]; c.Population() != 0 || c.Unrest != Calm {
 		t.Errorf("after 40 days %+v", c)
+	}
+}
+
+// TestFreeHabitats checks that habitats made from a belt's rock take their
+// full time, one after the other, and no points from the other projects.
+func TestFreeHabitats(t *testing.T) {
+	w := solarWorld()
+	c := &w.Colonies[0]
+	w.Bodies[c.Body].Kind = KindAsteroidBelt
+	day := w.IndustryPoints(c)
+	c.Queue = []BuildItem{{Habitat: AsteroidHabitat}, {Habitat: AsteroidHabitat}, {Type: AutomatedMine}, {Habitat: RotatingHabitat}}
+	mine := w.ItemPoints(c.Body, &c.Queue[2]) / day
+	want := []float64{250000 / day, 500000 / day, mine, mine + 250000/day}
+	for i, got := range w.QueueDays(c) {
+		if !near(got, want[i]) {
+			t.Errorf("project %d done after %g days, want %g", i, got, want[i])
+		}
+	}
+	w.build(c)
+	if q := c.Queue; !near(q[0].Progress, day) || q[1].Progress != 0 || !near(q[2].Progress, day) || q[3].Progress != 0 {
+		t.Errorf("after a day %+v", q)
+	}
+	c.Queue[0].Progress = 250000 - day/2
+	w.build(c)
+	if q := w.Colonies[0].Queue; len(w.Colonies) != 2 || w.Colonies[1].Type != AsteroidHabitat || len(q) != 3 || q[0].Progress != 0 || !near(q[1].Progress, 2*day) {
+		t.Errorf("%d colonies, queue %+v", len(w.Colonies), q)
 	}
 }
 

@@ -48,7 +48,7 @@ func TestFoundColony(t *testing.T) {
 		if w.Ship(id) != nil {
 			t.Errorf("%s: ship not used up", tt.name)
 		}
-		if c.FacilityCount() != 0 {
+		if !c.Has(Relay) || c.FacilityCount() != 1 { // the ark has no relay of its own
 			t.Errorf("%s: facilities %+v", tt.name, c.Facilities)
 		}
 		for range 30 * 24 {
@@ -77,7 +77,7 @@ func TestFoundEmptyColony(t *testing.T) {
 	w.learn(TechAutonomousProbes) // automation modules need it
 	w.Bodies[2].Habitability = 60
 	w.Classes = append(w.Classes, fitted(w, Part{CompThermalRocket, 4}, Part{CompTank, 40},
-		Part{CompAutomation, 1}, Part{CompColony, 1}, Part{CompRelay, 1}))
+		Part{CompAutomation, 1}, Part{CompColony, 1}))
 	id := shipAtMars(w, len(w.Classes)-1)
 	s := w.Ship(id)
 	if !s.Stats.Automated || s.Colonists != 10000 || s.Crew != 0 || !near(s.SupplyDays(), 730) {
