@@ -408,7 +408,7 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 			return sim.SetJobTarget{Colony: c.ID, Job: j, Share: min(max(v, 0), 1)}
 		}
 		sl := item{r: slider, slider: true, v: target[j], key: jobKey{c.ID, j}, tip: allocationTip}
-		if !c.Locked[j] {
+		if !c.Locked[j] && !w.Adrift(c) {
 			sl.slide = set
 			l.add(item{r: minus, text: "-", cmd: set(c.Target[j] - sliderStep), tip: "Target -1%"},
 				item{r: plus, text: "+", cmd: set(c.Target[j] + sliderStep), tip: "Target +1%"})
@@ -783,6 +783,9 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [3]float64, cols [
 	if text := noContact(g.world, c.ID); text != "" {
 		h.line(text, noContactTip, colorHardship)
 	}
+	if text := adrift(g.world, c); text != "" {
+		h.line(text, "Away from any world a habitat has nothing to make indulgences, industry or research from. It keeps its people alive, and they return to their jobs at the next world.", colorHardship)
+	}
 	its = h.its
 	_, rest := area.SplitTop(h.y - area.Y + g.p.Pad())
 	cols = splitShares(rest, columnShares, 2*g.p.Pad())
@@ -916,6 +919,20 @@ func formatNumber(v float64) string {
 		return "-" + string(out)
 	}
 	return string(out)
+}
+
+// adrift says that habitat c is away from any world, and who tows it where,
+// or returns "".
+func adrift(w *sim.World, c *sim.Colony) string {
+	if !w.Adrift(c) {
+		return ""
+	}
+	text := "In open space"
+	if w.UnderWay(c) {
+		s := w.HabitatTug(c)
+		text = fmt.Sprintf("In tow by %s to %s, there %v", s.Name, w.Bodies[s.Trip.Target].Name, s.Trip.Arrive)
+	}
+	return text + ": everybody works in life support"
 }
 
 // noContact says that colony id is out of contact and how old what we know of

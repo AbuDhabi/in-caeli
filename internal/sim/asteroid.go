@@ -21,7 +21,7 @@ func (w *World) CanCapture(s *Ship) error {
 		return fmt.Errorf("%s has no tug module", s.Name)
 	case s.Trip != nil || !w.Bodies[s.Body].Kind.IsBelt():
 		return fmt.Errorf("%s is not at an asteroid or comet belt", s.Name)
-	case w.Towed(s) != nil || w.Tug(s) != nil:
+	case w.tows(s) || w.Tug(s) != nil:
 		return fmt.Errorf("%s is already in a tow", s.Name)
 	case s.Asteroid != 0:
 		return fmt.Errorf("%s already pushes an asteroid", s.Name)
@@ -142,7 +142,7 @@ func (w *World) towingAutomation() {
 // idleTug reports whether s is a tug that automation may send for a rock.
 func (w *World) idleTug(s *Ship) bool {
 	return s.Stats.Tow && !s.Manual && s.Trip == nil && s.Task.Kind == TaskNone && s.Asteroid == 0 &&
-		w.Towed(s) == nil && w.Tug(s) == nil && len(s.Queue) == 0 && s.Colonists == 0 && s.Troops == 0 &&
+		!w.tows(s) && w.Tug(s) == nil && len(s.Queue) == 0 && s.Colonists == 0 && s.Troops == 0 &&
 		(s.Crew > 0 || s.Stats.Automated)
 }
 

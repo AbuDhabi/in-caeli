@@ -16,6 +16,7 @@ type HabitatInfo struct {
 	Name   string
 	People float64 // how many it holds
 	Points float64 // industry points to build it
+	Mass   float64 // kg, for the tug that moves it
 	Tech   TechID
 	Belt   bool // built only in belts
 	Rock   bool // in a belt made from local rock, which is free
@@ -25,12 +26,12 @@ type HabitatInfo struct {
 // and has only a name.
 var Habitats = [NumColonyTypes]HabitatInfo{
 	Surface:           {Name: "surface colony"},
-	StandardHabitat:   {Name: "standard habitat", People: 1e5, Points: 1.5e5, Tech: TechLifeSupport},
-	RotatingHabitat:   {Name: "rotating habitat", People: 1e5, Points: 2.5e5, Tech: TechSpinHabitats},
-	InflatableHabitat: {Name: "inflatable habitat", People: 1e5, Points: 8e4, Tech: TechInflatableHabitats},
-	AsteroidHabitat:   {Name: "asteroid habitat", People: 1e6, Points: 2.5e5, Tech: TechAsteroidHollowing, Belt: true, Rock: true},
-	ONeillCylinder:    {Name: "O'Neill cylinder", People: 1e7, Points: 5e6, Tech: TechONeillCylinders, Rock: true},
-	McKendreeCylinder: {Name: "McKendree cylinder", People: 1e10, Points: 2e8, Tech: TechDiamondoid, Rock: true},
+	StandardHabitat:   {Name: "standard habitat", People: 1e5, Points: 1.5e5, Mass: 2e5 * tonne, Tech: TechLifeSupport},
+	RotatingHabitat:   {Name: "rotating habitat", People: 1e5, Points: 2.5e5, Mass: 3e5 * tonne, Tech: TechSpinHabitats},
+	InflatableHabitat: {Name: "inflatable habitat", People: 1e5, Points: 8e4, Mass: 1e5 * tonne, Tech: TechInflatableHabitats},
+	AsteroidHabitat:   {Name: "asteroid habitat", People: 1e6, Points: 2.5e5, Mass: 1e7 * tonne, Tech: TechAsteroidHollowing, Belt: true, Rock: true},
+	ONeillCylinder:    {Name: "O'Neill cylinder", People: 1e7, Points: 5e6, Mass: 1e8 * tonne, Tech: TechONeillCylinders, Rock: true},
+	McKendreeCylinder: {Name: "McKendree cylinder", People: 1e10, Points: 2e8, Mass: 1e11 * tonne, Tech: TechDiamondoid, Rock: true},
 }
 
 // FreeHabitat reports whether a habitat of type t at body b is made from local
@@ -52,15 +53,19 @@ func (w *World) SuitsHabitat(t ColonyType, b BodyID) error {
 	return nil
 }
 
-// addHabitat puts a new, empty habitat of type t at body b.
-func (w *World) addHabitat(t ColonyType, b BodyID, builder string) {
-	n := 1
-	for c := range w.ColoniesAt(b) {
-		if c.Type != Surface {
-			n++
+// habitatName returns the first free name for a habitat at body b.
+func (w *World) habitatName(b BodyID) string {
+	for n := 1; ; n++ {
+		name := fmt.Sprintf("%s habitat %d", w.Bodies[b].Name, n)
+		if !slices.ContainsFunc(w.Colonies, func(c Colony) bool { return c.Name == name }) {
+			return name
 		}
 	}
-	col := Colony{ID: ColonyID(len(w.Colonies)), Name: fmt.Sprintf("%s habitat %d", w.Bodies[b].Name, n), Body: b, Type: t,
+}
+
+// addHabitat puts a new, empty habitat of type t at body b.
+func (w *World) addHabitat(t ColonyType, b BodyID, builder string) {
+	col := Colony{ID: ColonyID(len(w.Colonies)), Name: w.habitatName(b), Body: b, Type: t,
 		Construction: Automatic, Stability: 100} // empty: no one to grow discontent
 	w.startJobs(&col)
 	w.Colonies = append(w.Colonies, col)
@@ -82,9 +87,9 @@ func (w *World) ColoniesAt(b BodyID) iter.Seq[*Colony] {
 }
 
 // ownAt returns the player's most populous colony at body b that has what
-// has asks for (nil: anything), or nil.
+// has asks for (nil: anything), or nil. A habitat under way is at no body.
 func (w *World) ownAt(b BodyID, has func(*Colony) bool) *Colony {
-	return w.biggest(b, func(c *Colony) bool { return c.Owner == 0 && (has == nil || has(c)) })
+	return w.biggest(b, func(c *Colony) bool { return c.Owner == 0 && !w.UnderWay(c) && (has == nil || has(c)) })
 }
 
 // biggest returns the most populous colony at body b that ok accepts, or nil.

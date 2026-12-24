@@ -178,7 +178,9 @@ and richness (a habitat's no habitability). < and > step through the colonies, h
 after its surface colony. Selecting a body with several colonies shows the
 first; a row of tabs under the header picks the others. A body without a
 colony of the player's shows the list of colonies instead. A colony out of
-contact shows its last known state with its age, and its buttons are off.
+contact shows its last known state with its age, and its buttons are off. A
+habitat in tow is listed at the system's star; a line under the header says who
+tows it where and when it arrives, and its job targets cannot be changed.
 
 Each column scrolls by itself with the mouse wheel. The terraforming rows,
 the projects and the build list each have a show/hide button; the choice is
@@ -202,8 +204,8 @@ each scrolling by itself:
    range.
 2. **Orders** of the selected ship: automatic or manual; scrap at the nearest
    shipyard; scuttle (with a confirmation); found a colony here; load and
-   settle people, with the numbers; tow and release a ship, asteroid or
-   comet; bombard on or off; copy itself. A ship without contact shows why
+   settle people, with the numbers; tow and release a ship, habitat,
+   asteroid or comet; bombard on or off; copy itself. A ship without contact shows why
    its orders are off. With several ships selected: scrap all, all automatic,
    all manual.
 3. **Destinations**: bodies of the ship's system, home, the system selected

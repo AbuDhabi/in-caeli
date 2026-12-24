@@ -24,6 +24,9 @@ func TestHabitatsMatchDocs(t *testing.T) {
 		if h.Points != number(t, r[3]) {
 			t.Errorf("%s: %g points, docs say %s", h.Name, h.Points, r[3])
 		}
+		if h.Mass != number(t, r[4])*tonne {
+			t.Errorf("%s: %g kg, docs say %s t", h.Name, h.Mass, r[4])
+		}
 	}
 }
 

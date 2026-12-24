@@ -135,7 +135,9 @@ with `h` the habitability from 0 to 1 (see
 | Habitat at an icy world or a giant | 92.5% | 16% | none without technology |
 | Habitat in open space | 100% | cannot be made | none |
 
-So a habitat without a world to draw on can only keep itself alive (human).
+So a habitat without a world to draw on, in open space or in tow, can only
+keep itself alive (human). Everybody works in life support at once, whatever
+the targets, and that always covers the need.
 
 - Technologies divide the need: with +50% life support output, a need of 70%
   becomes 46.7%.

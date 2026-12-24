@@ -45,7 +45,10 @@ type Colony struct {
 	Target                         [NumJobs]float64 // share of the workers wanted in each job; sums to 1
 	Locked                         [NumJobs]bool    // targets that stay when the player changes another
 	Share                          [NumJobs]float64 // share of them there now
+	WorldShare                     [NumJobs]float64 // Share before a habitat left its world, for the next one
 	IndustryWeight, ResearchWeight float64          // how the automatic targets split what the needs leave
+
+	TowedBy ShipID // tug that has this habitat in tow, or 0
 
 	Owner        PolityID // 0 is the player
 	Stability    float64  // 0 to 100
