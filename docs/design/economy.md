@@ -401,7 +401,9 @@ deposits of metals, silicates, volatiles, rare elements and fissiles.
 - Facility targets (decided, human): each facility row of a colony has a
   target, the whole facilities the colony wants. In Automatic logistics,
   every day, idle automatic freighters move facilities above a colony's
-  target to colonies below theirs, counting kits already on the way. A
+  target to colonies below theirs, counting kits already on the way. The
+  player can set a target for any unlocked, movable facility that suits the
+  body, also when the colony has none; a target does not build it. A
   freighter at a colony with a surplus dismantles what fits its hold
   (halving the load until the trip works) and carries it over; if none is
   there, one idle freighter flies there empty to fetch it: one at the

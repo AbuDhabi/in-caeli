@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestAutoTargets(t *testing.T) {
 	tests := []struct {
@@ -216,5 +219,48 @@ func TestSurplus(t *testing.T) {
 		if got := f.surplus(); got != tt.want {
 			t.Errorf("surplus of %d.%02d with target %d = %d, want %d", tt.count, tt.parts, tt.target, got, tt.want)
 		}
+	}
+}
+
+// Unlocked facilities a colony lacks have a row to set a target on, which
+// stays in place when the target is set.
+func TestFacilityRows(t *testing.T) {
+	w, _, mars := targetWorld(t)
+	mars.Facilities = []Facility{{Type: Mine, Product: Metals, Count: 2}, {Type: HabitatModule, Count: 1}}
+	w.Bodies[mars.Body].Deposits = []Deposit{{Resource: Metals, Amount: 1e6, Access: 1}, {Resource: Silicates, Amount: 1e6, Access: 1}}
+	find := func(ft FacilityType, p Resource) int {
+		return slices.IndexFunc(w.FacilityRows(mars), func(f Facility) bool { return f.Type == ft && f.Product == p })
+	}
+	for _, tt := range []struct {
+		name string
+		t    FacilityType
+		p    Resource
+		want bool
+	}{
+		{"own", Mine, Metals, true},
+		{"deposit without a mine", Mine, Silicates, true},
+		{"no deposit", Mine, Fissiles, false},
+		{"unlocked", School, 0, true},
+		{"unlocked product", Factory, ConsumerGoods, true},
+		{"locked", Terraformer, 0, false},
+		{"cannot be moved", AdminCenter, 0, false},
+	} {
+		if got := find(tt.t, tt.p) >= 0; got != tt.want {
+			t.Errorf("%s: row for %s shown %v, want %v", tt.name, ItemName(tt.t, tt.p), got, tt.want)
+		}
+	}
+	w.Research.Known = [NumTechs]bool{}
+	for i := range w.Research.Known {
+		w.Research.Known[i] = true
+	}
+	if find(Terraformer, 0) < 0 {
+		t.Error("no row for a terraformer once it is unlocked")
+	}
+	at := find(School, 0)
+	if err := applyNow(w, SetFacilityTarget{Colony: mars.ID, Type: School, Target: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got := find(School, 0); got != at || w.FacilityRows(mars)[got].Target != 1 {
+		t.Errorf("school row moved from %d to %d or lost its target", at, got)
 	}
 }

@@ -1,8 +1,10 @@
 package sim
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
 )
 
 // minFreeWorkers is how many free workers a colony needs before automation
@@ -82,6 +84,32 @@ func (c *Colony) row(t FacilityType, p Resource) int {
 	c.addParts(t, p, 0)
 	i, _ := c.findFacility(t, p)
 	return i
+}
+
+// FacilityRows returns the rows of colony c the player can set targets for:
+// its own, and an empty one for each facility it lacks that is unlocked,
+// suits its body and can be moved there. They are sorted by type and
+// product, so a row stays in place when the colony gets it.
+func (w *World) FacilityRows(c *Colony) []Facility {
+	rows := slices.Clone(c.Facilities)
+	for t := range NumFacilityTypes {
+		if !movable(t) || !w.FacilityAvailable(t) {
+			continue
+		}
+		products := Facilities[t].Products
+		if len(products) == 0 {
+			products = []Resource{0}
+		}
+		for _, p := range products {
+			if _, ok := c.findFacility(t, p); !ok && w.SuitsSite(c, t, p) == nil {
+				rows = append(rows, Facility{Type: t, Product: p})
+			}
+		}
+	}
+	slices.SortFunc(rows, func(a, b Facility) int {
+		return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.Product, b.Product))
+	})
+	return rows
 }
 
 // surplus returns the whole facilities of row f above its target, in

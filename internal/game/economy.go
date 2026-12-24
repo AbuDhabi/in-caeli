@@ -310,11 +310,12 @@ func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
 
 const shutdownTip = "Closed ones make nothing, with or without staff, and the machines get no reinforcements from them."
 
-// facilityTable lists colony c's facilities, row i for c.Facilities[i].
-// Mines show what is left of their deposit, and deposits without a mine
-// get a row with 0 mines after them.
-func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
-	t := ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight", "Target"}, Widths: []float64{2.4, 2.9, 1.1, 1.2, 2.1, 2.1},
+// facilityTable lists colony c's facilities and the ones it could get, row
+// i for rows[i]. Mines show what is left of their deposit, and deposits that
+// cannot be mined yet get a row with 0 mines after them.
+func facilityTable(w *sim.World, c *sim.Colony) (t ui.Table, rows []sim.Facility) {
+	rows = w.FacilityRows(c)
+	t = ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight", "Target"}, Widths: []float64{2.4, 2.9, 1.1, 1.2, 2.1, 2.1},
 		Tips: []string{"", "What it makes. Mines: deposit left.", "Facilities here; a fraction is a partial one, which works only once whole.",
 			"Share of full staff last day.", staffingTip, targetTip}}
 	deposits := w.Bodies[c.Body].Deposits
@@ -331,7 +332,7 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 		return fmt.Sprintf("%s (%s)", icon(r), formatTonnes(t))
 	}
 	mined := map[sim.Resource]bool{}
-	for _, f := range c.Facilities {
+	for _, f := range rows {
 		product := ""
 		switch {
 		case f.Type.IsMine():
@@ -340,7 +341,7 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 			product = icon(f.Product)
 		}
 		weight := ""
-		if !f.Type.IsPower() {
+		if hasWeight(f) {
 			weight = strconv.FormatFloat(f.Weight, 'g', 3, 64)
 		}
 		staff := formatPercent(f.Staffed)
@@ -355,8 +356,12 @@ func facilityTable(w *sim.World, c *sim.Colony) ui.Table {
 			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", "", "", ""})
 		}
 	}
-	return t
+	return t, rows
 }
+
+// hasWeight reports whether row f shows a staffing weight: power plants
+// have none, and a row without facilities has nothing to staff.
+func hasWeight(f sim.Facility) bool { return !f.Type.IsPower() && f.Amount() > 0 }
 
 // items lays out the construction column for colony c: automation, then
 // the build buttons and the queue, each a scrolling list. top returns the
@@ -579,7 +584,8 @@ func (s *economyScreen) Update() error {
 		return nil
 	}
 	cols := s.columns()
-	st, ft := s.stockTable(c), facilityTable(g.world, c)
+	st := s.stockTable(c)
+	ft, fs := facilityTable(g.world, c)
 	var needs ui.Rect
 	cols[0], needs = s.splitStock(cols[0], len(st.Rows))
 	s.stock.Update(&g.p, cols[0], &st, g.in, g.keys)
@@ -599,7 +605,7 @@ func (s *economyScreen) Update() error {
 		}
 	}
 	its = append(its, s.needItems(c, needs)...)
-	g.updateItems(append(its, s.weightItems(c, &ft, cols[1])...))
+	g.updateItems(append(its, s.weightItems(c, &ft, fs, cols[1])...))
 	return nil
 }
 
@@ -616,11 +622,11 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	var needs ui.Rect
 	cols[0], needs = s.splitStock(cols[0], len(st.Rows))
 	g.p.Table(dst, cols[0], st, &s.stock)
-	ft := facilityTable(g.world, c)
+	ft, fs := facilityTable(g.world, c)
 	g.p.Table(dst, cols[1], ft, &s.facilities)
 	its, _, _ := s.items(c)
 	its = append(its, s.needItems(c, needs)...)
-	g.drawItems(dst, append(its, s.weightItems(c, &ft, cols[1])...))
+	g.drawItems(dst, append(its, s.weightItems(c, &ft, fs, cols[1])...))
 }
 
 // formatPercent formats share v (0 to 1) as a percentage, with two
@@ -647,18 +653,18 @@ const (
 const staffingTip = "Workers go to facilities in proportion to their weight; a facility that cannot use more passes its share on. Weight 0: only leftover workers.\nAutomatic: farms 100, consumer goods 5, anything short 4, 90 days of output or use in stock 0.5, others 1; set daily.\nManual: your weights. Changing a weight switches to manual."
 
 // targetTip explains facility targets on the mode button and the column.
-const targetTip = "Facilities the colony wants. Automatic logistics moves whole facilities above the target to colonies below theirs, by freighter; construction automation waits for a shipment when one can come. Administrative centers stay.\nAutomatic: where workers run out, what the staff uses (facilities idle for lack of inputs or a full stock stay); with free workers, all, a first construction yard, and what construction would queue next if another colony can spare it. Habitat modules: only what housing the people with 25% headroom needs, except at a resettlement destination. Set daily.\nManual: your targets; facilities the colony builds raise them. Changing a target switches to manual."
+const targetTip = "Facilities the colony wants. Automatic logistics moves whole facilities above the target to colonies below theirs, by freighter; construction automation waits for a shipment when one can come. A target only brings facilities, it does not build them. Administrative centers stay.\nAutomatic: where workers run out, what the staff uses (facilities idle for lack of inputs or a full stock stay); with free workers, all, a first construction yard, and what construction would queue next if another colony can spare it. Habitat modules: only what housing the people with 25% headroom needs, except at a resettlement destination. Set daily.\nManual: your targets; facilities the colony builds raise them. Changing a target switches to manual."
 
 // weightItems returns - and + buttons in the weight and target cells of
-// the facility table t in r, for the rows shown.
-func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item {
+// the facility table t in r, whose rows are fs, for the rows shown.
+func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, fs []sim.Facility, r ui.Rect) []item {
 	var its []item
 	idx, rows := s.g.p.Shown(r, t, &s.facilities)
 	for k, i := range idx {
-		if i >= len(c.Facilities) {
-			continue // a deposit without a mine
+		if i >= len(fs) {
+			continue // a deposit that cannot be mined yet
 		}
-		f := c.Facilities[i]
+		f := fs[i]
 		if f.Type != sim.AdminCenter {
 			cell := t.Cells(rows[k])[5]
 			bw := cell.H
@@ -669,7 +675,7 @@ func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, r ui.Rect) []ite
 				item{r: ui.Rect{X: cell.X + cell.W - 2*bw, Y: cell.Y, W: bw, H: cell.H}, text: "-", cmd: set(f.Target - 1), tip: "Target -1; switches targets to manual"},
 				item{r: ui.Rect{X: cell.X + cell.W - bw, Y: cell.Y, W: bw, H: cell.H}, text: "+", cmd: set(f.Target + 1), tip: "Target +1; switches targets to manual"})
 		}
-		if f.Type.IsPower() {
+		if !hasWeight(f) {
 			continue
 		}
 		cell := t.Cells(rows[k])[4]

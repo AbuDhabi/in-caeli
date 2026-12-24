@@ -79,21 +79,23 @@ func TestTipsComplete(t *testing.T) {
 }
 
 func TestFacilityTableDeposits(t *testing.T) {
-	w := &sim.World{Bodies: []sim.Body{{Deposits: []sim.Deposit{
-		{Resource: sim.Metals, Amount: 2.5e6}, {Resource: sim.Silicates, Amount: 4e3}, {Resource: sim.Volatiles}}}}}
+	w := &sim.World{Bodies: []sim.Body{{Parent: sim.NoBody, Kind: sim.KindGasGiant, Habitability: 1, Deposits: []sim.Deposit{
+		{Resource: sim.Metals, Amount: 2.5e6}, {Resource: sim.Silicates, Amount: 4e3}, {Resource: sim.Helium3, Amount: 5e3}, {Resource: sim.Volatiles}}}}}
 	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Mine, Product: sim.Metals, Count: 3, Weight: 0.5}, {Type: sim.Farm, Product: sim.Food, Count: 1, Weight: 100}}}
-	got := facilityTable(w, c).Rows
-	want := [][]string{
+	table, _ := facilityTable(w, c)
+	got := map[string]int{}
+	for _, r := range table.Rows {
+		got[strings.Join(r, "|")]++
+	}
+	for _, want := range [][]string{
 		{"mine", icon(sim.Metals) + " (2.50 Mt)", "3", "0%", "0.5", "0"},
 		{"farm", icon(sim.Food), "1", "0%", "100", "0"},
-		{"mine", icon(sim.Silicates) + " (4.0 kt)", "0", "", "", ""},
-	}
-	if len(got) != len(want) {
-		t.Fatalf("rows %v", got)
-	}
-	for i := range want {
-		if strings.Join(got[i], "|") != strings.Join(want[i], "|") {
-			t.Errorf("row %d: %v, want %v", i, got[i], want[i])
+		{"mine", icon(sim.Silicates) + " (4.0 kt)", "0", "", "", "0"}, // a target can be set
+		{"mine", icon(sim.Helium3) + " (5.0 kt)", "0", "", "", ""},    // needs its technology
+		{"school", "", "0", "", "", "0"},
+	} {
+		if n := got[strings.Join(want, "|")]; n != 1 {
+			t.Errorf("%d rows %v, want 1", n, want)
 		}
 	}
 }
