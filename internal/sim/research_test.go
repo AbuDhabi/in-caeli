@@ -20,49 +20,41 @@ func TestTechTable(t *testing.T) {
 			t.Errorf("%s: sub-area %q not in %v", tech.Name, tech.SubArea, tech.Field)
 		}
 	}
-	for f := range NumFields {
-		core := 0
-		for _, tech := range Techs {
-			if tech.Field == f && tech.Core {
-				core++
-			}
-		}
-		if core < 1 || core > 6 {
-			t.Errorf("%v has %d core technologies, want 1 to 6", f, core)
-		}
-	}
 }
 
 func TestFocusShares(t *testing.T) {
-	tests := []struct {
-		name  string
-		focus [NumFields]float64
-		want  [NumFields]float64
-	}{
-		{"zero splits evenly", [NumFields]float64{}, [NumFields]float64{1. / 6, 1. / 6, 1. / 6, 1. / 6, 1. / 6, 1. / 6}},
-		{"proportional", [NumFields]float64{Physics: 6, Biology: 2}, [NumFields]float64{Physics: 0.75, Biology: 0.25}},
-		{"one field", [NumFields]float64{Military: 10}, [NumFields]float64{Military: 1}},
-	}
-	for _, tt := range tests {
-		got := focusShares(tt.focus)
-		for f := range NumFields {
-			if !near(got[f], tt.want[f]) && !(got[f] == 0 && tt.want[f] == 0) {
-				t.Errorf("%s: %v share %g, want %g", tt.name, f, got[f], tt.want[f])
-			}
+	var r Research
+	for f := range NumFields {
+		if !near(r.Share(f), 1./6) {
+			t.Errorf("no focus: %v share %g, want 1/6", f, r.Share(f))
 		}
+	}
+	r.Focus = new(Military)
+	sum := 0.0
+	for f := range NumFields {
+		want := 1. / 12
+		if f == Military {
+			want = 1. / 3
+		}
+		if !near(r.Share(f), want) {
+			t.Errorf("focus on military: %v share %g, want %g", f, r.Share(f), want)
+		}
+		sum += r.Share(f)
+	}
+	if !near(sum, 0.75) {
+		t.Errorf("focus leaves %g of all points, want 0.75", sum)
 	}
 }
 
 func TestResearchAccumulates(t *testing.T) {
 	w, c := bareColony(1e9)
-	w.Research.Focus[Physics] = 3
-	w.Research.Focus[Society] = 1
+	w.Research.Focus = new(Physics)
 	w.researchStep()
 	made := w.ResearchPoints(c)
-	if got, want := w.Research.Points[Physics], made*0.75; made <= 0 || !near(got, want) {
+	if got, want := w.Research.Points[Physics], made/3; made <= 0 || !near(got, want) {
 		t.Errorf("physics points %g, want %g", got, want)
 	}
-	if got, want := w.Research.Points[Society], made*0.25; !near(got, want) {
+	if got, want := w.Research.Points[Society], made/12; !near(got, want) {
 		t.Errorf("society points %g, want %g", got, want)
 	}
 }
@@ -94,16 +86,11 @@ func TestLines(t *testing.T) {
 		if len(line) != 25 {
 			t.Errorf("%v line has %d technologies, want 25", f, len(line))
 		}
-		pos := map[TechID]int{}
-		for i, id := range line {
+		for _, id := range line {
 			if seen[id] || Techs[id].Field != f {
 				t.Errorf("%v line: %s twice, or from another field", f, Techs[id].Name)
 			}
-			seen[id], pos[id] = true, i
-			// A few that can be missed come between the cores.
-			if Techs[id].Core && i >= 7 {
-				t.Errorf("%v line: core %s only in place %d", f, Techs[id].Name, i+1)
-			}
+			seen[id] = true
 		}
 	}
 	if len(seen) != int(NumTechs) {
@@ -111,12 +98,15 @@ func TestLines(t *testing.T) {
 	}
 }
 
-func TestCoreFirst(t *testing.T) {
+func TestCoreNeverMissed(t *testing.T) {
 	for seed := range uint64(20) {
-		order := runBreakthroughs(seed, LuckHarsh, Engineering, 3)
-		want := Lines[Engineering][:3]
-		if !slices.Equal(order, want) {
-			t.Fatalf("seed %d: first breakthroughs %v, want %v", seed, order, want)
+		for f := range NumFields {
+			order := runBreakthroughs(seed, LuckHarsh, f, len(Lines[f]))
+			for _, id := range Lines[f] {
+				if Techs[id].Core && !slices.Contains(order, id) {
+					t.Errorf("seed %d: core %s missed", seed, Techs[id].Name)
+				}
+			}
 		}
 	}
 }
@@ -124,7 +114,7 @@ func TestCoreFirst(t *testing.T) {
 func TestUnlockChance(t *testing.T) {
 	var cores, nonCore []TechID
 	for _, tech := range Techs {
-		if tech.Core {
+		if tech.Core || slices.Contains(StartingTechs, tech.ID) {
 			cores = append(cores, tech.ID)
 		} else {
 			nonCore = append(nonCore, tech.ID)
@@ -133,7 +123,7 @@ func TestUnlockChance(t *testing.T) {
 	tests := []struct {
 		name                 string
 		luck                 TechLuck
-		cores, known, missed int // cores known, non-core known and missed
+		cores, known, missed int // core or starting ones known, others known and missed
 		want                 float64
 	}{
 		{"start", LuckNormal, 3, 0, 0, 0.5},
@@ -315,43 +305,64 @@ func TestBreakthroughEvent(t *testing.T) {
 }
 
 func TestResearchAutomation(t *testing.T) {
-	policy := [NumFields]float64{Physics: 8, Engineering: 4, Biology: 1}
-	for _, mode := range []AutoMode{Manual, Advised, Automatic} {
-		w, c := bareColony(1e9)
-		w.Research.Focus = [NumFields]float64{Society: 7}
-		w.Research.Auto = ResearchAutomation{Mode: mode, Policy: policy}
-		c.Failing = true
-		w.automateResearch()
-		want := policy
-		want[Biology] += automationBoost // failing life support raises biology
-		switch mode {
-		case Manual:
-			if w.Research.Focus != ([NumFields]float64{Society: 7}) {
-				t.Errorf("manual changed focus to %v", w.Research.Focus)
-			}
-		case Advised:
-			if w.Research.Focus != ([NumFields]float64{Society: 7}) || w.Research.Auto.Proposal != want {
-				t.Errorf("advised: focus %v, proposal %v", w.Research.Focus, w.Research.Auto.Proposal)
-			}
-			w.Apply(AcceptResearchProposal{})
-			if w.Research.Focus != want {
-				t.Errorf("accepted proposal gives %v", w.Research.Focus)
-			}
-		case Automatic:
-			if w.Research.Focus != want {
-				t.Errorf("automatic focus %v, want %v", w.Research.Focus, want)
-			}
+	for _, tt := range []struct {
+		name    string
+		people  int64
+		failing bool
+		want    *Field
+	}{
+		{"needs met", 1e9, false, nil},
+		{"small colony failing", 1e6 - 1, true, nil},
+		{"large colony failing", 1e6, true, new(Biology)},
+	} {
+		world := func(mode AutoMode) *World {
+			w, c := bareColony(tt.people)
+			c.Failing = tt.failing
+			w.Research.Focus, w.Research.Auto = new(Society), mode
+			w.automateResearch()
+			return w
+		}
+		if w := world(Manual); !w.Research.InFocus(Society) {
+			t.Errorf("%s: manual changed the focus", tt.name)
+		} else if _, ok := w.ProposedFocus(); ok {
+			t.Errorf("%s: manual proposes a focus", tt.name)
+		}
+		w := world(Advised)
+		f, ok := w.ProposedFocus()
+		if !ok || !w.Research.InFocus(Society) || !sameFocus(f, tt.want) {
+			t.Errorf("%s: advised proposes %v, %v", tt.name, f, ok)
+		}
+		w.Apply(AcceptResearchProposal{})
+		if _, ok := w.ProposedFocus(); ok || !sameFocus(w.Research.Focus, tt.want) {
+			t.Errorf("%s: accepted proposal not in effect", tt.name)
+		}
+		if w := world(Automatic); !sameFocus(w.Research.Focus, tt.want) {
+			t.Errorf("%s: wrong automatic focus", tt.name)
 		}
 	}
 }
 
+func sameFocus(a, b *Field) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
 func TestResearchCommands(t *testing.T) {
 	var w World
-	if err := w.Apply(SetFocus{Field: Biology, Weight: 4}); err != nil || w.Research.Focus[Biology] != 4 {
-		t.Errorf("SetFocus: %v", err)
+	r := &w.Research
+	if err := w.Apply(SetFocus{Field: Biology, On: true}); err != nil || !r.InFocus(Biology) || r.Auto != Manual {
+		t.Errorf("SetFocus: %v, automation %v", err, r.Auto)
 	}
-	for _, bad := range []Command{SetFocus{Field: NumFields}, SetFocus{Weight: 11}, SetFocus{Weight: -1},
-		SetResearchMode{Mode: 9}, SetResearchPolicy{Weight: 20}} {
+	w.Apply(SetFocus{Field: Physics, On: true})
+	if !r.InFocus(Physics) || r.InFocus(Biology) {
+		t.Error("a new focus does not replace the old one")
+	}
+	w.Apply(SetFocus{Field: Biology})
+	if !r.InFocus(Physics) {
+		t.Error("taking biology out of focus changed the focus on physics")
+	}
+	w.Apply(SetFocus{Field: Physics})
+	if r.Focus != nil {
+		t.Error("focus not taken out")
+	}
+	for _, bad := range []Command{SetFocus{Field: NumFields, On: true}, SetResearchMode{Mode: 9}} {
 		if w.Apply(bad) == nil {
 			t.Errorf("%#v accepted", bad)
 		}
@@ -395,8 +406,8 @@ func TestHelium3AfterWarp(t *testing.T) {
 			}
 		}
 	}
-	// Gravimetric sensors, fourth in the line, may be missed.
-	if n := len(order); n < 4 || order[n-2] != TechWarpDrive || order[n-1] != TechGasGiantHarvesting {
+	// The three before the warp drive may be missed.
+	if n := len(order); n < 2 || order[n-2] != TechWarpDrive || order[n-1] != TechGasGiantHarvesting {
 		t.Errorf("first five Physics breakthroughs: %v", order)
 	}
 }
@@ -404,23 +415,22 @@ func TestHelium3AfterWarp(t *testing.T) {
 func TestStartingTechs(t *testing.T) {
 	w := testWorld()
 	r := &w.Research
-	if !r.Known[TechOrbitalAssembly] || !w.FacilityAvailable(Shipyard) {
-		t.Error("orbital assembly not known at start")
-	}
-	for f := range NumFields {
-		if id := Lines[f][0]; !r.Known[id] || !slices.Contains(StartingTechs, id) {
-			t.Errorf("%v: first core technology %s not known at start", f, Techs[id].Name)
-		}
-		if r.Breakthroughs[f] != 0 {
-			t.Errorf("%v: starting technology counted as %d breakthroughs", f, r.Breakthroughs[f])
+	for id := range NumTechs {
+		if start := slices.Contains(StartingTechs, id); r.Known[id] != start || start && Techs[id].Core {
+			t.Errorf("%s: known %v, core %v", Techs[id].Name, r.Known[id], Techs[id].Core)
 		}
 	}
-	if len(StartingTechs) != int(NumFields) {
-		t.Errorf("%d starting technologies, want one per field", len(StartingTechs))
+	if r.Breakthroughs != [NumFields]int{} {
+		t.Errorf("starting technologies counted as breakthroughs: %v", r.Breakthroughs)
 	}
 	for _, e := range w.Events {
 		if e.Kind == EventBreakthrough {
 			t.Errorf("breakthrough event at start: %s", e.Text)
+		}
+	}
+	for t2, want := range map[FacilityType]bool{Shipyard: true, Refinery: true, Fortifications: true, Relay: true, AutomatedMine: false} {
+		if w.FacilityAvailable(t2) != want {
+			t.Errorf("%v available at the start: %v", t2, !want)
 		}
 	}
 }

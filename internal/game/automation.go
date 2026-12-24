@@ -40,10 +40,9 @@ func (s *automationScreen) items() (its []item, top float64) {
 	}
 
 	label("Empire-wide (click to change the mode)")
-	r := &w.Research.Auto
-	button("Research focus (F5): "+r.Mode.String(), sim.SetResearchMode{Mode: next(r.Mode)}, researchModeTip)
-	if r.Mode == sim.Advised {
-		button("  Accept the proposed focus", sim.AcceptResearchProposal{})
+	button("Research focus (F5): "+w.Research.Auto.String(), sim.SetResearchMode{Mode: next(w.Research.Auto)}, researchModeTip)
+	if f, ok := w.ProposedFocus(); ok {
+		button("  Accept: "+focusName(f), sim.AcceptResearchProposal{}, proposalTip(f))
 	}
 	if w.Politics.Active() {
 		pa := &w.Politics.Auto

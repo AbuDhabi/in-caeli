@@ -13,33 +13,28 @@ import (
 )
 
 // researchScreen (F5) shows research focus, progress and known technologies.
-// In Manual mode the sliders set the focus; otherwise they set the policy.
 type researchScreen struct {
 	g      *Game
-	drag   int                // field whose slider is being dragged, or -1
 	scroll [sim.NumFields]int // rows scrolled past the top in each field's column
 }
 
 // slotBG is the background of a filled technology slot.
 var slotBG = color.RGBA{0x24, 0x30, 0x40, 0xff}
 
-// layout returns, per field, the rectangles of its label, slider, and
-// progress bar, the mode and accept buttons, and the rectangle of the field's
-// technology column. Below the mode row the screen splits into six columns,
-// one per field; each holds the field's label, slider and progress bar, one
-// row each, above its technology column.
-func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar [sim.NumFields]ui.Rect, cols [sim.NumFields]ui.Rect) {
+// layout returns the rectangles of the top row (the points a day, the
+// automation mode and the button that accepts a proposal) and, for each field,
+// of its focus switch, its progress bar and its technology column.
+func (s *researchScreen) layout() (points, mode, accept ui.Rect, focus, bar, cols [sim.NumFields]ui.Rect) {
 	p := &s.g.p
 	area := s.g.frame.main.Inset(p.Pad())
 	row := p.RowHeight() + 2*s.g.scale
 	top, rest := area.SplitTop(row)
-	mode, accept = top.SplitLeft(top.W / 2)
+	thirds := ui.HSplit(top, 3)
+	points, mode, accept = thirds[0], thirds[1], thirds[2]
 	mode.W -= p.Pad()
 	for i, c := range ui.HSplit(rest, int(sim.NumFields)) {
 		c = c.Inset(p.Pad() / 2)
-		label[i], c = c.SplitTop(row)
-		slider[i], c = c.SplitTop(row)
-		slider[i] = slider[i].Inset(2 * s.g.scale)
+		focus[i], c = c.SplitTop(row)
 		bar[i], c = c.SplitTop(row)
 		bar[i] = bar[i].Inset(2 * s.g.scale)
 		_, cols[i] = c.SplitTop(p.Pad())
@@ -50,11 +45,12 @@ func (s *researchScreen) layout() (mode, accept ui.Rect, label, slider, bar [sim
 func (s *researchScreen) Update() error {
 	g := s.g
 	r := &g.world.Research
-	mode, accept, _, slider, _, cols := s.layout()
+	points, mode, accept, focus, bar, cols := s.layout()
+	proposed, proposal := g.world.ProposedFocus()
 	if g.in.Clicked(mode) {
-		_ = g.world.Apply(sim.SetResearchMode{Mode: (r.Auto.Mode + 1) % 3})
+		_ = g.world.Apply(sim.SetResearchMode{Mode: (r.Auto + 1) % 3})
 	}
-	if r.Auto.Mode == sim.Advised && g.in.Clicked(accept) {
+	if proposal && g.in.Clicked(accept) {
 		_ = g.world.Apply(sim.AcceptResearchProposal{})
 	}
 	known := func(id sim.TechID) bool { return r.Known[id] }
@@ -71,42 +67,26 @@ func (s *researchScreen) Update() error {
 			}
 		}
 	}
-	_, _, label, _, bar, _ := s.layout()
 	switch {
+	case points.Contains(g.in.X, g.in.Y):
+		g.itemTip = "From the workers in research, split evenly among the fields unless one is in focus."
 	case mode.Contains(g.in.X, g.in.Y):
 		g.itemTip = researchModeTip
-	case accept.Contains(g.in.X, g.in.Y):
-		g.itemTip = "From research labs and schools, split among fields by focus."
-		if r.Auto.Mode == sim.Advised {
-			g.itemTip = "Set the focus to the proposed one."
-		}
+	case proposal && accept.Contains(g.in.X, g.in.Y):
+		g.itemTip = proposalTip(proposed)
 	}
 	for f := range sim.NumFields {
 		switch {
-		case label[f].Contains(g.in.X, g.in.Y) || slider[f].Contains(g.in.X, g.in.Y):
-			g.itemTip = fmt.Sprintf("Weight 0 to %d of this field's share of research points. All 0: even split.", sim.MaxFocus)
-			if r.Auto.Mode != sim.Manual {
-				g.itemTip += "\nThis sets the policy; automation sets the focus from it."
+		case focus[f].Contains(g.in.X, g.in.Y):
+			g.itemTip = "Click to put this field in focus, or to take it out. Focus doubles the points of this field, halves those of the others and loses a quarter of all points."
+			if r.Auto == sim.Automatic {
+				g.itemTip += "\nThis sets the automation to Manual."
 			}
 		case bar[f].Contains(g.in.X, g.in.Y):
-			g.itemTip = fmt.Sprintf("Points to the next breakthrough, which learns a technology of this field. Each one raises the next by %.0f%%.", 100*(sim.ThresholdGrowth-1))
+			g.itemTip = fmt.Sprintf("Points to the next breakthrough, which learns or misses a technology of this field. Each one raises the next by %.3g%%.", 100*(sim.ThresholdGrowth-1))
 		}
-	}
-	if !g.in.Held {
-		s.drag = -1
-	}
-	for f := range sim.NumFields {
-		if g.in.Clicked(slider[f]) {
-			s.drag = int(f)
-		}
-	}
-	if s.drag >= 0 {
-		f := sim.Field(s.drag)
-		v := ui.SliderValue(slider[f], g.in.X, 0, sim.MaxFocus, 1)
-		if r.Auto.Mode == sim.Manual {
-			_ = g.world.Apply(sim.SetFocus{Field: f, Weight: v})
-		} else {
-			_ = g.world.Apply(sim.SetResearchPolicy{Field: f, Weight: v})
+		if g.in.Clicked(focus[f]) {
+			_ = g.world.Apply(sim.SetFocus{Field: f, On: !r.InFocus(f)})
 		}
 	}
 	return nil
@@ -115,29 +95,20 @@ func (s *researchScreen) Update() error {
 func (s *researchScreen) Draw(dst *ebiten.Image) {
 	g, p := s.g, &s.g.p
 	r := &g.world.Research
-	mode, accept, label, slider, bar, cols := s.layout()
+	points, mode, accept, focus, bar, cols := s.layout()
 	in := g.in
 
-	p.Button(dst, mode, "Research focus: "+r.Auto.Mode.String(), mode.Contains(in.X, in.Y), false)
-	if r.Auto.Mode == sim.Advised {
-		p.Button(dst, accept, "Accept proposed focus", accept.Contains(in.X, in.Y), false)
-	} else {
-		p.Label(dst, fmt.Sprintf("%s points per day", ui.Compact(r.Daily)), accept.X+p.Pad(), accept.Y+2*g.scale, ui.ColorDim)
+	p.Label(dst, fmt.Sprintf("%s points a day", ui.Compact(r.Daily)), points.X, points.Y+2*g.scale, colorText)
+	p.Button(dst, mode, "Focus automation: "+r.Auto.String(), mode.Contains(in.X, in.Y), false)
+	if f, ok := g.world.ProposedFocus(); ok {
+		p.Button(dst, accept, "Accept: "+focusName(f), accept.Contains(in.X, in.Y), false)
 	}
 	for f := range sim.NumFields {
-		v, what := r.Focus[f], "focus"
-		if r.Auto.Mode != sim.Manual {
-			v, what = r.Auto.Policy[f], "policy"
+		text := title(f.String())
+		if r.InFocus(f) {
+			text += " (in focus)"
 		}
-		text := fmt.Sprintf("%s  %s %g", title(f.String()), what, v)
-		if r.Auto.Mode != sim.Manual {
-			text += fmt.Sprintf(" (focus %g)", r.Focus[f])
-		}
-		if r.Auto.Mode == sim.Advised {
-			text += fmt.Sprintf(" (proposed %g)", r.Auto.Proposal[f])
-		}
-		p.Label(dst, p.Fit(text, label[f].W), label[f].X, label[f].Y+2*g.scale, colorText)
-		p.Slider(dst, slider[f], v, 0, sim.MaxFocus, slider[f].Contains(in.X, in.Y) || s.drag == int(f))
+		p.Button(dst, focus[f], p.Fit(text, focus[f].W-2*p.Pad()), focus[f].Contains(in.X, in.Y), r.InFocus(f))
 		th := r.Threshold(f)
 		p.Bar(dst, bar[f], r.Points[f]/th)
 		p.Label(dst, p.Fit(fmt.Sprintf("%s / %s", ui.Compact(r.Points[f]), ui.Compact(th)), bar[f].W-p.Pad()), bar[f].X+p.Pad(), bar[f].Y, colorText)
@@ -209,7 +180,23 @@ func techColumn(f sim.Field, known func(sim.TechID) bool) []techRow {
 }
 
 // researchModeTip explains the research automation modes.
-const researchModeTip = "Manual: the sliders set the focus.\nAdvised: the sliders set the policy; the game proposes a focus to accept.\nAutomatic: the focus follows the policy, with biology raised while a colony lacks life support."
+const researchModeTip = "Automatic: no focus, but biology while a colony of a million people or more lacks life support.\nAdvised: proposes the same for you to accept.\nManual: you set the focus."
+
+// focusName describes focus f, nil for none, on a button.
+func focusName(f *sim.Field) string {
+	if f == nil {
+		return "no focus"
+	}
+	return "focus on " + f.String()
+}
+
+// proposalTip says why automation proposes focus f.
+func proposalTip(f *sim.Field) string {
+	if f == nil {
+		return "No large colony lacks life support, and focus loses a quarter of all points."
+	}
+	return "A colony of a million people or more lacks life support."
+}
 
 // techTip is the tooltip of a known technology: field, sub-area, core or
 // starting, and its effect text.

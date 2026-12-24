@@ -115,7 +115,7 @@ func TestTechTip(t *testing.T) {
 		id   sim.TechID
 		want []string
 	}{
-		{sim.TechOrbitalAssembly, []string{"Engineering, spacecraft, core, known from the start.\n", "Ships can carry a construction module"}},
+		{sim.TechOrbitalAssembly, []string{"Engineering, spacecraft, core.\n", "Ships can carry a construction module"}},
 		{sim.TechAntimatterCatalysis, []string{"Physics, energy.\n", "Industry +30%"}},
 	}
 	for _, tt := range tests {

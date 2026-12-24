@@ -298,6 +298,11 @@ func TestDisasterEffectsOnJobs(t *testing.T) {
 	if got := w.Met(c, JobIndulgences); got != indulged {
 		t.Errorf("after a flare indulgences met %g, want %g", got, indulged)
 	}
+	w.learn(TechPrecisionFermentation)
+	if got := w.JobNeed(c, JobLifeSupport); !near(got, need/1.1) {
+		t.Errorf("volcanic winter with precision fermentation: life support needs %g, want %g", got, need/1.1)
+	}
+	w.forget(TechPrecisionFermentation)
 	w.Time = 2 * Year
 	if w.JobNeed(c, JobLifeSupport) != need || w.IndustryPoints(c) != industry {
 		t.Error("the effects do not end")

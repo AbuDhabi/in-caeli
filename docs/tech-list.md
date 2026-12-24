@@ -8,12 +8,7 @@ game begins. All others can be missed. The rules are in
 The names and their order are unchanged. The effects are those of the
 redesign ([roadmap M14](roadmap.md#m14-redesign)). Percentages multiply.
 
-Built: effects on life support, indulgences, industry, research, the speed of
-changing jobs, working share, births and deaths, prices and building speed;
-the policies; the risks of the dangerous technologies; facilities, defenses,
-relays and contact, and population limits; ship modules; habitats. Not built yet:
-new start and core marks. For those the code keeps the marks in git at
-`cfe0bbf`.
+A test compares this list with the game.
 
 ## Physics
 
@@ -113,7 +108,7 @@ new start and core marks. For those the code keeps the marks in git at
 10. Biomining: +10% industry.
 11. Gene drives: exploited biospheres give twice as much, and exploiting them angers no one.
 12. Longevity treatments: longevity treatments policy (−30% deaths, −15% births).
-13. Artificial wombs: artificial wombs policy (fertility floor 50%, angers the clergy).
+13. Artificial wombs: artificial wombs policy (fertility floor 50%; clergy −15).
 14. Cultured meat: +20% indulgence output.
 15. Radioprotective genes: radiation costs neither habitability nor health.
 16. Printed organs: −15% deaths.

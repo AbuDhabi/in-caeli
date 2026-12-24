@@ -281,7 +281,7 @@ func (g *Game) startGame(w *sim.World) {
 	g.screens[navGalaxy] = &galaxyMap{g: g, cam: Camera{Min: minGalaxyZoom, Max: maxGalaxyZoom}}
 	g.screens[navColonies] = &coloniesScreen{g: g}
 	g.screens[navEconomy] = &economyScreen{g: g}
-	g.screens[navResearch] = &researchScreen{g: g, drag: -1}
+	g.screens[navResearch] = &researchScreen{g: g}
 	g.screens[navFleets] = &fleetsScreen{g: g}
 	g.screens[navPolitics] = &politicsScreen{g: g}
 	g.screens[navSpecies] = &speciesScreen{g: g}

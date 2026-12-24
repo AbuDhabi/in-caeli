@@ -128,8 +128,8 @@ func TestAccidents(t *testing.T) {
 		}
 		switch {
 		case c.Population() == 0:
-			if c.FacilityCount() != 0 || w.Bodies[c.Body].Habitability != 0 {
-				t.Error("ended world kept facilities or habitability")
+			if c.FacilityCount() != 0 || w.Bodies[c.Body].Oxygen != 0 {
+				t.Error("ended world kept facilities or oxygen")
 			}
 			outcomes["end"]++
 		case c.Population() == 1e7/2:

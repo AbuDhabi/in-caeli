@@ -252,11 +252,3 @@ func TestCloneShip(t *testing.T) {
 		t.Error("a ship under way still copies itself")
 	}
 }
-
-func TestMachineLearningSlot(t *testing.T) {
-	// Saves that knew scientific machine learning, number 23, know
-	// automated power generation (decision, human).
-	if TechAutomatedPower != 23 || !Techs[23].Core || Techs[23].Name != "automated power generation" {
-		t.Errorf("slot 23 is %+v", Techs[23])
-	}
-}

@@ -43,9 +43,6 @@ func closeTo(got, want float64) bool { return math.Abs(got-want) <= 1e-9*max(1, 
 func TestSocietyLine(t *testing.T) {
 	for _, id := range Lines[Society] {
 		tech := &Techs[id]
-		if tech.Core != (id == TechPlanetaryAdministration) {
-			t.Errorf("%s: core %v", tech.Name, tech.Core)
-		}
 		// Every policy a Society technology names exists and needs it.
 		for _, e := range tech.Effects {
 			if e.Kind == UnlockPolicy && !slices.ContainsFunc(Policies[:], func(p PolicyInfo) bool {
@@ -142,7 +139,7 @@ func TestSocietyStability(t *testing.T) {
 		home, mars float64 // with fortifications
 	}{
 		{"nothing", nil, false, "distance from the capital", 0, -5},
-		{"relay", nil, true, "distance from the capital", 0, 0},
+		{"relay with planetary administration", nil, true, "distance from the capital", 0, 0},
 		{"federation", []PolicyID{PolicyFederation}, false, "federation", 0, 5},
 		{"social credit", []PolicyID{PolicySocialCredit}, false, "social credit", 10, 10},
 		{"policing", nil, false, "policing", 5, 5},
@@ -154,6 +151,7 @@ func TestSocietyStability(t *testing.T) {
 		only(home, Fortifications) // the capital needs no relay
 		only(mars, Fortifications)
 		mars.Facilities[Relay] = tt.relay
+		w.learn(TechPlanetaryAdministration)
 		for _, p := range tt.policies {
 			enact(t, w, p)
 		}
@@ -163,7 +161,6 @@ func TestSocietyStability(t *testing.T) {
 	}
 	w, _, mars := societyWorld()
 	only(mars, Relay)
-	w.forget(TechPlanetaryAdministration)
 	if got := partOf(w, mars, "distance from the capital"); got != -5 {
 		t.Errorf("distance costs %g without planetary administration, want -5", got)
 	}

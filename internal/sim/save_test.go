@@ -25,12 +25,12 @@ func TestSaveRoundTrip(t *testing.T) {
 	}
 	a := testWorld()
 	a.Seed = 7
-	a.Research.Focus[Engineering] = 5 // non-core draws use the RNG
+	a.Research.Focus = new(Engineering) // non-core draws use the RNG
 	run(a, ticks)
 
 	b := testWorld()
 	b.Seed = 7
-	b.Research.Focus[Engineering] = 5
+	b.Research.Focus = new(Engineering)
 	run(b, ticks/2)
 	loaded, err := Load(bytes.NewReader(encode(t, b)))
 	if err != nil {

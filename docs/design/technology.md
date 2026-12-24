@@ -6,10 +6,9 @@ How research works. Follows the human-written
 this one gets fixed. The technologies and their effects are in
 [tech-list.md](../tech-list.md).
 
-**Status: specification of the redesign (roadmap
-[M14](../roadmap.md#m14-redesign)), not built yet**, except where a section
-says "unchanged". Built: research points from workers. The old specification
-is in git at `cfe0bbf`.
+**Status: built** (roadmap [M14](../roadmap.md#m14-redesign)), except for
+[leads](#leads). Code: `internal/sim/research.go` and `tech.go`; a test
+compares them with tech-list.md.
 
 Principles, unchanged: real or plausible concepts, with FTL communication and
 FTL travel as the only exceptions; one kind of each; the player researches
@@ -37,7 +36,8 @@ see the line.
 
 Automatic (default) leaves the focus off, but sets it to biology while a
 colony with a million people or more cannot meet its life support need.
-Advised proposes the same. Manual leaves it to the player.
+Advised proposes the same. Manual leaves it to the player. Setting the focus
+by hand turns Automatic to Manual.
 
 ## Breakthroughs
 
@@ -51,11 +51,15 @@ next technology in its line comes up:
 - The chance is set by `difficulty.tech_luck`: harsh 35%, normal 50%, kind
   65%, all 100%. It rises by 25 points for each miss beyond the non-core
   technologies unlocked so far, so that at least half unlock. Unchanged.
-- Threshold: `270 000 × 1.22^k` points, with `k` the breakthroughs made in
-  the field so far. In a rough model of a normal game (home world, a new
-  colony every 8 years up to 40) this ends all lines after about 430 years,
-  260 to 690 depending on luck, and the warp drive comes after about 11
-  years, or 5 with physics in focus. To be tuned with real games.
+- Threshold: `270 000 × 1.165^k` points, with `k` the breakthroughs made in
+  the field so far. Measured over 24 automatic games (two sets of 12), this
+  ends all lines after 455 years on average (435 and 474), 267 to 690
+  depending on luck, and the warp drive comes after about 10 years.
+  In an automatic game nobody founds colonies, and the home world usually
+  loses half of its people or more to decadence. In a rough model of a game that grows (a
+  new colony every 8 years up to 40, no decadence) the lines end after about
+  220 years. To be tuned again when the balance of the population is
+  settled (roadmap M14.11).
 - A miss is logged as a dead end without a name. Unchanged.
 
 ## Known at the start

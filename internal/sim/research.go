@@ -9,9 +9,10 @@ import (
 // Research rates and thresholds. See docs/design/technology.md.
 const (
 	BaseThreshold   = 270000 // points for a field's first breakthrough
-	ThresholdGrowth = 1.30   // each breakthrough raises the field's threshold by this factor
-	MaxFocus        = 10     // focus weights run from 0 to MaxFocus
-	automationBoost = 2      // focus added to biology for a colony that lacks life support
+	ThresholdGrowth = 1.165  // each breakthrough raises the field's threshold by this factor
+	focusGain       = 2      // points of the field in focus against an even split
+	focusLoss       = 0.5    // the same for the others
+	focusPeople     = 1e6    // a colony of as many people that lacks life support turns automation to biology
 	missBonus       = 0.25   // unlock chance added per miss beyond non-core unlocks
 )
 
@@ -31,25 +32,18 @@ var baseChance = [...]float64{LuckNormal: 0.5, LuckHarsh: 0.35, LuckKind: 0.65, 
 
 // Research is the player's research state.
 type Research struct {
-	Focus         [NumFields]float64 // 0 to MaxFocus; all zero splits evenly
+	Focus         *Field             // the field in focus, nil for none
 	Points        [NumFields]float64 // accumulated toward the next breakthrough
 	Breakthroughs [NumFields]int
 	Known         [NumTechs]bool
 	Missed        [NumTechs]bool // rolled for and lost for good
 	Forgotten     [NumTechs]bool // lost to knowledge decay; relearned without a roll
 	Luck          TechLuck
-	Auto          ResearchAutomation
+	Auto          AutoMode
 	Mods          [NumModifiers]float64 // combined Modify effects of known technologies, a share; see combineModifiers
 	Daily         float64               // research points of the last day
 	Learned       []TechID              // known technologies in the order learned
 	LowMonths     int                   // months in a row with research below decayFloor
-}
-
-// ResearchAutomation sets research focus by policy.
-type ResearchAutomation struct {
-	Mode     AutoMode
-	Policy   [NumFields]float64 // preferred focus, 0 to MaxFocus
-	Proposal [NumFields]float64 // Advised mode: the focus the game proposes
 }
 
 // Threshold returns the points needed for the next breakthrough in f.
@@ -131,9 +125,8 @@ func (w *World) researchStep() {
 	}
 	total *= w.ResearchModifier()
 	r.Daily = total
-	shares := focusShares(r.Focus)
 	for f := range NumFields {
-		r.Points[f] += total * shares[f]
+		r.Points[f] += total * r.Share(f)
 		for r.Points[f] >= r.Threshold(f) {
 			if !w.breakthrough(f) {
 				break
@@ -142,22 +135,21 @@ func (w *World) researchStep() {
 	}
 }
 
-// focusShares returns the share of points each field gets: in proportion
-// to the focus weights, or evenly when all are zero.
-func focusShares(focus [NumFields]float64) [NumFields]float64 {
-	var s [NumFields]float64
-	sum := 0.0
-	for _, v := range focus {
-		sum += max(v, 0)
+// InFocus reports whether field f is in focus.
+func (r *Research) InFocus(f Field) bool { return r.Focus != nil && *r.Focus == f }
+
+// Share returns the share of all research points that field f gets. Focus on
+// a field doubles its share and halves the others, so a quarter of all
+// points is lost (decision, human).
+func (r *Research) Share(f Field) float64 {
+	const even = 1 / float64(NumFields)
+	switch {
+	case r.Focus == nil:
+		return even
+	case r.InFocus(f):
+		return even * focusGain
 	}
-	for f := range NumFields {
-		if sum == 0 {
-			s[f] = 1 / float64(NumFields)
-		} else {
-			s[f] = max(focus[f], 0) / sum
-		}
-	}
-	return s
+	return even * focusLoss
 }
 
 // next returns the first technology in f's line that is neither known nor
@@ -181,7 +173,7 @@ func (r *Research) UnlockChance() float64 {
 	for id := range NumTechs {
 		if r.Known[id] {
 			known++
-			if !Techs[id].Core {
+			if !Techs[id].Core && !slices.Contains(StartingTechs, id) {
 				hits++
 			}
 		}
@@ -215,10 +207,9 @@ func (w *World) breakthrough(f Field) bool {
 	return true
 }
 
-// StartingTechs are known from the start: the first core technology of
-// each field's line, so ships can be built before the first breakthrough.
-var StartingTechs = []TechID{TechEntanglementRelay, TechOrbitalAssembly, TechAutonomousProbes,
-	TechXenobiology, TechPlanetaryAdministration, TechKineticInterceptors}
+// StartingTechs are known from the start and never rolled for.
+var StartingTechs = []TechID{TechEntanglementRelay, TechAutonomousProbes, TechXenobiology,
+	TechKineticInterceptors, TechMilitaryDoctrine}
 
 // grantStartingTechs makes the starting technologies known without
 // breakthrough events or counting as breakthroughs.
@@ -311,25 +302,31 @@ func (w *World) forget(id TechID) {
 	w.event(EventForgotten, -1, false, "Knowledge lost: %s. Too little research kept it alive.", t.Name)
 }
 
-// automateResearch runs the monthly research automation: the policy focus,
-// with biology raised for each colony that lacks life support.
-func (w *World) automateResearch() {
-	a := &w.Research.Auto
-	if a.Mode == Manual {
-		return
-	}
-	target := a.Policy
+// wantedFocus returns the focus that automation wants: none, or biology
+// while a large colony cannot meet its life support need.
+func (w *World) wantedFocus() *Field {
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 && c.Failing {
-			target[Biology] += automationBoost
+		if c := &w.Colonies[i]; c.Owner == 0 && c.Failing && c.Population() >= focusPeople {
+			return new(Biology)
 		}
 	}
-	for f := range target {
-		target[f] = min(max(target[f], 0), MaxFocus)
+	return nil
+}
+
+// ProposedFocus returns the focus that automation in Advised mode proposes,
+// and whether there is a proposal: one that differs from the focus.
+func (w *World) ProposedFocus() (focus *Field, ok bool) {
+	r := &w.Research
+	if r.Auto != Advised {
+		return nil, false
 	}
-	if a.Mode == Advised {
-		a.Proposal = target
-		return
+	focus = w.wantedFocus()
+	return focus, (focus == nil) != (r.Focus == nil) || focus != nil && *focus != *r.Focus
+}
+
+// automateResearch runs the monthly research automation.
+func (w *World) automateResearch() {
+	if w.Research.Auto == Automatic {
+		w.Research.Focus = w.wantedFocus()
 	}
-	w.Research.Focus = target
 }

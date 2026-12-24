@@ -95,7 +95,7 @@ type Tech struct {
 	Name    string
 	Field   Field
 	SubArea string // one of SubAreas[Field]
-	Core    bool   // always unlocked; near the start of its field's line
+	Core    bool   // always unlocked
 	Effects []Effect
 	Text    string // one or two sentences for the event log
 }
@@ -275,9 +275,9 @@ const (
 	NumTechs
 )
 
-// Lines lists each field's technologies in order of advancement: cores
-// first, except gravimetric sensors before the warp drive (decision, human). Each breakthrough in a field takes the first technology of its line
-// that is neither known nor missed. See docs/design/technology.md.
+// Lines lists each field's technologies in order of advancement. Each
+// breakthrough in a field takes the first technology of its line that is
+// neither known nor missed. See docs/design/technology.md.
 var Lines = [NumFields][]TechID{
 	Physics: {TechEntanglementRelay, TechFusionReactor, TechFusionDrive, TechGravimetricSensors, TechWarpDrive,
 		TechGasGiantHarvesting, TechSurveyTelescopes, TechPerovskiteSolar, TechRelayBandwidth, TechCompactRelays,
@@ -318,13 +318,13 @@ var Lines = [NumFields][]TechID{
 
 // Techs is the technology table, indexed by TechID.
 var Techs = [NumTechs]Tech{
-	{ID: TechEntanglementRelay, Name: "entanglement relay", Field: Physics, SubArea: "FTL", Core: true,
+	{ID: TechEntanglementRelay, Name: "entanglement relay", Field: Physics, SubArea: "FTL",
 		Effects: []Effect{action("FTL communication"), component("entanglement relay"), facility(Relay)},
 		Text:    "Stable entangled particle pairs carry information instantly between paired relays."},
-	{ID: TechFusionReactor, Name: "fusion reactor", Field: Physics, SubArea: "energy", Core: true,
+	{ID: TechFusionReactor, Name: "fusion reactor", Field: Physics, SubArea: "energy",
 		Effects: []Effect{modify(ModReactor, 2), modify(ModIndustry, 0.1)},
 		Text:    "Magnetic confinement finally breaks even at commercial scale. Nuclear reactor modules make 3 times the power. Industry +10%."},
-	{ID: TechFusionDrive, Name: "fusion drive", Field: Physics, SubArea: "propulsion", Core: true,
+	{ID: TechFusionDrive, Name: "fusion drive", Field: Physics, SubArea: "propulsion",
 		Effects: []Effect{component("fusion drive")},
 		Text:    "A fusion plasma exhaust gives ships high thrust and high exhaust velocity."},
 	{ID: TechGravimetricSensors, Name: "gravimetric sensors", Field: Physics, SubArea: "sensors",
@@ -358,7 +358,7 @@ var Techs = [NumTechs]Tech{
 	{ID: TechLifeSupport, Name: "closed-loop life support", Field: Engineering, SubArea: "habitats", Core: true,
 		Effects: []Effect{action("standard habitat"), modify(ModLifeSupport, 0.1)},
 		Text:    "Air, water and food recycled for years without resupply. Life support output +10%. Shipyards and construction ships can build standard habitats, weightless homes for 100 000 people in orbit."},
-	{ID: TechAutomatedMining, Name: "automated mining", Field: Engineering, SubArea: "mining", Core: true,
+	{ID: TechAutomatedMining, Name: "automated mining", Field: Engineering, SubArea: "mining",
 		Effects: []Effect{facility(AutomatedMine)},
 		Text:    "Autonomous haulers and drills run around the clock. A colony with an automated mine has 25% more industry."},
 	{ID: TechModularConstruction, Name: "modular construction", Field: Engineering, SubArea: "construction",
@@ -376,23 +376,23 @@ var Techs = [NumTechs]Tech{
 	{ID: TechMetallicHydrogen, Name: "metastable metallic hydrogen", Field: Engineering, SubArea: "materials",
 		Effects: []Effect{modify(ModExhaust, 0.25)},
 		Text:    "Hydrogen squeezed into a metal that stays solid at low pressure makes a fierce propellant. Exhaust velocity of sublight drives +25%."},
-	{ID: TechSpinHabitats, Name: "rotating habitats", Field: Engineering, SubArea: "habitats", Core: true,
+	{ID: TechSpinHabitats, Name: "rotating habitats", Field: Engineering, SubArea: "habitats",
 		Effects: []Effect{action("rotating habitat")},
 		Text:    "A habitat spins to give the 100 000 people in it full gravity. Rotating habitats, and all later types, cause no gravity strain."},
 	{ID: TechDeepDrilling, Name: "deep crust drilling", Field: Engineering, SubArea: "mining",
 		Effects: []Effect{action("deep mines on rocky worlds")},
 		Text:    "Boreholes reach ores tens of kilometers down. Indulgences, industry and research make 10% more on rocky worlds."},
 
-	{ID: TechIndustrialRobotics, Name: "industrial robotics", Field: Computing, SubArea: "automation", Core: true,
+	{ID: TechIndustrialRobotics, Name: "industrial robotics", Field: Computing, SubArea: "automation",
 		Effects: []Effect{facility(AutomatedFactory), policy("safety regulation")},
 		Text:    "General-purpose robots work every factory line. A colony with an automated factory has 25% more industry, but its machines may rise up."},
 	{ID: TechPlanetaryNetworks, Name: "planetary data networks", Field: Computing, SubArea: "networks",
 		Effects: []Effect{modify(ModResearch, 0.1)},
 		Text:    "Every lab shares data with every other in real time. Research +10%."},
-	{ID: TechAutomatedPower, Name: "automated power generation", Field: Computing, SubArea: "automation", Core: true,
+	{ID: TechAutomatedPower, Name: "automated power generation", Field: Computing, SubArea: "automation",
 		Effects: []Effect{modify(ModLifeSupport, 0.1)},
 		Text:    "Power plants that run themselves. Life support output +10%."},
-	{ID: TechAutonomousProbes, Name: "autonomous probes", Field: Computing, SubArea: "automation", Core: true,
+	{ID: TechAutonomousProbes, Name: "autonomous probes", Field: Computing, SubArea: "automation",
 		Effects: []Effect{component("automation")},
 		Text:    "Probes that plan their own work without waiting for orders. A ship with enough automation modules for its mass needs no crew."},
 	{ID: TechQuantumCryptography, Name: "quantum cryptography", Field: Computing, SubArea: "cryptography",
@@ -414,7 +414,7 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModLifeSupport, 0.1)},
 		Text:    "Machines report wear before they fail. Life support output +10%."},
 
-	{ID: TechVerticalFarming, Name: "vertical farming", Field: Biology, SubArea: "agriculture", Core: true,
+	{ID: TechVerticalFarming, Name: "vertical farming", Field: Biology, SubArea: "agriculture",
 		Effects: []Effect{modify(ModLifeSupport, 0.2)},
 		Text:    "Stacked, lit, climate-controlled farms. Life support output +20%."},
 	{ID: TechGeneTherapy, Name: "gene therapy", Field: Biology, SubArea: "medicine",
@@ -423,10 +423,10 @@ var Techs = [NumTechs]Tech{
 	{ID: TechSyntheticPhotosynthesis, Name: "synthetic photosynthesis", Field: Biology, SubArea: "agriculture",
 		Effects: []Effect{modify(ModLifeSupport, 0.2)},
 		Text:    "Engineered catalysts turn light, water and carbon dioxide into sugar. Life support output +20%."},
-	{ID: TechXenobiology, Name: "xenobiology", Field: Biology, SubArea: "xenobiology", Core: true,
+	{ID: TechXenobiology, Name: "xenobiology", Field: Biology, SubArea: "xenobiology",
 		Effects: []Effect{action("study alien biospheres")},
 		Text:    "Methods for studying life that does not share our chemistry. Surveys from orbit can find signs of life, and colonies can study it."},
-	{ID: TechCryoSuspension, Name: "cryogenic suspension", Field: Biology, SubArea: "medicine", Core: true,
+	{ID: TechCryoSuspension, Name: "cryogenic suspension", Field: Biology, SubArea: "medicine",
 		Effects: []Effect{component("cryo colony"), component("cryo passenger"), component("cryo troop bay")},
 		Text:    "People can sleep through long voyages. Cryo modules for colonists, passengers and troops are far lighter, and the people in them use no supplies."},
 	{ID: TechArtificialWombs, Name: "artificial wombs", Field: Biology, SubArea: "genetics",
@@ -445,7 +445,7 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModIndustry, 0.1)},
 		Text:    "Engineered microbes leach metals from low-grade ore. Industry +10%."},
 
-	{ID: TechPlanetaryAdministration, Name: "planetary administration", Field: Society, SubArea: "administration", Core: true,
+	{ID: TechPlanetaryAdministration, Name: "planetary administration", Field: Society, SubArea: "administration",
 		Effects: []Effect{action("contact against distrust")},
 		Text:    "Rules for governing settlements beyond the home world. A colony with an entanglement relay has no stability penalty for its distance from the capital."},
 	{ID: TechMediaAnalytics, Name: "mass media analytics", Field: Society, SubArea: "propaganda",
@@ -476,10 +476,10 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{policy("heritage programs")},
 		Text:    "Colonies keep the home world's culture alive, or build their own. Heritage programs halve the growth of decadence."},
 
-	{ID: TechKineticInterceptors, Name: "kinetic interceptors", Field: Military, SubArea: "defenses", Core: true,
+	{ID: TechKineticInterceptors, Name: "kinetic interceptors", Field: Military, SubArea: "defenses",
 		Effects: []Effect{component("kinetic interceptor")},
 		Text:    "Missiles that destroy targets by impact. Ships can carry interceptors with firepower 10."},
-	{ID: TechMilitaryDoctrine, Name: "space warfare doctrine", Field: Military, SubArea: "doctrine", Core: true,
+	{ID: TechMilitaryDoctrine, Name: "space warfare doctrine", Field: Military, SubArea: "doctrine",
 		Effects: []Effect{policy("standing navy"), component("troop bay")},
 		Text:    "How to fight where orbits rule and orders may not arrive. Ships can carry troops, and a standing navy policy makes warships stronger at the expense of industry."},
 	{ID: TechCompositeArmor, Name: "composite armor", Field: Military, SubArea: "armor",
@@ -626,7 +626,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Machines that place molecules one at a time build almost anything from feedstock. Industry +25%."},
 	{ID: TechQuantumInternet, Name: "quantum internet", Field: Computing, SubArea: "networks",
 		Effects: []Effect{action("shared quantum research")},
-		Text:    "Quantum computers linked by entanglement work as one. Research +2% for each colony in relay contact with the capital, up to +20%."},
+		Text:    "Quantum computers linked by entanglement work as one. Research +2% for each colony in contact other than the capital, up to +20%."},
 	{ID: TechSwarmIntelligence, Name: "swarm intelligence", Field: Computing, SubArea: "networks",
 		Effects: []Effect{modify(ModFirepower, 0.25)},
 		Text:    "Simple machines that follow simple rules act together with purpose. Ship firepower +25%."},
@@ -654,7 +654,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Animal cells grown in bioreactors instead of animals. Indulgence output +20%."},
 	{ID: TechRadioprotectiveGenes, Name: "radioprotective genes", Field: Biology, SubArea: "genetics",
 		Effects: []Effect{action("radiation resistance")},
-		Text:    "Genes borrowed from tardigrades help cells repair radiation damage. Worlds without a magnetic field or thick air lose no habitability to radiation."},
+		Text:    "Genes borrowed from tardigrades help cells repair radiation damage. Radiation costs neither habitability nor health."},
 	{ID: TechPrintedOrgans, Name: "printed organs", Field: Biology, SubArea: "medicine",
 		Effects: []Effect{action("fewer deaths")},
 		Text:    "Replacement organs printed from a patient's own cells. Deaths -15%."},

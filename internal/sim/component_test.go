@@ -103,7 +103,7 @@ func TestModulesMatchDocs(t *testing.T) {
 		from := strings.TrimSuffix(r[1], " (core)")
 		switch {
 		case from == "start":
-			if c.Tech != NoTech && !slices.Contains([]TechID{TechAutonomousProbes, TechEntanglementRelay, TechKineticInterceptors, TechMilitaryDoctrine}, c.Tech) {
+			if c.Tech != NoTech && !slices.Contains(StartingTechs, c.Tech) {
 				t.Errorf("%s needs %s, ships.md has it from the start", c.Name, Techs[c.Tech].Name)
 			}
 		case c.Tech == NoTech || Techs[c.Tech].Name != from:

@@ -202,6 +202,34 @@ func TestUprisingTools(t *testing.T) {
 	}
 }
 
+// TestUprisingFromWorkers checks that the machines come from the workers of
+// their job, and that what they hold makes nothing.
+func TestUprisingFromWorkers(t *testing.T) {
+	for i, perMillion := range []float64{2400, 3500} {
+		w, c := uprisingWorld(1)
+		s := &uprisingSources[i]
+		c.Share[s.Job] = 0.5
+		if got, want := w.strongest(c, s), w.PlayerFactor()*perMillion*w.Workers(c)*0.5/1e6; !near(got, want) {
+			t.Errorf("%v: strongest opening %g, want %g", s.Facility, got, want)
+		}
+		c.Share = [NumJobs]float64{} // nobody there: a tenth of the garrison
+		if got, want := w.strongest(c, s), w.PlayerFactor()*w.fullGarrison(c)/10; !near(got, want) {
+			t.Errorf("%v without workers: strongest opening %g, want %g", s.Facility, got, want)
+		}
+	}
+	w, c := uprisingWorld(1)
+	before := [NumJobs]float64{}
+	for j := range NumJobs {
+		before[j] = w.output(c, j)
+	}
+	c.Uprising = &Uprising{Source: AutomatedLab, Machines: 1, Held: 0.4}
+	for j := range NumJobs {
+		if got := w.output(c, j); !near(got, 0.6*before[j]) {
+			t.Errorf("%v with 40%% held: output %g, was %g", j, got, before[j])
+		}
+	}
+}
+
 func TestShutdownClosesSource(t *testing.T) {
 	w, c := uprisingWorld(1)
 	if err := w.Apply(SetShutdown{Colony: c.ID, On: true}); err == nil {

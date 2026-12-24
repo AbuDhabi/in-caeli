@@ -118,7 +118,8 @@ func (w *World) endWorld(c *Colony, cause string) {
 		return
 	}
 	b := &w.Bodies[c.Body]
-	b.Habitability, b.Terraform = 0, nil
+	b.setAir(AirOxygen, 0)
+	w.rateBody(b)
 	w.event(EventDisaster, c.ID, false, "%s: a %s catastrophe ended all life on %s", c.Name, cause, b.Name)
 	if b.Biosphere >= Microbial {
 		w.killBiosphere(c.Body, "died with it")
@@ -167,7 +168,6 @@ func (w *World) redDwarf(id SystemID) bool {
 	return s.Stage == MainSequence && s.Class == ClassM
 }
 
-// kill removes up to n people from c, from each pop in proportion.
 // shock kills n of colony c's people in an accident. Decadence falls in
 // proportion to the share killed: by twice that share, so losing half the
 // people shakes the survivors out of it entirely.
@@ -178,6 +178,7 @@ func (c *Colony) shock(n int64) {
 	c.kill(n)
 }
 
+// kill removes up to n people from c, from each pop in proportion.
 func (c *Colony) kill(n int64) {
 	total := c.Population()
 	if total == 0 || n <= 0 {

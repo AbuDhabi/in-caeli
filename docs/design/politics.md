@@ -270,9 +270,12 @@ accidents meanwhile.
   colony is empty but still the player's. Machines build no fleets and make
   no peace; their garrison is what they had left at the end. Landed troops
   can take the world back, and bombarding it has no political price.
-- **Balance** is to be measured again after the redesign. The aim is the
-  old result: over 24 automatic games of 900 years, in which nobody lands
-  troops or bombards, 29 uprisings, 19 put down and 10 home worlds lost.
+- **Balance**: automation never builds the lab and the factory, so a game
+  has uprisings only if the player builds them. Measured over 24 games of
+  900 years in which the home world builds both as soon as it can, again
+  after every uprising, and nobody lands troops or bombards: 54 uprisings,
+  48 put down and 6 home worlds lost. Before the redesign it was 29, 19 and
+  10.
 
 ## Loss condition
 
@@ -321,9 +324,9 @@ could ignore orders; M11 removed them (a misreading of the sketch).
 - **Demands:** labor wants needs met at home, colonists want needs met in
   the colonies, industrialists a fifth or more of all workers in industry,
   the military fortifications at every colony of a million people and
-  military technology, scientists a fifth or more of all workers in
-  research, the clergy no focus on biology. Satisfaction closes 20% of the gap to its
-  target each month. Leader traits (hawk, dove, technophile,
+  focus on military research, scientists a fifth or more of all workers in
+  research, the clergy no focus on biology. Satisfaction closes 20% of the
+  gap to its target each month. Leader traits (hawk, dove, technophile,
   traditionalist, populist, elitist, reformer, corrupt) shift targets.
 - **Loyalty:** each faction's loyalty closes 10% of the gap to its
   satisfaction each month. The government's support is the coalition's
@@ -356,8 +359,7 @@ could ignore orders; M11 removed them (a misreading of the sketch).
 - **Automation** (one action a month): with a colony below 40 stability,
   it pleases the least satisfied faction of at least 5% power; otherwise
   it courts the least loyal coalition faction below 40 loyalty. It skips
-  factions with fatigue 0.5 or more. Allocation, construction and
-  research automation always follow the player's policies.
+  factions with fatigue 0.5 or more.
 - **Regime change:** republics and technocracies vote every 4 years, with
   a two-term limit; monarchs die at random; other forms replace leaders
   below 25 support. Military coups happen when the military's loyalty is

@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -27,9 +28,10 @@ func TestSatisfactionFollowsDemand(t *testing.T) {
 	}{
 		{Labor, func(w *World) {}, func(w *World) { w.Colonies[0].Share[JobLifeSupport] = 0 }},
 		{Industrialists, func(w *World) {}, func(w *World) { w.Colonies[0].Share[JobIndustry] = 0 }},
-		{MilitaryFaction, func(w *World) { w.Research.Focus = [NumFields]float64{Military: 10} }, func(w *World) { w.Research.Focus = [NumFields]float64{Society: 10} }},
+		{MilitaryFaction, func(w *World) { w.Research.Focus = new(Military) }, func(w *World) {}},
+		{MilitaryFaction, func(w *World) { w.Colonies[0].Facilities[Fortifications] = true }, func(w *World) { w.Colonies[0].Facilities[Fortifications] = false }},
 		{Scientists, func(w *World) {}, func(w *World) { w.Colonies[0].Share[JobResearch] = 0 }},
-		{Clergy, func(w *World) { w.Research.Focus = [NumFields]float64{Society: 10} }, func(w *World) { w.Research.Focus = [NumFields]float64{Biology: 10} }},
+		{Clergy, func(w *World) {}, func(w *World) { w.Research.Focus = new(Biology) }},
 	}
 	for _, tt := range tests {
 		good, bad := politicsWorld(), politicsWorld()
@@ -398,5 +400,69 @@ func TestReformLosers(t *testing.T) {
 	p.Government.Form = Junta
 	if got := p.ReformLosers(Republic); !slices.Equal(got, []FactionKind{Industrialists, MilitaryFaction}) {
 		t.Errorf("junta to republic: %v", got)
+	}
+}
+
+// TestDemandsOfTheEconomy checks the demands that depend on what the workers
+// do, on living conditions and on fortifications.
+func TestDemandsOfTheEconomy(t *testing.T) {
+	w, c := bareColony(1e9)
+	w.startPolitics()
+	w.Politics.Government.Leader.Traits = nil
+	target := func(k FactionKind, want float64) {
+		t.Helper()
+		if got := w.SatisfactionTarget(k); math.Abs(got-want) > 1e-9 {
+			t.Errorf("%v: target %g, want %g", k, got, want)
+		}
+	}
+	for _, tt := range []struct{ share, want float64 }{{0, 0}, {0.1, 40}, {0.2, 80}, {0.5, 80}} {
+		c.Share = [NumJobs]float64{JobIndustry: tt.share, JobResearch: 0.2}
+		target(Industrialists, tt.want)
+		c.Share = [NumJobs]float64{JobIndustry: 0.2, JobResearch: tt.share}
+		target(Scientists, tt.want)
+	}
+
+	// Labor counts both needs, neither beyond 100%.
+	life, indulgences := w.JobNeed(c, JobLifeSupport), w.JobNeed(c, JobIndulgences)
+	for _, tt := range []struct{ life, indulgences, want float64 }{{1, 1, 100}, {2, 1, 100}, {1, 0, 50}, {0.5, 1, 75}, {0, 3, 50}} {
+		c.Share = [NumJobs]float64{JobLifeSupport: tt.life * life, JobIndulgences: tt.indulgences * indulgences}
+		target(Labor, tt.want)
+	}
+
+	// Fortifications count in colonies of a million people and more.
+	military := w.SatisfactionTarget(MilitaryFaction)
+	c.Facilities[Fortifications] = true
+	target(MilitaryFaction, military+20)
+	small := *c
+	small.ID, small.Facilities = 1, [NumFacilityTypes]bool{}
+	small.Pops = []Pop{{Species: "human", Size: fortifiedPeople - 1}}
+	w.Colonies = append(w.Colonies, small)
+	target(MilitaryFaction, military+20)
+	w.Colonies[1].Pops[0].Size = fortifiedPeople
+	target(MilitaryFaction, military+10)
+}
+
+func TestIndulgenceSurplus(t *testing.T) {
+	w, c := bareColony(1e6)
+	w.startPolitics()
+	need := w.JobNeed(c, JobIndulgences)
+	for met, want := range map[float64]float64{0.5: 0, 1: 0, 1.25: 5, 1.5: 10, 3: 10} {
+		c.Share[JobIndulgences] = met * need
+		if got := partOf(w, c, "indulgence surplus"); math.Abs(got-want) > 1e-9 {
+			t.Errorf("indulgences met %g times: %g stability, want %g", met, got, want)
+		}
+	}
+}
+
+// TestUnrestSparesLifeSupport checks that unrest costs less life support than
+// other output.
+func TestUnrestSparesLifeSupport(t *testing.T) {
+	w, c := bareColony(1e6)
+	calm := w.Met(c, JobLifeSupport)
+	for u, want := range []float64{1, 0.97, 0.95, 0.9, 0.85} {
+		c.Unrest = UnrestStage(u)
+		if got := w.Met(c, JobLifeSupport); !near(got, calm*want) {
+			t.Errorf("%v: life support met %g, want %g", c.Unrest, got, calm*want)
+		}
 	}
 }

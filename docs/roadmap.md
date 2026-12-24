@@ -769,7 +769,7 @@ Rules for this milestone:
   contact. Removes `lag.go` and pending orders.
   Done when: tests cover a chain of relay ships, a lost link, a colony that
   builds its own relay, and commands refused.
-- [ ] **M14.9 Technology.** Lines with new starts and cores, focus switch,
+- [x] **M14.9 Technology.** Lines with new starts and cores, focus switch,
   thresholds, all effects of tech-list.md; politics, disasters, uprisings,
   life and defense follow the new economy.
   Done when: a test checks the effects table against tech-list.md, every
@@ -784,6 +784,9 @@ Rules for this milestone:
   uprisings; the numbers in the documents follow. Known problem, for the
   human to decide: at 2 points a day a Mason needs about 190 years for a
   standard habitat, and its supplies last 853 days, too short for the trip to
-  a giant or a far belt.
+  a giant or a far belt. In most automatic games the home world falls
+  from 8 billion people to 1 to 5 billion in a few centuries, by decadence;
+  the technology thresholds are tuned to that and need another look when it
+  changes.
   Done when: the results are written into the design documents and a human
   has played a game.

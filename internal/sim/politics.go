@@ -251,7 +251,7 @@ func (p *Politics) InCoalition(k FactionKind) bool {
 // SatisfactionTarget returns what faction k's satisfaction moves toward
 // this month, from its demands and the leader's traits.
 func (w *World) SatisfactionTarget(k FactionKind) float64 {
-	share := focusShares(w.Research.Focus)
+	r := &w.Research
 	var t float64
 	switch k {
 	case Labor:
@@ -259,11 +259,11 @@ func (w *World) SatisfactionTarget(k FactionKind) float64 {
 	case Industrialists:
 		t = jobSatisfaction * min(1, w.jobShare(JobIndustry)/jobWanted)
 	case MilitaryFaction:
-		t = 35 + 100*share[Military] + 20*w.fortified()
+		t = 35 + 100*r.Share(Military) + 20*w.fortified()
 	case Scientists:
 		t = jobSatisfaction * min(1, w.jobShare(JobResearch)/jobWanted)
 	case Clergy:
-		t = 70 - 60*share[Biology]
+		t = 70 - 60*r.Share(Biology)
 	case Colonists:
 		t = 100 * w.needsMet(true)
 	}

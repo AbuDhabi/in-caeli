@@ -203,17 +203,27 @@ func (c ShowQueue) apply(w *World) error {
 	return nil
 }
 
-// SetFocus sets the research focus weight of one field.
+// SetFocus puts a field of research in focus, or takes it out. That takes the
+// focus out of the hands of automation.
 type SetFocus struct {
-	Field  Field
-	Weight float64 // 0 to MaxFocus
+	Field Field
+	On    bool
 }
 
 func (c SetFocus) apply(w *World) error {
-	if c.Field >= NumFields || c.Weight < 0 || c.Weight > MaxFocus {
-		return fmt.Errorf("bad focus %v = %g", c.Field, c.Weight)
+	r := &w.Research
+	if c.Field >= NumFields {
+		return fmt.Errorf("unknown field %d", c.Field)
 	}
-	w.Research.Focus[c.Field] = c.Weight
+	switch {
+	case c.On:
+		r.Focus = &c.Field
+	case r.InFocus(c.Field):
+		r.Focus = nil
+	}
+	if r.Auto == Automatic {
+		r.Auto = Manual
+	}
 	return nil
 }
 
@@ -224,28 +234,16 @@ func (c SetResearchMode) apply(w *World) error {
 	if c.Mode >= numAutoModes {
 		return fmt.Errorf("unknown automation mode %d", c.Mode)
 	}
-	w.Research.Auto.Mode = c.Mode
+	w.Research.Auto = c.Mode
 	return nil
 }
 
-// SetResearchPolicy sets the policy focus of one field.
-type SetResearchPolicy struct {
-	Field  Field
-	Weight float64 // 0 to MaxFocus
-}
-
-func (c SetResearchPolicy) apply(w *World) error {
-	if c.Field >= NumFields || c.Weight < 0 || c.Weight > MaxFocus {
-		return fmt.Errorf("bad policy %v = %g", c.Field, c.Weight)
-	}
-	w.Research.Auto.Policy[c.Field] = c.Weight
-	return nil
-}
-
-// AcceptResearchProposal sets the focus to the Advised-mode proposal.
+// AcceptResearchProposal sets the focus to the one proposed in Advised mode.
 type AcceptResearchProposal struct{}
 
 func (AcceptResearchProposal) apply(w *World) error {
-	w.Research.Focus = w.Research.Auto.Proposal
+	if f, ok := w.ProposedFocus(); ok {
+		w.Research.Focus = f
+	}
 	return nil
 }

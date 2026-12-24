@@ -43,9 +43,6 @@ func TestMilitaryNotNameOnly(t *testing.T) {
 			}
 		}
 	}
-	if Techs[TechCompositeArmor].Core {
-		t.Error("composite armor is core")
-	}
 }
 
 func TestLaserAndGarrison(t *testing.T) {
@@ -285,6 +282,7 @@ func TestDistributedCommandBlockade(t *testing.T) {
 
 func TestStandingNavy(t *testing.T) {
 	w := solarWorld()
+	w.forget(TechMilitaryDoctrine)
 	if applyNow(w, SetPolicy{PolicyNavy, true}) == nil {
 		t.Error("standing navy without space warfare doctrine")
 	}
@@ -306,7 +304,6 @@ func TestStandingNavy(t *testing.T) {
 	// In battle too: one hour of fire on a fleet.
 	w, _ = warWorld()
 	only(&w.Colonies[0])
-	w.learn(TechMilitaryDoctrine)
 	w.Policies[PolicyNavy] = true
 	s = warship(w, sentinel)
 	fire = w.ShipFirepower(s)

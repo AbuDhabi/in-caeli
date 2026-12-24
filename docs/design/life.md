@@ -7,10 +7,7 @@ to recognize at first; biology and psychology stay plausible.
 
 Code: generation in `internal/gen`, discovery and contact in `internal/sim`.
 
-**Status:** built, except that the notes on life support
-follow the redesign ([roadmap M14](../roadmap.md#m14-redesign)).
-Built: study gives research points,
-and exploitation raises life support.
+**Status:** built, except where a section says otherwise.
 
 ## Biosphere levels
 
