@@ -76,3 +76,6 @@ For actual resources for industry, indulgences and research, they are dependent 
 4. Asteroid habitat, as rotating, but room for 1M population and buildable directly in asteroid fields for free (local resources).
 5. O'Neill cylinder, as asteroid, but room for for 10M population.
 6. McKendree cylinder, as O'Neill, but room for 10B population.
+
+Habitats constructed out of asteroids/comets may be free in terms of resources, but not in terms of build time,
+and their build times should reflect what their cost would have been if they weren't free.

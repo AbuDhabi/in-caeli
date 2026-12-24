@@ -68,4 +68,11 @@ is used to build them.
 10. Defense laser (can attack enemy ships in orbit).
 11. Fuel refinery (supplies propellant for ships, and helium-3 if in a habitat around a ice or gas giant).
 
+## Founding
+
+Founding a colony requires a colony module (see [human_design/ships.md](human_design/ships.md)), but works
+whether or not colonists are loaded into the colony ship - the population becomes either the colonists and
+the ship's crew, just the ship's crew, or nobody in case the ship was fully automated. New colonies
+get a free entaglement relay even if the ship didn't have one (the relay is priced into the colony module).
+
 
