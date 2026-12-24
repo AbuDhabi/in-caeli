@@ -66,6 +66,7 @@ func (w *World) Tick() {
 			w.automate(&w.Colonies[i])
 		}
 		w.researchStep()
+		w.shipsBuild()
 		w.supplyShips()
 		w.cloneStep()
 		w.surveyStep()
@@ -84,6 +85,7 @@ func (w *World) Tick() {
 				w.decay(c)
 			}
 		}
+		w.migrate()
 		w.automateResearch()
 		w.observe()
 		w.studyStep()

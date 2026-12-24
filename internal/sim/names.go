@@ -38,7 +38,7 @@ func (c RenameBody) apply(w *World) error {
 	return nil
 }
 
-// setName names body id, its colony and, for a system's first star, the
+// setName names body id, its colonies and, for a system's first star, the
 // system. Children still named by the default pattern after the old name
 // ("Old b", "Old asteroid belt", "Old b I") follow: "New b" and so on,
 // unless that name is taken.
@@ -46,9 +46,7 @@ func (w *World) setName(id BodyID, name string) {
 	b := &w.Bodies[id]
 	old := b.Name
 	b.Name = name
-	if col := w.ColonyAt(id); col != nil {
-		col.Name = name // a colony carries its body's name
-	}
+	w.renameColonies(id, old, name)
 	if int(b.System) < len(w.Systems) {
 		if sys := &w.Systems[b.System]; sys.Generated && sys.FirstBody == id {
 			sys.Name = name

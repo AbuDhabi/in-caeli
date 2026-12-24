@@ -108,10 +108,15 @@ func (w *World) accidents(c *Colony) {
 	}
 }
 
-// endWorld kills everyone at c and leaves its world dead.
+// endWorld kills everyone at c and leaves its world dead, unless c is a
+// habitat: then only that is lost.
 func (w *World) endWorld(c *Colony, cause string) {
 	c.kill(c.Population())
 	c.Facilities, c.Queue = [NumFacilityTypes]bool{}, nil
+	if c.Type != Surface {
+		w.event(EventDisaster, c.ID, false, "%s: a %s catastrophe killed everyone", c.Name, cause)
+		return
+	}
 	b := &w.Bodies[c.Body]
 	b.Habitability, b.Terraform = 0, nil
 	w.event(EventDisaster, c.ID, false, "%s: a %s catastrophe ended all life on %s", c.Name, cause, b.Name)
@@ -140,7 +145,7 @@ func (w *World) naturalDisasters(c *Colony) {
 		}
 	}
 	if w.redDwarf(b.System) && w.chance(flareChance) {
-		if b.Atmosphere >= AtmThick || b.Shielded() {
+		if c.Type == Surface && b.Atmosphere >= AtmThick || b.Shielded() {
 			w.event(EventDisaster, c.ID, false, "%s: a stellar flare; air or a magnetic field shielded the colony", c.Name)
 		} else {
 			c.FlareUntil = w.Time + flareTime

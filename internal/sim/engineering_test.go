@@ -117,28 +117,6 @@ func TestFitStructure(t *testing.T) {
 	}
 }
 
-func TestConstructionModule(t *testing.T) {
-	w := solarWorld()
-	c := &w.Colonies[0]
-	own := w.IndustryPoints(c)
-	if got := w.BuildPoints(c); got != own {
-		t.Fatalf("%g points without modules, want %g", got, own)
-	}
-	w.launch(c, &w.Classes[0], w.Classes[0].Stats())
-	w.Ships[0].Stats.Build = 4
-	if got := w.BuildPoints(c); !near(got, own+4) {
-		t.Errorf("%g points with two modules in orbit, want %g", got, own+4)
-	}
-	w.learn(TechSwarmRobotics)
-	if got := w.BuildPoints(c); !near(got, own+8) {
-		t.Errorf("%g points with swarm robotics, want %g", got, own+8)
-	}
-	w.Ships[0].Body = 2
-	if got := w.BuildPoints(c); !near(got, own) {
-		t.Errorf("%g points with the ship elsewhere, want %g", got, own)
-	}
-}
-
 func TestSelfRepair(t *testing.T) {
 	w := solarWorld()
 	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())

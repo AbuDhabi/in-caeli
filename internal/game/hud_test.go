@@ -90,3 +90,27 @@ func TestClickRename(t *testing.T) {
 		t.Errorf("next Update: typing %v, name shown %v, text %q", g.typing, g.nameShown, g.newName)
 	}
 }
+
+// Several colonies at one body: the one selected last is shown, else the one
+// on the surface, and stepping goes body by body.
+func TestColoniesAtOneBody(t *testing.T) {
+	w := &sim.World{Bodies: []sim.Body{{ID: 0, Parent: sim.NoBody}, {ID: 1, Parent: sim.NoBody}, {ID: 2, Parent: sim.NoBody}}}
+	for i, c := range []sim.Colony{{Body: 0}, {Body: 1, Type: sim.StandardHabitat}, {Body: 0, Type: sim.StandardHabitat}, {Body: 1}, {Body: 1, Owner: 1}} {
+		c.ID = sim.ColonyID(i)
+		w.Colonies = append(w.Colonies, c)
+	}
+	g := &Game{world: w, colony: 0}
+	if own := g.ownColonies(); !slices.Equal(own, []sim.ColonyID{0, 2, 3, 1}) {
+		t.Errorf("order %v", own)
+	}
+	if c := g.bodyColony(1); c == nil || c.ID != 3 {
+		t.Errorf("body 1 shows %+v, want its surface colony", c)
+	}
+	g.colony = 1
+	if c := g.bodyColony(1); c == nil || c.ID != 1 {
+		t.Errorf("body 1 shows %+v, want the habitat selected last", c)
+	}
+	if g.bodyColony(2) != nil {
+		t.Error("a colony at an empty body")
+	}
+}

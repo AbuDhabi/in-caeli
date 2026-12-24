@@ -23,14 +23,15 @@ type Ship struct {
 	Propellant float64 // kg
 	WarpFuel   float64 // t of helium-3
 	Colonists  int64
-	HP         float64  // points; the ship is destroyed at 0
-	Troops     float64  // soldiers on board
-	Towing     ShipID   // ship this one tows, or 0
-	TowedBy    ShipID   // ship towing this one, or 0
-	Asteroid   BodyKind // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
-	Cloned     float64  // industry points done on a copy of itself
-	Manual     bool     // automation gives it no new jobs
-	Bombard    bool     // it bombards enemy colonies it orbits
+	HP         float64     // points; the ship is destroyed at 0
+	Troops     float64     // soldiers on board
+	Towing     ShipID      // ship this one tows, or 0
+	TowedBy    ShipID      // ship towing this one, or 0
+	Asteroid   BodyKind    // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
+	Cloned     float64     // industry points done on a copy of itself
+	Manual     bool        // automation gives it no new jobs
+	Bombard    bool        // it bombards enemy colonies it orbits
+	Queue      []BuildItem // ships and habitats its construction modules build, in this order
 }
 
 // Ship returns the ship with id, or nil.
@@ -42,19 +43,28 @@ func (w *World) Ship(id ShipID) *Ship {
 	return &w.Ships[i]
 }
 
-// launch adds a new ship of class cl at colony c, crewed and supplied from
-// its population. An automated ship has no crew, but takes the
-// colonists and troops it can carry like any other (decision, human).
-func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) {
+// launch adds a new ship of class cl at colony c; see launchAt.
+func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) { w.launchAt(c.Body, c, cl, s, c.Name) }
+
+// launchAt adds a new ship of class cl, made by builder at body b. Its crew
+// comes from colony c; without one it has nobody aboard. An automated ship
+// has no crew, but takes the colonists and troops it can carry like any other
+// (decision, human). It starts with full supplies and with the fuels that
+// our colonies at b have.
+func (w *World) launchAt(b BodyID, c *Colony, cl *ShipClass, s ClassStats, builder string) {
 	w.NextShip++
-	sh := Ship{ID: w.NextShip, Name: shipName(cl.Name, w.NextShip), Class: cl.Name, Stats: s, Body: c.Body}
-	sh.Crew = int(c.takePeople(int64(s.Crew)))
-	sh.Colonists = c.takePeople(s.Colonists)
-	sh.Troops = float64(c.takePeople(int64(s.Troops)))
-	sh.HP = s.HP
-	w.service(&sh, c)
+	sh := Ship{ID: w.NextShip, Name: shipName(cl.Name, w.NextShip), Class: cl.Name, Stats: s, Body: b, HP: s.HP}
+	id := ColonyID(-1)
+	if c != nil {
+		id = c.ID
+		sh.Crew = int(c.takePeople(int64(s.Crew)))
+		sh.Colonists = c.takePeople(s.Colonists)
+		sh.Troops = float64(c.takePeople(int64(s.Troops)))
+	}
+	sh.resupply()
+	w.service(&sh)
 	w.Ships = append(w.Ships, sh)
-	w.event(EventShipBuilt, c.ID, false, "%s: launched %s (%s)", c.Name, sh.Name, cl.Name)
+	w.event(EventShipBuilt, id, false, "%s: launched %s (%s)", builder, sh.Name, cl.Name)
 }
 
 // shipName names ship id after the first word of its class.
@@ -63,21 +73,33 @@ func shipName(class string, id ShipID) string {
 	return fmt.Sprintf("%s %d", name, id)
 }
 
-// service resupplies ship s at colony c of ours, for free, and fills its
-// tanks if c has a fuel refinery: with propellant, and at a gas or ice giant
-// also with helium-3, which comes from nowhere else (human). An automated
-// ship that can carry people awake takes supplies before anyone is aboard.
-func (w *World) service(s *Ship, c *Colony) {
-	if c.Has(Refinery) {
+// service resupplies ship s, for free, if it is at a colony of ours that is
+// not blockaded, and fills its tanks if one there has a fuel refinery: with
+// propellant, and at a gas or ice giant also with helium-3, which comes from
+// nowhere else (human).
+func (w *World) service(s *Ship) {
+	if w.ownAt(s.Body, func(c *Colony) bool { return !c.Blockaded }) == nil {
+		return
+	}
+	s.resupply()
+	if w.ownAt(s.Body, (*Colony).refuels) != nil {
 		s.Propellant = s.Stats.Propellant
-		if w.Bodies[c.Body].Kind.IsGiant() {
+		if w.Bodies[s.Body].Kind.IsGiant() {
 			s.WarpFuel = s.Stats.WarpFuel
 		}
 	}
+}
+
+// resupply fills s's stores. An automated ship that can carry people awake
+// takes supplies before anyone is aboard.
+func (s *Ship) resupply() {
 	if s.Crew > 0 || s.Stats.Eaters() > 0 {
 		s.Supplies = s.Stats.Supplies
 	}
 }
+
+// refuels reports whether ships can fill their tanks at colony c now.
+func (c *Colony) refuels() bool { return !c.Blockaded && c.Has(Refinery) }
 
 // takePeople removes up to n people from c's population and returns how
 // many it took.
@@ -91,31 +113,106 @@ func (c *Colony) takePeople(n int64) int64 {
 	return taken
 }
 
-// AddShipOrder appends a ship of class Class to colony Colony's project queue.
+// AddShipOrder appends a ship of class Class to a project queue: colony
+// Colony's or, with Ship set, that of a construction ship.
 type AddShipOrder struct {
 	Colony ColonyID
-	Class  int // index in World.Classes
+	Ship   ShipID // construction ship, or 0
+	Class  int    // index in World.Classes
 }
 
 func (c AddShipOrder) apply(w *World) error {
-	col, err := w.colony(c.Colony)
+	q, b, err := w.orbitalQueue(c.Colony, c.Ship)
 	if err != nil {
 		return err
-	}
-	if !col.Has(Shipyard) {
-		return fmt.Errorf("%s has no shipyard", col.Name)
 	}
 	if c.Class < 0 || c.Class >= len(w.Classes) {
 		return fmt.Errorf("no ship class %d", c.Class)
 	}
-	if w.Classes[c.Class].Retired {
-		return fmt.Errorf("%s is retired", w.Classes[c.Class].Name)
+	cl := &w.Classes[c.Class]
+	if cl.Retired {
+		return fmt.Errorf("%s is retired", cl.Name)
 	}
-	if err := w.Classes[c.Class].validate(w); err != nil {
+	if err := cl.validate(w); err != nil {
 		return err
 	}
-	col.Queue = append(col.Queue, BuildItem{Ship: true, Class: c.Class})
+	if c.Ship != 0 && !w.CanCrew(cl, b) {
+		return fmt.Errorf("%s needs a crew: only a colony of ours here could give one", cl.Name)
+	}
+	*q = append(*q, BuildItem{Ship: true, Class: c.Class})
 	return nil
+}
+
+// CanCrew reports whether a ship of class cl built by a construction ship at
+// body b gets a crew: it needs none, or a colony of ours there has people.
+func (w *World) CanCrew(cl *ShipClass, b BodyID) bool {
+	c := w.ownAt(b, nil)
+	return cl.Stats().Automated || c != nil && c.Population() > 0
+}
+
+// AddHabitatOrder appends an orbital habitat to a project queue: colony
+// Colony's or, with Ship set, that of a construction ship.
+type AddHabitatOrder struct {
+	Colony ColonyID
+	Ship   ShipID // construction ship, or 0
+	Type   ColonyType
+}
+
+func (c AddHabitatOrder) apply(w *World) error {
+	q, b, err := w.orbitalQueue(c.Colony, c.Ship)
+	if err != nil {
+		return err
+	}
+	if c.Type == Surface || c.Type >= NumColonyTypes {
+		return fmt.Errorf("unknown habitat type %d", c.Type)
+	}
+	if err := w.SuitsHabitat(c.Type, b); err != nil {
+		return err
+	}
+	*q = append(*q, BuildItem{Habitat: c.Type})
+	return nil
+}
+
+// orbitalQueue returns the project queue that ships and habitats are added
+// to, and the body they are built at. The builder is colony col, which needs
+// a shipyard, or the construction ship if ship is not 0.
+func (w *World) orbitalQueue(col ColonyID, ship ShipID) (*[]BuildItem, BodyID, error) {
+	if ship == 0 {
+		c, err := w.colony(col)
+		if err != nil {
+			return nil, NoBody, err
+		}
+		if !c.Has(Shipyard) {
+			return nil, NoBody, fmt.Errorf("%s has no shipyard", c.Name)
+		}
+		return &c.Queue, c.Body, nil
+	}
+	s := w.Ship(ship)
+	switch {
+	case s == nil:
+		return nil, NoBody, fmt.Errorf("no ship %d", ship)
+	case s.Stats.Build == 0:
+		return nil, NoBody, fmt.Errorf("%s has no construction module", s.Name)
+	case s.Trip != nil:
+		return nil, NoBody, fmt.Errorf("%s is travelling", s.Name)
+	}
+	return &s.Queue, s.Body, nil
+}
+
+// queue returns the project queue of colony col or, if ship is not 0, of
+// that ship.
+func (w *World) queue(col ColonyID, ship ShipID) (*[]BuildItem, error) {
+	if ship != 0 {
+		if s := w.Ship(ship); s != nil {
+			return &s.Queue, nil
+		}
+		return nil, fmt.Errorf("no ship %d", ship)
+	}
+	c, err := w.colony(col)
+	if err != nil {
+		return nil, err
+	}
+	return &c.Queue, nil
 }
 
 // repairPerDay is the share of a ship's hit points a shipyard of ours or a
@@ -125,16 +222,6 @@ const repairPerDay = 0.1
 // crewLossPerDay is the share of the crew, and of the colonists, passengers
 // and soldiers awake, lost each day without supplies.
 const crewLossPerDay = 0.05
-
-// ColonyAt returns the first colony on body b, or nil.
-func (w *World) ColonyAt(b BodyID) *Colony {
-	for i := range w.Colonies {
-		if w.Colonies[i].Body == b {
-			return &w.Colonies[i]
-		}
-	}
-	return nil
-}
 
 // supplyShips runs the daily supply step: ships at a colony of ours that is
 // not blockaded are serviced; ships away from our colonies use a person-day
@@ -153,10 +240,8 @@ func (w *World) supplyShips() {
 		}
 		s.HP = min(s.Stats.HP, s.HP+heal*s.Stats.HP)
 		if s.Trip == nil {
-			if c := w.ColonyAt(s.Body); c != nil && c.Owner == 0 {
-				if !c.Blockaded {
-					w.service(s, c)
-				}
+			if w.ownAt(s.Body, nil) != nil {
+				w.service(s)
 				continue
 			}
 		}

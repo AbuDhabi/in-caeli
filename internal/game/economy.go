@@ -456,7 +456,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	// list collapses with its header's show/hide button; the other then takes
 	// the space.
 	bottom := col.Y + col.H
-	toggled("Build", "Click a facility to add it to the end of the queue. A colony has each only once. Ships: F7.", nil, c.HideBuild,
+	toggled("Build", "Click a facility to add it to the end of the queue. A colony has each only once. Ships and habitats: F7.", nil, c.HideBuild,
 		sim.ShowBuild{Colony: c.ID, Show: c.HideBuild})
 	from := len(its)
 	listTop := y
@@ -490,7 +490,7 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 		for i, q := range c.Queue {
 			r := row()
 			bw := r.H * 1.4
-			total := s.g.world.ItemPoints(c, &q)
+			total := s.g.world.ItemPoints(c.Body, &q)
 			text := fmt.Sprintf("%s %.0f%%", s.g.world.ItemName(&q), min(100, 100*q.Progress/total))
 			tip := fmt.Sprintf("%s of %s industry points.", formatNumber(q.Progress), formatNumber(total))
 			its = append(its, item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: text, tip: tip})
@@ -605,10 +605,10 @@ const (
 	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month.\nAutomatic: life support first, then indulgences, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."
-	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In habitats: ×1.65 for lack of gravity until rotating habitats are known, then none."
+	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In standard habitats: ×1.65 for lack of gravity. In all others: none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
-	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have room, life support and stability."
-	queueTip        = "Built in order with the colony's industry points; what one project leaves goes to the next. Ships (from F7) wait without a shipyard and during a blockade."
+	migrationTip    = "People leave sources for destinations that have room, life support and stability: up to 0.5% a month between colonies at the same body, without ships, and by passenger liner to others."
+	queueTip        = "Built in order with the colony's industry points; what one project leaves goes to the next. Ships and habitats (from F7) wait without a shipyard and during a blockade."
 )
 
 // atmStep is how much one target pressure button moves, atm.
@@ -617,7 +617,7 @@ const atmStep = 0.25
 // facilityRoles says what each facility type does.
 var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Relay:            "Orders and reports have no light lag, at any distance. With planetary administration also no stability penalty for distance from the capital.",
-	sim.Shipyard:         "Lets the colony build ships (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
+	sim.Shipyard:         "Lets the colony build ships and habitats (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
 	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
 	sim.Fortifications:   "Garrison ×2 and +5 stability from policing.",
 	sim.Processor:        "Works the terraforming options chosen on F4.",
@@ -632,6 +632,8 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 // formatBuildTime formats a build time in days as months or years.
 func formatBuildTime(days float64) string {
 	switch {
+	case math.IsInf(days, 1):
+		return "never"
 	case days < 60:
 		return fmt.Sprintf("%.0f days", days)
 	case days < 365*1.5:

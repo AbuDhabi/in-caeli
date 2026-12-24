@@ -176,7 +176,7 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	// A ship may always head for a colony of ours to restock, even if the crew
 	// goes hungry on the way, but not with hungry passengers or soldiers.
 	restock := false
-	if c := w.ColonyAt(target); c != nil && s.awake() == 0 && s.awakeTroops() == 0 && c.Owner == 0 {
+	if s.awake() == 0 && s.awakeTroops() == 0 && w.ownAt(target, nil) != nil {
 		restock = true
 	}
 	if s.Eaters() > 0 && !restock && float64(tr.Arrive-tr.Depart)/float64(Day) > s.SupplyDays() {
@@ -288,8 +288,7 @@ func (w *World) tripBurn(s *Ship, tr *Trip, dv float64) float64 {
 // sailLaserAt reports whether the player has a propulsion laser on body b
 // that is not blockaded.
 func (w *World) sailLaserAt(b BodyID) bool {
-	c := w.ColonyAt(b)
-	return c != nil && c.Owner == 0 && !c.Blockaded && c.Has(PropulsionLaser)
+	return w.ownAt(b, func(c *Colony) bool { return !c.Blockaded && c.Has(PropulsionLaser) }) != nil
 }
 
 // MoveShip sends a ship to a body.

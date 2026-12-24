@@ -57,7 +57,7 @@ func (w *World) studiedBiospheres() int {
 // symbiotic reports whether alien symbionts help colony c: the policy is on
 // and its world has alien life.
 func (w *World) symbiotic(c *Colony) bool {
-	return w.policyOn(PolicySymbionts) && c.Body != w.Home && w.Bodies[c.Body].Biosphere >= Microbial
+	return w.policyOn(PolicySymbionts) && c.Type == Surface && c.Body != w.Home && w.Bodies[c.Body].Biosphere >= Microbial
 }
 
 // awake returns the colonists and passengers aboard s who use supplies:

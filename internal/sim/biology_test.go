@@ -54,7 +54,7 @@ func TestDeathFactor(t *testing.T) {
 		if got := w.deathFactor(); !near(got, tt.want) {
 			t.Errorf("%s: factor %g, want %g", tt.name, got, tt.want)
 		}
-		c.Type = Habitat // no homes: no births
+		c.Type = StandardHabitat // no room: no births
 		w.startJobs(c)
 		w.grow(c)
 		if got, want := 1e9-float64(c.Population()), 1e9*deathRate/12*tt.want*w.HealthStrain(c); math.Abs(got-want) > 1 {

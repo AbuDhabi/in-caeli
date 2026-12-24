@@ -12,7 +12,7 @@ import (
 )
 
 // fleetsScreen (F7) lists ships, gives orders to the selected ship, builds
-// ships from classes and sets ship automation.
+// ships and habitats and sets ship automation.
 type fleetsScreen struct {
 	g      *Game
 	scroll [4]float64 // rows scrolled in each column's list
@@ -174,18 +174,18 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}})
 		if sh.Trip == nil {
 			from := len(its)
-			col := w.ColonyAt(sh.Body)
-			ours := col != nil && col.Owner == 0
-			if col == nil && sh.Stats.Colonists > 0 { // only colony modules found colonies
+			if w.SurfaceColony(sh.Body) == nil && w.Bodies[sh.Body].Kind.IsSolid() && sh.Stats.Colonists > 0 { // only colony modules found colonies
 				its = append(its, item{r: row(), text: "Found colony here", cmd: sim.FoundColony{Ship: sh.ID}, tip: foundColonyTip})
 			}
-			if ours && sh.Colonists > 0 {
-				its = append(its, item{r: row(), text: fmt.Sprintf("Settle %d colonists here", sh.Colonists), cmd: sim.Settle{Ship: sh.ID},
-					tip: "Moves the colonists into this colony. The ship stays."})
-			}
-			if ours && sh.Colonists < sh.Stats.PeopleCapacity() {
-				its = append(its, item{r: row(), text: "Load colonists", cmd: sim.LoadColonists{Ship: sh.ID},
-					tip: "Takes people from this colony up to the free berths."})
+			for _, c := range w.OwnColonies(sh.Body) {
+				if sh.Colonists > 0 {
+					its = append(its, item{r: row(), text: fmt.Sprintf("Settle %d people at %s", sh.Colonists, c.Name), cmd: sim.Settle{Ship: sh.ID, Colony: c.ID},
+						tip: "Moves the people into this colony. The ship stays."})
+				}
+				if sh.Colonists < sh.Stats.PeopleCapacity() {
+					its = append(its, item{r: row(), text: "Load people from " + c.Name, cmd: sim.LoadColonists{Ship: sh.ID, Colony: c.ID},
+						tip: "Takes people from this colony up to the free berths, if it has twice as many."})
+				}
 			}
 			if w.CanCapture(sh) == nil {
 				its = append(its, item{r: row(), text: "Capture an asteroid", cmd: sim.CaptureAsteroid{Ship: sh.ID}, tip: captureTip})
@@ -232,11 +232,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		from := len(its)
 		for _, b := range w.Bodies {
-			if b.Kind == sim.KindStar || b.ID == sh.Body || b.System != here {
+			// Only construction ships have business at a star: habitats in open space.
+			if b.Kind == sim.KindStar && sh.Stats.Build == 0 || b.ID == sh.Body || b.System != here {
 				continue
 			}
 			mark, tip := "", ""
-			if !w.Surveyed(b.ID) {
+			if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
 				mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
 			}
 			its = append(its, item{r: row(), text: b.Name + mark, cmd: sim.MoveShip{Ship: sh.ID, Target: b.ID}, tip: tip})
@@ -244,7 +245,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		scroll(2, from)
 	}
 
-	// Column 4: automation, shipyard.
+	// Column 4: automation, then what the selected construction ship or the
+	// shipyard builds.
 	setCol(3, shares)
 	next := func(m sim.AutoMode) sim.AutoMode { return (m + 1) % 3 }
 	its = append(its, item{r: row(), text: "Survey ships: " + w.SurveyAuto.Mode.String(), cmd: sim.SetSurveyMode{Mode: next(w.SurveyAuto.Mode)},
@@ -262,46 +264,88 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	if len(w.Resettlement.Proposals) > 0 {
 		its = append(its, item{r: row(), text: fmt.Sprintf("Accept %d resettlement trips", len(w.Resettlement.Proposals)), cmd: sim.AcceptResettlement{}})
 	}
-	c := g.selectedColony()
-	if c == nil {
-		return its, top
-	}
 	its = append(its, item{r: row(), text: "Design a ship class", do: func() { s.design(sim.ShipClass{Name: "New class"}) },
 		tip: "Opens the class designer."})
-	its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
-	if !c.Has(sim.Shipyard) {
-		label("  No shipyard here")
-		label("  (build one on F4)")
-		return its, top
+	var (
+		colony sim.ColonyID // the builder is this colony, or the ship if it is not 0
+		ship   sim.ShipID
+		at     sim.BodyID
+		rate   float64 // industry points a day
+		queue  []sim.BuildItem
+	)
+	if sh != nil && sh.Stats.Build > 0 {
+		ship, at, rate, queue = sh.ID, sh.Body, w.ShipBuildPoints(sh), sh.Queue
+		its = append(its, item{r: row(), text: "Build with " + sh.Name, tip: builderTip})
+	} else {
+		c := g.selectedColony()
+		if c == nil {
+			return its, top
+		}
+		colony, at, rate, queue = c.ID, c.Body, w.IndustryPoints(c), c.Queue
+		its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
+		if !c.Has(sim.Shipyard) {
+			label("  No shipyard here")
+			label("  (build one on F4)")
+			return its, top
+		}
 	}
-	for i, cl := range w.Classes {
-		if cl.Retired || !w.ClassAvailable(&cl) {
+	from = len(its)
+	if at == sim.NoBody {
+		its = append(its, item{r: row(), text: "Builds once it has arrived", dim: true})
+	} else {
+		for i, cl := range w.Classes {
+			if cl.Retired || !w.ClassAvailable(&cl) || ship != 0 && !w.CanCrew(&cl, at) {
+				continue
+			}
+			its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.OrbitalDays(cl.Stats().Points, rate)) + ")",
+				cmd: sim.AddShipOrder{Colony: colony, Ship: ship, Class: i}, tip: classTip(w, &cl)})
+		}
+		for t := sim.StandardHabitat; t < sim.NumColonyTypes; t++ {
+			if w.SuitsHabitat(t, at) != nil {
+				continue
+			}
+			its = append(its, item{r: row(), text: "+ " + t.String() + " (" + formatBuildTime(w.OrbitalDays(w.HabitatPoints(t, at), rate)) + ")",
+				cmd: sim.AddHabitatOrder{Colony: colony, Ship: ship, Type: t}, tip: habitatTip(w, t, at)})
+		}
+	}
+	for i, q := range queue {
+		if !q.Ship && q.Habitat == sim.Surface {
 			continue
 		}
-		st := cl.Stats()
-		its = append(its, item{r: row(), text: "+ " + cl.Name + " (" + formatBuildTime(w.ShipBuildDays(c, &st)) + ")",
-			cmd: sim.AddShipOrder{Colony: c.ID, Class: i}, tip: classTip(w, &cl)})
-	}
-	for i, q := range c.Queue {
-		if !q.Ship {
-			continue
+		text, tip := "x "+w.ItemName(&q), ""
+		if at != sim.NoBody {
+			total := w.ItemPoints(at, &q)
+			text += fmt.Sprintf(" %.0f%%", min(100, 100*q.Progress/total))
+			tip = fmt.Sprintf("%s of %s industry points. ", formatNumber(q.Progress), formatNumber(total))
 		}
-		total := w.ItemPoints(c, &q)
-		text := fmt.Sprintf("x %s %.0f%%", w.ItemName(&q), min(100, 100*q.Progress/total))
-		tip := fmt.Sprintf("Project %d of %d at this colony (F4 changes the order); %s of %s industry points. Click to remove; points spent on it are lost.",
-			i+1, len(c.Queue), formatNumber(q.Progress), formatNumber(total))
-		its = append(its, item{r: row(), text: text, cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}, tip: tip})
+		tip = fmt.Sprintf("Project %d of %d here. %sClick to remove; points spent on it are lost.", i+1, len(queue), tip)
+		its = append(its, item{r: row(), text: text, cmd: sim.RemoveBuildItem{Colony: colony, Ship: ship, Index: i}, tip: tip})
 	}
-	for _, o := range w.OrdersTo(c.ID, true) {
-		its = append(its, item{r: row(), text: inTransit(w, o), dim: true})
+	if ship == 0 {
+		for _, o := range w.OrdersTo(colony, true) {
+			its = append(its, item{r: row(), text: inTransit(w, o), dim: true})
+		}
 	}
+	scroll(3, from)
 	return its, top
+}
+
+// habitatTip is the tooltip of the build button of a habitat of type t at
+// body b.
+func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
+	tip := fmt.Sprintf("Costs %s industry points. Room for %s people", formatNumber(w.HabitatPoints(t, b)), formatNumber(sim.Habitats[t].People))
+	if t == sim.StandardHabitat {
+		tip += ", whose health suffers without gravity"
+	}
+	tip += fmt.Sprintf(". It works with half of the richness of %s, or 75%% with a space elevator.\nIt starts empty: bring people by ship, or mark it as a destination and a colony at the same body as a source on F4.", w.Bodies[b].Name)
+	return tip
 }
 
 // Tooltips of the fleets screen.
 const (
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. On a world with a solid surface people live on it, elsewhere in an orbital habitat: with room for 10 000 people per colony module, cryo or not. A relay on board becomes the entanglement relay of the colony."
+	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. A relay on board becomes the entanglement relay of the colony."
+	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
 	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip

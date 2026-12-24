@@ -6,14 +6,22 @@ type ColonyID int32
 // ColonyType is the kind of colony.
 type ColonyType uint8
 
+// Surface is a colony on a world with a solid surface, at most one per
+// world. The others are orbital habitats, any number per body; see
+// docs/design/ships.md#orbital-habitats.
 const (
-	Surface ColonyType = iota // on a world with a solid surface
-	Habitat                   // in orbit, or in a belt
+	Surface ColonyType = iota
+	StandardHabitat
+	RotatingHabitat
+	InflatableHabitat
+	AsteroidHabitat
+	ONeillCylinder
+	McKendreeCylinder
+
+	NumColonyTypes
 )
 
-var colonyTypeNames = [...]string{"surface colony", "orbital habitat"}
-
-func (t ColonyType) String() string { return colonyTypeNames[t] }
+func (t ColonyType) String() string { return Habitats[t].Name }
 
 // Pop is a group of people in one colony who share a species.
 // TODO(M6): faction mix.
@@ -30,7 +38,6 @@ type Colony struct {
 	Body       BodyID
 	Type       ColonyType
 	Facilities [NumFacilityTypes]bool // which ones stand here
-	Room       float64                // people a habitat houses
 	Pops       []Pop
 	Queue      []BuildItem // facilities and ships, built in this order
 
@@ -76,12 +83,12 @@ func (c *Colony) Population() int64 {
 }
 
 // capacity returns how many people the colony holds: on a world by its
-// size, in a habitat by its room.
+// size, in a habitat by its type.
 func (c *Colony) capacity(w *World) float64 {
 	if c.Type == Surface {
 		return peoplePerEarth * w.Bodies[c.Body].area() * w.Modifier(ModOutdoors)
 	}
-	return c.Room
+	return Habitats[c.Type].People
 }
 
 // Starting values for the home colony.
@@ -127,7 +134,7 @@ func (w *World) Housing(c *Colony) float64 { return c.capacity(w) }
 
 // capital returns the colony on the home world.
 func (w *World) capital() *Colony {
-	if c := w.ColonyAt(w.Home); c != nil && c.Owner == 0 {
+	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 {
 		return c
 	}
 	return nil

@@ -59,6 +59,7 @@ var remoteTypes = map[string]func() remote{
 	"SetJobTarget":        func() remote { return &SetJobTarget{} },
 	"SetJobWeights":       func() remote { return &SetJobWeights{} },
 	"AddShipOrder":        func() remote { return &AddShipOrder{} },
+	"AddHabitatOrder":     func() remote { return &AddHabitatOrder{} },
 	"TearDown":            func() remote { return &TearDown{} },
 	"TowShip":             func() remote { return &TowShip{} },
 	"ReleaseTow":          func() remote { return &ReleaseTow{} },
@@ -291,6 +292,15 @@ func (w *World) colonyDestination(id ColonyID) (Place, float64, bool) {
 	return w.bodyPlace(c.Body, w.Time), w.relayReach(c), true
 }
 
+// builderDestination is that of an order to the project queue of colony col
+// or, if ship is not 0, of that ship.
+func (w *World) builderDestination(col ColonyID, ship ShipID) (Place, float64, bool) {
+	if ship != 0 {
+		return w.shipDestination(ship)
+	}
+	return w.colonyDestination(col)
+}
+
 func (c SetBioPolicy) destination(w *World) (Place, float64, bool) {
 	if int(c.Body) >= len(w.Bodies) || c.Body < 0 {
 		return Place{}, 0, false
@@ -316,10 +326,10 @@ func (c AddBuildItem) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
 func (c RemoveBuildItem) destination(w *World) (Place, float64, bool) {
-	return w.colonyDestination(c.Colony)
+	return w.builderDestination(c.Colony, c.Ship)
 }
 func (c MoveBuildItem) destination(w *World) (Place, float64, bool) {
-	return w.colonyDestination(c.Colony)
+	return w.builderDestination(c.Colony, c.Ship)
 }
 func (c AcceptProposal) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
@@ -343,7 +353,10 @@ func (c SetJobWeights) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
 }
 func (c AddShipOrder) destination(w *World) (Place, float64, bool) {
-	return w.colonyDestination(c.Colony)
+	return w.builderDestination(c.Colony, c.Ship)
+}
+func (c AddHabitatOrder) destination(w *World) (Place, float64, bool) {
+	return w.builderDestination(c.Colony, c.Ship)
 }
 func (c TearDown) destination(w *World) (Place, float64, bool) {
 	return w.colonyDestination(c.Colony)
@@ -355,8 +368,9 @@ type InTransit struct {
 	Arrive Time
 }
 
-// OrdersTo returns the orders in transit to colony c: to its shipyard if
-// shipyard is set, otherwise to its project queue and settings.
+// OrdersTo returns the orders in transit to colony c: those for ships and
+// habitats if shipyard is set, otherwise those to its project queue and
+// settings.
 func (w *World) OrdersTo(c ColonyID, shipyard bool) []InTransit {
 	var out []InTransit
 	for _, o := range w.Orders {
@@ -369,15 +383,16 @@ func (w *World) OrdersTo(c ColonyID, shipyard bool) []InTransit {
 			continue
 		}
 		var to ColonyID
+		var ship ShipID
 		var text string
 		yard := false
 		switch x := cmd.(type) {
 		case *AddBuildItem:
 			to, text = x.Colony, "+ "+x.Type.String()
 		case *RemoveBuildItem:
-			to, text = x.Colony, fmt.Sprintf("remove item %d", x.Index+1)
+			to, ship, text = x.Colony, x.Ship, fmt.Sprintf("remove item %d", x.Index+1)
 		case *MoveBuildItem:
-			to, text = x.Colony, fmt.Sprintf("move item %d to %d", x.From+1, x.To+1)
+			to, ship, text = x.Colony, x.Ship, fmt.Sprintf("move item %d to %d", x.From+1, x.To+1)
 		case *AcceptProposal:
 			to, text = x.Colony, "accept a proposal"
 		case *SetConstructionMode:
@@ -391,16 +406,21 @@ func (w *World) OrdersTo(c ColonyID, shipyard bool) []InTransit {
 		case *SetJobWeights:
 			to, text = x.Colony, fmt.Sprintf("industry %g, research %g", x.Industry, x.Research)
 		case *AddShipOrder:
-			to, text, yard = x.Colony, "+ ship", true
+			to, ship, text, yard = x.Colony, x.Ship, "+ ship", true
 			if x.Class >= 0 && x.Class < len(w.Classes) {
 				text = "+ " + w.Classes[x.Class].Name
+			}
+		case *AddHabitatOrder:
+			to, ship, text, yard = x.Colony, x.Ship, "+ habitat", true
+			if x.Type < NumColonyTypes {
+				text = "+ " + x.Type.String()
 			}
 		case *TearDown:
 			to, text = x.Colony, "tear down the "+x.Type.String()
 		default:
 			continue
 		}
-		if to == c && yard == shipyard {
+		if to == c && ship == 0 && yard == shipyard {
 			out = append(out, InTransit{Text: text, Arrive: o.DeliverAt})
 		}
 	}

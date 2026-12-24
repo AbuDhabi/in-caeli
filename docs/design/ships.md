@@ -12,13 +12,9 @@ what the new modules and facilities need.
 starting classes and designer; ships in the project queue of a colony with a
 shipyard; fuel, supplies and repairs; survey; interception and jamming; the
 defense laser, garrisons, orbital minefields and fortresses; the propulsion
-laser; the relay of a colony, which reaches any distance. Not built yet, and
-what the code does until then:
+laser; the relay of a colony, which reaches any distance; construction ships
+and habitats. Not built yet, and what the code does until then:
 
-- Construction ships have no queue of their own: a construction module adds 2
-  points a day to the colony it orbits (until M14.6).
-- A colony module founds a habitat for 10 000 people off a solid surface
-  (until M14.6).
 - A von Neumann module copies its ship as specified; a tug tows ships and
   moves asteroids and comets by hand, without automation (until M14.7).
 - Light lag remains for whatever has no relay in contact (until M14.8).
@@ -175,13 +171,14 @@ Ships and habitats are built in two places (human):
    `crew of its construction modules / 100` points a day, 2 per module, times
    the industry technologies that count at colonies, without richness. That
    is about what a colony of 100 000 on Mars makes, and far less than larger
-   ones. A ship under way does not build. Supplies of the crew keep running
+   ones. A ship under way does not build, nor does one with an enemy fleet at
+  the same body. Supplies of the crew keep running
    down away from colonies.
 
 - A finished ship takes its crew, and colony ships and troop bays their
   people, from the colony. One built by a construction ship takes them from
-  a player colony at the same body; without one, only automated ships can be
-  built, and they come without colonists.
+  the most populous player colony at the same body; without one, only
+  automated ships can be built, and they come without colonists.
 - New ships start with full supplies, and with the fuels their place of
   construction supplies (see [Fuel](#fuel)).
 - A shipyard or a construction ship also repairs damaged ships at the same
@@ -216,7 +213,8 @@ A habitat is built like a ship but is a colony (see
   from local rock: they are free (human). Only the work of moving it is
   left, 2% of the price: 5 000 points for an asteroid habitat (2% of a
   rotating one's price), 100 000 and 4 000 000.
-- A new habitat is empty. People come by ship, or without one from a colony
+- A new habitat is empty, and named after its body and a number ("Mars
+  habitat 1"). Its body counts as surveyed from orbit. People come by ship, or without one from a colony
   at the same body (see [economy.md](economy.md#moving-people)).
 - Life support needs are those of a world with habitability 0; richness is
   half that of the body (human). Every facility but the two terraforming
@@ -387,6 +385,9 @@ codebreaking. Changes until the combat rework:
 - Orbital minefields and orbital fortresses are technologies without a
   building, see [tech-list.md](../tech-list.md#military).
 - A conquered colony keeps its facilities for the new owner.
+- **Several colonies at a body** share its orbit: all their defense lasers fire
+  and shield everyone there, and a blockade holds for all. Troops land on, and
+  ships bombard, the most populous enemy colony first.
 
 ## Automation of ships
 

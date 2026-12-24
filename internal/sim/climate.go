@@ -30,7 +30,7 @@ const (
 	harmlessDose   = 0.1  // radiation below it does nothing
 	habRadiation   = 0.6  // habitability lost to full radiation
 	peoplePerEarth = 2e10 // people an Earth-sized world holds
-	habitatGravity = 0.65 // health strain of weightless life in habitats
+	habitatGravity = 0.65 // health strain of weightless life in standard habitats
 )
 
 // SurfaceClimate returns the surface temperature, K, and the state of the
@@ -187,14 +187,13 @@ func (w *World) updateClimate(b *Body) {
 
 // HealthStrain returns what life at colony c divides births and multiplies
 // the base death rate by: 1 on a world like Earth. Habitats are
-// climate-controlled, so only gravity counts there, until they spin.
+// climate-controlled, so only gravity counts there, in those that do not spin.
 func (w *World) HealthStrain(c *Colony) float64 {
 	gravity, rest := 0.0, 0.0
-	if c.Type == Habitat {
-		if !w.Research.Known[TechSpinHabitats] {
-			gravity = habitatGravity
-		}
-	} else {
+	switch c.Type {
+	case StandardHabitat:
+		gravity = habitatGravity
+	case Surface:
 		b := &w.Bodies[c.Body]
 		if g := b.Gravity(); g > 0 {
 			gravity = 0.15 * math.Abs(math.Log2(g))

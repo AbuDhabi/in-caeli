@@ -5,18 +5,12 @@ import (
 	"slices"
 )
 
-// ModuleRoom is how many people live in a habitat for each colony module it
-// was founded with.
-// Habitats get their real sizes, and more room, in roadmap M14.6.
-const ModuleRoom = 10000
-
-// FoundColony uses a ship in orbit to found a colony on its body. Only a
-// ship with a colony module can (decision, human). Its colonists and crew
-// settle there; a ship without colonists leaves its crew, and an automated
-// ship without colonists founds an empty colony that people can join later. The
-// colony is on the surface of a body that has one, and elsewhere in compact
-// habitats, one from each colony module. A relay on board becomes the
-// relay of the colony, and the ship is used up.
+// FoundColony uses a ship in orbit to found a colony on the surface of its
+// body; other places take habitats. Only a ship with a colony module can
+// (decision, human). Its colonists and crew settle there; a ship without
+// colonists leaves its crew, and an automated ship without colonists founds an
+// empty colony that people can join later. A relay on board becomes the relay
+// of the colony, and the ship is used up.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -30,26 +24,21 @@ func (c FoundColony) apply(w *World) error {
 		return fmt.Errorf("%s is travelling", s.Name)
 	}
 	body := &w.Bodies[s.Body]
-	if body.Kind == KindStar {
-		return fmt.Errorf("cannot found a colony on a star")
+	if !body.Kind.IsSolid() {
+		return fmt.Errorf("%s has no solid surface: only habitats can be built there", body.Name)
 	}
 	if err := w.inhabited(s.Body); err != nil {
 		return err
 	}
-	if w.ColonyAt(s.Body) != nil {
+	if w.SurfaceColony(s.Body) != nil {
 		return fmt.Errorf("%s already has a colony", body.Name)
 	}
-	modules := int(s.Stats.Colonists / ShipComponents[CompColony].Colonists)
-	if modules == 0 {
+	if s.Stats.Colonists == 0 {
 		return fmt.Errorf("%s has no colony module", s.Name)
 	}
 	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
-	typ := Habitat
-	if body.Kind.IsSolid() {
-		typ = Surface
-	}
 	col := Colony{
-		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: typ,
+		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: Surface,
 		Construction: Automatic,
 		Milestone:    milestoneBelow(people),
 	}
@@ -57,9 +46,6 @@ func (c FoundColony) apply(w *World) error {
 		col.Pops = []Pop{{Species: "human", Size: people}}
 	} else {
 		col.Stability = 100 // empty: no one to grow discontent
-	}
-	if typ == Habitat {
-		col.Room = float64(modules) * ModuleRoom
 	}
 	if s.Stats.Relay {
 		col.Facilities[Relay] = true
@@ -75,10 +61,10 @@ func (c FoundColony) apply(w *World) error {
 	}
 	w.removeShip(s.ID)
 	if people == 0 {
-		w.event(EventColonyFounded, col.ID, false, "Founded an empty %v on %s", typ, body.Name)
+		w.event(EventColonyFounded, col.ID, false, "Founded an empty colony on %s", body.Name)
 	} else {
-		w.event(EventColonyFounded, col.ID, false, "Founded a %v on %s, with %s",
-			typ, body.Name, formatPeople(people))
+		w.event(EventColonyFounded, col.ID, false, "Founded a colony on %s, with %s",
+			body.Name, formatPeople(people))
 	}
 	return nil
 }
@@ -88,28 +74,46 @@ func (w *World) removeShip(id ShipID) {
 	w.Ships = slices.DeleteFunc(w.Ships, func(s Ship) bool { return s.ID == id })
 }
 
-// Settle moves the colonists of a ship in orbit into the player colony
-// there. Unlike FoundColony, the ship is not used up: it can go back for
+// Settle moves the colonists of a ship in orbit into player colony Colony at
+// the same body. Unlike FoundColony, the ship is not used up: it can go back for
 // more colonists.
-type Settle struct{ Ship ShipID }
+type Settle struct {
+	Ship   ShipID
+	Colony ColonyID
+}
 
 func (c Settle) apply(w *World) error {
 	s := w.Ship(c.Ship)
 	if s == nil {
 		return fmt.Errorf("no ship %d", c.Ship)
 	}
-	col := w.ColonyAt(s.Body)
-	if s.Trip != nil || col == nil || col.Owner != 0 {
-		return fmt.Errorf("%s is not at one of our colonies", s.Name)
-	}
-	if s.Colonists == 0 {
-		return fmt.Errorf("%s carries no colonists", s.Name)
+	col, err := w.docked(s, c.Colony)
+	if err != nil {
+		return err
 	}
 	n := s.Colonists
+	if n == 0 {
+		return fmt.Errorf("%s carries no colonists", s.Name)
+	}
+	if float64(col.Population()+n) > col.capacity(w) {
+		return fmt.Errorf("%s has no room for %s more", col.Name, formatPeople(n))
+	}
 	col.addPeople(n)
 	s.Colonists = 0
 	w.event(EventColonyFounded, col.ID, false, "%s: %s brought %s colonists", col.Name, s.Name, formatPeople(n))
 	return nil
+}
+
+// docked returns colony id if it is the player's and s is at its body.
+func (w *World) docked(s *Ship, id ColonyID) (*Colony, error) {
+	col, err := w.colony(id)
+	if err != nil {
+		return nil, err
+	}
+	if s.Trip != nil || s.Body != col.Body {
+		return nil, fmt.Errorf("%s is not at %s", s.Name, col.Name)
+	}
+	return col, nil
 }
 
 // addPeople adds n humans to colony c.
@@ -124,18 +128,21 @@ func (c *Colony) addPeople(n int64) {
 }
 
 // LoadColonists fills a ship's colony or passenger modules with
-// people from the player colony it orbits. It takes at most half the
-// colony's people.
-type LoadColonists struct{ Ship ShipID }
+// people from player colony Colony at the same body. It takes at most half
+// the colony's people.
+type LoadColonists struct {
+	Ship   ShipID
+	Colony ColonyID
+}
 
 func (c LoadColonists) apply(w *World) error {
 	s := w.Ship(c.Ship)
 	if s == nil {
 		return fmt.Errorf("no ship %d", c.Ship)
 	}
-	col := w.ColonyAt(s.Body)
-	if s.Trip != nil || col == nil || col.Owner != 0 {
-		return fmt.Errorf("%s is not at one of our colonies", s.Name)
+	col, err := w.docked(s, c.Colony)
+	if err != nil {
+		return err
 	}
 	room := s.Stats.PeopleCapacity() - s.Colonists
 	if room <= 0 {

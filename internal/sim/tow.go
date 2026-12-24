@@ -142,10 +142,7 @@ func (c ScrapShip) apply(w *World) error {
 
 // scrapyard returns the own colony with a shipyard on body b, or nil.
 func (w *World) scrapyard(b BodyID) *Colony {
-	if c := w.ColonyAt(b); c != nil && c.Owner == 0 && c.Has(Shipyard) {
-		return c
-	}
-	return nil
+	return w.ownAt(b, func(c *Colony) bool { return c.Has(Shipyard) })
 }
 
 // scrap takes s apart at the shipyard it orbits: half its points go to the
@@ -153,8 +150,8 @@ func (w *World) scrapyard(b BodyID) *Colony {
 func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
 	c.credit(scrapReturn * s.Stats.Points)
-	if len(c.Pops) > 0 {
-		c.Pops[0].Size += int64(s.Crew) + s.Colonists + int64(s.Troops)
+	if n := int64(s.Crew) + s.Colonists + int64(s.Troops); n > 0 {
+		c.addPeople(n)
 	}
 	w.event(EventShipArrived, c.ID, false, "%s was scrapped at %s", s.Name, c.Name)
 	w.dropShip(s)

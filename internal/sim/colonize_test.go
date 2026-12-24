@@ -19,11 +19,9 @@ func TestFoundColony(t *testing.T) {
 		name      string
 		kind      BodyKind
 		colonists bool
-		want      ColonyType
 	}{
-		{"surface", KindRocky, true, Surface},
-		{"habitat", KindGasGiant, true, Habitat},
-		{"crew only", KindRocky, false, Surface},
+		{"colonists", KindRocky, true},
+		{"crew only", KindDwarfPlanet, false},
 	}
 	for _, tt := range tests {
 		w := solarWorld()
@@ -40,8 +38,8 @@ func TestFoundColony(t *testing.T) {
 		if err := applyNow(w, FoundColony{Ship: id}); err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
-		c := w.ColonyAt(2)
-		if c == nil || c.Type != tt.want || c.Population() != want || want == 0 || c.Name != "Mars" {
+		c := w.SurfaceColony(2)
+		if c == nil || c.Type != Surface || c.Population() != want || want == 0 || c.Name != "Mars" {
 			t.Errorf("%s: colony %+v", tt.name, c)
 		}
 		if c != nil && c.Stability < 40 {
@@ -50,13 +48,13 @@ func TestFoundColony(t *testing.T) {
 		if w.Ship(id) != nil {
 			t.Errorf("%s: ship not used up", tt.name)
 		}
-		if room := float64(tt.want-Surface) * ModuleRoom; c.Room != room || c.FacilityCount() != 0 {
-			t.Errorf("%s: room %g, facilities %+v", tt.name, c.Room, c.Facilities)
+		if c.FacilityCount() != 0 {
+			t.Errorf("%s: facilities %+v", tt.name, c.Facilities)
 		}
 		for range 30 * 24 {
 			w.Tick() // the new colony runs without trouble
 		}
-		if c := w.ColonyAt(2); c.Failing || c.Population() < want*99/100 { // a nearly full habitat shrinks a little
+		if c := w.SurfaceColony(2); c.Failing || c.Population() < want*99/100 {
 			t.Errorf("%s: after a month %d of %d people, life support met %g", tt.name, c.Population(), want, w.Met(c, JobLifeSupport))
 		}
 	}
@@ -66,7 +64,7 @@ func TestFoundColony(t *testing.T) {
 func TestFoundColonyNeedsModule(t *testing.T) {
 	w := solarWorld()
 	id := shipAtMars(w, 0) // a survey ship
-	if applyNow(w, FoundColony{Ship: id}) == nil || w.ColonyAt(2) != nil {
+	if applyNow(w, FoundColony{Ship: id}) == nil || w.SurfaceColony(2) != nil {
 		t.Error("a survey ship founded a colony")
 	}
 }
@@ -93,7 +91,7 @@ func TestFoundEmptyColony(t *testing.T) {
 	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
 		t.Fatal(err)
 	}
-	c := w.ColonyAt(2)
+	c := w.SurfaceColony(2)
 	if c == nil || c.Type != Surface || c.Population() != 0 || len(c.Pops) != 0 {
 		t.Fatalf("colony %+v", c)
 	}
@@ -103,7 +101,7 @@ func TestFoundEmptyColony(t *testing.T) {
 	for range 40 * 24 {
 		w.Tick()
 	}
-	if c := w.ColonyAt(2); c.Population() != 0 || c.Unrest != Calm || c.Stability != 100 {
+	if c := w.SurfaceColony(2); c.Population() != 0 || c.Unrest != Calm || c.Stability != 100 {
 		t.Errorf("after 40 days: %+v", c)
 	}
 }
@@ -133,23 +131,6 @@ func TestAutomatedShipsFeedPeople(t *testing.T) {
 	s.Colonists = 0
 	if _, _, err := w.PlanTrip(s, 2); err != nil {
 		t.Errorf("an empty automated ship needs supplies: %v", err)
-	}
-}
-
-// Off a surface each colony module unpacks one compact habitat.
-func TestHabitatPerModule(t *testing.T) {
-	w := solarWorld()
-	w.Classes = append(w.Classes, fitted(w, Part{CompThermalRocket, 4}, Part{CompTank, 40},
-		Part{CompColony, 2}, Part{CompQuarters, 3}, Part{CompSupplies, 3}, Part{CompReactor, 3}))
-	id := shipAtMars(w, len(w.Classes)-1)
-	w.Bodies[2].Kind = KindGasGiant
-	want := 20000 + int64(w.Ship(id).Crew)
-	if err := applyNow(w, FoundColony{Ship: id}); err != nil {
-		t.Fatal(err)
-	}
-	c := w.ColonyAt(2)
-	if c.Population() != want || c.Room != 2*ModuleRoom {
-		t.Errorf("%d people, room %g", c.Population(), c.Room)
 	}
 }
 
@@ -183,9 +164,11 @@ func TestFoundColonyRefused(t *testing.T) {
 	if applyNow(w, FoundColony{Ship: id}) == nil {
 		t.Error("second colony on a body accepted")
 	}
-	w.Ship(id).Body = 0
-	if applyNow(w, FoundColony{Ship: id}) == nil {
-		t.Error("colony on a star accepted")
+	for _, k := range []BodyKind{KindStar, KindGasGiant, KindIceGiant, KindAsteroidBelt, KindCometBelt} {
+		w.Ship(id).Body, w.Bodies[2].Kind = 2, k
+		if applyNow(w, FoundColony{Ship: id}) == nil {
+			t.Errorf("colony on a %v accepted", k)
+		}
 	}
 	w.Ship(id).Body, w.Ship(id).Trip = NoBody, &Trip{Target: 2}
 	if applyNow(w, FoundColony{Ship: id}) == nil {
@@ -208,18 +191,18 @@ func TestSettleAndLoadColonists(t *testing.T) {
 	id = shipAtMars(w, ark)
 	s := w.Ship(id)
 	n := s.Colonists
-	if err := applyNow(w, Settle{Ship: id}); err != nil || mars.Population() != pop+n || s.Colonists != 0 {
+	if err := applyNow(w, Settle{Ship: id, Colony: 1}); err != nil || mars.Population() != pop+n || s.Colonists != 0 {
 		t.Fatalf("settle: %v, population %d (was %d), ship keeps %d", err, mars.Population(), pop, s.Colonists)
 	}
 	if w.Ship(id) == nil {
 		t.Fatal("settling used up the ship")
 	}
-	if applyNow(w, Settle{Ship: id}) == nil {
+	if applyNow(w, Settle{Ship: id, Colony: 1}) == nil {
 		t.Error("settled an empty ship")
 	}
 	// A colony of 15 000 cannot spare 10 000; the home world can.
 	mars.Pops[0].Size = 15000
-	if applyNow(w, LoadColonists{Ship: id}) == nil {
+	if applyNow(w, LoadColonists{Ship: id, Colony: 1}) == nil {
 		t.Error("loaded more than half of Mars")
 	}
 	s.Body = w.Home
@@ -229,7 +212,7 @@ func TestSettleAndLoadColonists(t *testing.T) {
 	}
 }
 
-// marsColony founds a small habitat on Mars.
+// marsColony founds a small colony on Mars.
 func marsColony(t *testing.T) *World {
 	t.Helper()
 	w := solarWorld()

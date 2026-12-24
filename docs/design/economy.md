@@ -7,13 +7,11 @@ disagree, that document wins and this one gets fixed.
 **Status: specification of the redesign (roadmap
 [M14](../roadmap.md#m14-redesign)).** Built: the two kinds of colony, the
 population limit, richness, workers and allocation, life support,
-indulgences, industry, research, growth and decadence, facilities, projects
-and construction automation. Not built yet: habitats as projects, several
-colonies per body, moving at a body, and what the terraforming facilities
-need from life support. Until those roadmap tasks the code does this instead:
+indulgences, industry, research, growth and decadence, facilities, projects,
+construction automation, habitats, several colonies per body and moving at a
+body. Not built yet: what the terraforming facilities need from life support.
+Until then the code does this instead:
 
-- A habitat is founded by a colony ship, holds 10 000 people per colony
-  module and cannot grow (until M14.6).
 - The two terraforming facilities work as [terraforming.md](terraforming.md)
   says in its status (until M14.7).
 
@@ -274,7 +272,7 @@ net population sink (human).
   [ships.md](ships.md#passengers)).
 - Between colonies at the same body no ship is needed. People move from a
   colony marked as a resettlement source to one marked as a destination, up
-  to 0.5% of the source's people a month.
+  to 0.5% of the source's people a month. New colonies have no mark.
 - Resettlement automation uses the same marks for passenger ships. A
   destination takes people while it is under its limit, has stability 50 or
   more and meets its life support need with the newcomers counted.

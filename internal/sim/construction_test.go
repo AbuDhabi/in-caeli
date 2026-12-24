@@ -63,7 +63,7 @@ func TestCommands(t *testing.T) {
 func TestBuild(t *testing.T) {
 	w, c := bareColony(1e9, Shipyard)
 	w.Classes = []ShipClass{{Name: "Hull", Parts: []Part{{CompHull, 1}}}}
-	day := w.BuildPoints(c)
+	day := w.IndustryPoints(c)
 	ship := w.Classes[0].Stats().Points
 	c.Queue = []BuildItem{
 		{Type: Refinery, Progress: w.FacilityPoints(c, Refinery) - day/2},
@@ -100,13 +100,13 @@ func TestBuild(t *testing.T) {
 	}
 
 	// Technologies: cheaper facilities, faster ships.
-	price, days := w.FacilityPoints(c, Shipyard), w.ShipBuildDays(c, &ClassStats{Points: 1000})
+	price, days := w.FacilityPoints(c, Shipyard), w.OrbitalDays(1000, w.IndustryPoints(c))
 	w.learn(TechModularConstruction)
 	w.learn(TechOrbitalPrinting)
 	if got := w.FacilityPoints(c, Shipyard); !near(got, 0.8*price) {
 		t.Errorf("modular construction: %g points, want %g", got, 0.8*price)
 	}
-	if got := w.ShipBuildDays(c, &ClassStats{Points: 1000}); !near(got, days/1.5) {
+	if got := w.OrbitalDays(1000, w.IndustryPoints(c)); !near(got, days/1.5) {
 		t.Errorf("printed in orbit: %g days, want %g", got, days/1.5)
 	}
 }
@@ -129,7 +129,7 @@ func TestFacilityPrices(t *testing.T) {
 			}
 		}
 	}
-	c.Type = Habitat
+	c.Type = StandardHabitat
 	for f := range NumFacilityTypes {
 		if got := w.SuitsSite(c, f) == nil; got == (f == Processor || f == FieldGenerator) {
 			t.Errorf("%v in a habitat: %v", f, got)

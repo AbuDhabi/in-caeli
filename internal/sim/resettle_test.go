@@ -2,8 +2,8 @@ package sim
 
 import "testing"
 
-// resettleWorld has the home world as a source and a habitat on Mars as a
-// destination with room for 10 000 more people, and an empty
+// resettleWorld has the home world as a source and a colony on Mars as a
+// destination, and an empty
 // liner at home.
 func resettleWorld() (*World, *Colony, *Ship) {
 	w := solarWorld()

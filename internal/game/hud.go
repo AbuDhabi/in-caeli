@@ -176,10 +176,15 @@ func (g *Game) selectedColony() *sim.Colony {
 	return nil
 }
 
-// bodyColony returns the player's colony on body id, or nil.
+// bodyColony returns the player's colony at body id, or nil: of several the
+// one selected last, or else the first.
 func (g *Game) bodyColony(id sim.BodyID) *sim.Colony {
-	if c := g.world.ColonyAt(id); c != nil && c.Owner == 0 {
-		return c
+	own := g.world.OwnColonies(id)
+	if i := slices.IndexFunc(own, func(c *sim.Colony) bool { return c.ID == g.colony }); i >= 0 {
+		return own[i]
+	}
+	if len(own) > 0 {
+		return own[0]
 	}
 	return nil
 }
@@ -195,17 +200,24 @@ func (g *Game) syncColony() {
 	}
 }
 
-// selectColony selects colony id's body, as a click on it would.
+// selectColony selects colony id and its body, as a click on it would.
 func (g *Game) selectColony(id sim.ColonyID) {
+	g.colony = id
 	g.showBody(g.world.Colonies[id].Body, false)
 }
 
-// ownColonies returns the IDs of the player's colonies in order.
+// ownColonies returns the IDs of the player's colonies: body by body in the
+// order they were first settled, with habitats after the surface colony.
 func (g *Game) ownColonies() []sim.ColonyID {
 	var own []sim.ColonyID
 	for i := range g.world.Colonies {
+		if slices.Contains(own, sim.ColonyID(i)) {
+			continue
+		}
 		if g.world.Colonies[i].Owner == 0 {
-			own = append(own, sim.ColonyID(i))
+			for _, c := range g.world.OwnColonies(g.world.Colonies[i].Body) {
+				own = append(own, c.ID)
+			}
 		}
 	}
 	return own

@@ -58,9 +58,9 @@ func TestJobNeeds(t *testing.T) {
 		{"half habitable", Surface, 50, 1, 0, 0.375, 0.04},
 		{"Mars", Surface, 0, 1, 0, 0.70, 0.04},
 		{"icy moon", Surface, 0, 0.5, 0, 0.85, 0.08},
-		{"habitat at a rocky world", Habitat, 90, 1, 0, 0.85, 0.08},
-		{"habitat at an icy world", Habitat, 0, 0.5, 0, 0.925, 0.16},
-		{"open space", Habitat, 0, 0, 0, 1, math.Inf(1)},
+		{"habitat at a rocky world", StandardHabitat, 90, 1, 0, 0.85, 0.08},
+		{"habitat at an icy world", StandardHabitat, 0, 0.5, 0, 0.925, 0.16},
+		{"open space", StandardHabitat, 0, 0, 0, 1, math.Inf(1)},
 	} {
 		w, c := bareColony(1e6)
 		w.Bodies[0].Habitability, w.Bodies[0].Richness = tt.habitability, tt.richness
@@ -177,7 +177,7 @@ func TestJobsWithoutPeople(t *testing.T) {
 // spends every worker on life support and makes nothing.
 func TestOpenSpace(t *testing.T) {
 	w, c := bareColony(1e6)
-	c.Type, w.Bodies[0].Richness = Habitat, 0
+	c.Type, w.Bodies[0].Richness = StandardHabitat, 0
 	w.startJobs(c)
 	if want := [NumJobs]float64{JobLifeSupport: 1}; c.Target != want {
 		t.Errorf("targets %v, want %v", c.Target, want)

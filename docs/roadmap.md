@@ -753,7 +753,7 @@ Rules for this milestone:
   Done when: tests check every module against the table in ships.md, all
   starting classes are valid with the delta-v given there, and a warp scout
   refuels at a giant and comes home.
-- [ ] **M14.6 Habitats and construction ships.** Several colonies per body,
+- [x] **M14.6 Habitats and construction ships.** Several colonies per body,
   the six habitat types, building by shipyard, by construction ship and in
   belts, moving people at a body, von Neumann copies in points. A colony is
   found by its ID, never by its body.
@@ -781,6 +781,9 @@ Rules for this milestone:
   Done when: layout tests pass and a human confirms the screens.
 - [ ] **M14.11 Balance.** Automatic games over 900 years on several seeds:
   population, decadence, stability, building times, technology dates,
-  uprisings; the numbers in the documents follow.
+  uprisings; the numbers in the documents follow. Known problem, for the
+  human to decide: at 2 points a day a Mason needs about 190 years for a
+  standard habitat, and its supplies last 853 days, too short for the trip to
+  a giant or a far belt.
   Done when: the results are written into the design documents and a human
   has played a game.

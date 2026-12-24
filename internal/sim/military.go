@@ -112,8 +112,8 @@ func (w *World) jamming(ships []*Ship) float64 {
 // mineFleet has the orbital minefields around a fortified colony of the
 // player's hit fleet f, which has just arrived.
 func (w *World) mineFleet(f *Fleet) {
-	c := w.ColonyAt(f.Body)
-	if c == nil || c.Owner != 0 || !w.atWar(f) || !c.Has(Fortifications) || !w.Research.Known[TechMinefields] {
+	c := w.ownAt(f.Body, func(c *Colony) bool { return c.Has(Fortifications) })
+	if c == nil || !w.atWar(f) || !w.Research.Known[TechMinefields] {
 		return
 	}
 	dealt := min(f.HP, mineDamage)
@@ -167,9 +167,10 @@ func (c SetBombard) apply(w *World) error {
 }
 
 // bombard runs a day of orbital bombardment on colony c, if ships ordered
-// to do so orbit it, and reports whether there was any.
+// to do so orbit it, and reports whether there was any. Of several enemy
+// colonies at a body they hit the one the troops land on.
 func (w *World) bombard(c *Colony) bool {
-	if c.Owner == 0 || !w.polity(c.Owner).War || w.hostileAt(c.Body) || (c.Population() == 0 && w.garrison(c) == 0) {
+	if c != w.enemyAt(c.Body) || w.hostileAt(c.Body) || (c.Population() == 0 && w.garrison(c) == 0) {
 		return false
 	}
 	fire := w.bombardFire(c)

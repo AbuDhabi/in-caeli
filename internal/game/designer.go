@@ -96,7 +96,7 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 	lines := classLines(w, d)
 	if c := g.selectedColony(); c != nil {
 		st := d.Stats()
-		lines = append(lines, "Build time  "+formatBuildTime(w.ShipBuildDays(c, &st))+" at "+c.Name)
+		lines = append(lines, "Build time  "+formatBuildTime(w.OrbitalDays(st.Points, w.IndustryPoints(c)))+" at "+c.Name)
 	}
 	for _, l := range lines {
 		text(l)
@@ -172,7 +172,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Jamming > 0, "Cuts the damage enemy fleets deal at the body it orbits by %g%%; each further suite cuts what is left, down to half.", 100*c.Jamming)
 	add(c.Troops > 0, "Troops %g.", c.Troops)
 	add(c.Tow, "Tows another ship, or an asteroid or comet out of its belt.")
-	add(c.Build > 0, "Adds %g industry points a day to a colony of ours the ship orbits, and repairs ships at its body by 10%% a day.", c.Build)
+	add(c.Build > 0, "Builds ships and habitats at the body it orbits or in its belt, with %g industry points a day and a queue of its own (F7). Repairs ships there by 10%% a day.", c.Build)
 	add(c.Repair > 0, "Repairs %g%% of the ship's hull points a day, anywhere; more of them do not add up.", 100*c.Repair)
 	add(c.Replicate > 0, "At an asteroid or comet belt, copies its ship from the belt's rocks with %g industry points a day; the ship needs enough automation modules.", c.Replicate)
 	add(c.Scoop > 0, "Collects %g t of propellant and as much helium-3 a day at a gas or ice giant into the ship's own tanks.", c.Scoop)
@@ -246,7 +246,7 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	add(st.HP > 0, "Hull        %.0f points", st.HP)
 	add(st.Intercept > 0, "Interception %g damage an hour", st.Intercept)
 	add(st.Jamming > 0, "Jamming     %.0f%% of enemy damage", 100*min(st.Jamming, 0.5))
-	add(st.Build > 0, "Builds      %g points a day at a colony", st.Build)
+	add(st.Build > 0, "Builds      %g points a day", st.Build)
 	add(st.Repair > 0, "Self-repair %g%% a day", 100*st.Repair)
 	add(st.Replicate > 0, "Copies itself with %g points a day", st.Replicate)
 	add(st.Troops > 0, "Troops      %.0f", st.Troops)

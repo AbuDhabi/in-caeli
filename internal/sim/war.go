@@ -175,7 +175,7 @@ func (w *World) sendFleets() {
 	for i := range w.Fleets {
 		f := &w.Fleets[i]
 		p := w.polity(f.Polity)
-		if p.Level < 7 || f.Target != NoBody || (f.Body != NoBody && w.enemyColonyAt(f.Body, f.Polity) != nil) {
+		if p.Level < 7 || f.Target != NoBody || (f.Body != NoBody && p.War && w.ownAt(f.Body, nil) != nil) {
 			continue
 		}
 		var best *Colony
@@ -203,14 +203,6 @@ func (w *World) sendFleets() {
 			w.event(EventCombat, best.ID, false, "Decoded orders: a %s is on its way to %s and arrives on %v", f.Name, w.Bodies[f.Target].Name, f.Arrive)
 		}
 	}
-}
-
-// enemyColonyAt returns a player colony on b if f's polity is at war, or nil.
-func (w *World) enemyColonyAt(b BodyID, pol PolityID) *Colony {
-	if c := w.ColonyAt(b); c != nil && c.Owner == 0 && w.polity(pol).War {
-		return c
-	}
-	return nil
 }
 
 // fleetCount returns how many fleets polity id has.

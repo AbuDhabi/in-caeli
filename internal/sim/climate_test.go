@@ -117,9 +117,11 @@ func TestHealthStrain(t *testing.T) {
 	}{
 		{"surface at 0.25 g", Surface, nil, 1.3},
 		{"adapted", Surface, []TechID{TechGravityAdaptation}, 1.15},
-		{"habitat", Habitat, nil, 1.65},
-		{"habitat adapted", Habitat, []TechID{TechGravityAdaptation}, 1.325},
-		{"spinning habitat", Habitat, []TechID{TechSpinHabitats}, 1},
+		{"habitat", StandardHabitat, nil, 1.65},
+		{"habitat adapted", StandardHabitat, []TechID{TechGravityAdaptation}, 1.325},
+		{"weightless habitat", StandardHabitat, []TechID{TechSpinHabitats}, 1.65},
+		{"rotating habitat", RotatingHabitat, nil, 1},
+		{"O'Neill cylinder", ONeillCylinder, nil, 1},
 	} {
 		w, c := bareColony(1e6)
 		w.Bodies[0].Mass, c.Type = 0.25*EarthMass, tt.typ
@@ -145,7 +147,7 @@ func TestPopulationLimit(t *testing.T) {
 	if w.learn(TechSoilEcosystems); !near(c.capacity(w), 1.25*before) {
 		t.Errorf("soil ecosystems: %g people, was %g", c.capacity(w), before)
 	}
-	if c.Type, c.Room = Habitat, 30000; c.capacity(w) != 30000 {
+	if c.Type = StandardHabitat; c.capacity(w) != 1e5 { // technology changes only worlds
 		t.Errorf("habitat holds %g", c.capacity(w))
 	}
 }

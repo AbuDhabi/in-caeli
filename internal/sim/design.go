@@ -37,10 +37,10 @@ func (w *World) classInUse(i int) bool {
 	if slices.ContainsFunc(w.Ships, func(s Ship) bool { return s.Class == name }) {
 		return true
 	}
-	for _, c := range w.Colonies {
-		if slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return it.Ship && it.Class == i }) {
-			return true
-		}
+	builds := func(it BuildItem) bool { return it.Ship && it.Class == i }
+	if slices.ContainsFunc(w.Colonies, func(c Colony) bool { return slices.ContainsFunc(c.Queue, builds) }) ||
+		slices.ContainsFunc(w.Ships, func(s Ship) bool { return slices.ContainsFunc(s.Queue, builds) }) {
+		return true
 	}
 	for _, o := range w.Orders {
 		var a AddShipOrder

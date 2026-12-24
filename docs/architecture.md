@@ -182,7 +182,7 @@ because the simulation and the client run on the same goroutine.
 
 ### Save files
 
-- Format: `{"version": 6, "rng": <PCG state>, "world": <World>}` encoded
+- Format: `{"version": 7, "rng": <PCG state>, "world": <World>}` encoded
   with `encoding/json`, compressed with `compress/gzip`
   (`sim.World.Save`, `sim.Load`). JSON keeps saves debuggable; gzip keeps
   them small.

@@ -98,20 +98,29 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	return sb.String()
 }
 
-// colonyLines adds what is known of a colony on body id: the player's
-// colonies with population and facilities, others with their owner.
+// colonyLines adds what is known of the colonies at body id: the player's with
+// population and facilities, others with their owner.
 func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
-	c := w.ColonyAt(id)
-	switch {
-	case c == nil:
-	case c.Owner == 0:
-		line("Colony      yours, %v", c.Type)
+	for _, c := range w.OwnColonies(id) {
+		if c.Type == sim.Surface {
+			line("Colony      yours, on the surface")
+		} else {
+			line("%s", c.Name)
+			line("Habitat     yours, %v", c.Type)
+		}
 		line("Population  %s", formatPeople(c.Population()))
 		line("Facilities  %d", c.FacilityCount())
 		if c.Uprising != nil {
 			line("Uprising    machines hold %.0f%%", 100*c.Uprising.Held)
 		}
-	default:
+	}
+	for c := range w.ColoniesAt(id) {
+		if c.Owner == 0 {
+			continue
+		}
+		if c.Type != sim.Surface {
+			line("%s", c.Name)
+		}
 		line("Colony      of %s", w.Polities[c.Owner-1].Name)
 		if c.Machines > 0 {
 			line("Garrison    machines, as strong as %s soldiers", formatNumber(w.Garrison(c)))
@@ -182,7 +191,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Pushes      a rock from the %v", s.Asteroid)
 	}
 	if st.Build > 0 {
-		line("Builds      %g points a day at a colony", st.Build)
+		line("Builds      %s points a day, %d in queue", formatPoints(w.ShipBuildPoints(s)), len(s.Queue))
 	}
 	if st.Repair > 0 {
 		line("Self-repair %.0f%% a day", 100*st.Repair)

@@ -10,56 +10,62 @@ import (
 // swarmBuild multiplies the points of construction modules with swarm robotics.
 const swarmBuild = 2
 
-// BuildItem is an entry in a colony's project queue: a facility or a ship.
+// BuildItem is an entry in a project queue: a facility, a ship or a habitat.
 type BuildItem struct {
-	Ship     bool // a ship of class Class, else a facility of type Type
-	Type     FacilityType
-	Class    int     // index in World.Classes
-	Progress float64 // industry points done
+	Ship     bool         // a ship of class Class
+	Habitat  ColonyType   // a habitat of this type; Surface for none
+	Type     FacilityType // otherwise a facility of this type
+	Class    int          // index in World.Classes
+	Progress float64      // industry points done
 }
+
+// orbital reports whether it is a ship or a habitat, which only shipyards and
+// construction ships build.
+func (it *BuildItem) orbital() bool { return it.Ship || it.Habitat != Surface }
 
 // FacilityPoints returns the industry points a facility of type t costs at
 // colony c, with technology.
 func (w *World) FacilityPoints(c *Colony, t FacilityType) float64 {
-	points := Facilities[t].Points * w.Modifier(ModFacilityCost)
-	if Facilities[t].Planetary {
-		points *= w.Bodies[c.Body].area()
+	return w.ItemPoints(c.Body, &BuildItem{Type: t})
+}
+
+// ItemPoints returns the industry points project it costs at body b.
+func (w *World) ItemPoints(b BodyID, it *BuildItem) float64 {
+	switch {
+	case it.Ship:
+		st := w.Classes[it.Class].Stats()
+		return st.Points
+	case it.Habitat != Surface:
+		return w.HabitatPoints(it.Habitat, b)
+	}
+	points := Facilities[it.Type].Points * w.Modifier(ModFacilityCost)
+	if Facilities[it.Type].Planetary {
+		points *= w.Bodies[b].area()
 	}
 	return points
 }
 
-// ItemPoints returns the industry points project it costs at colony c.
-func (w *World) ItemPoints(c *Colony, it *BuildItem) float64 {
-	if it.Ship {
-		st := w.Classes[it.Class].Stats()
-		return st.Points
-	}
-	return w.FacilityPoints(c, it.Type)
-}
-
 // ItemName returns what project it builds.
 func (w *World) ItemName(it *BuildItem) string {
-	if it.Ship {
+	switch {
+	case it.Ship:
 		return w.Classes[it.Class].Name
+	case it.Habitat != Surface:
+		return it.Habitat.String()
 	}
 	return it.Type.String()
 }
 
-// BuildPoints returns the industry points a day that colony c builds with:
-// its own, and those of ships with construction modules in orbit.
-func (w *World) BuildPoints(c *Colony) float64 {
-	points := w.IndustryPoints(c)
-	if c.Owner != 0 {
-		return points
+// ShipBuildPoints returns the industry points a day that the construction
+// modules of ship s make where it is: none under way, or with an enemy fleet
+// in the same orbit.
+func (w *World) ShipBuildPoints(s *Ship) float64 {
+	if !s.constructs() || w.hostileAt(s.Body) {
+		return 0
 	}
-	module := w.Modifier(ModIndustry)
+	points := s.Stats.Build * w.Modifier(ModIndustry) * w.ShipPower(s)
 	if w.Research.Known[TechSwarmRobotics] {
-		module *= swarmBuild
-	}
-	for i := range w.Ships {
-		if s := &w.Ships[i]; s.constructs() && s.Body == c.Body {
-			points += s.Stats.Build * module * w.ShipPower(s)
-		}
+		points *= swarmBuild
 	}
 	return points
 }
@@ -67,48 +73,85 @@ func (w *World) BuildPoints(c *Colony) float64 {
 // BuildDays returns how many days colony c takes for a facility of type t
 // alone; infinite if it makes no industry points.
 func (w *World) BuildDays(c *Colony, t FacilityType) float64 {
-	return w.FacilityPoints(c, t) / w.BuildPoints(c)
+	return w.FacilityPoints(c, t) / w.IndustryPoints(c)
 }
 
-// ShipBuildDays returns how many days colony c takes for a ship of class
-// stats st alone.
-func (w *World) ShipBuildDays(c *Colony, st *ClassStats) float64 {
-	return st.Points / (w.BuildPoints(c) * w.Modifier(ModShipbuilding))
+// OrbitalDays returns how many days a builder that makes rate industry points
+// a day takes for a ship or habitat of price points alone.
+func (w *World) OrbitalDays(points, rate float64) float64 {
+	return points / (rate * w.Modifier(ModShipbuilding))
 }
 
-// build spends colony c's industry points of the day on its queue in order.
-// What an item leaves goes to the next one; points left over are lost. Ships
-// wait without a shipyard and during a blockade, and what is behind them
-// goes first.
+// build spends colony c's industry points of the day on its queue. Ships and
+// habitats wait without a shipyard and during a blockade. It may add
+// colonies, so c is not valid afterwards.
 func (w *World) build(c *Colony) {
-	points := w.BuildPoints(c)
-	for points > 0 {
-		i := slices.IndexFunc(c.Queue, func(it BuildItem) bool {
-			return !it.Ship || c.Has(Shipyard) && !c.Blockaded
-		})
-		if i < 0 {
-			return
+	w.work(&c.Queue, w.IndustryPoints(c), c.Body, c, c.Name, func(it *BuildItem) bool {
+		return !it.orbital() || c.Has(Shipyard) && !c.Blockaded
+	})
+}
+
+// shipsBuild has the construction ships work on their queues for a day. A
+// ship that needs a crew takes it from the biggest colony of ours at the same
+// body, and waits without one.
+func (w *World) shipsBuild() {
+	for i := range len(w.Ships) { // new ships start tomorrow
+		s := &w.Ships[i]
+		points := w.ShipBuildPoints(s)
+		if len(s.Queue) == 0 || points == 0 {
+			continue
 		}
-		it := &c.Queue[i]
+		q := s.Queue // launching can move w.Ships
+		w.work(&q, points, s.Body, nil, s.Name, func(it *BuildItem) bool {
+			if it.Ship {
+				return w.CanCrew(&w.Classes[it.Class], w.Ships[i].Body)
+			}
+			return w.SuitsHabitat(it.Habitat, w.Ships[i].Body) == nil // it may have moved out of a belt
+		})
+		w.Ships[i].Queue = q
+	}
+}
+
+// work spends points on queue q of a builder at body b, in order, skipping
+// what can says has to wait. What an item leaves goes to the next one; points
+// left over are lost. c is the builder if it is a colony, else nil.
+func (w *World) work(q *[]BuildItem, points float64, b BodyID, c *Colony, builder string, can func(*BuildItem) bool) {
+	var habitats []ColonyType
+	for points > 0 {
+		i := slices.IndexFunc(*q, func(it BuildItem) bool { return can(&it) })
+		if i < 0 {
+			break
+		}
+		it := &(*q)[i]
 		speed := 1.0
-		if it.Ship {
+		if it.orbital() {
 			speed = w.Modifier(ModShipbuilding)
 		}
-		left := w.ItemPoints(c, it) - it.Progress
+		left := w.ItemPoints(b, it) - it.Progress
 		if points*speed < left {
 			it.Progress += points * speed
-			return
+			break
 		}
 		points -= max(0, left) / speed
 		done := *it
-		c.Queue = slices.Delete(c.Queue, i, i+1)
-		if done.Ship {
-			cl := &w.Classes[done.Class]
-			w.launch(c, cl, cl.Stats())
-			continue
+		*q = slices.Delete(*q, i, i+1)
+		switch {
+		case done.Ship:
+			from, cl := c, &w.Classes[done.Class]
+			if from == nil {
+				from = w.ownAt(b, nil)
+			}
+			w.launchAt(b, from, cl, cl.Stats(), builder)
+		case done.Habitat != Surface:
+			habitats = append(habitats, done.Habitat)
+		default:
+			c.Facilities[done.Type] = true
+			w.event(EventConstructionDone, c.ID, false, "%s: built %v", c.Name, done.Type)
 		}
-		c.Facilities[done.Type] = true
-		w.event(EventConstructionDone, c.ID, false, "%s: built %v", c.Name, done.Type)
+	}
+	// Last, since they move w.Colonies, and with it c and its queue.
+	for _, t := range habitats {
+		w.addHabitat(t, b, builder)
 	}
 }
 

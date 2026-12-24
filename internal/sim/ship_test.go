@@ -16,7 +16,7 @@ func TestShipBuilt(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := w.Classes[0].Stats()
-	want := int(math.Ceil(w.ShipBuildDays(c, &s)))
+	want := int(math.Ceil(w.OrbitalDays(s.Points, w.IndustryPoints(c))))
 	days := 0
 	for len(w.Ships) == 0 && days < 2000 {
 		for range 24 {

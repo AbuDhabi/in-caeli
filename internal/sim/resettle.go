@@ -45,8 +45,9 @@ func (c SetMigrationRole) apply(w *World) error {
 // Resettlement rules. A source or destination is only a permission:
 // people move only when the destination can take them.
 const (
-	resettleStability = 50 // neither end may be less stable than this
-	resettleKeep      = 2  // a source keeps at least this many times the load
+	resettleStability = 50    // neither end may be less stable than this
+	resettleKeep      = 2     // a source keeps at least this many times the load
+	migrationShare    = 0.005 // of a source's people that move to colonies at the same body in a month
 )
 
 // isLiner reports whether s carries passengers and nothing else that
@@ -71,6 +72,27 @@ func (w *World) canSpare(c *Colony, n int64) bool {
 		c.Population() >= resettleKeep*n
 }
 
+// migrate runs monthly: people move from sources to destinations at the same
+// body, without ships.
+func (w *World) migrate() {
+	for i := range w.Colonies {
+		src := &w.Colonies[i]
+		left := int64(migrationShare * float64(src.Population()))
+		if left == 0 || !w.canSpare(src, left) {
+			continue
+		}
+		for dst := range w.ColoniesAt(src.Body) {
+			coming := w.incoming(dst.ID)
+			if left == 0 || !w.canTake(dst, coming+1) {
+				continue
+			}
+			n := src.takePeople(min(left, int64(dst.capacity(w))-dst.Population()-coming))
+			dst.addPeople(n)
+			left -= n
+		}
+	}
+}
+
 // resettlement runs daily: idle liners deliver their passengers to a
 // destination that can take them, and empty liners load at a source when
 // some destination can take the load.
@@ -85,12 +107,9 @@ func (w *World) resettlement() {
 		if !s.isLiner() || s.Trip != nil || (s.Crew == 0 && !s.Stats.Automated) {
 			continue
 		}
-		here := w.ColonyAt(s.Body)
 		if s.Task.Kind == TaskResettle {
-			if here != nil && here.ID == s.Task.Colony {
-				if err := (Settle{Ship: s.ID}).apply(w); err == nil {
-					s.Task = Task{}
-				}
+			if (Settle{Ship: s.ID, Colony: s.Task.Colony}).apply(w) == nil {
+				s.Task = Task{}
 			}
 			continue
 		}
@@ -98,11 +117,12 @@ func (w *World) resettlement() {
 			continue
 		}
 		load := s.Stats.PeopleCapacity()
+		here := w.ownAt(s.Body, func(c *Colony) bool { return w.canSpare(c, load) })
 		var target *Colony
 		switch {
 		case s.Colonists > 0:
 			target = w.nearestDestination(s, s.Colonists)
-		case here != nil && w.canSpare(here, load):
+		case here != nil:
 			target = w.nearestDestination(s, load)
 		case w.wantsSettlers(load):
 			// Empty and away from a source: fly to the nearest source.
@@ -122,22 +142,23 @@ func (w *World) resettlement() {
 			a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: target.Body})
 			continue
 		}
-		w.resettle(s, target)
+		w.resettle(s, here, target)
 	}
 }
 
-// resettle loads liner s if it is empty and sends it to colony c.
-func (w *World) resettle(s *Ship, c *Colony) {
+// resettle loads liner s at colony from if it is empty and sends it to colony
+// c.
+func (w *World) resettle(s *Ship, from, c *Colony) {
 	loaded := false
 	if s.Colonists == 0 {
-		if (LoadColonists{Ship: s.ID}).apply(w) != nil {
+		if (LoadColonists{Ship: s.ID, Colony: from.ID}).apply(w) != nil {
 			return
 		}
 		loaded = true
 	}
 	if err := (MoveShip{Ship: s.ID, Target: c.Body}).apply(w); err != nil {
 		if loaded { // put them back
-			_ = Settle{Ship: s.ID}.apply(w)
+			_ = Settle{Ship: s.ID, Colony: from.ID}.apply(w)
 		}
 		return
 	}
@@ -223,16 +244,14 @@ func (c SetResettlementMode) apply(w *World) error {
 	return nil
 }
 
-// AcceptResettlement carries out the trips proposed in Advised mode.
+// AcceptResettlement carries out the trips proposed in Advised mode, planned
+// anew for now.
 type AcceptResettlement struct{}
 
 func (AcceptResettlement) apply(w *World) error {
-	for _, p := range w.Resettlement.Proposals {
-		s, c := w.Ship(p.Ship), w.ColonyAt(p.Target)
-		if s != nil && c != nil && !s.Manual && s.Trip == nil && s.Task.Kind == TaskNone {
-			w.resettle(s, c)
-		}
-	}
-	w.Resettlement.Proposals = nil
+	mode := w.Resettlement.Mode
+	w.Resettlement.Mode = Automatic
+	w.resettlement()
+	w.Resettlement.Mode = mode
 	return nil
 }

@@ -238,7 +238,7 @@ func TestNaturalDisasters(t *testing.T) {
 	}
 
 	// Supervolcanoes make life support harder for 3 years, on the surface.
-	for _, typ := range []ColonyType{Surface, Habitat} {
+	for _, typ := range []ColonyType{Surface, StandardHabitat} {
 		w, c := disasterWorld()
 		c.Type = typ
 		for range 12 * 10000 {

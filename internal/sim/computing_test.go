@@ -115,7 +115,7 @@ func TestUploadedMinds(t *testing.T) {
 		w, c := bareColony(1e9)
 		w.learn(TechBrainEmulation)
 		w.Policies[PolicyUploads] = on
-		c.Type = Habitat // no homes: no births
+		c.Type = StandardHabitat // no room: no births
 		w.startJobs(c)
 		w.grow(c)
 		return 1e9 - float64(c.Population()), w.workShare(c)

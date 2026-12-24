@@ -78,8 +78,9 @@ All in-game screens share one frame:
   system. Children still named by the default pattern follow their parent:
   renaming "Gliese 1234" makes "Gliese 1234 b" "Newname b", its moon
   "Newname b I", and the belts and companion likewise; children the player
-  renamed keep their names, as does a child whose new name is taken. A colony always carries
-  its body's name, so renaming the body renames the colony.
+  renamed keep their names, as does a child whose new name is taken. A surface
+  colony always carries its body's name, and habitats start with it ("Mars
+  habitat 1"), so renaming the body renames them.
 - **Event log**: recent events, newest first. Click an event to jump to its
   object. Collapsible.
 

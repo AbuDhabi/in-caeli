@@ -53,7 +53,7 @@ func (w *World) SuitsSite(c *Colony, t FacilityType) error {
 	switch {
 	case c.Has(t):
 		return fmt.Errorf("%s already has a %v", c.Name, t)
-	case slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return !it.Ship && it.Type == t }):
+	case slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return !it.orbital() && it.Type == t }):
 		return fmt.Errorf("a %v is already queued at %s", t, c.Name)
 	case Facilities[t].Planetary && c.Type != Surface:
 		return fmt.Errorf("a %v works only on the surface of a world", t)
@@ -82,42 +82,45 @@ func (c TearDown) apply(w *World) error {
 	return nil
 }
 
-// RemoveBuildItem removes an item from a colony's project queue.
-// The points spent on it are lost.
+// RemoveBuildItem removes an item from the project queue of a colony or, with
+// Ship set, of a construction ship. The points spent on it are lost.
 type RemoveBuildItem struct {
 	Colony ColonyID
+	Ship   ShipID // construction ship, or 0
 	Index  int
 }
 
 func (c RemoveBuildItem) apply(w *World) error {
-	col, err := w.colony(c.Colony)
+	q, err := w.queue(c.Colony, c.Ship)
 	if err != nil {
 		return err
 	}
-	if c.Index < 0 || c.Index >= len(col.Queue) {
+	if c.Index < 0 || c.Index >= len(*q) {
 		return errors.New("queue index out of range")
 	}
-	col.Queue = slices.Delete(col.Queue, c.Index, c.Index+1)
+	*q = slices.Delete(*q, c.Index, c.Index+1)
 	return nil
 }
 
-// MoveBuildItem moves a queue item from index From to index To.
+// MoveBuildItem moves an item of the project queue of a colony or, with Ship
+// set, of a construction ship from index From to index To.
 type MoveBuildItem struct {
 	Colony   ColonyID
+	Ship     ShipID // construction ship, or 0
 	From, To int
 }
 
 func (c MoveBuildItem) apply(w *World) error {
-	col, err := w.colony(c.Colony)
+	p, err := w.queue(c.Colony, c.Ship)
 	if err != nil {
 		return err
 	}
-	q := col.Queue
+	q := *p
 	if c.From < 0 || c.From >= len(q) || c.To < 0 || c.To >= len(q) {
 		return errors.New("queue index out of range")
 	}
 	it := q[c.From]
-	col.Queue = slices.Insert(slices.Delete(q, c.From, c.From+1), c.To, it)
+	*p = slices.Insert(slices.Delete(q, c.From, c.From+1), c.To, it)
 	return nil
 }
 

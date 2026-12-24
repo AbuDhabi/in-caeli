@@ -165,7 +165,7 @@ func (c SetBioPolicy) apply(w *World) error {
 	case sv.Policy == BioSterilize:
 		return fmt.Errorf("life on %s is gone", b.Name)
 	}
-	col := w.ColonyAt(c.Body)
+	col := w.SurfaceColony(c.Body)
 	colony := col != nil && col.Owner == 0
 	switch c.Policy {
 	case BioStudy:
@@ -221,10 +221,10 @@ func (w *World) bioSatisfaction(k FactionKind) float64 {
 }
 
 // biosphere returns the level of the native life at colony c and the policy
-// for it; level 0 if there is no life to use.
+// for it; level 0 if there is no life to use, as in habitats.
 func (w *World) biosphere(c *Colony) (level float64, p BioPolicy) {
 	b := &w.Bodies[c.Body]
-	if int(c.Body) >= len(w.Surveys) || b.Biosphere < Microbial {
+	if c.Type != Surface || int(c.Body) >= len(w.Surveys) || b.Biosphere < Microbial {
 		return 0, BioNone
 	}
 	return float64(b.Biosphere), w.Surveys[c.Body].Policy
@@ -262,7 +262,7 @@ func (w *World) exploitFactor(c *Colony) float64 {
 func (w *World) studyStep() {
 	for i := range w.Surveys {
 		sv := &w.Surveys[i]
-		col := w.ColonyAt(BodyID(i))
+		col := w.SurfaceColony(BodyID(i))
 		if sv.Policy != BioStudy || sv.Life >= LifeStudied || col == nil || col.Owner != 0 {
 			continue
 		}

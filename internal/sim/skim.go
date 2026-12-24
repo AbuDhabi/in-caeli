@@ -59,8 +59,7 @@ func (w *World) fuelStop(s *Ship, base *Colony, helium bool) (BodyID, bool) {
 		if b.System != w.SystemOf(s.Body) || b.ID == s.Body {
 			continue
 		}
-		c := w.ColonyAt(b.ID)
-		depot := c != nil && c.Owner == 0 && !c.Blockaded && c.Has(Refinery) && (b.Kind.IsGiant() || !helium)
+		depot := (b.Kind.IsGiant() || !helium) && w.ownAt(b.ID, (*Colony).refuels) != nil
 		if !depot && (s.Stats.Scoop == 0 || !b.Kind.IsGiant()) {
 			continue
 		}

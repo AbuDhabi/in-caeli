@@ -81,7 +81,7 @@ func TestFuelStopAtDepot(t *testing.T) {
 	if b, ok := w.fuelStop(s, base, true); ok {
 		t.Errorf("helium-3 at body %d without scoops or a depot", b)
 	}
-	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Depot", Body: 2, Type: Habitat})
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Depot", Body: 2, Type: StandardHabitat})
 	if _, ok := w.fuelStop(s, base, true); ok {
 		t.Error("helium-3 at a colony without a refinery")
 	}
