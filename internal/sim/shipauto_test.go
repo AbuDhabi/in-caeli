@@ -238,8 +238,7 @@ func TestSurveyAbroadReturnsHome(t *testing.T) {
 }
 
 // farGiantWorld is twoSystems with Far holding a surveyed rocky body at
-// 1 AU and a surveyed gas giant at 5 AU with volatiles (access 2) and
-// helium-3 (access 4).
+// 1 AU and a surveyed gas giant at 5 AU of richness 0.5.
 func farGiantWorld(t *testing.T) *World {
 	t.Helper()
 	w := solarWorld()
@@ -253,10 +252,7 @@ func farGiantWorld(t *testing.T) *World {
 			{ID: 0, Name: "Far", Kind: KindStar, Parent: NoBody, Mass: SolarMass},
 			{ID: 1, Name: "Far b", Kind: KindRocky, Parent: 0, Orbit: Orbit{A: AU, GM: SolarGM}},
 			{ID: 2, Name: "Far Giant", Kind: KindGasGiant, Parent: 0, Orbit: Orbit{A: 5 * AU, GM: SolarGM},
-				Deposits: []Deposit{
-					{Resource: Volatiles, Amount: 1e6, Access: 2},
-					{Resource: Helium3, Amount: 1e6, Access: 4},
-				}},
+				Richness: 0.5},
 		}
 	}
 	if err := w.EnsureSystem(1); err != nil {

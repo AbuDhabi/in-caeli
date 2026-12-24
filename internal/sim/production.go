@@ -394,39 +394,21 @@ func (w *World) produce(c *Colony) {
 	}
 }
 
-// Minable reports whether colony c's mines can extract resource r: the
-// body has a deposit of it left, and skimming a giant planet for helium-3
-// needs its technology.
+// Minable reports whether colony c's mines can extract resource r there.
+// Skimming a giant planet for helium-3 needs its technology.
 func (w *World) Minable(c *Colony, r Resource) bool {
 	b := &w.Bodies[c.Body]
 	if r == Helium3 && (b.Kind == KindGasGiant || b.Kind == KindIceGiant) && !w.Research.Known[TechGasGiantHarvesting] {
 		return false
 	}
-	for _, d := range b.Deposits {
-		if d.Resource == r && d.Amount > 0 {
-			return true
-		}
-	}
-	return false
+	return b.yields(r)
 }
 
-// mine takes up to MineOutput(r) × scale / access of resource r from the body's
-// first deposit that has any left.
+// mine adds what mines of resource r working at scale get from body b.
 func (c *Colony) mine(b *Body, r Resource, scale float64) {
-	for i := range b.Deposits {
-		d := &b.Deposits[i]
-		if d.Resource != r || d.Amount <= 0 {
-			continue
-		}
-		got := min(MineOutput(r)*scale/d.Access, d.Amount)
-		d.Amount -= got
-		c.Stock.Add(r, got)
-		c.Produced[r] += got
-		return
-	}
-	if scale > 0 {
-		c.Short[r] = true // nothing to mine
-	}
+	got := MineOutput(r) * scale * b.Richness
+	c.Stock.Add(r, got)
+	c.Produced[r] += got
 }
 
 // queueReserve returns the goods the colony's unpaid construction items
@@ -457,11 +439,6 @@ func (w *World) construct(c *Colony) {
 		if !it.Paid {
 			if !c.canPay(info.Cost) {
 				continue
-			}
-			if info.Excavate > 0 {
-				if _, ok := w.Bodies[c.Body].excavate(info.Excavate); !ok {
-					continue
-				}
 			}
 			for _, a := range info.Cost {
 				t := c.Stock.Take(a.Resource, a.Tonnes)
@@ -577,7 +554,6 @@ func (w *World) grow(c *Colony) {
 		}
 		return got / need
 	}
-	w.settle(c)
 	food, goods := ratio(c.FoodGot, c.FoodNeed), ratio(c.GoodsGot, c.GoodsNeed)
 	c.FoodNeed, c.FoodGot, c.GoodsNeed, c.GoodsGot = 0, 0, 0, 0
 
@@ -588,7 +564,7 @@ func (w *World) grow(c *Colony) {
 		crowding = total / capacity
 		shelter = min(1, capacity/max(total, 1))
 	}
-	strain := w.GravityStrain(c)
+	strain := w.HealthStrain(c)
 	for i := range c.Pops {
 		p := &c.Pops[i]
 		size := float64(p.Size)

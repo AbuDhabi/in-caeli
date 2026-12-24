@@ -26,15 +26,15 @@ type Ship struct {
 	Cargo      Stockpile // t
 	Kits       []Kit     // dismantled facilities in the hold
 	Colonists  int64
-	HP         float64   // points; the ship is destroyed at 0
-	Troops     float64   // soldiers on board
-	Towing     ShipID    // ship this one tows, or 0
-	TowedBy    ShipID    // ship towing this one, or 0
-	ReadyAt    Time      // loading or unloading ends; it cannot depart before
-	Asteroid   Stockpile // the captured rock it pushes, t
-	Cloned     float64   // shipyard-days done on a copy of itself
-	Manual     bool      // automation gives it no new jobs
-	Bombard    bool      // it bombards enemy colonies it orbits
+	HP         float64  // points; the ship is destroyed at 0
+	Troops     float64  // soldiers on board
+	Towing     ShipID   // ship this one tows, or 0
+	TowedBy    ShipID   // ship towing this one, or 0
+	ReadyAt    Time     // loading or unloading ends; it cannot depart before
+	Asteroid   BodyKind // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
+	Cloned     float64  // shipyard-days done on a copy of itself
+	Manual     bool     // automation gives it no new jobs
+	Bombard    bool     // it bombards enemy colonies it orbits
 }
 
 // Kit is a dismantled facility, or part of one, in a ship's hold.

@@ -35,7 +35,7 @@ func staffBound(t FacilityType) bool {
 // movable reports whether freighters may move facilities of type t. The
 // administrative center is the seat of government and stays, and a hollowed
 // asteroid is part of its belt.
-func movable(t FacilityType) bool { return t != AdminCenter && Facilities[t].Excavate == 0 }
+func movable(t FacilityType) bool { return t != AdminCenter && !Facilities[t].InBelt }
 
 // autoTargets sets colony c's facility targets, unless the player set
 // them: a colony without free workers keeps the facilities of each
@@ -70,8 +70,11 @@ func (w *World) autoTargets(c *Colony) {
 const housingHeadroom = 1.25
 
 // habitatsNeeded returns the habitat modules colony c needs to house its
-// people with headroom, beyond what its world supports.
+// people with headroom, beyond its other housing.
 func (w *World) habitatsNeeded(c *Colony) int {
+	if c.Type == Surface {
+		return 0
+	}
 	modules := float64(c.Count(HabitatModule, 0)) * HabitatCapacity
 	natural := c.capacity(w) - modules
 	need := float64(c.Population())*housingHeadroom - natural

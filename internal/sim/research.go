@@ -275,7 +275,7 @@ func (w *World) learn(id TechID) {
 	r.Learned = append(r.Learned, id)
 	t := &Techs[id]
 	r.combineModifiers()
-	if id == TechRadioprotectiveGenes {
+	if id == TechRadioprotectiveGenes || id == TechPantropy {
 		w.rateBodies()
 	}
 	w.event(EventBreakthrough, -1, false, "Breakthrough in %v: %s. %s", t.Field, t.Name, t.Text)
@@ -314,7 +314,7 @@ func (w *World) forget(id TechID) {
 	r.Learned = slices.DeleteFunc(r.Learned, func(t TechID) bool { return t == id })
 	t := &Techs[id]
 	r.combineModifiers()
-	if id == TechRadioprotectiveGenes {
+	if id == TechRadioprotectiveGenes || id == TechPantropy {
 		w.rateBodies()
 	}
 	w.event(EventForgotten, -1, false, "Knowledge lost: %s. Too little research kept it alive.", t.Name)

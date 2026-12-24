@@ -8,24 +8,20 @@ import (
 func testWorld() *World {
 	w := &World{Home: 0, Bodies: []Body{{
 		ID: 0, Name: "Terra", Kind: KindRocky, Parent: NoBody, Habitability: 95,
-		Atmosphere: AtmEarthlike, Pressure: StandardAtmosphere, Hydrosphere: HydroOceans, OceanCover: earthOcean,
-		Deposits: []Deposit{
-			{Resource: Metals, Amount: 1e15, Access: 1},
-			{Resource: Silicates, Amount: 1e15, Access: 1},
-			{Resource: Volatiles, Amount: 1e15, Access: 1},
-			{Resource: RareElements, Amount: 1e12, Access: 1},
-			{Resource: Fissiles, Amount: 1e11, Access: 1},
-		},
+		Atmosphere: AtmEarthlike, Pressure: StandardAtmosphere, Hydrosphere: HydroOceans, Water: earthOcean,
+		Mass: EarthMass, Radius: EarthRadius, Temperature: 288, Oxygen: 1, MagneticField: true,
+		Richness: 1,
 	}}}
 	w.FoundHomeColony()
 	return w
 }
 
 // bareColony returns a world with one colony of the given population and
-// facilities and an empty stockpile.
+// facilities and an empty stockpile, on an Earth-like body of richness 0.5.
 func bareColony(pop int64, fs ...Facility) (*World, *Colony) {
-	w := &World{Bodies: []Body{{Kind: KindRocky, Parent: NoBody, Habitability: 95,
-		Deposits: []Deposit{{Resource: Metals, Amount: 1e9, Access: 2}}}}}
+	w := &World{Bodies: []Body{{Kind: KindRocky, Parent: NoBody, Habitability: 95, Richness: 0.5,
+		Atmosphere: AtmEarthlike, Pressure: StandardAtmosphere, Hydrosphere: HydroOceans, Water: earthOcean,
+		Mass: EarthMass, Radius: EarthRadius, Temperature: 288, Oxygen: 1, MagneticField: true}}}
 	c := Colony{Name: "c", Pops: []Pop{{Species: "human", Size: pop}}, Milestone: milestoneBelow(pop)}
 	c.Stock[Fissiles] = 1e4 // fuel for the nuclear plants
 	for _, f := range fs {
@@ -80,12 +76,11 @@ func TestPartialPower(t *testing.T) {
 	}
 }
 
-func TestMineDepletes(t *testing.T) {
+func TestMineRichness(t *testing.T) {
 	w, c := bareColony(1e9, Facility{Type: Mine, Product: Metals, Count: 1}, Facility{Type: NuclearPlant, Count: 1})
-	w.Bodies[0].Deposits[0].Amount = 300
-	w.produce(c) // access 2: 500 000 t wanted, 300 t left
-	if c.Stock[Metals] != 300 || w.Bodies[0].Deposits[0].Amount != 0 {
-		t.Errorf("mined %g, deposit left %g", c.Stock[Metals], w.Bodies[0].Deposits[0].Amount)
+	w.produce(c)
+	if want := 0.5 * MineOutput(Metals); !near(c.Stock[Metals], want) {
+		t.Errorf("mined %g at richness 0.5, want %g", c.Stock[Metals], want)
 	}
 }
 
@@ -174,7 +169,7 @@ func TestFacilityTable(t *testing.T) {
 			t.Errorf("facility %d: name %q missing or duplicate", ft, f.Name)
 		}
 		names[f.Name] = true
-		if (f.Workers <= 0) != (ft.manned() != ft || ft == Minefield) || f.Work <= 0 || f.Power < 0 || (len(f.Cost) == 0) != (f.Excavate > 0) {
+		if (f.Workers <= 0) != (ft.manned() != ft || ft == Minefield) || f.Work <= 0 || f.Power < 0 || (len(f.Cost) == 0) != (f.InBelt) {
 			t.Errorf("%s: workers %d, work %g, power %g, cost %v", f.Name, f.Workers, f.Work, f.Power, f.Cost)
 		}
 		for _, p := range f.Products {
@@ -211,25 +206,26 @@ func BenchmarkTickLargeWorld(b *testing.B) {
 }
 
 func TestMinable(t *testing.T) {
-	he3 := []Deposit{{Resource: Helium3, Amount: 1e9, Access: 4}}
 	tests := []struct {
 		name string
 		kind BodyKind
-		deps []Deposit
 		r    Resource
 		tech bool
 		want bool
 	}{
-		{"regolith", KindRocky, he3, Helium3, false, true},
-		{"giant without tech", KindGasGiant, he3, Helium3, false, false},
-		{"giant with tech", KindGasGiant, he3, Helium3, true, true},
-		{"ice giant without tech", KindIceGiant, he3, Helium3, false, false},
-		{"no deposit", KindRocky, nil, Helium3, true, false},
-		{"exhausted", KindRocky, []Deposit{{Resource: Helium3, Access: 4}}, Helium3, true, false},
+		{"regolith", KindRocky, Helium3, false, true},
+		{"giant without tech", KindGasGiant, Helium3, false, false},
+		{"giant with tech", KindGasGiant, Helium3, true, true},
+		{"ice giant without tech", KindIceGiant, Helium3, false, false},
+		{"belt", KindAsteroidBelt, Helium3, true, false},
+		{"belt metals", KindAsteroidBelt, Metals, false, true},
+		{"comet metals", KindCometBelt, Metals, false, false},
+		{"icy volatiles", KindIcyWorld, Volatiles, false, true},
+		{"icy fissiles", KindIcyWorld, Fissiles, false, false},
 	}
 	for _, tt := range tests {
 		w, c := bareColony(1e7)
-		w.Bodies[0].Kind, w.Bodies[0].Deposits = tt.kind, tt.deps
+		w.Bodies[0].Kind, w.Bodies[0].Atmosphere = tt.kind, AtmNone
 		w.Research.Known[TechGasGiantHarvesting] = tt.tech
 		if got := w.Minable(c, tt.r); got != tt.want {
 			t.Errorf("%s: %v", tt.name, got)
@@ -424,6 +420,7 @@ func TestBuildSkipsIdleFacilities(t *testing.T) {
 				Facility{Type: Farm, Product: Food, Count: 10},
 				Facility{Type: NuclearPlant, Count: 5},
 			)
+			w.Bodies[0].Pressure = 0 // no wind for renewable plants
 			for i := range c.Facilities {
 				switch c.Facilities[i].Type {
 				case Farm:

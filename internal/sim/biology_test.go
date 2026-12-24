@@ -2,6 +2,8 @@ package sim
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -13,7 +15,7 @@ func livingWorld(pop int64) (*World, *Colony) {
 	mars.Radius, mars.Mass = 0.53*EarthRadius, 0.107*EarthMass
 	mars.Habitability = 10 // basic farms need habitability 1 or more
 	mars.Biosphere, mars.Life = Microbial, &Life{Compounds: true}
-	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 2, Name: "Mars", Type: Habitat, Stability: 70,
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 2, Name: "Mars", Stability: 70,
 		Pops: []Pop{{Species: "human", Size: pop}}, Construction: Automation{Mode: Manual}})
 	w.Surveys[2].Level = LandedSurvey
 	w.updateLife(2)
@@ -52,10 +54,9 @@ func TestDeathFactor(t *testing.T) {
 		if got := w.deathFactor(); !near(got, tt.want) {
 			t.Errorf("%s: factor %g, want %g", tt.name, got, tt.want)
 		}
-		w.Bodies[0].Habitability = 0 // no homes: no births
-		c.addFacilities(HabitatModule, 0, 1)
+		c.Type = Habitat // no homes: no births
 		w.grow(c)
-		if got, want := 1e9-float64(c.Population()), 1e9*deathRate/12*tt.want*w.GravityStrain(c); math.Abs(got-want) > 1 {
+		if got, want := 1e9-float64(c.Population()), 1e9*deathRate/12*tt.want*w.HealthStrain(c); math.Abs(got-want) > 1 {
 			t.Errorf("%s: %g deaths in a month, want %g", tt.name, got, want)
 		}
 	}
@@ -267,62 +268,20 @@ func TestBiomass(t *testing.T) {
 	}
 }
 
-func TestLivable(t *testing.T) {
-	const earth = 1.0
-	for _, tt := range []struct {
-		hab      int
-		g        float64
-		pantropy bool
-		want     bool
-	}{
-		{30, earth, false, true},
-		{29, earth, false, false},
-		{29, earth, true, true}, // such as thin air
-		{20, earth, true, true},
-		{19, earth, true, false},
-		{29, 3, true, false},
-		{29, 0.01, true, false},
-	} {
-		w, c := bareColony(1e6)
-		b := &w.Bodies[0]
-		b.Habitability, b.Radius, b.Mass = tt.hab, EarthRadius, tt.g*EarthMass
-		if tt.pantropy {
-			w.learn(TechPantropy)
-		}
-		if got := w.Livable(b); got != tt.want {
-			t.Errorf("habitability %d at %g g, pantropy %v: %v", tt.hab, tt.g, tt.pantropy, got)
-		}
-		c.Type = Habitat
-		if w.settle(c); (c.Type == Settlement) != tt.want {
-			t.Errorf("habitability %d at %g g, pantropy %v: %v", tt.hab, tt.g, tt.pantropy, c.Type)
-		}
-	}
-	w, c := bareColony(1e6)
-	before := c.capacity(w)
-	if w.learn(TechSoilEcosystems); !near(c.capacity(w), 1.25*before) {
-		t.Errorf("room for %g people, was %g", c.capacity(w), before)
-	}
-}
-
 func TestRadioprotectiveGenes(t *testing.T) {
 	w, c, b := terraWorld(t)
-	b.Pressure, b.Atmosphere, b.Composition = 0.3*StandardAtmosphere, AtmThin, oxygenComp
-	b.Hydrosphere, b.OceanCover, b.Temperature, b.MagneticField = HydroOceans, 0.6, 288, false
+	b.Pressure, b.Oxygen = 0.7*StandardAtmosphere, 1
+	b.Hydrosphere, b.Water, b.Temperature, b.MagneticField = HydroOceans, 0.6, 288, false
 	w.rateBody(b)
 	bare := b.Habitability
 	radiation := func() bool {
-		for _, p := range w.HabitabilityProblems(b) {
-			if p.Penalty == radiationPenalty {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(w.HabitabilityProblems(b), func(p HabitabilityProblem) bool { return strings.HasPrefix(p.Text, "radiation") })
 	}
 	if !radiation() {
 		t.Fatal("no radiation to begin with")
 	}
 	w.learn(TechRadioprotectiveGenes)
-	if b.Habitability != bare+radiationPenalty || radiation() {
+	if b.Habitability <= bare || radiation() {
 		t.Errorf("habitability %d, was %d", b.Habitability, bare)
 	}
 	if w.CanTerraform(c, TerraformShield) == nil || w.TerraformStatus(c, TerraformShield) != "no need" {

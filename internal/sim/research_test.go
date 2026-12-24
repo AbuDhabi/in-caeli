@@ -263,6 +263,7 @@ func TestThresholdGrows(t *testing.T) {
 func TestEffects(t *testing.T) {
 	t.Run("unlock facility", func(t *testing.T) {
 		w := testWorld()
+		w.Colonies[0].Type = Habitat // people live in modules only there
 		if w.FacilityAvailable(HabitatModule) || w.Apply(AddBuildItem{Type: HabitatModule}) == nil {
 			t.Fatal("habitat module available before closed-loop life support")
 		}

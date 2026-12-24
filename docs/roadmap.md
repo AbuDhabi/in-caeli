@@ -725,7 +725,7 @@ Rules for this milestone:
   functions and the flags in `World` that serve only them.
   Done when: a round-trip test passes and a test shows an old version is
   refused.
-- [ ] **M14.2 Climate and richness.** One climate function in `sim` for
+- [x] **M14.2 Climate and richness.** One climate function in `sim` for
   temperature, albedo, radiation and habitability, used by `gen` and the
   daily step; richness per body instead of deposits; health strain;
   population limits; home worlds in their new ranges.

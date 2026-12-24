@@ -9,11 +9,11 @@ type ColonyID int32
 type ColonyType uint8
 
 const (
-	Settlement ColonyType = iota
-	Habitat
+	Surface ColonyType = iota // on a world with a solid surface
+	Habitat                   // in orbit, or in a belt
 )
 
-var colonyTypeNames = [...]string{"settlement", "habitat"}
+var colonyTypeNames = [...]string{"surface colony", "orbital habitat"}
 
 func (t ColonyType) String() string { return colonyTypeNames[t] }
 
@@ -160,14 +160,16 @@ func (c *Colony) addParts(t FacilityType, p Resource, n int) {
 	f.Count, f.Parts = h/100, h%100
 }
 
-// capacity returns how many people the colony houses.
+// capacity returns how many people the colony holds: on a world by its
+// size, in a habitat by its housing.
 func (c *Colony) capacity(w *World) float64 {
+	if c.Type == Surface {
+		r := w.Bodies[c.Body].Radius / EarthRadius
+		return peoplePerEarth * r * r * w.Modifier(ModOutdoors)
+	}
 	n := 0.0
 	for _, f := range c.Facilities {
 		n += Facilities[f.Type].Housing * float64(f.Count)
-	}
-	if c.Type == Settlement {
-		n += float64(w.Bodies[c.Body].Habitability) * settlementPerHab * w.Modifier(ModOutdoors)
 	}
 	return n
 }
@@ -208,7 +210,7 @@ func (w *World) FoundHomeColony() ColonyID {
 		ID:           ColonyID(len(w.Colonies)),
 		Name:         w.Bodies[w.Home].Name,
 		Body:         w.Home,
-		Type:         Settlement,
+		Type:         Surface,
 		Pops:         []Pop{{Species: "human", Size: homePopulation, Needs: [NumNeeds]float64{1, 1, 1, 1}}},
 		Construction: DefaultConstruction(),
 		Milestone:    milestoneBelow(homePopulation),

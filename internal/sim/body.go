@@ -33,6 +33,29 @@ func (k BodyKind) IsBelt() bool { return k == KindAsteroidBelt || k == KindComet
 // IsGiant reports whether k is a gas or ice giant.
 func (k BodyKind) IsGiant() bool { return k == KindGasGiant || k == KindIceGiant }
 
+// IsSolid reports whether bodies of kind k have a surface to stand on.
+func (k BodyKind) IsSolid() bool {
+	switch k {
+	case KindDwarfPlanet, KindRocky, KindSuperEarth, KindIcyWorld:
+		return true
+	}
+	return false
+}
+
+// TypicalRichness returns the richness of an average body of kind k, which
+// can be told from afar.
+func (k BodyKind) TypicalRichness() float64 {
+	switch k {
+	case KindStar:
+		return 0
+	case KindRocky, KindSuperEarth, KindAsteroidBelt:
+		return 1
+	case KindDwarfPlanet:
+		return 0.75
+	}
+	return 0.5
+}
+
 // Atmosphere is a surface pressure class.
 type Atmosphere uint8
 
@@ -79,15 +102,17 @@ type Body struct {
 	Atmosphere    Atmosphere
 	Pressure      float64 // surface pressure, Pa
 	Composition   string  // atmosphere label, such as "N₂-O₂"
+	Oxygen        float64 // in its air, as a share of Earth's, 0 to 1
+	Greenhouse    float64 // greenhouse strength added to that of natural air, which is 1
 	Hydrosphere   Hydrosphere
-	OceanCover    float64 // share of the surface under liquid water, 0 to 1
+	Water         float64 // share of the surface under water or ice, 0 to 1
 	TidallyLocked bool
-	MagneticField bool    // a natural field; see NaturalField
-	Habitability  int     // 0 to 100, for humans
-	Biosphere     int     // life level, see docs/design/life.md
-	Life          *Life   // nil for level 0
-	Anomaly       string  // odd chemistry seen from afar, "" for none; may have an abiotic cause
-	BeltWidth     float64 // m; belts only
-	Deposits      []Deposit
+	MagneticField bool       // a natural field; see NaturalField
+	Habitability  int        // 0 to 100, for humans
+	Biosphere     int        // life level, see docs/design/life.md
+	Life          *Life      // nil for level 0
+	Anomaly       string     // odd chemistry seen from afar, "" for none; may have an abiotic cause
+	BeltWidth     float64    // m; belts only
+	Richness      float64    // output of industry and mines per unit of work; 1 is typical of rocky worlds
 	Terraform     *Terraform `json:",omitempty"` // nil until terraforming changes the body
 }

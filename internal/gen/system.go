@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 )
@@ -76,7 +77,7 @@ func init() {
 				bs[i].Life.Description = desc
 			}
 		}
-		addDeposits(w.Seed, int(id), bs, sim.NoBody)
+		addRichness(w.Seed, int(id), bs, sim.NoBody)
 		return bs
 	}
 }
@@ -101,13 +102,12 @@ func NewWorld(seed uint64, opt Options) *sim.World {
 		nameSol(w, home)
 	}
 	for i := range w.Bodies {
-		b := &w.Bodies[i]
-		b.System = sim.SystemID(home)
-		if b.Biosphere == 3 && b.Parent == 0 {
-			w.Home = b.ID
-		}
+		w.Bodies[i].System = sim.SystemID(home)
 	}
-	addDeposits(seed, home, w.Bodies, w.Home)
+	// Another planet may have complex life too, so life does not tell which
+	// one is home. Planets come right after the star.
+	w.Home = sim.BodyID(1 + slices.IndexFunc(sys.planets, func(p planet) bool { return p.forced }))
+	addRichness(seed, home, w.Bodies, w.Home)
 	hs := &w.Systems[home]
 	hs.Generated, hs.FirstBody, hs.NumBodies, hs.Visited = true, 0, len(w.Bodies), true
 	w.FoundHomeColony()
@@ -115,16 +115,14 @@ func NewWorld(seed uint64, opt Options) *sim.World {
 	return w
 }
 
-// addDeposits runs the resources step for every body of system index.
-func addDeposits(seed uint64, index int, bs []sim.Body, home sim.BodyID) {
+// addRichness runs the resources step for every body of system index. The
+// home world is typical.
+func addRichness(seed uint64, index int, bs []sim.Body, home sim.BodyID) {
 	r := newRand(seed, index, stepResources)
 	for i := range bs {
 		b := &bs[i]
-		mass := b.Mass / sim.EarthMass
-		if b.ID == home {
-			b.Deposits = homeDeposits(r, mass)
-		} else {
-			b.Deposits = deposits(r, b, mass)
+		if b.Richness = richness(r, b.Kind); b.ID == home {
+			b.Richness = 1
 		}
 	}
 }
@@ -192,7 +190,7 @@ func (p *planet) body(r *rand.Rand, id, parent sim.BodyID, name string, gm float
 			ArgPeriapsis: uniform(r, 0, 2*math.Pi), MeanAnomaly0: uniform(r, 0, 2*math.Pi),
 		},
 		Temperature: p.temperature, Atmosphere: p.atm, Pressure: p.pressure * sim.StandardAtmosphere,
-		Composition: p.comp, Hydrosphere: p.hydro, OceanCover: p.ocean, TidallyLocked: p.locked, MagneticField: p.field(),
+		Composition: p.comp, Hydrosphere: p.hydro, Water: p.water, Oxygen: p.oxygen, TidallyLocked: p.locked, MagneticField: p.field(),
 		Habitability: p.hab, Biosphere: p.biosphere, Life: p.life, Anomaly: p.anomaly, BeltWidth: p.beltWidth * sim.AU,
 	}
 }

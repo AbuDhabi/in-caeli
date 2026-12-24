@@ -9,7 +9,7 @@ import (
 func beltWorld() (*World, *Ship) {
 	w := solarWorld()
 	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Belt", Kind: KindAsteroidBelt, Parent: 0, Orbit: Orbit{A: 2.7 * AU, GM: SolarGM},
-		Deposits: []Deposit{{Resource: Metals, Amount: 3e12, Access: 2}, {Resource: Silicates, Amount: 1e12, Access: 1.5}}})
+		Richness: 1})
 	w.startSurveys()
 	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
 	s := &w.Ships[0]
@@ -30,8 +30,8 @@ func TestAsteroidCapture(t *testing.T) {
 	if err := (CaptureAsteroid{Ship: s.ID}).apply(w); err != nil {
 		t.Fatal(err)
 	}
-	if !near(s.Asteroid[Metals], 75e6) || !near(s.Asteroid[Silicates], 25e6) || !near(w.Bodies[3].Deposits[0].Amount, 3e12-75e6) {
-		t.Fatalf("rock %v, belt %v", s.Asteroid, w.Bodies[3].Deposits)
+	if s.Asteroid != KindAsteroidBelt {
+		t.Fatalf("rock from %v", s.Asteroid)
 	}
 	if (CaptureAsteroid{Ship: s.ID}).apply(w) == nil {
 		t.Error("captured a second asteroid")
@@ -47,25 +47,18 @@ func TestAsteroidCapture(t *testing.T) {
 	if err := (MoveShip{Ship: s.ID, Target: 2}).apply(w); err != nil {
 		t.Fatal(err)
 	}
-	w.Bodies[2].Deposits = []Deposit{{Resource: Metals, Amount: 1e9, Access: 4}}
 	w.Time = s.Trip.Arrive
 	w.moveShips()
-	got := map[Deposit]bool{}
-	for _, d := range w.Bodies[2].Deposits {
-		got[d] = true
+	if want := 0.005 * marsArea; !near(w.Bodies[2].Water, want) || w.Bodies[2].Terraform == nil {
+		t.Errorf("water after an asteroid: %g, want %g", w.Bodies[2].Water, want)
 	}
-	if len(got) != 3 || !got[Deposit{Metals, 75e6 * 0.75, 1}] || !got[Deposit{Silicates, 25e6 * 0.75, 1}] || !got[Deposit{Metals, 1e9, 4}] {
-		t.Errorf("deposits after delivery: %v", w.Bodies[2].Deposits)
-	}
-	if s.Asteroid.Total() != 0 || s.Task.Kind != TaskNone {
+	if s.Asteroid != 0 || s.Task.Kind != TaskNone {
 		t.Error("the ship still pushes the rock")
 	}
-	// Mines use up the easy deposit first, then the old one.
-	c := &Colony{Body: 2}
-	c.mine(&w.Bodies[2], Metals, 100)
-	c.mine(&w.Bodies[2], Metals, 1)
-	if !near(c.Stock[Metals], 75e6*0.75+1e6/4) {
-		t.Errorf("mined %g t", c.Stock[Metals])
+	s.Asteroid = KindCometBelt
+	w.deliverAsteroid(s)
+	if want := 0.025 * marsArea; !near(w.Bodies[2].Water, want) {
+		t.Errorf("water after a comet: %g, want %g", w.Bodies[2].Water, want)
 	}
 }
 
@@ -76,12 +69,8 @@ func TestReleaseAsteroid(t *testing.T) {
 	if err := (ReleaseAsteroid{Ship: s.ID}).apply(w); err != nil {
 		t.Fatal(err)
 	}
-	total := 0.0
-	for _, d := range w.Bodies[3].Deposits {
-		total += d.Amount
-	}
-	if !near(total, 4e12) || s.Asteroid.Total() != 0 {
-		t.Errorf("belt holds %g t, ship %g t", total, s.Asteroid.Total())
+	if s.Asteroid != 0 || s.Task.Kind != TaskNone {
+		t.Errorf("still pushes %v, task %v", s.Asteroid, s.Task)
 	}
 }
 
@@ -237,15 +226,14 @@ func TestHousingFacilities(t *testing.T) {
 	if it := w.categoryItem(c, CatHousing); it.Type != HollowAsteroid {
 		t.Errorf("housing in the belt: %v", it.Type)
 	}
-	if it := w.categoryItem(&w.Colonies[0], CatHousing); it.Type != InflatableHabitat {
-		t.Errorf("housing at home: %v", it.Type)
+	if (AddBuildItem{Colony: 0, Type: InflatableHabitat}).apply(w) == nil {
+		t.Error("housing on a planet, where people live on the surface")
 	}
-	// The empty stock pays for it: only the belt gets smaller.
+	// The empty stock pays for it.
 	c.Queue[0].Progress = Facilities[HollowAsteroid].Work
 	w.construct(c)
-	left := w.Bodies[3].Deposits[0].Amount + w.Bodies[3].Deposits[1].Amount
-	if c.Count(HollowAsteroid, 0) != 1 || !near(left, 4e12-20e6) || c.capacity(w) != 1e6 {
-		t.Errorf("%d built, belt %g t, housing %g", c.Count(HollowAsteroid, 0), left, c.capacity(w))
+	if c.Count(HollowAsteroid, 0) != 1 || c.capacity(w) != 1e6 {
+		t.Errorf("%d built, housing %g", c.Count(HollowAsteroid, 0), c.capacity(w))
 	}
 	c.addFacilities(Arcology, 0, 1)
 	c.addFacilities(ONeillCylinder, Food, 1)
@@ -267,7 +255,7 @@ func TestAutomatedMine(t *testing.T) {
 	mine := Facility{Type: AutomatedMine, Product: Metals, Count: 1}
 	w, c := bareColony(1e6, mine, Facility{Type: NuclearPlant, Count: 1})
 	w.produce(c)
-	if !near(c.Produced[Metals], 1e6/2) { // access 2
+	if !near(c.Produced[Metals], 1e6/2) { // richness 0.5
 		t.Errorf("mined %g t, want 500000", c.Produced[Metals])
 	}
 	w, c = bareColony(1e6, mine)

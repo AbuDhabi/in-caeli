@@ -309,7 +309,6 @@ func TestFiveYearPlans(t *testing.T) {
 
 func TestCharteredCompanies(t *testing.T) {
 	w, _, mars := societyWorld()
-	w.Bodies[2].Deposits = []Deposit{{Resource: Metals, Amount: 1e12, Access: 1}}
 	mars.Pops[0].Size = 1e7
 	mars.addFacilities(Mine, Metals, 1)
 	mars.addFacilities(Refinery, Propellant, 1)

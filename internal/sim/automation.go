@@ -175,7 +175,7 @@ func (w *World) chooseBuild(c *Colony) (it BuildItem, cat Category, ok bool) {
 	prio := a.Priority
 	best, bestScore := Category(0), 0.0
 	for k := range NumCategories {
-		if !w.FacilityAvailable(categoryFacility[k].Type) {
+		if !w.FacilityAvailable(categoryFacility[k].Type) || k == CatHousing && c.Type == Surface {
 			continue
 		}
 		// Workers no longer limit automated facilities, so stop at the ones

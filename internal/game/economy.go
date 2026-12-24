@@ -211,7 +211,7 @@ func (s *economyScreen) stockTable(c *sim.Colony) ui.Table {
 // needLines is how many rows the summary under the stock table takes: a
 // gap, the needs heading and one line each for power and the four needs,
 // then a gap, the local effects heading and one line each for free
-// workers, society and gravity strain.
+// workers, society and health strain.
 const needLines = 12
 
 // splitStock splits column r into the stock table, sized for rows rows,
@@ -294,7 +294,7 @@ func (s *economyScreen) needItems(c *sim.Colony, r ui.Rect) []item {
 		society += ", births below deaths"
 	}
 	line(society, societyTip, colorText)
-	line(fmt.Sprintf("Gravity strain: ×%.2f", w.GravityStrain(c)), gravityTip, colorText)
+	line(fmt.Sprintf("Health strain: ×%.2f", w.HealthStrain(c)), strainTip, colorText)
 	return its
 }
 
@@ -311,33 +311,15 @@ func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
 const shutdownTip = "Closed ones make nothing, with or without staff, and the machines get no reinforcements from them."
 
 // facilityTable lists colony c's facilities and the ones it could get, row
-// i for rows[i]. Mines show what is left of their deposit, and deposits that
-// cannot be mined yet get a row with 0 mines after them.
+// i for rows[i].
 func facilityTable(w *sim.World, c *sim.Colony) (t ui.Table, rows []sim.Facility) {
 	rows = w.FacilityRows(c)
 	t = ui.Table{Columns: []string{"Facility", "Product", "Count", "Staff", "Weight", "Target"}, Widths: []float64{2.4, 2.9, 1.1, 1.2, 2.1, 2.1},
-		Tips: []string{"", "What it makes. Mines: deposit left.", "Facilities here; a fraction is a partial one, which works only once whole.",
+		Tips: []string{"", "What it makes.", "Facilities here; a fraction is a partial one, which works only once whole.",
 			"Share of full staff last day.", staffingTip, targetTip}}
-	deposits := w.Bodies[c.Body].Deposits
-	left := func(r sim.Resource) string {
-		t := 0.0
-		for _, d := range deposits {
-			if d.Resource == r {
-				t += d.Amount
-			}
-		}
-		if t == 0 {
-			return icon(r) + " (none)"
-		}
-		return fmt.Sprintf("%s (%s)", icon(r), formatTonnes(t))
-	}
-	mined := map[sim.Resource]bool{}
 	for _, f := range rows {
 		product := ""
-		switch {
-		case f.Type.IsMine():
-			product, mined[f.Product] = left(f.Product), true
-		case len(sim.Facilities[f.Type].Products) > 0:
+		if len(sim.Facilities[f.Type].Products) > 0 {
 			product = icon(f.Product)
 		}
 		weight := ""
@@ -349,12 +331,6 @@ func facilityTable(w *sim.World, c *sim.Colony) (t ui.Table, rows []sim.Facility
 			staff = "" // a partial facility has no staff
 		}
 		t.Rows = append(t.Rows, []string{f.Type.String(), product, strconv.FormatFloat(f.Amount(), 'f', -1, 64), staff, weight, strconv.Itoa(f.Target)})
-	}
-	for _, d := range deposits {
-		if !mined[d.Resource] && d.Amount > 0 {
-			mined[d.Resource] = true
-			t.Rows = append(t.Rows, []string{sim.Mine.String(), left(d.Resource), "0", "", "", ""})
-		}
 	}
 	return t, rows
 }
@@ -643,7 +619,7 @@ func formatPercent(v float64) string {
 // Tooltips of the construction column.
 const (
 	societyTip      = "Hint of decadence, which rises in long prosperous peace and falls in hardship or war, fastest during ground combat here. Higher: fewer workers, weaker defense."
-	gravityTip      = "Divides births and multiplies deaths. Settlements: surface gravity away from 1 g. Habitats: ×1.65 on any world until rotating habitats are known, then none."
+	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In habitats: ×1.65 for lack of gravity until rotating habitats are known, then none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: queues by the category weights below."
 	migrationTip    = "Resettlement automation: passenger liners carry people from sources to destinations that have housing, food and stability."
 	queueTip        = "Built in order with the colony's construction points. An item takes its goods when it starts; one whose goods are missing waits and lets later items go first."
@@ -661,9 +637,6 @@ func (s *economyScreen) weightItems(c *sim.Colony, t *ui.Table, fs []sim.Facilit
 	var its []item
 	idx, rows := s.g.p.Shown(r, t, &s.facilities)
 	for k, i := range idx {
-		if i >= len(fs) {
-			continue // a deposit that cannot be mined yet
-		}
 		f := fs[i]
 		if f.Type != sim.AdminCenter {
 			cell := t.Cells(rows[k])[5]
@@ -701,7 +674,7 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 		formatNumber(sim.PowerOutput), sim.FissionFuel),
 	sim.SolarPlant:       fmt.Sprintf("Supplies %s MW in Earth's surface sunlight, more without air, less farther from the star or under thick air. No fuel.", formatNumber(sim.PowerOutput)),
 	sim.RenewablePlant:   fmt.Sprintf("Wind and hydro: supplies %s MW on Earth. Needs at least a thin atmosphere; makes more with denser air (to 1 atm) and more ocean. No fuel.", formatNumber(sim.PowerOutput)),
-	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day from the body's deposit (fissiles and helium-3: %s); less where access is poor.", formatNumber(sim.MineOutput(sim.Metals)), formatNumber(sim.MineOutput(sim.Fissiles))),
+	sim.Mine:             fmt.Sprintf("Extracts up to %s t/day times the body's richness (fissiles and helium-3: %s). Bodies never run out.", formatNumber(sim.MineOutput(sim.Metals)), formatNumber(sim.MineOutput(sim.Fissiles))),
 	sim.ConstructionYard: "Runs one more project of the queue at a time. Spare yards join projects: n yards on one build it √n times as fast.",
 	sim.ResearchLab:      fmt.Sprintf("%g research points/day.", sim.LabPoints),
 	sim.School:           fmt.Sprintf("%g research point/day, 3 with universal higher education.", sim.SchoolPoints),
@@ -729,7 +702,7 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.AutomatedRenewablePlant: fmt.Sprintf("Wind and hydro without staff: supplies %s MW on Earth, half of a renewable plant.",
 		formatNumber(sim.Facilities[sim.AutomatedRenewablePlant].Output)),
 	sim.InflatableHabitat: fmt.Sprintf("Houses %s people. Much cheaper and lighter than a habitat module.", formatPeople(sim.HabitatCapacity)),
-	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of %s of the belt's unmined deposits, with no other goods. Cannot be moved.", formatPeople(sim.HabitatCapacity), formatTonnes(sim.Facilities[sim.HollowAsteroid].Excavate)),
+	sim.HollowAsteroid:    fmt.Sprintf("Houses %s people. Belts only: carved out of the belt's rocks, with no goods. Cannot be moved.", formatPeople(sim.HabitatCapacity)),
 	sim.Arcology:          fmt.Sprintf("Houses %s people with half the staff habitat modules need.", formatPeople(int64(sim.Facilities[sim.Arcology].Housing))),
 	sim.ONeillCylinder:    fmt.Sprintf("Houses and feeds %s people and makes its own power. Needs sunlight: within about 3 AU of a star like the Sun.", formatPeople(int64(sim.Facilities[sim.ONeillCylinder].Housing))),
 	sim.FermentationPlant: fmt.Sprintf("Feeds %s people with a tenth of a farm's staff, but needs much power. Volcanic winters do not touch it.", formatPeople(int64(sim.Facilities[sim.FermentationPlant].Recipes[sim.Food].Output/sim.FoodPerPerson))),
@@ -770,7 +743,7 @@ func facilityTip(t sim.FacilityType, p sim.Resource) string {
 	}
 	lines = append(lines, run+".")
 	cost := amounts(f.Cost)
-	if f.Excavate > 0 {
+	if f.InBelt {
 		cost = "no goods"
 	}
 	lines = append(lines, fmt.Sprintf("Build: %s; %s with one yard.", cost, formatBuildTime(f.Work)))

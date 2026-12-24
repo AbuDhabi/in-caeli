@@ -1,0 +1,266 @@
+package sim
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+)
+
+// Climate, habitability and health: one set of formulas for generation and
+// the running game. See docs/design/terraforming.md.
+
+const (
+	blackBody      = 278  // K, a black body's temperature at Earth's distance from the Sun
+	greenhouseWarm = 33   // K of natural greenhouse warming at 1 atm
+	greenhousePow  = 0.6  // how warming grows with pressure
+	bareAlbedo     = 0.3  // share of light reflected by a world without ice
+	iceAlbedo      = 0.3  // added to it at full ice cover
+	freezing       = 273  // K
+	boiling        = 373  // K
+	liquidAtm      = 0.01 // atm, the least pressure under which water is liquid
+	idealTemp      = 288  // K
+	idealBand      = 10   // K either way without a loss
+	coldestBand    = 60   // K either way at which habitability is 0
+	earthOxygen    = 0.21 // atm, partial pressure of Earth's oxygen
+	oxygenNone     = 0.06 // atm of oxygen, too thin to help
+	oxygenEnough   = 0.16 // atm
+	oxygenToxic    = 0.5  // atm
+	fieldShare     = 0.3  // of the radiation that passes a magnetic field
+	harmlessDose   = 0.1  // radiation below it does nothing
+	habRadiation   = 0.6  // habitability lost to full radiation
+	peoplePerEarth = 2e10 // people an Earth-sized world holds
+	habitatGravity = 0.65 // health strain of weightless life in habitats
+)
+
+// SurfaceClimate returns the surface temperature, K, and the state of the
+// water of a world with a solid surface. light is the starlight (Earth's is
+// 1), atm the pressure, greenhouse the strength of its greenhouse effect (1
+// for natural air), warming what is added on top, K, and water the share of
+// the surface under water or ice. Ice cools a world, so in a narrow range a
+// frozen world stays frozen and a thawed one thawed.
+func SurfaceClimate(light, atm, greenhouse, warming, water float64, frozen bool) (float64, Hydrosphere) {
+	at := func(ice float64) float64 {
+		return EquilibriumTemperature(light, bareAlbedo+iceAlbedo*ice) +
+			greenhouseWarm*math.Pow(atm, greenhousePow)*greenhouse + warming
+	}
+	t := at(0)
+	if t < freezing || frozen && at(water) < freezing {
+		t = at(water)
+	}
+	switch {
+	case water <= 0:
+		return t, HydroNone
+	case t < freezing:
+		return t, HydroIce
+	case t <= boiling && atm >= liquidAtm:
+		return t, HydroOceans
+	}
+	return t, HydroNone // all vapor
+}
+
+// EquilibriumTemperature returns the temperature, K, at which a body gives
+// off the starlight it takes in.
+func EquilibriumTemperature(light, albedo float64) float64 {
+	return blackBody * math.Pow(light*(1-albedo), 0.25)
+}
+
+// Activity returns how much radiation the star gives off for its light,
+// against the Sun: red dwarfs flare, and so do young stars.
+func (s *Star) Activity() float64 {
+	switch {
+	case s.Stage == MainSequence && s.Class == ClassM:
+		return 3
+	case s.Age < 1e9*JulianYear:
+		return 2
+	}
+	return 1
+}
+
+// Conditions are how well a body suits people, each from 0 to 1.
+type Conditions struct {
+	Temperature, Air, Water float64  // 1 is best; Air is how well it can be breathed
+	Radiation               float64  // 1 is worst
+	Gates                   []string // why nobody can live in the open there; empty if they can
+}
+
+// Conditions returns b's conditions under starlight light (Earth's is 1)
+// from a star of the given activity. hardy people bear more.
+func (b *Body) Conditions(light, activity float64, hardy bool) Conditions {
+	var c Conditions
+	minG, maxG, minAtm, maxAtm := 0.05, 2.5, 0.1, 5.0
+	if hardy {
+		minG, maxG, minAtm, maxAtm = 0.03, 3, 0.05, 8
+	}
+	g, atm := b.Gravity(), b.atm()
+	if !b.Kind.IsSolid() {
+		c.Gates = append(c.Gates, "no solid surface")
+	} else {
+		if !(g >= minG && g <= maxG) {
+			c.Gates = append(c.Gates, fmt.Sprintf("gravity %.2g g, not %g to %g g", g, minG, maxG))
+		}
+		if atm < minAtm || atm > maxAtm {
+			c.Gates = append(c.Gates, fmt.Sprintf("pressure %.2g atm, not %g to %g atm", atm, minAtm, maxAtm))
+		}
+	}
+	c.Temperature = clamp01((coldestBand - math.Abs(b.Temperature-idealTemp)) / (coldestBand - idealBand))
+	if o := earthOxygen * b.Oxygen * atm; o <= oxygenToxic {
+		c.Air = clamp01((o - oxygenNone) / (oxygenEnough - oxygenNone))
+	}
+	c.Water = 0.5
+	if b.Hydrosphere == HydroOceans {
+		c.Water = min(1, 0.5+0.5*b.Water/0.4, 1-(b.Water-0.8))
+	}
+	dose := (0.5 + 0.5*light*activity) * math.Exp(-atm)
+	if b.Shielded() {
+		dose *= fieldShare
+	}
+	c.Radiation = clamp01((dose - harmlessDose) / (1 - harmlessDose))
+	return c
+}
+
+func clamp01(x float64) float64 { return max(0, min(1, x)) }
+
+// Habitability scores the conditions for people, 0 to 100: how little life
+// support they need.
+func (c *Conditions) Habitability() int {
+	if len(c.Gates) > 0 {
+		return 0
+	}
+	return int(math.Round(100 * c.Temperature * c.air() * c.Water * c.radiation()))
+}
+
+func (c *Conditions) air() float64       { return 0.4 + 0.6*c.Air }
+func (c *Conditions) radiation() float64 { return 1 - habRadiation*c.Radiation }
+
+// strain returns what the conditions divide births and multiply deaths by,
+// apart from gravity. Where nobody can live in the open, only radiation
+// makes a difference.
+func (c *Conditions) strain() float64 {
+	t, air, water := c.Temperature, c.Air, c.Water
+	if len(c.Gates) > 0 {
+		t, air, water = 0, 0, 0
+	}
+	return 0.05*(1-t) + 0.05*(1-air) + 0.1*(1-water) + 0.15*c.Radiation
+}
+
+// Conditions returns body b's conditions for people with today's technology.
+func (w *World) Conditions(b *Body) Conditions {
+	activity := 1.0
+	if s, _ := w.sun(b.ID); s != nil {
+		activity = s.Activity()
+	}
+	c := b.Conditions(w.Starlight(b.ID), activity, w.Research.Known[TechPantropy])
+	if w.Research.Known[TechRadioprotectiveGenes] {
+		c.Radiation = 0
+	}
+	return c
+}
+
+// rateBody recomputes b's habitability from its present state.
+func (w *World) rateBody(b *Body) {
+	if b.Kind == KindStar || b.Kind.IsBelt() || b.Radius <= 0 {
+		return
+	}
+	c := w.Conditions(b)
+	b.Habitability = c.Habitability()
+}
+
+// rateBodies recomputes every body's habitability.
+func (w *World) rateBodies() {
+	for i := range w.Bodies {
+		w.rateBody(&w.Bodies[i])
+	}
+}
+
+// updateClimate lets b's temperature and water follow from its air, its
+// water and what terraforming adds.
+func (w *World) updateClimate(b *Body) {
+	warming := 0.0
+	if b.Terraform != nil {
+		warming = b.Terraform.Warming
+	}
+	frozen := b.Hydrosphere == HydroIce || b.Hydrosphere == HydroSubsurface
+	b.Atmosphere = PressureClass(b.atm())
+	b.Temperature, b.Hydrosphere = SurfaceClimate(w.Starlight(b.ID), b.atm(), 1+b.Greenhouse, warming, b.Water, frozen)
+}
+
+// HealthStrain returns what life at colony c divides births and multiplies
+// the base death rate by: 1 on a world like Earth. Habitats are
+// climate-controlled, so only gravity counts there, until they spin.
+func (w *World) HealthStrain(c *Colony) float64 {
+	gravity, rest := 0.0, 0.0
+	if c.Type == Habitat {
+		if !w.Research.Known[TechSpinHabitats] {
+			gravity = habitatGravity
+		}
+	} else {
+		b := &w.Bodies[c.Body]
+		if g := b.Gravity(); g > 0 {
+			gravity = 0.15 * math.Abs(math.Log2(g))
+		}
+		cond := w.Conditions(b)
+		rest = cond.strain()
+	}
+	return 1 + gravity*max(0, w.Modifier(ModGravityStrain)) + rest
+}
+
+// HabitabilityProblem is one thing that lowers a body's habitability.
+type HabitabilityProblem struct {
+	Text  string // what is wrong, with the value
+	Gate  bool   // nobody can live in the open there while it lasts
+	Gain  int    // points that fixing it alone would gain
+	worst float64
+}
+
+// HabitabilityProblems lists what keeps body b's habitability below 100,
+// worst first.
+func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
+	var ps []HabitabilityProblem
+	c := w.Conditions(b)
+	for _, g := range c.Gates {
+		ps = append(ps, HabitabilityProblem{Text: g, Gate: true})
+	}
+	if !b.Kind.IsSolid() {
+		return ps
+	}
+	add := func(factor float64, fixed Conditions, text string) {
+		if factor < 0.995 {
+			ps = append(ps, HabitabilityProblem{Text: text, worst: 1 - factor, Gain: fixed.Habitability() - c.Habitability()})
+		}
+	}
+	f := c
+	f.Temperature = 1
+	if b.Temperature < idealTemp {
+		add(c.Temperature, f, fmt.Sprintf("cold, %.0f K", b.Temperature))
+	} else {
+		add(c.Temperature, f, fmt.Sprintf("hot, %.0f K", b.Temperature))
+	}
+	f = c
+	f.Air = 1
+	switch o := earthOxygen * b.Oxygen * b.atm(); {
+	case o == 0:
+		add(c.air(), f, "no oxygen")
+	case o > oxygenToxic:
+		add(c.air(), f, fmt.Sprintf("too much oxygen, %.2g atm", o))
+	default:
+		add(c.air(), f, fmt.Sprintf("too little oxygen, %.2g atm", o))
+	}
+	f = c
+	f.Water = 1
+	switch {
+	case b.Hydrosphere == HydroOceans && b.Water < 0.4:
+		add(c.Water, f, fmt.Sprintf("dry, %.0f%% water", 100*b.Water))
+	case b.Hydrosphere == HydroOceans:
+		add(c.Water, f, fmt.Sprintf("little land, %.0f%% water", 100*b.Water))
+	case b.Hydrosphere == HydroNone:
+		add(c.Water, f, "no water")
+	default:
+		add(c.Water, f, "water frozen")
+	}
+	f = c
+	f.Radiation = 0
+	add(c.radiation(), f, fmt.Sprintf("radiation %.0f%%", 100*c.Radiation))
+	slices.SortStableFunc(ps[len(c.Gates):], func(a, b HabitabilityProblem) int { return cmp.Compare(b.worst, a.worst) })
+	return ps
+}

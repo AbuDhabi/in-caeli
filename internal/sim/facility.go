@@ -91,23 +91,22 @@ type FacilityInfo struct {
 	Cost     []Amount   // goods taken when construction starts
 	Work     float64    // yard-days: days one construction yard takes to build one
 	Housing  float64    // people it houses
-	Excavate float64    // t of a belt's unmined deposits it is carved from; it cannot be moved
+	InBelt   bool       // carved out of a belt's rocks: costs no goods, stands only there and cannot be moved
 	Category Category   // for the automation policy
 	Products []Resource // allowed products; empty for facilities without one
 	// Recipes by product, for facilities that make goods. Mines have no
-	// recipe: they take MineOutput(r) / access from the body's deposit.
+	// recipe: they make MineOutput(r) times the body's richness.
 	Recipes map[Resource]Recipe
 	KitOnly bool // only colony ships bring it; it cannot be built unless a technology unlocks it
 }
 
 const (
-	PowerOutput      = 1000.0 // MW per nuclear plant; solar and renewable plants are rated for Earth's surface
-	BaseCrew         = 0.1    // construction yards a colony's own crews work as when it has less
-	HabitatCapacity  = 1e6    // people housed per habitat module
-	WorkforceShare   = 0.4    // share of population that works
-	FoodPerPerson    = 5e-4   // t per person per day
-	GoodsPerPerson   = 1e-3   // t of consumer goods per person per day
-	settlementPerHab = 2e8    // people a settlement supports per habitability point
+	PowerOutput     = 1000.0 // MW per nuclear plant; solar and renewable plants are rated for Earth's surface
+	BaseCrew        = 0.1    // construction yards a colony's own crews work as when it has less
+	HabitatCapacity = 1e6    // people housed per habitat module
+	WorkforceShare  = 0.4    // share of population that works
+	FoodPerPerson   = 5e-4   // t per person per day
+	GoodsPerPerson  = 1e-3   // t of consumer goods per person per day
 )
 
 // MineOutput returns what a mine extracts of resource r at access 1, t per
@@ -175,7 +174,7 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 	InflatableHabitat: {Name: "inflatable habitat", Workers: 1e5, Power: 20, Work: 365, Housing: HabitatCapacity, Category: CatHousing,
 		Cost: []Amount{{Silicates, 500e3}, {Alloys, 500e3}, {Components, 500e3}}},
 	HollowAsteroid: {Name: "hollow asteroid habitat", Workers: 1e5, Power: 20, Work: 730, Housing: HabitatCapacity, Category: CatHousing,
-		Excavate: 20e6},
+		InBelt: true},
 	Arcology: {Name: "arcology", Workers: 5e5, Power: 150, Work: 2920, Housing: 10 * HabitatCapacity, Category: CatHousing,
 		Cost: []Amount{{Silicates, 40e6}, {Alloys, 12e6}, {Components, 4e6}, {Electronics, 500e3}}},
 	// Its own mirrors power it, and its farms feed as many as it houses.
@@ -248,7 +247,7 @@ func scaleAmounts(as []Amount, k float64) []Amount {
 	return out
 }
 
-// IsMine reports whether f extracts its product from the body's deposits.
+// IsMine reports whether f extracts its product from the body.
 func (f FacilityType) IsMine() bool { return f == Mine || f == AutomatedMine }
 
 // IsPower reports whether f is a power plant.

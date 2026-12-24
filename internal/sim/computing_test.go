@@ -168,6 +168,7 @@ func TestAutomationShortOfWorkers(t *testing.T) {
 	}
 	// Plants that lack staff: more of them do not help, automated ones do.
 	w, c = bareColony(1e7, Facility{Type: Shipyard, Count: 20}, Facility{Type: NuclearPlant, Count: 2})
+	w.Bodies[0].Pressure = 0 // no wind for renewable plants
 	w.learn(TechAutomatedPower)
 	w.produce(c)
 	c.Produced[Food] = 1e9
@@ -375,17 +376,6 @@ func TestDroneSwarm(t *testing.T) {
 	}
 }
 
-func TestRawTonnes(t *testing.T) {
-	for _, tt := range []struct {
-		r    Resource
-		want float64 // t for one tonne
-	}{{Metals, 1}, {Alloys, 2}, {Propellant, 2}, {Components, 2.025}, {Electronics, 2.2}, {ConsumerGoods, 0.25 * 2.025}} {
-		if got := rawTonnes(tt.r, 1); !near(got, tt.want) {
-			t.Errorf("1 t of %v takes %g t, want %g", tt.r, got, tt.want)
-		}
-	}
-}
-
 func TestCloneShip(t *testing.T) {
 	w, _ := beltWorld()
 	w.learn(TechSelfReplicators)
@@ -407,11 +397,6 @@ func TestCloneShip(t *testing.T) {
 		t.Error("copied a ship that needs a crew")
 	}
 	w.Ships[1].Stats.Automated = true
-	w.Bodies[3].Deposits[0].Amount, w.Bodies[3].Deposits[1].Amount = 10, 10
-	if clone() == nil {
-		t.Error("copied itself from an empty belt")
-	}
-	w.Bodies[3].Deposits[0].Amount = 1e6
 	if err := clone(); err != nil {
 		t.Fatal(err)
 	}
@@ -419,9 +404,6 @@ func TestCloneShip(t *testing.T) {
 		t.Error("two copies at once")
 	}
 	st := cl.Stats()
-	if got := 1e6 + 10 - w.Bodies[3].Deposits[0].Amount - w.Bodies[3].Deposits[1].Amount; math.Abs(got-st.CloneRaw()) > 1e-6 {
-		t.Errorf("took %g t, want %g", got, st.CloneRaw())
-	}
 	// A tenth of a shipyard, as fast as a ship construction module.
 	days := 0
 	for len(w.Ships) == 2 && days < 100000 {

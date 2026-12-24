@@ -18,7 +18,6 @@ const (
 
 	geneDriveYield = 2 // biomass multiplier
 
-	pantropyHabitability = 20 // replaces SettlementHabitability
 )
 
 // deathFactor returns what medicine and policies multiply the base death
@@ -59,51 +58,6 @@ func (w *World) studiedBiospheres() int {
 // and its world has alien life.
 func (w *World) symbiotic(c *Colony) bool {
 	return w.policyOn(PolicySymbionts) && c.Body != w.Home && w.Bodies[c.Body].Biosphere >= Microbial
-}
-
-// Livable reports whether people can live on b outside habitats: from
-// SettlementHabitability, or with pantropy from pantropyHabitability, but
-// not in extreme gravity.
-func (w *World) Livable(b *Body) bool {
-	if b.Habitability >= SettlementHabitability {
-		return true
-	}
-	g := b.Gravity()
-	return b.Habitability >= w.SettlementMinimum() && g >= MinGravity && g <= MaxGravity
-}
-
-// SettlementMinimum returns the lowest habitability where people can live
-// outside habitats now.
-func (w *World) SettlementMinimum() int {
-	if w.Research.Known[TechPantropy] {
-		return pantropyHabitability
-	}
-	return SettlementHabitability
-}
-
-// shielded reports whether radiation spares people on b: a magnetic field
-// stops it, or their genes let them bear it.
-func (w *World) shielded(b *Body) bool {
-	return b.Shielded() || w.Research.Known[TechRadioprotectiveGenes]
-}
-
-// rateBody recomputes b's habitability from its present state.
-func (w *World) rateBody(b *Body) {
-	if b.Kind == KindStar || b.Kind == KindAsteroidBelt || b.Kind == KindCometBelt || b.Radius <= 0 {
-		return
-	}
-	ocean := 0.0
-	if b.Hydrosphere == HydroOceans {
-		ocean = b.OceanCover
-	}
-	b.Habitability = Habitability(b.Kind, b.Gravity(), b.Temperature, b.atm(), b.Hydrosphere, ocean, b.Composition, w.shielded(b))
-}
-
-// rateBodies recomputes every body's habitability.
-func (w *World) rateBodies() {
-	for i := range w.Bodies {
-		w.rateBody(&w.Bodies[i])
-	}
 }
 
 // awake returns the colonists and passengers aboard s who use supplies:

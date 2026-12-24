@@ -7,8 +7,8 @@ type SurveyLevel uint8
 const (
 	Detected      SurveyLevel = iota // position and brightness
 	Observed                         // orbit, size, atmosphere hints
-	OrbitalSurvey                    // deposits, biosphere hints
-	LandedSurvey                     // deposit details, confirmed life
+	OrbitalSurvey                    // richness, biosphere hints
+	LandedSurvey                     // confirmed life
 )
 
 var surveyNames = [...]string{"detected", "observed", "orbital survey", "landed survey"}
@@ -37,8 +37,8 @@ func (w *World) SurveyOf(b BodyID) Survey {
 	return Survey{Level: Observed}
 }
 
-// DepositsKnown reports whether the player knows body b's deposits.
-func (w *World) DepositsKnown(b BodyID) bool { return w.SurveyOf(b).Level >= OrbitalSurvey }
+// Surveyed reports whether the player knows body b's richness.
+func (w *World) Surveyed(b BodyID) bool { return w.SurveyOf(b).Level >= OrbitalSurvey }
 
 // startSurveys sets the starting knowledge: the home world is fully
 // surveyed, the rest of the home system observed.
@@ -82,23 +82,8 @@ func (w *World) surveyStep() {
 		if sv.Progress >= OrbitalSurveyWork {
 			sv.Level, sv.Progress = OrbitalSurvey, 0
 			w.updateLife(s.Body)
-			w.event(EventSurveyDone, -1, false, "%s finished the orbital survey of %s: %s",
-				s.Name, w.Bodies[s.Body].Name, depositList(w.Bodies[s.Body].Deposits))
+			w.event(EventSurveyDone, -1, false, "%s finished the orbital survey of %s: richness %.2f",
+				s.Name, w.Bodies[s.Body].Name, w.Bodies[s.Body].Richness)
 		}
 	}
-}
-
-// depositList describes deposits for the event log.
-func depositList(ds []Deposit) string {
-	if len(ds) == 0 {
-		return "no useful deposits"
-	}
-	s := ""
-	for i, d := range ds {
-		if i > 0 {
-			s += ", "
-		}
-		s += d.Resource.String()
-	}
-	return s
 }

@@ -67,7 +67,7 @@ const (
 	ModGoodsUse                      // consumer goods a person uses
 	ModTerraforming                  // speed of terraformers
 	ModWorkforce                     // share of the people who work
-	ModOutdoors                      // people a world supports outside habitats
+	ModOutdoors                      // people a world holds
 	ModStaff                         // staff facilities need
 	ModPowerUse                      // power facilities use
 	ModRelayLag                      // lag of colonies with too few relays
@@ -79,7 +79,7 @@ var modifierNames = [NumModifiers]string{"mining output", "farm output", "indust
 	"power output", "construction capacity", "research", "gravity strain", "solar power output", "survey speed", "detection range",
 	"sublight drives", "relays needed", "small relay range",
 	"exhaust velocity", "ship construction speed", "hull frames needed", "spaceport loading speed", "nuclear power output",
-	"consumer goods use", "terraforming speed", "working share", "people living outside habitats",
+	"consumer goods use", "terraforming speed", "working share", "people a world holds",
 	"required staff", "power use", "relay lag"}
 
 func (m Modifier) String() string { return modifierNames[m] }
@@ -376,7 +376,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "A tether to geostationary orbit makes lifting cargo cheap. Construction capacity +15%."},
 	{ID: TechAsteroidCapture, Name: "asteroid capture", Field: Engineering, SubArea: "mining", Core: true,
 		Effects: []Effect{action("asteroid capture")},
-		Text:    "Ships with a tow rig can push asteroids and comets out of their belts. A captured rock throws out part of its own mass to move, and what is left can be mined where it arrives."},
+		Text:    "Ships with a tow rig can push asteroids and comets out of their belts. A captured rock throws out part of its own mass to move, and the water in it helps a dry world where it arrives."},
 	{ID: TechMetallicHydrogen, Name: "metastable metallic hydrogen", Field: Engineering, SubArea: "materials",
 		Effects: []Effect{modify(ModExhaust, 0.25)},
 		Text:    "Hydrogen squeezed into a metal that stays solid at low pressure makes a fierce propellant. Exhaust velocity of sublight drives +25%."},
@@ -676,10 +676,10 @@ var Techs = [NumTechs]Tech{
 		Text:    "Drugs found in alien chemistry. Deaths -5% for each studied biosphere, up to -25%."},
 	{ID: TechSoilEcosystems, Name: "engineered soil ecosystems", Field: Biology, SubArea: "terraforming",
 		Effects: []Effect{modify(ModFarming, 0.25), modify(ModOutdoors, 0.25)},
-		Text:    "Designed communities of fungi, microbes and worms build fertile soil fast. Farm output +25%, and habitable worlds support 25% more people outside habitats."},
+		Text:    "Designed communities of fungi, microbes and worms build fertile soil fast. Farm output +25%, and worlds hold 25% more people."},
 	{ID: TechPantropy, Name: "pantropy", Field: Biology, SubArea: "genetics",
-		Effects: []Effect{modify(ModGravityStrain, -0.25), action("settlements on harsher worlds")},
-		Text:    "People adapted by design to the worlds they live on. Gravity strain -25%, and people can live outside habitats from habitability 20 instead of 30."},
+		Effects: []Effect{modify(ModGravityStrain, -0.25), action("wider bounds of livable gravity and pressure")},
+		Text:    "People adapted by design to the worlds they live on. Gravity strain -25%, and people can live in the open at 0.03 to 3 g and 0.05 to 8 atm."},
 	{ID: TechBiosphereDesign, Name: "biosphere design", Field: Biology, SubArea: "terraforming",
 		Effects: []Effect{modify(ModTerraforming, 1)},
 		Text:    "Whole ecosystems planned species by species for a world's climate. Terraforming speed +100%."},

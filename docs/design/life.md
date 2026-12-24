@@ -7,8 +7,8 @@ to recognize at first; biology and psychology stay plausible.
 
 Code: generation in `internal/gen`, discovery and contact in `internal/sim`.
 
-**Status:** built, except that the notes on life support, contact and
-habitability follow the redesign ([roadmap M14](../roadmap.md#m14-redesign)).
+**Status:** built, except that the notes on life support and contact
+follow the redesign ([roadmap M14](../roadmap.md#m14-redesign)).
 The code follows this file as of `cfe0bbf`.
 
 ## Biosphere levels

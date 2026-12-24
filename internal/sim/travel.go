@@ -145,7 +145,7 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	st := w.DriveStats(&s.Stats)
 	a := st.Acceleration(s.Propellant, cargo)
 	dv := tripDeltaVShare * st.DeltaV(s.Propellant, cargo)
-	rock := s.Asteroid.Total() > 0
+	rock := s.Asteroid != 0
 	if rock {
 		// The rock throws out its own mass, slowly (decision, human).
 		a, dv = a/(rockSlowdown*rockSlowdown), dv/rockSlowdown

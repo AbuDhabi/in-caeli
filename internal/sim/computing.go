@@ -182,31 +182,6 @@ func (w *World) quantumNet() float64 {
 // Codebreaking reports whether the player reads alien fleets' orders.
 func (w *World) Codebreaking() bool { return w.Research.Known[TechCryptanalysis] }
 
-// rawTonnes returns the raw resources that t tonnes of r take to make from
-// scratch, t.
-func rawTonnes(r Resource, t float64) float64 {
-	for _, f := range []FacilityType{Refinery, Factory} {
-		if rec, ok := Facilities[f].Recipes[r]; ok {
-			raw := 0.0
-			for _, in := range rec.Inputs {
-				raw += rawTonnes(in.Resource, in.Tonnes*t/rec.Output)
-			}
-			return raw
-		}
-	}
-	return t
-}
-
-// CloneRaw returns the raw resources a ship of these stats takes from a
-// belt to copy itself, with full propellant tanks, t.
-func (s *ClassStats) CloneRaw() float64 {
-	raw := rawTonnes(Propellant, s.Propellant/tonne)
-	for r, t := range s.Cost {
-		raw += rawTonnes(Resource(r), t)
-	}
-	return raw
-}
-
 // cloneRate returns how fast ship s builds its copy, shipyard-days per day.
 func (w *World) cloneRate(s *Ship) float64 {
 	return yardSpeed(s.Stats.Replicate) * w.Modifier(ModConstruction) * w.Modifier(ModShipbuilding) * w.ShipPower(s)
@@ -245,10 +220,6 @@ func (c CloneShip) apply(w *World) error {
 	}
 	if err := w.CanClone(s); err != nil {
 		return err
-	}
-	b := &w.Bodies[s.Body]
-	if _, ok := b.excavate(s.Stats.CloneRaw()); !ok {
-		return fmt.Errorf("%s has too little left to build a ship from", b.Name)
 	}
 	s.Task, s.Cloned = Task{Kind: TaskClone}, 0
 	return nil

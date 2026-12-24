@@ -30,7 +30,7 @@ var resourceNames = [NumResources]string{"metals", "silicates", "volatiles", "ra
 
 func (r Resource) String() string { return resourceNames[r] }
 
-// IsRaw reports whether r is mined from deposits.
+// IsRaw reports whether r is mined.
 func (r Resource) IsRaw() bool { return r <= Biomass }
 
 // Stockpile holds an amount of each resource, t.
@@ -47,11 +47,23 @@ func (s *Stockpile) Take(r Resource, amount float64) float64 {
 	return t
 }
 
-// Deposit is a resource deposit on a body.
-type Deposit struct {
-	Resource Resource
-	Amount   float64 // t remaining
-	Access   float64 // mining cost multiplier, 1 is easiest; mine output divides by it
+// yields reports whether raw resource r can be got from body b. Bodies
+// never run out; their richness sets how much work it takes.
+func (b *Body) yields(r Resource) bool {
+	switch b.Kind {
+	case KindDwarfPlanet, KindRocky, KindSuperEarth:
+		// Helium-3 collects from the solar wind where no air stops it.
+		return r <= Fissiles || r == Helium3 && b.Atmosphere == AtmNone
+	case KindIcyWorld:
+		return r <= Volatiles
+	case KindSubNeptune, KindCometBelt:
+		return r == Volatiles
+	case KindGasGiant, KindIceGiant:
+		return r == Volatiles || r == Helium3
+	case KindAsteroidBelt:
+		return r == Metals || r == Silicates || r == RareElements
+	}
+	return false
 }
 
 // Total returns the sum of all resources, in t.

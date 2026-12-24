@@ -257,9 +257,9 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			}
 			if w.CanClone(sh) == nil {
 				its = append(its, item{r: row(), text: "Copy itself (" + formatBuildTime(w.CloneDays(sh)) + ")", cmd: sim.CloneShip{Ship: sh.ID},
-					tip: fmt.Sprintf(cloneTip, formatTonnes(sh.Stats.CloneRaw()))})
+					tip: cloneTip})
 			}
-			if sh.Asteroid.Total() > 0 {
+			if sh.Asteroid != 0 {
 				its = append(its, item{r: row(), text: "Release the asteroid", cmd: sim.ReleaseAsteroid{Ship: sh.ID}, tip: "It stays in the belt."})
 			}
 			if t := w.Towed(sh); t != nil {
@@ -296,8 +296,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 				continue
 			}
 			mark, tip := "", ""
-			if !w.DepositsKnown(b.ID) {
-				mark, tip = " (unsurveyed)", "Deposits unknown until an orbital survey."
+			if !w.Surveyed(b.ID) {
+				mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
 			}
 			its = append(its, item{r: row(), text: b.Name + mark, cmd: sim.MoveShip{Ship: sh.ID, Target: b.ID}, tip: tip})
 		}
@@ -368,7 +368,7 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 // Tooltips of the fleets screen.
 const (
 	autoModesTip     = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists and crew the people; an automated ship without colonists founds an empty colony. A settlement at habitability 30 or more (20 with pantropy, unless gravity is extreme), else a habitat. Each colony module, cryo or not, unpacks a compact habitat, farm and nuclear plant for 10 000 people, a relay on board becomes a compact relay, and facility kits in the hold are assembled."
+	foundColonyTip   = "Uses up the ship: its cargo becomes the stock, its colonists and crew the people; an automated ship without colonists founds an empty colony. On a world with a solid surface people live on it, elsewhere in an orbital habitat. Each colony module, cryo or not, unpacks a compact farm and nuclear plant for 10 000 people, off a surface also a compact habitat; a relay on board becomes a compact relay, and facility kits in the hold are assembled."
 	surveyAutoTip    = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a spaceport when low. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	logisticsAutoTip = "Idle freighters at the capital carry goods to colonies that will run short by the time they arrive.\n" + autoModesTip
 	defenseAutoTip   = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
@@ -380,9 +380,9 @@ const bombardTip = "On: whenever it orbits a colony of a polity we are at war wi
 	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; labor and clergy loyalty −0.1.\n" +
 	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, wrecks a facility per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
 
-const captureTip = "Takes hold of a 100 million t rock. Send the ship to a body in this system: three quarters of the rock join its deposits, easy to mine.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
+const captureTip = "Takes hold of an asteroid, or of a comet in a comet belt. Send the ship to a rocky world in this system to drop it there for its water: a comet covers 2% of an Earth-sized world, an asteroid 0.5%, smaller worlds more.\nThe trip takes 4 times as long for the usual propellant, since the rock throws out its own mass to move."
 
-const cloneTip = "Builds one more ship of this class from %s of the belt's unmined deposits, with full propellant tanks but no cargo or helium-3.\nThe ship must stay here until it is done; if it leaves, the unfinished copy is lost."
+const cloneTip = "Builds one more ship of this class from the belt's rocks, with full propellant tanks but no cargo or helium-3.\nThe ship must stay here until it is done; if it leaves, the unfinished copy is lost."
 
 // classTip is the tooltip of a ship class's build button: its cost and
 // main numbers.

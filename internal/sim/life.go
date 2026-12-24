@@ -95,7 +95,7 @@ func (w *World) needsLanding(b BodyID) bool {
 }
 
 // surveyDone reports whether survey ships have nothing left to do at b.
-func (w *World) surveyDone(b BodyID) bool { return w.DepositsKnown(b) && !w.needsLanding(b) }
+func (w *World) surveyDone(b BodyID) bool { return w.Surveyed(b) && !w.needsLanding(b) }
 
 // LifeText returns what the UI shows about body b's biosphere.
 func (w *World) LifeText(b BodyID) string {

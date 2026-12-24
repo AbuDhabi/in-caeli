@@ -29,7 +29,8 @@ type planet struct {
 	pressure    float64 // atm
 	comp        string
 	hydro       sim.Hydrosphere
-	ocean       float64 // share of the surface
+	water       float64 // share of the surface under water or ice
+	oxygen      float64 // in its air, as a share of Earth's
 	locked      bool
 	hab         int
 	biosphere   int
@@ -258,27 +259,21 @@ var homeNames = [NumHomeQualities]string{"earthlike", "marginal", "harsh"}
 func (q HomeQuality) String() string { return homeNames[q] }
 
 // homeHab is the habitability range of each home quality.
-var homeHab = [NumHomeQualities][2]int{{85, 100}, {70, 84}, {75, 84}}
+var homeHab = [NumHomeQualities][2]int{{85, 100}, {65, 85}, {55, 75}}
 
 // forceHome places the home world in the habitable zone with the
 // start.home properties of quality q (docs/settings.md#player-start),
 // removing planets too close to it.
 func forceHome(r *rand.Rand, s *Star, ps []planet, q HomeQuality) []planet {
-	const albedo = 0.3
 	var h planet
 	// Draw until habitability falls in the quality's range; the draws are
 	// wide enough that a few tries do.
 	for range 200 {
-		h = drawHome(r, q)
-		if h.hab >= homeHab[q][0] && h.hab <= homeHab[q][1] {
+		h = drawHome(r, s, q)
+		if h.hydro == sim.HydroOceans && h.hab >= homeHab[q][0] && h.hab <= homeHab[q][1] {
 			break
 		}
 	}
-	// Place it at the distance that gives its surface temperature.
-	teq := h.temperature - sim.Greenhouse[h.atm]
-	x := 278 * math.Pow(s.Luminosity*(1-albedo), 0.25) / teq
-	h.a = x * x
-
 	ps = slices.DeleteFunc(ps, func(p planet) bool { return !spaced(h.a, []planet{p}) })
 	ps = append(ps, h)
 	fixCrossings(ps)
@@ -307,26 +302,27 @@ func forceGiant(r *rand.Rand, s *Star, ps []planet) []planet {
 	return ps
 }
 
-// drawHome draws a home world of quality q, without its distance.
-func drawHome(r *rand.Rand, q HomeQuality) planet {
+// drawHome draws a home world of quality q for star s.
+func drawHome(r *rand.Rand, s *Star, q HomeQuality) planet {
 	h := planet{kind: sim.KindRocky, parent: -1, forced: true, biosphere: 3,
 		life: &sim.Life{Solvent: "water", Compatible: true, Description: "Earth's own biosphere."}}
 	h.e = math.Min(rayleigh(r, 0.02), 0.05)
-	h.comp, h.hydro = "N₂-O₂", sim.HydroOceans
+	h.comp, h.oxygen = "N₂-O₂", 1
+	light := 0.0 // Earth's is 1; the habitable zone is 0.53 to 1.1
 	switch q {
 	case HomeEarthlike:
-		h.mass, h.pressure, h.ocean = uniform(r, 0.7, 1.5), uniform(r, 0.7, 1.5), uniform(r, 0.5, 0.8)
-		h.temperature = uniform(r, 280, 292) // inside the habitable zone
+		h.mass, h.pressure, h.water = uniform(r, 0.7, 1.5), uniform(r, 0.7, 1.5), uniform(r, 0.5, 0.8)
+		light = uniform(r, 0.75, 1.1)
 	case HomeMarginal:
-		h.mass, h.ocean = uniform(r, 0.5, 2.5), uniform(r, 0.2, 0.5)
+		h.mass, h.water = uniform(r, 0.5, 2.5), uniform(r, 0.2, 0.5)
 		// Near an edge of the habitable zone, with thin or thick air.
 		if r.IntN(2) == 0 {
-			h.temperature, h.pressure = uniform(r, 268, 278), uniform(r, 2, 3)
+			light, h.pressure = uniform(r, 0.55, 0.65), uniform(r, 1.8, 2.3)
 		} else {
-			h.temperature, h.pressure = uniform(r, 298, 308), uniform(r, 0.3, 0.49)
+			light, h.pressure = uniform(r, 1, 1.1), uniform(r, 0.5, 0.65)
 		}
 	case HomeHarsh:
-		h.pressure, h.ocean, h.temperature = uniform(r, 0.7, 1.5), uniform(r, 0.05, 0.2), uniform(r, 280, 296)
+		h.pressure, h.water, light = uniform(r, 0.7, 1.5), uniform(r, 0.05, 0.2), uniform(r, 0.75, 1.1)
 		// High gravity or strong seasons.
 		if r.IntN(2) == 0 {
 			h.mass = uniform(r, 1.5, 2.5)
@@ -336,7 +332,8 @@ func drawHome(r *rand.Rand, q HomeQuality) planet {
 	}
 	h.radius = rockyRadius(h.mass)
 	h.atm = sim.PressureClass(h.pressure)
-	h.hab = habitability(&h)
+	h.a = math.Sqrt(s.Luminosity / light)
+	h.climate(s, h.a)
 	return h
 }
 

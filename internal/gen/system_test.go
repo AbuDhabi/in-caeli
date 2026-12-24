@@ -121,6 +121,9 @@ func TestHomeSystem(t *testing.T) {
 			t.Fatalf("seed %d: no home world", seed)
 		}
 		h := w.Bodies[w.Home]
+		if h.Richness != 1 {
+			t.Errorf("seed %d: home richness %g", seed, h.Richness)
+		}
 		z := s.zones()
 		a := h.Orbit.A / sim.AU
 		mass := h.Mass / sim.EarthMass
@@ -132,8 +135,8 @@ func TestHomeSystem(t *testing.T) {
 			t.Errorf("seed %d: home mass %g M⊕", seed, mass)
 		case atm < 0.7 || atm > 1.5 || h.Composition != "N₂-O₂":
 			t.Errorf("seed %d: home air %g atm %s", seed, atm, h.Composition)
-		case h.Hydrosphere != sim.HydroOceans || h.OceanCover < 0.5 || h.OceanCover > 0.8:
-			t.Errorf("seed %d: home oceans %v %g", seed, h.Hydrosphere, h.OceanCover)
+		case h.Hydrosphere != sim.HydroOceans || h.Water < 0.5 || h.Water > 0.8:
+			t.Errorf("seed %d: home oceans %v %g", seed, h.Hydrosphere, h.Water)
 		case h.Habitability < 85:
 			t.Errorf("seed %d: home habitability %d", seed, h.Habitability)
 		case h.Biosphere != 3:
@@ -145,31 +148,37 @@ func TestHomeSystem(t *testing.T) {
 	}
 }
 
-func TestHabitability(t *testing.T) {
-	earth := planet{kind: sim.KindRocky, mass: 1, radius: 1, temperature: 288, pressure: 1,
-		comp: "N₂-O₂", hydro: sim.HydroOceans, ocean: 0.7}
-	tests := []struct {
-		name   string
-		change func(p *planet)
-		lo, hi int
-	}{
-		{"Earth", func(p *planet) {}, 100, 100},
-		{"no oxygen", func(p *planet) { p.comp = "N₂-CO₂" }, 30, 69},
-		{"vacuum", func(p *planet) { p.pressure, p.comp = 0, "" }, 0, 29},
-		{"hot", func(p *planet) { p.temperature = 400 }, 0, 29},
-		{"gas giant", func(p *planet) { p.kind = sim.KindGasGiant }, 0, 0},
-		{"0.1 g", func(p *planet) { p.mass = 0.1 }, 100, 100},
-		{"2.4 g", func(p *planet) { p.mass = 2.4 }, 100, 100},
-		{"0.04 g", func(p *planet) { p.mass = 0.04 }, 0, 29},
-		{"2.6 g", func(p *planet) { p.mass = 2.6 }, 0, 29},
-	}
-	for _, tt := range tests {
-		p := earth
-		tt.change(&p)
-		if h := habitability(&p); h < tt.lo || h > tt.hi {
-			t.Errorf("%s: habitability %d, want %d..%d", tt.name, h, tt.lo, tt.hi)
+// TestSurfaces checks what the climate makes of generated bodies, and their
+// richness.
+func TestSurfaces(t *testing.T) {
+	liquid, habitable := 0, 0
+	for i := range 2000 {
+		sys := generate(4, i, false, false, sim.RareLife, 0, sim.Era{}, HomeEarthlike)
+		bs := sys.bodies(4, i)
+		addRichness(4, i, bs, sim.NoBody)
+		for _, b := range bs {
+			if b.Kind == sim.KindStar {
+				continue
+			}
+			if typ := b.Kind.TypicalRichness(); b.Richness < 0.8*typ || b.Richness > 1.25*typ {
+				t.Fatalf("%s: richness %g, typical is %g", b.Name, b.Richness, typ)
+			}
+			if b.Hydrosphere == sim.HydroOceans {
+				if liquid++; b.Temperature < 273 || b.Temperature > 373 || b.Water < 0.05 || b.Pressure < 0.01*sim.StandardAtmosphere {
+					t.Fatalf("%s: oceans over %g at %g K, %g Pa", b.Name, b.Water, b.Temperature, b.Pressure)
+				}
+			}
+			if b.Habitability > 0 {
+				if habitable++; !b.Kind.IsSolid() || b.Pressure < 0.1*sim.StandardAtmosphere || b.Pressure > 5*sim.StandardAtmosphere {
+					t.Fatalf("%s: habitability %d", b.Name, b.Habitability)
+				}
+			}
 		}
 	}
+	if liquid == 0 || habitable == 0 {
+		t.Errorf("%d bodies with oceans, %d habitable", liquid, habitable)
+	}
+	t.Logf("%d bodies with oceans, %d habitable in 2000 systems", liquid, habitable)
 }
 
 func TestGeneratedWorldSaves(t *testing.T) {
@@ -250,7 +259,7 @@ func TestHomePowered(t *testing.T) {
 			if c.PowerMet() < 1 {
 				b := &w.Bodies[c.Body]
 				t.Errorf("%v seed %d: %.0f of %.0f MW (starlight %.2f, %.2f atm, ocean %.2f)", q, seed,
-					c.PowerSupply, c.PowerDemand, w.Starlight(c.Body), b.Pressure/sim.StandardAtmosphere, b.OceanCover)
+					c.PowerSupply, c.PowerDemand, w.Starlight(c.Body), b.Pressure/sim.StandardAtmosphere, b.Water)
 			}
 		}
 	}

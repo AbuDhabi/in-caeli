@@ -14,19 +14,8 @@ import (
 // isSkimmer reports whether s works the helium-3 skimming loop.
 func (s *Ship) isSkimmer() bool { return s.Stats.Skim > 0 && s.Stats.Cargo > 0 }
 
-// giantDeposit returns body b's deposit of r that ships can harvest from
-// orbit, or nil if b is not a giant or has none left.
-func giantDeposit(b *Body, r Resource) *Deposit {
-	if b.Kind != KindGasGiant && b.Kind != KindIceGiant {
-		return nil
-	}
-	for i := range b.Deposits {
-		if d := &b.Deposits[i]; d.Resource == r && d.Amount > 0 {
-			return d
-		}
-	}
-	return nil
-}
+// harvestable reports whether ships can harvest r from orbit of b.
+func harvestable(b *Body, r Resource) bool { return b.Kind.IsGiant() && b.yields(r) }
 
 // skimStep runs daily after logistics: skimmers scoop, unload at their
 // spaceport, and idle automatic skimmers start the next round. A manual
@@ -60,11 +49,10 @@ func (w *World) skimStep() {
 }
 
 // skim keeps s at its giant while the skimmers fill its hold (see
-// harvest), or sends it home when the hold is full, the deposit is gone, or
-// tomorrow's load or one more day's supplies would keep it from getting
+// harvest), or sends it home when the hold is full, tomorrow's load or one more day's supplies would keep it from getting
 // home.
 func (w *World) skim(s *Ship) {
-	if giantDeposit(&w.Bodies[s.Body], Helium3) != nil && s.Stats.Cargo/tonne-s.Load() >= 1 {
+	if harvestable(&w.Bodies[s.Body], Helium3) && s.Stats.Cargo/tonne-s.Load() >= 1 {
 		if _, hold := w.harvest(s, true); w.canBringHome(s, hold) {
 			return
 		}
@@ -122,7 +110,7 @@ func (w *World) startSkim(s *Ship) {
 		return
 	}
 	if s.Body != home.Body {
-		if giantDeposit(&w.Bodies[s.Body], Helium3) != nil && s.Load() < s.Stats.Cargo/tonne-1 && w.canBringHome(s, 0) {
+		if harvestable(&w.Bodies[s.Body], Helium3) && s.Load() < s.Stats.Cargo/tonne-1 && w.canBringHome(s, 0) {
 			s.Task = Task{Kind: TaskSkim}
 			return
 		}
@@ -139,7 +127,7 @@ func (w *World) startSkim(s *Ship) {
 	}
 }
 
-// bestGiant returns the surveyed giant in s's system with helium-3 left
+// bestGiant returns the surveyed giant in s's system
 // whose round from home (there, fill the hold, back) brings the most
 // helium-3 per day. A load that the trip back or the crew's supplies (with
 // supplyMargin) cannot carry is halved until it fits.
@@ -148,8 +136,7 @@ func (w *World) bestGiant(s *Ship, home *Colony) (BodyID, bool) {
 	best, bestRate := NoBody, 0.0
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
-		d := giantDeposit(b, Helium3)
-		if d == nil || b.System != w.SystemOf(s.Body) || b.ID == s.Body || !w.DepositsKnown(b.ID) {
+		if !harvestable(b, Helium3) || b.System != w.SystemOf(s.Body) || b.ID == s.Body || !w.Surveyed(b.ID) {
 			continue
 		}
 		t := *s
@@ -159,8 +146,8 @@ func (w *World) bestGiant(s *Ship, home *Colony) (BodyID, bool) {
 			continue
 		}
 		t.Propellant -= w.tripBurn(&t, &out, dv)
-		for load := min(room, d.Amount); load >= 1; load /= 2 {
-			end := out.Arrive + Time(math.Ceil(load/(s.Stats.Skim/d.Access)))*Day
+		for load := room; load >= 1; load /= 2 {
+			end := out.Arrive + Time(math.Ceil(load/(s.Stats.Skim*b.Richness)))*Day
 			t.Cargo[Helium3] = s.Cargo[Helium3] + load
 			back, err := w.tripFrom(&t, b.ID, end, home.Body)
 			days := float64(back.Arrive-w.Time) / float64(Day)
@@ -208,21 +195,19 @@ func (w *World) harvest(s *Ship, dry bool) (tanks, hold float64) {
 	if s.Task.Kind == TaskNone || s.Task.Kind == TaskSkim {
 		room = s.Stats.Cargo/tonne - s.Load()
 	}
-	// from: the deposit; rate: t/day at access 1; tank, capacity and unit:
+	// from: the raw resource; rate: t/day at richness 1; tank, capacity and unit:
 	// what the ship holds and can hold, in units of unit t; to: the good
 	// that goes into the hold.
 	run := func(from Resource, rate float64, tank *float64, capacity, unit float64, to Resource) {
-		d := giantDeposit(b, from)
-		if d == nil || rate == 0 {
+		if !harvestable(b, from) || rate == 0 {
 			return
 		}
-		made := min(rate/d.Access, d.Amount)
+		made := rate * b.Richness
 		inTank := min(made, max(0, capacity-*tank)*unit)
 		inHold := max(0, min(made-inTank, room-hold))
 		tanks += inTank
 		hold += inHold
 		if !dry {
-			d.Amount -= inTank + inHold
 			*tank += inTank / unit
 			s.Cargo.Add(to, inHold)
 		}
@@ -252,7 +237,7 @@ func (w *World) refuelling(s *Ship, home *Colony) bool {
 	}
 	t := *s
 	t.Crew, t.Propellant = 0, s.Stats.Propellant
-	if s.Stats.Skim > 0 && giantDeposit(&w.Bodies[s.Body], Helium3) != nil {
+	if s.Stats.Skim > 0 && harvestable(&w.Bodies[s.Body], Helium3) {
 		t.WarpFuel = s.Stats.WarpFuel
 	}
 	tr, _, err := w.PlanTrip(&t, home.Body)
@@ -283,8 +268,7 @@ func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
 	best := NoBody
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
-		d := giantDeposit(b, Volatiles)
-		if d == nil || b.System != w.SystemOf(s.Body) || b.ID == s.Body || !w.DepositsKnown(b.ID) {
+		if !harvestable(b, Volatiles) || b.System != w.SystemOf(s.Body) || b.ID == s.Body || !w.Surveyed(b.ID) {
 			continue
 		}
 		t := *s
@@ -294,13 +278,13 @@ func (w *World) refuelGiant(s *Ship, home *Colony) (BodyID, bool) {
 			continue
 		}
 		need := (s.Stats.Propellant - s.Propellant + w.tripBurn(&t, &out, dv)) / tonne
-		end := out.Arrive + Time(math.Ceil(need/(s.Stats.Refine/d.Access)))*Day
+		end := out.Arrive + Time(math.Ceil(need/(s.Stats.Refine*b.Richness)))*Day
 		if end >= soonest {
 			continue
 		}
 		if home != nil {
 			t.Propellant, t.Body, t.Trip = s.Stats.Propellant, b.ID, nil
-			if s.Stats.Skim > 0 && giantDeposit(b, Helium3) != nil {
+			if s.Stats.Skim > 0 && harvestable(b, Helium3) {
 				t.WarpFuel = s.Stats.WarpFuel
 			}
 			// PlanTrip departs now; the ship leaves after refining, so

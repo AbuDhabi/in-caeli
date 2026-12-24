@@ -21,22 +21,27 @@ const (
 // A moon takes its planet's distance; a body without a star (or a ship
 // between the stars, NoBody) has none.
 func (w *World) Starlight(id BodyID) float64 {
+	s, d := w.sun(id)
+	if s == nil {
+		return 0
+	}
+	return s.Luminosity / SolarLuminosity / (d * d)
+}
+
+// sun returns the star body id orbits and the distance to it, AU, or nil.
+// A moon takes its planet's.
+func (w *World) sun(id BodyID) (*Star, float64) {
 	if id < 0 || int(id) >= len(w.Bodies) {
-		return 0 // between the stars
+		return nil, 0 // between the stars
 	}
 	b := &w.Bodies[id]
 	for b.Parent != NoBody && w.Bodies[b.Parent].Kind != KindStar {
 		b = &w.Bodies[b.Parent]
 	}
 	if b.Parent == NoBody || b.Orbit.A == 0 {
-		return 0
+		return nil, 0
 	}
-	star := &w.Bodies[b.Parent]
-	if star.Star == nil {
-		return 0
-	}
-	d := b.Orbit.A / AU
-	return star.Star.Luminosity / SolarLuminosity / (d * d)
+	return w.Bodies[b.Parent].Star, b.Orbit.A / AU
 }
 
 // PlantOutput returns what one power plant of type t at full staff makes on
@@ -58,7 +63,7 @@ func (w *World) PlantOutput(t FacilityType, id BodyID) float64 {
 		}
 		ocean := 0.0
 		if b.Hydrosphere == HydroOceans {
-			ocean = b.OceanCover
+			ocean = b.Water
 		}
 		return rated * (0.5*min(b.atm(), 1) + 0.5*ocean/earthOcean)
 	}

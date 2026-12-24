@@ -13,9 +13,7 @@ Units: formulas in this document use solar units (M☉, L☉, R☉), AU, Earth
 masses (M⊕) and light-years. `gen` converts to SI when it creates `sim`
 values (see [architecture.md](../architecture.md#space-and-units)).
 
-**Status:** built, except richness (step 6) and the climate and habitability
-formulas, which belong to the redesign ([roadmap M14](../roadmap.md#m14-redesign));
-the code follows this file as of `cfe0bbf`.
+**Status:** built.
 
 ## Pipeline
 
@@ -255,7 +253,8 @@ play-testing.
   air.
 - Water: icy worlds are ice. Other solid bodies with at least a thin
   atmosphere and a surface between 273 and 373 K have oceans on 5 to 100%
-  of the surface; colder ones have ice half of the time.
+  of the surface (uniform); colder ones have ice half of the time, on 1 to
+  100% (log-uniform).
 - Magnetic field: giants, and rocky planets and super-Earths of 0.5 M⊕ or
   more that are not tidally locked (moons never have one).
 - Moons: giants' moons 1e-6 to 0.03 M⊕, other moons 1e-6 to 0.02 M⊕,
@@ -268,8 +267,13 @@ play-testing.
   room. Comet belt: from `max(3 × frost line, outermost apoapsis × 1.5)` to
   twice that. Stars without formation zones (brown dwarfs, neutron stars,
   black holes) have no belts.
-- The home world takes a surface temperature of 280 to 292 K and sits at the
-  distance that gives it, which is inside the habitable zone.
+- The home world draws its starlight (Earth's is 1) and sits at the distance
+  that gives it, inside the habitable zone; its temperature follows. An
+  earthlike or harsh one gets 0.75 to 1.1. A marginal one is near an edge:
+  0.55 to 0.65 with 1.8 to 2.3 atm, or 1 to 1.1 with 0.5 to 0.65 atm. Draws
+  repeat until habitability is in the range of the `start.home` setting.
+- The real Solar System uses the same climate, so its temperatures are close
+  to the real ones but not equal: Venus is 797 K instead of 737 K.
 
 ## Moons and belts
 

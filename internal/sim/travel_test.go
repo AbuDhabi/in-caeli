@@ -14,7 +14,7 @@ func solarWorld() *World {
 	w.Bodies = []Body{
 		{ID: 0, Name: "Sun", Kind: KindStar, Parent: NoBody, Mass: SolarMass, Star: &Star{Luminosity: SolarLuminosity}},
 		earth,
-		{ID: 2, Name: "Mars", Kind: KindRocky, Parent: 0, Orbit: Orbit{A: 1.524 * AU, GM: SolarGM, MeanAnomaly0: 2}},
+		{ID: 2, Name: "Mars", Kind: KindRocky, Parent: 0, Mass: 0.107 * EarthMass, Radius: 0.532 * EarthRadius, Richness: 1, Orbit: Orbit{A: 1.524 * AU, GM: SolarGM, MeanAnomaly0: 2}},
 	}
 	w.Home = 1
 	w.Colonies[0].Body = 1

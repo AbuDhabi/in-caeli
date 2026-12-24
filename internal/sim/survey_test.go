@@ -4,14 +4,14 @@ import "testing"
 
 func TestSurvey(t *testing.T) {
 	w := solarWorld()
-	if !w.DepositsKnown(1) || w.DepositsKnown(2) || w.SurveyOf(2).Level != Observed {
+	if !w.Surveyed(1) || w.Surveyed(2) || w.SurveyOf(2).Level != Observed {
 		t.Fatal("starting knowledge wrong")
 	}
 	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
 	s := &w.Ships[0]
 	s.Body = 2 // in orbit of Mars
 	days := 0
-	for !w.DepositsKnown(2) && days < 1000 {
+	for !w.Surveyed(2) && days < 1000 {
 		for range 24 {
 			w.Tick()
 		}
@@ -29,7 +29,7 @@ func TestSurveyNeedsInstruments(t *testing.T) {
 	for range 100 * 24 {
 		w.Tick()
 	}
-	if w.DepositsKnown(2) {
+	if w.Surveyed(2) {
 		t.Error("a freighter surveyed Mars")
 	}
 }

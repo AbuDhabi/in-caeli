@@ -8,20 +8,14 @@ import (
 )
 
 // details runs the planet details step for p: temperature, atmosphere,
-// hydrosphere, tidal locking, habitability. s is the current star and a the
+// water, tidal locking, habitability. s is the current star and a the
 // distance to it (AU); for moons, their planet's distance.
 func details(r *rand.Rand, p *planet, s *Star, a float64) {
 	if p.forced {
 		return
 	}
-	albedo := 0.3
-	switch p.kind {
-	case sim.KindIcyWorld:
-		albedo = 0.6
-	case sim.KindGasGiant:
-		albedo = 0.35
-	}
-	teq := 278 * math.Pow(s.Luminosity*(1-albedo), 0.25) / math.Sqrt(a)
+	light := s.Luminosity / (a * a)
+	teq := sim.EquilibriumTemperature(light, 0.3)
 
 	switch p.kind {
 	case sim.KindSubNeptune, sim.KindIceGiant, sim.KindGasGiant:
@@ -49,25 +43,41 @@ func details(r *rand.Rand, p *planet, s *Star, a float64) {
 		}
 	}
 
-	p.temperature = teq
-	if !p.kind.IsGiant() && p.kind != sim.KindSubNeptune {
-		p.temperature += sim.Greenhouse[p.atm]
-	}
-
 	switch {
-	case p.scorched || p.kind.IsGiant() || p.kind == sim.KindSubNeptune:
+	case p.scorched || !p.kind.IsSolid():
 	case p.kind == sim.KindIcyWorld:
-		p.hydro = sim.HydroIce
-	case p.atm >= sim.AtmThin && p.temperature >= 273 && p.temperature <= 373:
-		p.hydro, p.ocean = sim.HydroOceans, uniform(r, 0.05, 1)
-	case p.temperature < 273 && r.Float64() < 0.5:
-		p.hydro = sim.HydroIce
+		p.water = 1
+	default:
+		switch _, h := sim.SurfaceClimate(light, p.pressure, 1, 0, 1, false); {
+		case h == sim.HydroOceans:
+			p.water = uniform(r, 0.05, 1)
+		case h == sim.HydroIce && r.Float64() < 0.5:
+			p.water = logUniform(r, 0.01, 1)
+		}
 	}
-
 	if s.Stage == sim.MainSequence && s.Class == sim.ClassM && a < 0.3 {
 		p.locked = true
 	}
-	p.hab = habitability(p)
+	p.climate(s, a)
+}
+
+// climate sets p's temperature, the state of its water and its habitability
+// from its air, water and starlight; a is the distance to star s (AU).
+func (p *planet) climate(s *Star, a float64) {
+	light := s.Luminosity / (a * a)
+	p.temperature, p.hydro = sim.SurfaceClimate(light, p.pressure, 1, 0, p.water, false)
+	if !p.kind.IsSolid() {
+		albedo := 0.3
+		if p.kind == sim.KindGasGiant {
+			albedo = 0.35
+		}
+		p.temperature, p.hydro = sim.EquilibriumTemperature(light, albedo), sim.HydroNone
+	}
+	b := sim.Body{Kind: p.kind, Mass: p.mass * sim.EarthMass, Radius: p.radius * sim.EarthRadius, Temperature: p.temperature,
+		Pressure: p.pressure * sim.StandardAtmosphere, Oxygen: p.oxygen, Hydrosphere: p.hydro, Water: p.water, MagneticField: p.field()}
+	star := sim.Star{Stage: s.Stage, Class: s.Class, Age: s.Age * gyr}
+	c := b.Conditions(light, star.Activity(), false)
+	p.hab = c.Habitability()
 }
 
 // field reports whether p has a natural magnetic field.
@@ -75,8 +85,8 @@ func (p *planet) field() bool {
 	return sim.NaturalField(p.kind, p.mass*sim.EarthMass, p.parent >= 0, p.locked)
 }
 
-// habitability scores a body for humans, 0 to 100. 70 or more: outdoors.
-// 30 to 69: breathing gear or sealed towns. Below 30: habitats only.
-func habitability(p *planet) int {
-	return sim.Habitability(p.kind, p.mass/(p.radius*p.radius), p.temperature, p.pressure, p.hydro, p.ocean, p.comp, p.field())
+// richness draws the richness of a body of kind k: what is typical of its
+// kind, give or take a quarter.
+func richness(r *rand.Rand, k sim.BodyKind) float64 {
+	return k.TypicalRichness() * logUniform(r, 0.8, 1.25)
 }

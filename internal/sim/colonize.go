@@ -2,13 +2,8 @@ package sim
 
 import (
 	"fmt"
-	"math"
 	"slices"
 )
-
-// SettlementHabitability is the lowest habitability where colonists live
-// outside habitats and the colony grows on its own, before pantropy.
-const SettlementHabitability = 30
 
 // kitFuelDays is the days of fissiles a nuclear plant comes with: a
 // reactor's first load.
@@ -52,7 +47,7 @@ func initColonyModule() {
 // ship with a colony module can (decision, human). Its colonists and crew
 // settle there; a ship without colonists leaves its crew, and an automated
 // ship without colonists founds an empty colony that people can join later. The
-// colony is a settlement on a habitable body and a habitat elsewhere. Each
+// colony is on the surface of a body that has one, and a habitat elsewhere. Each
 // colony module unpacks its kit, a relay on board becomes a compact relay,
 // the ship's cargo becomes the colony's stock and its facility kits are
 // assembled, and the ship is used up.
@@ -84,8 +79,8 @@ func (c FoundColony) apply(w *World) error {
 	}
 	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
 	typ := Habitat
-	if w.Livable(body) {
-		typ = Settlement
+	if body.Kind.IsSolid() {
+		typ = Surface
 	}
 	col := Colony{
 		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: typ,
@@ -99,6 +94,9 @@ func (c FoundColony) apply(w *World) error {
 		col.Stability = 100 // empty: no one to grow discontent
 	}
 	for _, f := range colonyKit {
+		if typ == Surface && Facilities[f.Type].Housing > 0 {
+			continue // people live on the surface
+		}
 		col.addFacilities(f.Type, f.Product, f.Count*modules)
 	}
 	if s.Stats.Relay {
@@ -184,53 +182,4 @@ func (c LoadColonists) apply(w *World) error {
 	}
 	s.Colonists += col.takePeople(room)
 	return nil
-}
-
-// gravityHealth is how much each doubling of surface gravity away from 1 g
-// divides births and multiplies deaths in a settlement.
-const gravityHealth = 0.15
-
-// habitatStrain is the gravity strain in habitats before they spin.
-const habitatStrain = 1.65
-
-// GravityStrain returns what colony c's surface gravity divides births and
-// multiplies deaths by: 1 at 1 g. Habitat colonies have habitatStrain on
-// any world until rotating habitats give them full gravity.
-func (w *World) GravityStrain(c *Colony) float64 {
-	if c.Type == Habitat {
-		if w.Research.Known[TechSpinHabitats] {
-			return 1
-		}
-		return 1 + (habitatStrain-1)*max(0, w.Modifier(ModGravityStrain))
-	}
-	g := w.Bodies[c.Body].Gravity()
-	if c.Type != Settlement || !(g >= MinGravity && g <= MaxGravity) {
-		return 1
-	}
-	return 1 + gravityHealth*math.Abs(math.Log2(g))*max(0, w.Modifier(ModGravityStrain))
-}
-
-// settle makes colony c a settlement when people can live outside habitats
-// on its world, and a habitat when they no longer can. Other types stay as
-// they are.
-func (w *World) settle(c *Colony) {
-	if c.Type != Settlement && c.Type != Habitat {
-		return
-	}
-	typ := Habitat
-	if w.Livable(&w.Bodies[c.Body]) {
-		typ = Settlement
-	}
-	if typ == c.Type {
-		return
-	}
-	c.Type = typ
-	if c.Owner != 0 {
-		return
-	}
-	if typ == Settlement {
-		w.event(EventColonyFounded, c.ID, false, "%s: people can now live outside the habitats; it is a settlement", c.Name)
-	} else {
-		w.event(EventColonyFounded, c.ID, false, "%s: the world can no longer support people outside habitats; it is a habitat colony", c.Name)
-	}
 }

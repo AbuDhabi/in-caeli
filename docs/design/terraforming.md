@@ -6,8 +6,11 @@ Follows the human-written
 two disagree, that document wins and this one gets fixed.
 
 **Status: specification of the redesign (roadmap
-[M14](../roadmap.md#m14-redesign)), not built yet.** The code still uses the
-seven terraforming options; their specification is in git at `cfe0bbf`.
+[M14](../roadmap.md#m14-redesign)).** Built: climate, habitability and health
+(`internal/sim/climate.go`). Not built yet: facilities, projects, water by
+ships, sterilization and the rest. Until then the code keeps the seven old
+terraforming options, whose specification is in git at `cfe0bbf`; they change
+the pressure, oxygen, water, warming and field that the climate works from.
 
 All numbers are first-pass values to tune in play-testing. They were checked
 with a small model for Earth, Mars, Venus, the Moon and a planet of a red

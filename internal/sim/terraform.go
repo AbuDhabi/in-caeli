@@ -3,7 +3,6 @@ package sim
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 )
 
@@ -58,7 +57,6 @@ const (
 	MaxAtmTarget     = 5.0    // atm; the highest target pressure
 	DefaultAtmTarget = 1.0    // atm
 	maxOceanCover    = 0.9    // importing water stops here
-	meltedCover      = 0.3    // ocean cover of melted ice, at least
 	lifeKillWarming  = 10     // K of change that kills native life
 	daysPerYear      = 365.25 // for yearly rates
 	oxygenComp       = "N₂-O₂"
@@ -77,21 +75,14 @@ const (
 	n2Mass    = 4.65e-26     // kg, one N₂ molecule
 	boltzmann = 1.380649e-23 // J/K
 
-	// Radiation: without a magnetic field, air thinner than radiationAtm
-	// lets enough cosmic and solar particle radiation reach the surface to
-	// cost radiationPenalty habitability.
-	radiationAtm     = 0.5 // atm
-	radiationPenalty = 15
-	fieldMinMass     = 0.5 // Earth masses; lighter worlds have no lasting dynamo
+	fieldMinMass = 0.5 // Earth masses; lighter worlds have no lasting dynamo
 )
 
 // Terraform is a body's terraforming state. It is set when terraforming
 // first changes the body.
 type Terraform struct {
-	Warming     float64 // K from quick options
-	Oxygen      float64 // share of oxygenation done, 0 to 1
-	Equilibrium float64 // K, temperature without greenhouse warming or quick warming
-	Shield      bool    // a projected magnetic field ran fully today
+	Warming float64 // K from quick options
+	Shield  bool    // a projected magnetic field ran fully today
 	// The body as it was before terraforming, to tell when native life dies.
 	Temperature0 float64 // K
 	Atmosphere0  Atmosphere
@@ -187,13 +178,13 @@ func (w *World) CanTerraform(c *Colony, o TerraformOption) error {
 		}
 	case TerraformOxygenate:
 		switch {
-		case b.Composition == oxygenComp:
+		case b.Oxygen >= 1:
 			return fmt.Errorf("%s already has oxygen", b.Name)
 		case b.Atmosphere < AtmThin || b.Hydrosphere != HydroOceans:
 			return fmt.Errorf("oxygenating needs at least a thin atmosphere and oceans")
 		}
 	case TerraformWater:
-		if b.OceanCover >= maxOceanCover {
+		if b.Water >= maxOceanCover {
 			return fmt.Errorf("%s has water enough", b.Name)
 		}
 	case TerraformShield:
@@ -253,23 +244,23 @@ func (w *World) TerraformStatus(c *Colony, o TerraformOption) string {
 			s = "too thick"
 		}
 	case TerraformOxygenate:
-		if b.Composition == oxygenComp {
+		if b.Oxygen >= 1 {
 			s = "done"
 		} else {
 			s = "needed"
 		}
 	case TerraformWater:
 		switch {
-		case b.OceanCover < 0.5:
+		case b.Water < 0.4:
 			s = "needed"
-		case b.OceanCover > 0.8:
+		case b.Water > 0.8:
 			s = "no need"
 		default:
 			s = "ok"
 		}
 	case TerraformShield:
 		switch {
-		case b.MagneticField || b.atm() >= radiationAtm || w.Research.Known[TechRadioprotectiveGenes]:
+		case !t.Shield && (b.MagneticField || w.Conditions(b).Radiation == 0):
 			s = "no need"
 		case t.Shield:
 			s = "upkeep"
@@ -298,10 +289,8 @@ func (c *Colony) atmTarget() float64 {
 func (c *Colony) TargetPressure() float64 { return c.atmTarget() }
 
 // atTarget reports whether atm is close enough to target to count as
-// reached: within 1%. Habitability depends on log2(atm), so a 1% error
-// costs 0.14 points, and the details panel shows only three significant
-// figures, so a tighter cutoff only flags the slow air leak of a world
-// that has long since arrived.
+// reached: within 1%. A tighter cutoff only flags the slow air leak of a
+// world that has long since arrived.
 func atTarget(target, atm float64) bool {
 	return math.Abs(target-atm) <= 0.01*max(target, atm)
 }
@@ -423,11 +412,11 @@ func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64, res
 		}
 		b.Pressure = atm * StandardAtmosphere
 	case TerraformOxygenate:
-		if t.Oxygen = min(t.Oxygen+d, 1); t.Oxygen == 1 {
+		if b.Oxygen = min(b.Oxygen+d, 1); b.Oxygen == 1 {
 			b.Composition = oxygenComp
 		}
 	case TerraformWater:
-		b.OceanCover = min(b.OceanCover+d, maxOceanCover)
+		b.Water = min(b.Water+d, maxOceanCover)
 	case TerraformShield:
 		t.shieldWork += scale * s
 	}
@@ -438,7 +427,6 @@ func (w *World) terraformOption(c *Colony, o TerraformOption, scale float64, res
 func (b *Body) startTerraform() *Terraform {
 	if b.Terraform == nil {
 		b.Terraform = &Terraform{
-			Equilibrium:  b.Temperature - Greenhouse[b.Atmosphere],
 			Temperature0: b.Temperature, Atmosphere0: b.Atmosphere,
 			Composition0: b.Composition, Hydrosphere0: b.Hydrosphere,
 		}
@@ -460,32 +448,13 @@ func (w *World) terraformStep() {
 		t.Warming *= 1 - warmingFade/daysPerYear
 		t.Shield, t.shieldWork = t.shieldWork >= shieldNeed(b)*(1-1e-9), 0
 		b.Pressure *= 1 - b.airLeak()/daysPerYear
-		b.Atmosphere = PressureClass(b.atm())
-		b.Temperature = t.Equilibrium + Greenhouse[b.Atmosphere] + t.Warming
-		liquid := b.Atmosphere >= AtmThin && b.Temperature >= 273 && b.Temperature <= 373
-		switch {
-		case b.Hydrosphere == HydroIce && liquid:
-			b.Hydrosphere, b.OceanCover = HydroOceans, max(b.OceanCover, meltedCover)
-		case b.Hydrosphere == HydroOceans && !liquid:
-			b.Hydrosphere = HydroIce
-		case b.Hydrosphere == HydroNone && b.OceanCover > 0:
-			b.Hydrosphere = HydroIce
-			if liquid {
-				b.Hydrosphere = HydroOceans
-			}
-		}
+		w.updateClimate(b)
 		w.rateBody(b)
 		if b.Biosphere >= Microbial && (math.Abs(b.Temperature-t.Temperature0) >= lifeKillWarming ||
 			b.Atmosphere != t.Atmosphere0 || b.Composition != t.Composition0 || b.Hydrosphere != t.Hydrosphere0) {
 			w.killBiosphere(BodyID(i), "was terraformed over")
 		}
 	}
-}
-
-// Greenhouse is the surface warming per atmosphere class, K.
-var Greenhouse = [...]float64{
-	AtmNone: 0, AtmTrace: 0, AtmThin: 5,
-	AtmEarthlike: 33, AtmThick: 100, AtmCrushing: 400,
 }
 
 // PressureClass returns the atmosphere class for a surface pressure in atm.
@@ -503,47 +472,6 @@ func PressureClass(atm float64) Atmosphere {
 		return AtmThick
 	}
 	return AtmCrushing
-}
-
-// Surface gravity people can live in for good, in Earth gravities. Outside
-// it a world is for habitats only; inside it gravity strains health instead
-// of lowering habitability (see gravityStrain).
-const (
-	MinGravity = 0.05 // g
-	MaxGravity = 2.5  // g
-)
-
-// Habitability scores a body for humans, 0 to 100, from its kind, surface
-// gravity (Earth gravities), temperature (K), pressure (atm), water, ocean
-// cover (0 to 1), air and whether a magnetic field shields it. 70 or more:
-// outdoors. 30 to 69: outdoors with breathing gear. Below 30: habitats only.
-func Habitability(k BodyKind, g, temp, atm float64, hydro Hydrosphere, ocean float64, comp string, shielded bool) int {
-	switch k {
-	case KindSubNeptune, KindIceGiant, KindGasGiant:
-		return 0
-	}
-	s := 100.0
-	s -= 1.5 * math.Max(0, math.Abs(temp-288)-15)
-	if atm > 0 {
-		s -= 10 * math.Abs(math.Log2(atm))
-	} else {
-		s -= 60
-	}
-	if hydro == HydroOceans {
-		s -= 20 * math.Max(0, math.Max(0.5-ocean, ocean-0.8)/0.5)
-	} else {
-		s -= 25
-	}
-	if !shielded && atm < radiationAtm {
-		s -= radiationPenalty
-	}
-	if comp != oxygenComp {
-		s = math.Min(s, 69)
-	}
-	if atm < 0.1 || atm > 5 || !(g >= MinGravity && g <= MaxGravity) {
-		s = math.Min(s, 29)
-	}
-	return int(math.Round(math.Max(0, math.Min(s, 100))))
 }
 
 // Describe returns a short reference for option o: what it does, how fast,
@@ -566,7 +494,7 @@ func (o TerraformOption) Describe() string {
 	case TerraformWater:
 		s = fmt.Sprintf("Adds %g%% ocean cover/year, up to %.0f%%. Permanent.", 100*info.Rate, 100*maxOceanCover)
 	case TerraformShield:
-		s = fmt.Sprintf("Projects a magnetic field against surface radiation while it runs. Needs 1 terraformer per Earth surface area. For worlds without a field and under %g atm.", radiationAtm)
+		s = "Projects a magnetic field against surface radiation while it runs. Needs 1 terraformer per Earth surface area. For worlds without a field and with thin air."
 	}
 	if o.Quick() {
 		s += fmt.Sprintf(" Up to %d K either way, all options together; fades %.0f%%/year without upkeep.", maxWarming, 100*warmingFade)
@@ -586,69 +514,4 @@ func (o TerraformOption) Describe() string {
 	}
 	s += fmt.Sprintf("\nA change of %d K or more, or of air or water, kills native life.", lifeKillWarming)
 	return strings.ReplaceAll(s, ". ", ".\n") // one sentence a line
-}
-
-// HabitabilityProblem is one thing that lowers a body's habitability.
-type HabitabilityProblem struct {
-	Text    string // what is wrong, with the value
-	Penalty int    // points lost
-	Cap     int    // or: the most habitability can be while this lasts
-}
-
-// HabitabilityProblems lists what keeps body b's habitability below 100,
-// worst first, following Habitability.
-func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
-	switch b.Kind {
-	case KindSubNeptune, KindIceGiant, KindGasGiant:
-		return []HabitabilityProblem{{Text: "no solid surface", Penalty: 100}}
-	}
-	var ps []HabitabilityProblem
-	add := func(pen float64, text string) {
-		if p := int(math.Round(pen)); p > 0 {
-			ps = append(ps, HabitabilityProblem{Text: text, Penalty: p})
-		}
-	}
-	g, t, atm := b.Gravity(), b.Temperature, b.atm()
-	if tp := 1.5 * math.Max(0, math.Abs(t-288)-15); t < 288 {
-		add(tp, fmt.Sprintf("cold, %.0f K", t))
-	} else {
-		add(tp, fmt.Sprintf("hot, %.0f K", t))
-	}
-	switch {
-	case atm <= 0:
-		add(60, "no atmosphere")
-	case atm < 1:
-		add(10*math.Abs(math.Log2(atm)), fmt.Sprintf("thin air, %.2g atm", atm))
-	default:
-		add(10*math.Abs(math.Log2(atm)), fmt.Sprintf("thick air, %.2g atm", atm))
-	}
-	switch b.Hydrosphere {
-	case HydroIce:
-		add(25, "water only as ice")
-	case HydroSubsurface:
-		add(25, "water only under the surface")
-	case HydroNone:
-		add(25, "no water")
-	default:
-		if b.OceanCover < 0.5 {
-			add(20*(0.5-b.OceanCover)/0.5, fmt.Sprintf("dry, %.0f%% ocean", 100*b.OceanCover))
-		} else {
-			add(20*(b.OceanCover-0.8)/0.5, fmt.Sprintf("wet, %.0f%% ocean", 100*b.OceanCover))
-		}
-	}
-	if !w.shielded(b) && atm < radiationAtm {
-		add(radiationPenalty, "radiation: no magnetic field")
-	}
-	slices.SortStableFunc(ps, func(a, b HabitabilityProblem) int { return b.Penalty - a.Penalty })
-	// Caps go last: they bound the score whatever the penalties.
-	if atm < 0.1 || atm > 5 {
-		ps = append(ps, HabitabilityProblem{Text: "pressure not 0.1-5 atm", Cap: 29})
-	}
-	if !(g >= MinGravity && g <= MaxGravity) {
-		ps = append(ps, HabitabilityProblem{Text: fmt.Sprintf("gravity %.2f g, not %g-%g g", g, MinGravity, MaxGravity), Cap: 29})
-	}
-	if b.Composition != oxygenComp {
-		ps = append(ps, HabitabilityProblem{Text: "no breathable oxygen", Cap: 69})
-	}
-	return ps
 }

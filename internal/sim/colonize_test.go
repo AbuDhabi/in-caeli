@@ -19,18 +19,18 @@ func TestFoundColony(t *testing.T) {
 	cargo[Food] = 100
 	cargo[Alloys] = 50
 	tests := []struct {
-		name         string
-		habitability int
-		colonists    bool
-		want         ColonyType
+		name      string
+		kind      BodyKind
+		colonists bool
+		want      ColonyType
 	}{
-		{"settlement", 60, true, Settlement},
-		{"habitat", 10, true, Habitat},
-		{"crew only", 60, false, Settlement},
+		{"surface", KindRocky, true, Surface},
+		{"habitat", KindGasGiant, true, Habitat},
+		{"crew only", KindRocky, false, Surface},
 	}
 	for _, tt := range tests {
 		w := solarWorld()
-		w.Bodies[2].Habitability = tt.habitability
+		w.Bodies[2].Kind = tt.kind
 		id := shipAtMars(w, 2, cargo)
 		s := w.Ship(id)
 		if !tt.colonists {
@@ -50,7 +50,7 @@ func TestFoundColony(t *testing.T) {
 		if w.Ship(id) != nil {
 			t.Errorf("%s: ship not used up", tt.name)
 		}
-		if c.Count(CompactHabitat, 0) != 1 || c.Count(CompactFarm, Food) != 1 || c.Count(CompactNuclearPlant, 0) != 1 || len(c.Facilities) != 3 {
+		if homes := int(tt.want - Surface); c.Count(CompactHabitat, 0) != homes || c.Count(CompactFarm, Food) != 1 || c.Count(CompactNuclearPlant, 0) != 1 || len(c.Facilities) != 2+homes {
 			t.Errorf("%s: facilities %+v", tt.name, c.Facilities)
 		}
 		for range 30 * 24 {
@@ -75,7 +75,6 @@ func TestFoundEmptyColony(t *testing.T) {
 	w := solarWorld()
 	w.learn(TechAutonomousProbes) // the automation core needs it
 	w.Bodies[2].Habitability = 60
-	w.Bodies[2].Deposits = []Deposit{{Resource: Metals, Amount: 1e9, Access: 1}}
 	w.Classes = append(w.Classes, ShipClass{Name: "Probe ark", Parts: []Part{
 		{CompHull, 4}, {CompThermalRocket, 4}, {CompTank, 40},
 		{CompAutomationCore, 1}, {CompColonyModule, 1}, {CompCargo, 2}, {CompRelay, 1},
@@ -95,7 +94,7 @@ func TestFoundEmptyColony(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := w.ColonyAt(2)
-	if c == nil || c.Type != Settlement || c.Population() != 0 || len(c.Pops) != 0 {
+	if c == nil || c.Type != Surface || c.Population() != 0 || len(c.Pops) != 0 {
 		t.Fatalf("colony %+v", c)
 	}
 	if c.Count(CompactNuclearPlant, 0) != 1 || c.Count(Mine, Metals) != 1 || c.Count(CompactRelay, 0) != 1 {
@@ -152,7 +151,7 @@ func TestColonyKitPerModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := w.ColonyAt(2)
-	if c.Population() != want || c.Count(CompactHabitat, 0) != 2 || c.Count(CompactFarm, Food) != 2 || c.Count(CompactNuclearPlant, 0) != 2 {
+	if c.Population() != want || c.Count(CompactHabitat, 0) != 0 || c.Count(CompactFarm, Food) != 2 || c.Count(CompactNuclearPlant, 0) != 2 {
 		t.Errorf("%d people, facilities %+v", c.Population(), c.Facilities)
 	}
 	if want := 2 * kitFuelDays * FissionFuel / CompactScale; math.Abs(c.Stock[Fissiles]-want) > 1e-9*want {

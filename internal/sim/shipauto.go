@@ -189,7 +189,7 @@ func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 		return false
 	}
 	work := 0.0
-	if !w.DepositsKnown(target) {
+	if !w.Surveyed(target) {
 		work += OrbitalSurveyWork
 	}
 	if sv := w.SurveyOf(target); sv.Level < LandedSurvey && (sv.Life == LifeAnomaly || sv.Life == LifeProbable) && landable(&w.Bodies[target]) {
@@ -229,7 +229,7 @@ func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 	}
 	t.Body, t.Trip = target, nil
 	work := 0.0
-	if !w.DepositsKnown(target) {
+	if !w.Surveyed(target) {
 		work += OrbitalSurveyWork
 	}
 	if sv := w.SurveyOf(target); sv.Level < LandedSurvey && (sv.Life == LifeAnomaly || sv.Life == LifeProbable) && landable(&w.Bodies[target]) {

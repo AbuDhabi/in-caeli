@@ -7,7 +7,7 @@ import (
 )
 
 // terraWorld has a colony on a Mars-like body (0.107 Earth masses, 0.532
-// Earth radii, 210 K, 0.006 atm of CO₂, ice) with terraforming known and
+// Earth radii, about 200 K, 0.006 atm of CO₂, ice) with terraforming known and
 // plenty of goods.
 func terraWorld(t *testing.T) (*World, *Colony, *Body) {
 	w := marsColony(t, Manual)
@@ -15,7 +15,8 @@ func terraWorld(t *testing.T) (*World, *Colony, *Body) {
 	b := &w.Bodies[2]
 	b.Mass, b.Radius = 0.107*EarthMass, 0.532*EarthRadius
 	b.Temperature, b.Pressure, b.Atmosphere, b.Composition = 210, 0.006*StandardAtmosphere, AtmTrace, "CO₂"
-	b.Hydrosphere, b.OceanCover = HydroIce, 0
+	b.Hydrosphere, b.Water = HydroIce, 0.3
+	w.updateClimate(b)
 	c := &w.Colonies[1]
 	for r := range NumResources {
 		c.Stock[r] = 1e13
@@ -58,7 +59,7 @@ func TestCanTerraform(t *testing.T) {
 		{"oxygenate without oceans", func(w *World, b *Body) {}, TerraformOxygenate, false},
 		{"oxygenate", func(w *World, b *Body) { b.Atmosphere, b.Hydrosphere = AtmEarthlike, HydroOceans }, TerraformOxygenate, true},
 		{"water", func(w *World, b *Body) {}, TerraformWater, true},
-		{"water at the limit", func(w *World, b *Body) { b.OceanCover = maxOceanCover }, TerraformWater, false},
+		{"water at the limit", func(w *World, b *Body) { b.Water = maxOceanCover }, TerraformWater, false},
 	}
 	for _, tt := range tests {
 		w, c, b := terraWorld(t)
@@ -103,13 +104,13 @@ func TestTerraformRates(t *testing.T) {
 
 	w, c, b = terraWorld(t)
 	work(w, c, TerraformWater, 365*1000)
-	if b.OceanCover != maxOceanCover {
-		t.Errorf("water stops at %g", b.OceanCover)
+	if b.Water != maxOceanCover {
+		t.Errorf("water stops at %g", b.Water)
 	}
 	b.Composition, b.Atmosphere, b.Hydrosphere = "N₂-CO₂", AtmEarthlike, HydroOceans
 	work(w, c, TerraformOxygenate, 365*1000)
-	if b.Composition != "N₂-O₂" || b.Terraform.Oxygen != 1 {
-		t.Errorf("oxygenated air %q, %g done", b.Composition, b.Terraform.Oxygen)
+	if b.Composition != "N₂-O₂" || b.Oxygen != 1 {
+		t.Errorf("oxygenated air %q, %g done", b.Composition, b.Oxygen)
 	}
 
 	// Without its goods a terraformer does nothing and the colony is short.
@@ -133,11 +134,12 @@ func TestTerraformStep(t *testing.T) {
 	if b.Atmosphere != AtmThin && b.Atmosphere != AtmEarthlike {
 		t.Fatalf("pressure class %v", b.Atmosphere)
 	}
-	if b.Temperature != b.Terraform.Equilibrium+Greenhouse[b.Atmosphere]+b.Terraform.Warming {
-		t.Errorf("temperature %g", b.Temperature)
+	want := EquilibriumTemperature(w.Starlight(2), 0.3) + 33*math.Pow(b.atm(), 0.6) + b.Terraform.Warming
+	if !near(b.Temperature, want) {
+		t.Errorf("temperature %g, want %g", b.Temperature, want)
 	}
-	if b.Temperature < 273 || b.Hydrosphere != HydroOceans || b.OceanCover < meltedCover || b.Habitability <= hab {
-		t.Errorf("after warming: %g K, %v, cover %g, habitability %d (was %d)", b.Temperature, b.Hydrosphere, b.OceanCover, b.Habitability, hab)
+	if b.Temperature < 273 || b.Hydrosphere != HydroOceans || b.Water != 0.3 || b.Habitability <= hab {
+		t.Errorf("after warming: %g K, %v, cover %g, habitability %d (was %d)", b.Temperature, b.Hydrosphere, b.Water, b.Habitability, hab)
 	}
 
 	// Quick warming fades without upkeep: 10% a year.
@@ -183,20 +185,20 @@ func TestTerraformWeights(t *testing.T) {
 	c.Terraform[TerraformMirrors], c.Terraform[TerraformWater] = 3, 1
 	c.Terraform[TerraformOxygenate] = 5 // cannot work here: no share
 	w.terraformWork(c, 1, Stockpile{})
-	near := func(got, want float64) bool { return math.Abs(got-want) <= 1e-9*want }
+	near := func(got, want float64) bool { return math.Abs(got-want) <= 1e-6*want }
 	if got, want := b.Terraform.Warming, 0.75*marsArea/daysPerYear; !near(got, want) {
 		t.Errorf("mirrors warmed %g K, want %g", got, want)
 	}
-	if got, want := b.OceanCover, 0.25*0.001*marsArea/daysPerYear; !near(got, want) {
+	if got, want := b.Water-0.3, 0.25*0.001*marsArea/daysPerYear; !near(got, want) {
 		t.Errorf("water added %g, want %g", got, want)
 	}
 }
 
 func TestShieldAndRadiation(t *testing.T) {
 	w, c, b := terraWorld(t)
-	b.Pressure, b.Atmosphere, b.Composition = 0.3*StandardAtmosphere, AtmThin, oxygenComp
-	b.Hydrosphere, b.OceanCover, b.Temperature = HydroOceans, 0.6, 288
-	b.startTerraform().Equilibrium = 288 - Greenhouse[AtmThin]
+	b.Pressure, b.Oxygen = 0.7*StandardAtmosphere, 1
+	b.Hydrosphere, b.Water = HydroOceans, 0.6
+	b.startTerraform().Warming = 55 // keeps it from freezing
 	w.terraformStep()
 	bare := b.Habitability
 	c.Terraform[TerraformShield] = 1
@@ -207,8 +209,8 @@ func TestShieldAndRadiation(t *testing.T) {
 	}
 	w.terraformWork(c, shieldNeed(b), Stockpile{})
 	w.terraformStep()
-	if !b.Shielded() || b.Habitability != bare+radiationPenalty {
-		t.Errorf("shielded habitability %d, want %d", b.Habitability, bare+radiationPenalty)
+	if !b.Shielded() || b.Habitability <= bare {
+		t.Errorf("shielded habitability %d, bare %d", b.Habitability, bare)
 	}
 	w.terraformStep() // no work today: the shield is down
 	if b.Shielded() {
@@ -262,41 +264,6 @@ func TestNaturalField(t *testing.T) {
 	}
 }
 
-func TestHabitabilityProblems(t *testing.T) {
-	mars := Body{Kind: KindRocky, Mass: 0.107 * EarthMass, Radius: 0.532 * EarthRadius, Temperature: 210,
-		Pressure: 0.006 * StandardAtmosphere, Atmosphere: AtmTrace, Composition: "CO₂", Hydrosphere: HydroIce}
-	got := map[string]HabitabilityProblem{}
-	for _, p := range (&World{}).HabitabilityProblems(&mars) {
-		got[p.Text[:4]] = p
-	}
-	for _, k := range []string{"cold", "thin", "wate", "radi"} {
-		if got[k].Penalty <= 0 {
-			t.Errorf("%s: %+v", k, got[k])
-		}
-	}
-	if got["pres"].Cap != 29 || got["no b"].Cap != 69 || got["grav"] != (HabitabilityProblem{}) {
-		t.Errorf("caps: %+v %+v %+v", got["pres"], got["no b"], got["grav"])
-	}
-	ceres := mars
-	ceres.Mass, ceres.Radius = 1.6e-4*EarthMass, 0.074*EarthRadius
-	got = map[string]HabitabilityProblem{}
-	for _, p := range (&World{}).HabitabilityProblems(&ceres) {
-		got[p.Text[:4]] = p
-	}
-	if got["grav"].Cap != 29 {
-		t.Errorf("Ceres gravity: %+v", got["grav"])
-	}
-
-	earth := Body{Kind: KindRocky, Mass: EarthMass, Radius: EarthRadius, Temperature: 288, Pressure: StandardAtmosphere,
-		Atmosphere: AtmEarthlike, Composition: oxygenComp, Hydrosphere: HydroOceans, OceanCover: 0.7}
-	if ps := (&World{}).HabitabilityProblems(&earth); len(ps) != 0 {
-		t.Errorf("Earth: %+v", ps)
-	}
-	if ps := (&World{}).HabitabilityProblems(&Body{Kind: KindGasGiant}); len(ps) != 1 {
-		t.Errorf("gas giant: %+v", ps)
-	}
-}
-
 func TestTerraformDescribe(t *testing.T) {
 	for o := range NumTerraformOptions {
 		d := o.Describe()
@@ -331,8 +298,7 @@ func TestTerraformStatus(t *testing.T) {
 	b.startTerraform().Warming = 80
 	b.Temperature = 290
 	b.Pressure = StandardAtmosphere
-	b.Composition = oxygenComp
-	b.OceanCover = 0.6
+	b.Oxygen, b.Water, b.MagneticField = 1, 0.6, true
 	for o, s := range map[TerraformOption]string{
 		TerraformMirrors: "upkeep", TerraformShades: "ok", TerraformAtmosphere: "ok",
 		TerraformOxygenate: "done", TerraformWater: "ok", TerraformShield: "no need",

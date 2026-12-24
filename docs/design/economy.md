@@ -5,9 +5,14 @@ How people, jobs, output and facilities work. Follows the human-written
 disagree, that document wins and this one gets fixed.
 
 **Status: specification of the redesign (roadmap
-[M14](../roadmap.md#m14-redesign)), not built yet.** The code still follows
-the economy of goods, mines and freighters. That specification is in git at
-`cfe0bbf`.
+[M14](../roadmap.md#m14-redesign)).** Built: the two kinds of colony, the
+population limit, and richness per body. Not built yet: everything else. Until
+then the code keeps the economy of goods, mines and freighters, whose
+specification is in git at `cfe0bbf`, with these changes: a mine, skimmer or
+refinery makes its rate times the richness of the body, bodies never run out,
+and which raw resources a body has depends on its type alone
+(`(*Body).yields` in `internal/sim/resource.go`). Habitats still get the full
+richness of their body.
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.

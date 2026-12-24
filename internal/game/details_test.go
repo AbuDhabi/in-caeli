@@ -17,16 +17,16 @@ func TestWrapDetails(t *testing.T) {
 	}{
 		{
 			name: "short line kept as is",
-			s:    "Deposit     gold, 3.4 Gt",
+			s:    "Stock       gold, 3.4 Gt",
 			cols: 30,
-			want: []string{"Deposit     gold, 3.4 Gt"},
+			want: []string{"Stock       gold, 3.4 Gt"},
 		},
 		{
 			name: "label value line wraps under value after a comma",
-			s:    "Deposit     rare elements, 1.2 Gt, access 2",
+			s:    "Stock       rare elements, 1.2 Gt, access 2",
 			cols: 30,
 			want: []string{
-				"Deposit     rare elements,",
+				"Stock       rare elements,",
 				"            1.2 Gt, access 2",
 			},
 		},

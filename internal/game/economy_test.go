@@ -78,24 +78,26 @@ func TestTipsComplete(t *testing.T) {
 	}
 }
 
-func TestFacilityTableDeposits(t *testing.T) {
-	w := &sim.World{Bodies: []sim.Body{{Parent: sim.NoBody, Kind: sim.KindGasGiant, Habitability: 1, Deposits: []sim.Deposit{
-		{Resource: sim.Metals, Amount: 2.5e6}, {Resource: sim.Silicates, Amount: 4e3}, {Resource: sim.Helium3, Amount: 5e3}, {Resource: sim.Volatiles}}}}}
+func TestFacilityTable(t *testing.T) {
+	w := &sim.World{Bodies: []sim.Body{{Parent: sim.NoBody, Kind: sim.KindIcyWorld, Habitability: 1}}}
 	c := &sim.Colony{Facilities: []sim.Facility{{Type: sim.Mine, Product: sim.Metals, Count: 3, Weight: 0.5}, {Type: sim.Farm, Product: sim.Food, Count: 1, Weight: 100}}}
 	table, _ := facilityTable(w, c)
 	got := map[string]int{}
 	for _, r := range table.Rows {
 		got[strings.Join(r, "|")]++
 	}
-	for _, want := range [][]string{
-		{"mine", icon(sim.Metals) + " (2.50 Mt)", "3", "0%", "0.5", "0"},
-		{"farm", icon(sim.Food), "1", "0%", "100", "0"},
-		{"mine", icon(sim.Silicates) + " (4.0 kt)", "0", "", "", "0"}, // a target can be set
-		{"mine", icon(sim.Helium3) + " (5.0 kt)", "0", "", "", ""},    // needs its technology
-		{"school", "", "0", "", "", "0"},
+	for _, tt := range []struct {
+		row []string
+		n   int
+	}{
+		{[]string{"mine", icon(sim.Metals), "3", "0%", "0.5", "0"}, 1},
+		{[]string{"farm", icon(sim.Food), "1", "0%", "100", "0"}, 1},
+		{[]string{"mine", icon(sim.Silicates), "0", "", "", "0"}, 1}, // a target can be set
+		{[]string{"mine", icon(sim.Fissiles), "0", "", "", "0"}, 0},  // none on an icy world
+		{[]string{"school", "", "0", "", "", "0"}, 1},
 	} {
-		if n := got[strings.Join(want, "|")]; n != 1 {
-			t.Errorf("%d rows %v, want 1", n, want)
+		if n := got[strings.Join(tt.row, "|")]; n != tt.n {
+			t.Errorf("%d rows %v, want %d", n, tt.row, tt.n)
 		}
 	}
 }

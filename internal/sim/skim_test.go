@@ -6,7 +6,7 @@ import (
 )
 
 // skimWorld returns the solar test world with Mars replaced by a surveyed
-// gas giant holding helium-3 at access 4, and a skimmer at Earth.
+// gas giant of richness 0.25, and a skimmer at Earth.
 func skimWorld(t *testing.T) (*World, *Ship) {
 	t.Helper()
 	w := solarWorld()
@@ -15,7 +15,7 @@ func skimWorld(t *testing.T) (*World, *Ship) {
 	w.Research.Known[TechFusionDrive] = true
 	g := &w.Bodies[2]
 	g.Name, g.Kind = "Giant", KindGasGiant
-	g.Deposits = []Deposit{{Resource: Helium3, Amount: 1e6, Access: 4}}
+	g.Richness = 0.25
 	w.Surveys[2].Level = OrbitalSurvey
 	i := slices.IndexFunc(w.Classes, func(c ShipClass) bool { return c.Name == "Scoop helium-3 skimmer" })
 	if i < 0 {
@@ -36,7 +36,7 @@ func TestSkimLoop(t *testing.T) {
 	for end := s.Trip.Arrive; w.Time < end; {
 		w.Tick()
 	}
-	// At the giant: 2 skimmers × 50 t/day ÷ access 4 = 25 t a day.
+	// At the giant: 2 skimmers × 50 t/day × richness 0.25 = 25 t a day.
 	arrived := w.Time
 	for s.Trip == nil && w.Time < arrived+Year {
 		w.Tick()
@@ -48,9 +48,6 @@ func TestSkimLoop(t *testing.T) {
 	days := float64(s.Trip.Depart-arrived) / float64(Day)
 	if load < 100 || load > s.Stats.Cargo/tonne || days < load/25-1 || days > load/25+2 {
 		t.Errorf("scooped %.0f t in %.1f days, want 25 t/day", load, days)
-	}
-	if got := w.Bodies[2].Deposits[0].Amount; !near(got, 1e6-load) {
-		t.Errorf("deposit %g, want %g", got, 1e6-load)
 	}
 	for end := s.Trip.Arrive + Day; w.Time < end; {
 		w.Tick()
@@ -71,7 +68,7 @@ func TestSkimNeeds(t *testing.T) {
 	}{
 		{"manual", func(w *World, s *Ship) { s.Manual = true }},
 		{"giant unsurveyed", func(w *World, s *Ship) { w.Surveys[2].Level = Observed }},
-		{"no helium-3 left", func(w *World, s *Ship) { w.Bodies[2].Deposits[0].Amount = 0 }},
+		{"no helium-3", func(w *World, s *Ship) { w.Bodies[2].Kind = KindSubNeptune }},
 		{"no spaceport", func(w *World, s *Ship) { w.Colonies[0].Facilities = nil }},
 	}
 	for _, c := range cases {
@@ -93,14 +90,14 @@ func TestSkimmerNotFreighter(t *testing.T) {
 }
 
 // refineWorld returns the solar test world with Mars replaced by a surveyed
-// gas giant with volatiles at access 2, a surveyed moon of it, and a
+// gas giant of richness 0.5, a surveyed moon of it, and a
 // Prospector at the moon with a fifth of its propellant.
 func refineWorld(t *testing.T) (*World, *Ship) {
 	t.Helper()
 	w, _ := skimWorld(t)
 	w.Ships = nil
 	g := &w.Bodies[2]
-	g.Deposits = append(g.Deposits, Deposit{Resource: Volatiles, Amount: 1e6, Access: 2})
+	g.Richness = 0.5
 	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Moon", Kind: KindIcyWorld, Parent: 2, System: g.System,
 		Orbit: Orbit{A: 1e9, GM: 1.27e17}})
 	w.Surveys = append(w.Surveys, Survey{Level: OrbitalSurvey})
@@ -117,12 +114,9 @@ func TestRefine(t *testing.T) {
 	s.Body = 2
 	p0 := s.Propellant
 	w.supplyShips()
-	// One refinery: 20 t/day ÷ access 2.
+	// One refinery: 20 t/day × richness 0.5.
 	if got := (s.Propellant - p0) / tonne; !near(got, 10) {
 		t.Errorf("refined %g t, want 10", got)
-	}
-	if got := w.Bodies[2].Deposits[1].Amount; !near(got, 1e6-10) {
-		t.Errorf("volatiles left %g", got)
 	}
 }
 
@@ -194,24 +188,24 @@ func TestSurveyRefuelsWithoutSpaceport(t *testing.T) {
 // TestHarvestTanksFirst checks that refineries and skimmers fill the
 // ship's tanks before its hold, and the hold only when it has no other job.
 func TestHarvestTanksFirst(t *testing.T) {
-	w, _ := refineWorld(t) // giant: volatiles at access 2, helium-3 at access 4
+	w, _ := refineWorld(t) // giant of richness 0.5
 	cl := ShipClass{Name: "both", Parts: []Part{{CompHull, 1}, {CompFusionDrive, 1}, {CompTank, 1},
 		{CompRefinery, 1}, {CompSkimmer, 1}, {CompWarpTank, 1}, {CompCargo, 1}, {CompAutomationCore, 1}, {CompFusionReactor, 1}}}
 	st := cl.Stats()
 	s := Ship{Stats: st, Body: 2, Propellant: st.Propellant - 5*tonne, WarpFuel: st.WarpFuel - 2.5}
 	w.harvest(&s, false)
-	// Refinery 20/2 = 10 t: 5 t to the tanks, 5 t to the hold. Skimmer
-	// 50/4 = 12.5 t: 2.5 t to the tanks, 10 t to the hold.
+	// Refinery 20 × 0.5 = 10 t: 5 t to the tanks, 5 t to the hold. Skimmer
+	// 50 × 0.5 = 25 t: 2.5 t to the tanks, 22.5 t to the hold.
 	if !near(s.Propellant, st.Propellant) || !near(s.WarpFuel, st.WarpFuel) {
 		t.Errorf("tanks %g/%g kg, %g/%g t", s.Propellant, st.Propellant, s.WarpFuel, st.WarpFuel)
 	}
-	if !near(s.Cargo[Propellant], 5) || !near(s.Cargo[Helium3], 10) {
+	if !near(s.Cargo[Propellant], 5) || !near(s.Cargo[Helium3], 22.5) {
 		t.Errorf("hold %v", s.Cargo)
 	}
 	// On a delivery the hold stays as it is.
 	s = Ship{Stats: st, Body: 2, Task: Task{Kind: TaskDeliver}}
 	w.harvest(&s, false)
-	if s.Load() != 0 || !near(s.Propellant, 10*tonne) || !near(s.WarpFuel, 12.5) {
+	if s.Load() != 0 || !near(s.Propellant, 10*tonne) || !near(s.WarpFuel, min(25, st.WarpFuel)) {
 		t.Errorf("delivering: hold %v, propellant %g kg, warp fuel %g t", s.Cargo, s.Propellant, s.WarpFuel)
 	}
 }

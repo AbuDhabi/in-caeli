@@ -134,7 +134,7 @@ func bodyPlan(r *rand.Rand, p *planet, s *Star, a float64) string {
 	light := s.Luminosity / (a * a)     // Earth = 1
 	water := 0.5
 	if p.hydro == sim.HydroOceans {
-		water = 3 * p.ocean
+		water = 3 * p.water
 	} else if p.hydro == sim.HydroSubsurface {
 		water = 10
 	}

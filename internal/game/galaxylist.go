@@ -18,47 +18,39 @@ import (
 
 var (
 	surveyFilters = []string{"any", "unsurveyed", "orbital+", "landed"}
-	habFilters    = []string{"any", "≥1", "settlement"}
-	// Deposit filters: any, any known deposit, then one raw resource each.
-	numDepositFilters = 2 + int(sim.Biomass) + 1
-	listColumns       = ui.Table{Columns: []string{"Name", "Kind", "Survey", "Hab.", "Deposits"},
-		Widths: []float64{3, 1.6, 1.4, 0.6, 3},
-		Tips: []string{"Click an arrow to collapse or expand a system.", "", "Observed: orbit and size. Orbital: deposits, life hints. Landed: deposit details, confirmed life.",
-			fmt.Sprintf("Habitability 0 to 100; settlements need %d, less with pantropy.", sim.SettlementHabitability), "Known deposits."}}
+	habFilters    = []int{0, 1, 30}
+	richFilters   = []float64{0, 0.5, 0.9}
+	listColumns   = ui.Table{Columns: []string{"Name", "Kind", "Survey", "Hab.", "Richness"},
+		Widths: []float64{3, 1.6, 1.4, 0.8, 0.8},
+		Tips: []string{"Click an arrow to collapse or expand a system.", "", "Observed: orbit and size. Orbital: richness, life hints. Landed: confirmed life.",
+			"Habitability 0 to 100: how little life support people need.", "What mines get from the body for their work; 1 is typical of rocky worlds. With a ?: typical of its kind, not surveyed yet."}}
 )
 
 // listFilter is the galaxy list's filter state.
 type listFilter struct {
-	survey  int // index into surveyFilters
-	hab     int // index into habFilters
-	deposit int // 0 any, 1 any known deposit, 2+ raw resource deposit-2
-	text    string
+	survey int // index into surveyFilters
+	hab    int // index into habFilters, the least habitability
+	rich   int // index into richFilters, the least richness
+	text   string
 }
 
 // active reports whether a filter other than the text narrows the list.
 // Unexplored systems have no bodies to match, so they hide then.
-func (f listFilter) active() bool { return f.survey != 0 || f.hab != 0 || f.deposit != 0 }
+func (f listFilter) active() bool { return f.survey != 0 || f.hab != 0 || f.rich != 0 }
 
 // match reports whether body id passes the survey, habitability and
-// deposit filters. Deposits count only once known.
+// richness filters. An unsurveyed body counts as typical of its kind.
 func (f listFilter) match(w *sim.World, id sim.BodyID) bool {
 	b := &w.Bodies[id]
 	lv := w.SurveyOf(id).Level
-	switch {
-	case f.survey == 1 && lv >= sim.OrbitalSurvey,
-		f.survey == 2 && lv < sim.OrbitalSurvey,
-		f.survey == 3 && lv != sim.LandedSurvey,
-		f.hab == 1 && b.Habitability < 1,
-		f.hab == 2 && !w.Livable(b):
-		return false
+	rich := b.Richness
+	if !w.Surveyed(id) {
+		rich = b.Kind.TypicalRichness()
 	}
-	if f.deposit == 0 {
-		return true
-	}
-	if !w.DepositsKnown(id) || len(b.Deposits) == 0 {
-		return false
-	}
-	return f.deposit == 1 || slices.ContainsFunc(b.Deposits, func(d sim.Deposit) bool { return d.Resource == sim.Resource(f.deposit-2) })
+	return !(f.survey == 1 && lv >= sim.OrbitalSurvey ||
+		f.survey == 2 && lv < sim.OrbitalSurvey ||
+		f.survey == 3 && lv != sim.LandedSurvey ||
+		b.Habitability < habFilters[f.hab] || rich < richFilters[f.rich])
 }
 
 // treeRow is one line of the galaxy list.
@@ -152,22 +144,11 @@ func bodyCells(w *sim.World, id sim.BodyID, depth int) []string {
 	if b.Star != nil {
 		return []string{name, b.Star.Spectral(b.Temperature), sv, "", ""}
 	}
-	dep := "?"
-	if w.DepositsKnown(id) {
-		var names []string
-		for _, d := range b.Deposits {
-			names = append(names, d.Resource.String())
-		}
-		dep = strings.Join(names, ", ")
-		if dep == "" {
-			dep = "none"
-		}
-	}
-	return []string{name, b.Kind.String(), sv, fmt.Sprint(b.Habitability), dep}
+	return []string{name, b.Kind.String(), sv, fmt.Sprint(b.Habitability), richnessText(w, id)}
 }
 
 // listLayout returns the galaxy list's button bar (toggle, survey,
-// habitability and deposit filters, text filter), header and row area.
+// habitability and richness filters, text filter), header and row area.
 func (m *galaxyMap) listLayout() (bar []ui.Rect, header, body ui.Rect) {
 	g := m.g
 	r := g.frame.main.Inset(g.p.Pad())
@@ -192,24 +173,23 @@ func (m *galaxyMap) listItems() []item {
 		return []item{{r: bar[0], text: "List", tip: "Known bodies as a tree (L)", do: m.toggleList}}
 	}
 	f := &m.filter
-	dep := "any"
-	switch {
-	case f.deposit == 1:
-		dep = "known"
-	case f.deposit > 1:
-		dep = sim.Resource(f.deposit - 2).String()
+	least := func(v float64) string {
+		if v == 0 {
+			return "any"
+		}
+		return fmt.Sprintf("≥%g", v)
 	}
 	return []item{
 		{r: bar[0], text: "Map", tip: "Back to the map (L)", do: m.toggleList},
 		{r: bar[1], text: "Survey: " + surveyFilters[f.survey], on: f.survey > 0,
-			tip: "Survey level; orbital+ = deposits known",
+			tip: "Survey level; orbital+ = richness known",
 			do:  func() { f.survey = (f.survey + 1) % len(surveyFilters) }},
-		{r: bar[2], text: "Hab.: " + habFilters[f.hab], on: f.hab > 0,
-			tip: fmt.Sprintf("Minimum habitability; settlements need %d", m.g.world.SettlementMinimum()),
+		{r: bar[2], text: "Hab.: " + least(float64(habFilters[f.hab])), on: f.hab > 0,
+			tip: "Least habitability",
 			do:  func() { f.hab = (f.hab + 1) % len(habFilters) }},
-		{r: bar[3], text: "Deposit: " + dep, on: f.deposit > 0,
-			tip: "Known deposits: any, or one resource",
-			do:  func() { f.deposit = (f.deposit + 1) % numDepositFilters }},
+		{r: bar[3], text: "Richness: " + least(richFilters[f.rich]), on: f.rich > 0,
+			tip: "Least richness; unsurveyed bodies count as typical of their kind",
+			do:  func() { f.rich = (f.rich + 1) % len(richFilters) }},
 	}
 }
 

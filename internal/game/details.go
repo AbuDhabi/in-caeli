@@ -29,7 +29,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	case b.Kind.IsBelt():
 		line("%v", b.Kind)
 		line("Orbit       %.3g to %.3g AU", (b.Orbit.A-b.BeltWidth/2)/sim.AU, (b.Orbit.A+b.BeltWidth/2)/sim.AU)
-		deposits(w, id, line)
+		richnessLines(w, id, line)
 		return sb.String()
 	case w.Bodies[b.Parent].Kind != sim.KindStar:
 		line("%v moon of %s", b.Kind, w.Bodies[b.Parent].Name)
@@ -52,11 +52,13 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	} else {
 		line("Atmosphere  %v, %.3g atm", b.Atmosphere, b.Pressure/sim.StandardAtmosphere)
 		line("Air         %s", b.Composition)
+		if b.Oxygen > 0 && b.Oxygen < 1 {
+			line("Oxygen      %.1f%% of Earth's", 100*b.Oxygen)
+		}
 	}
-	switch b.Hydrosphere {
-	case sim.HydroOceans:
-		line("Water       oceans, %.0f%%", 100*b.OceanCover)
-	default:
+	if b.Water > 0 && b.Hydrosphere != sim.HydroNone {
+		line("Water       %v, %.0f%%", b.Hydrosphere, 100*b.Water)
+	} else {
 		line("Water       %v", b.Hydrosphere)
 	}
 	if b.TidallyLocked {
@@ -75,17 +77,14 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	}
 	line("Habitability %d", b.Habitability)
 	for _, pr := range w.HabitabilityProblems(b) {
-		if pr.Cap > 0 {
-			line("  %s: max %d", pr.Text, pr.Cap)
+		if pr.Gain > 0 {
+			line("  %s (fixed: +%d)", pr.Text, pr.Gain)
 		} else {
-			line("  %s: -%d", pr.Text, pr.Penalty)
+			line("  %s", pr.Text)
 		}
 	}
 	if t := b.Terraform; t != nil {
 		line("Terraformed %+.1f K since start, warming %+.1f K", b.Temperature-t.Temperature0, t.Warming)
-		if t.Oxygen > 0 && t.Oxygen < 1 {
-			line("  oxygenation %.1f%%", 100*t.Oxygen)
-		}
 	}
 	for i := range w.Fleets {
 		if f := &w.Fleets[i]; f.Body == id {
@@ -95,7 +94,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		}
 	}
 	lifeLines(w, id, line)
-	deposits(w, id, line)
+	richnessLines(w, id, line)
 	return sb.String()
 }
 
@@ -129,19 +128,20 @@ func facilityCount(c *sim.Colony) int {
 	return n
 }
 
-// deposits adds the survey level and, once surveyed, the deposits.
-func deposits(w *sim.World, id sim.BodyID, line func(string, ...any)) {
+// richnessLines adds the survey level and body id's richness.
+func richnessLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 	line("Survey      %v", w.SurveyOf(id).Level)
-	if !w.DepositsKnown(id) {
-		line("Deposits    unknown until an orbital survey")
-		return
+	line("Richness    %s", richnessText(w, id))
+}
+
+// richnessText returns body id's richness, or before an orbital survey what
+// is typical of its kind with a question mark.
+func richnessText(w *sim.World, id sim.BodyID) string {
+	b := &w.Bodies[id]
+	if !w.Surveyed(id) {
+		return fmt.Sprintf("%.2f?", b.Kind.TypicalRichness())
 	}
-	if len(w.Bodies[id].Deposits) == 0 {
-		line("Deposits    none")
-	}
-	for _, d := range w.Bodies[id].Deposits {
-		line("Deposit     %v, %s, access %.2g", d.Resource, formatTonnes(d.Amount), d.Access)
-	}
+	return fmt.Sprintf("%.2f", b.Richness)
 }
 
 // shipDetails returns the details panel text for ship s.
@@ -200,8 +200,8 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 			line("  %s %g", sim.ItemName(k.Type, k.Product), float64(k.Parts)/100)
 		}
 	}
-	if s.Asteroid.Total() > 0 {
-		line("Asteroid    %s", formatTonnes(s.Asteroid.Total()))
+	if s.Asteroid != 0 {
+		line("Pushes      a rock from the %v", s.Asteroid)
 	}
 	if st.Yards > 0 {
 		line("Builds as   %g construction yards at a colony", st.Yards)

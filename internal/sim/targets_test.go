@@ -24,7 +24,7 @@ func TestAutoTargets(t *testing.T) {
 			c := &w.Colonies[0]
 			c.Pops[0].Size = tt.pop
 			c.TargetManual = tt.manual
-			w.Bodies[c.Body].Habitability = 0 // housing comes from the habitat modules
+			c.Type = Habitat // housing comes from the habitat modules
 			c.Stock = Stockpile{}
 			c.Stock[Components] = 1000
 			c.Facilities = []Facility{ // sorted by type
@@ -176,22 +176,22 @@ func TestShipInstead(t *testing.T) {
 
 func TestAutoTargetsHabitats(t *testing.T) {
 	tests := []struct {
-		name         string
-		habitability int
-		pop          int64
-		role         MigrationRole
-		want         int // target of 10 habitat modules
+		name string
+		typ  ColonyType
+		pop  int64
+		role MigrationRole
+		want int // target of 10 habitat modules
 	}{
-		{"habitable world needs none", 95, 6.5e9, MigrationSource, 0},
-		{"habitat colony keeps people with headroom", 0, 4e6, NoMigration, 5},
-		{"crowded habitat keeps all", 0, 9.5e6, NoMigration, 10},
-		{"destination keeps all", 95, 6.5e9, MigrationDestination, 10},
+		{"surface needs none", Surface, 6.5e9, MigrationSource, 0},
+		{"habitat colony keeps people with headroom", Habitat, 4e6, NoMigration, 5},
+		{"crowded habitat keeps all", Habitat, 9.5e6, NoMigration, 10},
+		{"destination keeps all", Surface, 6.5e9, MigrationDestination, 10},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := solarWorld()
 			c := &w.Colonies[0]
-			w.Bodies[c.Body].Habitability = tt.habitability
+			c.Type = tt.typ
 			c.Pops[0].Size = tt.pop
 			c.Migration = tt.role
 			c.Facilities = []Facility{{Type: HabitatModule, Count: 10}}
@@ -227,7 +227,7 @@ func TestSurplus(t *testing.T) {
 func TestFacilityRows(t *testing.T) {
 	w, _, mars := targetWorld(t)
 	mars.Facilities = []Facility{{Type: Mine, Product: Metals, Count: 2}, {Type: HabitatModule, Count: 1}}
-	w.Bodies[mars.Body].Deposits = []Deposit{{Resource: Metals, Amount: 1e6, Access: 1}, {Resource: Silicates, Amount: 1e6, Access: 1}}
+	w.Bodies[mars.Body].Kind = KindIcyWorld
 	find := func(ft FacilityType, p Resource) int {
 		return slices.IndexFunc(w.FacilityRows(mars), func(f Facility) bool { return f.Type == ft && f.Product == p })
 	}
@@ -238,8 +238,8 @@ func TestFacilityRows(t *testing.T) {
 		want bool
 	}{
 		{"own", Mine, Metals, true},
-		{"deposit without a mine", Mine, Silicates, true},
-		{"no deposit", Mine, Fissiles, false},
+		{"no mine yet", Mine, Silicates, true},
+		{"not found here", Mine, Fissiles, false},
 		{"unlocked", School, 0, true},
 		{"unlocked product", Factory, ConsumerGoods, true},
 		{"locked", Terraformer, 0, false},

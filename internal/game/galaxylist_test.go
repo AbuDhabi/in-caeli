@@ -17,15 +17,14 @@ func treeWorld() *sim.World {
 		{ID: 2, Name: "Near", X: 5, Detected: true, Visited: true, Generated: true, FirstBody: 5, NumBodies: 2},
 		{ID: 3, Name: "Hidden", X: 1},
 	}
-	dep := func(r sim.Resource) []sim.Deposit { return []sim.Deposit{{Resource: r, Amount: 1e6, Access: 1}} }
 	w.Bodies = []sim.Body{
 		{ID: 0, Name: "Sun", Kind: sim.KindStar, Parent: sim.NoBody, Star: &sim.Star{}},
-		{ID: 1, Name: "Terra", Kind: sim.KindRocky, Parent: 0, Habitability: 80, Deposits: dep(sim.Metals)},
-		{ID: 2, Name: "Luna", Kind: sim.KindRocky, Parent: 1, Deposits: dep(sim.Volatiles)},
+		{ID: 1, Name: "Terra", Kind: sim.KindRocky, Parent: 0, Habitability: 80, Richness: 1},
+		{ID: 2, Name: "Luna", Kind: sim.KindRocky, Parent: 1, Richness: 0.4},
 		{ID: 3, Name: "Jove", Kind: sim.KindGasGiant, Parent: 0},
-		{ID: 4, Name: "Belt", Kind: sim.KindAsteroidBelt, Parent: 0, Deposits: dep(sim.Metals)},
+		{ID: 4, Name: "Belt", Kind: sim.KindAsteroidBelt, Parent: 0, Richness: 0.4},
 		{ID: 5, Name: "Nstar", Kind: sim.KindStar, Parent: sim.NoBody, System: 2, Star: &sim.Star{}},
-		{ID: 6, Name: "Npl", Kind: sim.KindRocky, Parent: 5, System: 2, Habitability: 55, Deposits: dep(sim.Fissiles)},
+		{ID: 6, Name: "Npl", Kind: sim.KindRocky, Parent: 5, System: 2, Habitability: 55, Richness: 0.8},
 	}
 	lv := []sim.SurveyLevel{sim.Observed, sim.LandedSurvey, sim.OrbitalSurvey, sim.Observed, sim.Observed, sim.Observed, sim.OrbitalSurvey}
 	for _, l := range lv {
@@ -47,11 +46,11 @@ func TestBodyTree(t *testing.T) {
 		{"unsurveyed", listFilter{survey: 1}, nil, []string{"Sol", "Sun", "Jove", "Belt", "Near", "Nstar"}},
 		{"orbital+", listFilter{survey: 2}, nil, []string{"Sol", "Sun", "Terra", "Luna", "Near", "Nstar", "Npl"}},
 		{"landed", listFilter{survey: 3}, nil, []string{"Sol", "Sun", "Terra"}},
-		{"settleable", listFilter{hab: 2}, nil, []string{"Sol", "Sun", "Terra", "Near", "Nstar", "Npl"}},
-		{"known deposit", listFilter{deposit: 1}, nil, []string{"Sol", "Sun", "Terra", "Luna", "Near", "Nstar", "Npl"}},
-		{"metals, belt unsurveyed", listFilter{deposit: 2 + int(sim.Metals)}, nil, []string{"Sol", "Sun", "Terra"}},
-		{"collapsed with filter", listFilter{deposit: 2 + int(sim.Metals)}, map[sim.SystemID]bool{0: true}, []string{"Sol"}},
-		{"no match", listFilter{deposit: 2 + int(sim.Biomass)}, nil, nil},
+		{"habitability 30", listFilter{hab: 2}, nil, []string{"Sol", "Sun", "Terra", "Near", "Nstar", "Npl"}},
+		{"richness 0.5, giant and belt unsurveyed", listFilter{rich: 1}, nil, []string{"Sol", "Sun", "Terra", "Jove", "Belt", "Near", "Nstar", "Npl"}},
+		{"richness 0.9", listFilter{rich: 2}, nil, []string{"Sol", "Sun", "Terra", "Belt"}},
+		{"collapsed with filter", listFilter{rich: 2}, map[sim.SystemID]bool{0: true}, []string{"Sol"}},
+		{"no match", listFilter{survey: 3, text: "npl"}, nil, nil},
 		{"text body", listFilter{text: " LUNA "}, nil, []string{"Sol", "Sun", "Terra", "Luna"}},
 		{"text system", listFilter{text: "near"}, nil, []string{"Near", "Nstar", "Npl"}},
 		{"text unexplored", listFilter{text: "far"}, nil, []string{"Far"}},
@@ -90,8 +89,8 @@ func TestBodyCells(t *testing.T) {
 		id   sim.BodyID
 		want []string
 	}{
-		{1, []string{"      Terra", "rocky", "landed survey", "80", "metals"}},
-		{3, []string{"      Jove", "gas giant", "observed", "0", "?"}},
+		{1, []string{"      Terra", "rocky", "landed survey", "80", "1.00"}},
+		{3, []string{"      Jove", "gas giant", "observed", "0", "0.50?"}},
 	}
 	for _, tt := range tests {
 		if got := bodyCells(w, tt.id, 2); !slices.Equal(got, tt.want) {
@@ -99,7 +98,7 @@ func TestBodyCells(t *testing.T) {
 		}
 	}
 	w.Surveys[3].Level = sim.OrbitalSurvey
-	if got := bodyCells(w, 3, 0)[4]; got != "none" {
-		t.Errorf("surveyed Jove deposits %q, want none", got)
+	if got := bodyCells(w, 3, 0)[4]; got != "0.00" {
+		t.Errorf("surveyed Jove richness %q, want its own", got)
 	}
 }
