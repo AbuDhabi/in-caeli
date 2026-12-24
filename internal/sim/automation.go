@@ -21,6 +21,9 @@ const maxAutoBuild = 50 * 365.25 // days
 // automate runs the daily construction automation for colony c: one
 // facility at a time, when nothing else is queued.
 func (w *World) automate(c *Colony) {
+	if c.Silent != nil {
+		c.Construction = Automatic // nobody can give orders: it builds a relay itself
+	}
 	if c.Construction == Manual || c.Uprising != nil {
 		return
 	}

@@ -23,7 +23,6 @@ type World struct {
 	Surveys  []Survey    // the player's knowledge, indexed by BodyID
 
 	SurveyAuto ShipAutomation
-	Orders     []Order // orders travelling at light speed, oldest first
 
 	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1
@@ -52,7 +51,6 @@ type World struct {
 // steps run when the new time starts a day or month.
 func (w *World) Tick() {
 	w.Time += Hour
-	w.deliverOrders()
 	w.moveShips()
 	w.scrapArrived()
 	w.combatStep()
@@ -75,7 +73,7 @@ func (w *World) Tick() {
 		w.groundStep()
 		w.defenseAutomation()
 		w.towingAutomation()
-		w.resettlement()
+		w.resettlement(false)
 		w.terraformStep()
 	}
 	if w.Time.IsMonthStart() {
@@ -100,6 +98,7 @@ func (w *World) Tick() {
 		w.politicsStep()
 		w.checkLoss()
 	}
+	w.updateContact()
 }
 
 // BodyPosition returns the position of body id at time t in the system

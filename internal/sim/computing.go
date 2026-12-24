@@ -42,25 +42,16 @@ func (w *World) CorruptionHurts() bool {
 func (w *World) ResearchModifier() float64 { return w.Modifier(ModResearch) * (1 + w.quantumNet()) }
 
 // quantumNet returns the research bonus of the quantum internet: for each
-// colony whose relays are in contact with the capital's.
+// colony in contact other than the capital.
 func (w *World) quantumNet() float64 {
 	if !w.Research.Known[TechQuantumInternet] {
 		return 0
 	}
 	n := 0
-	net := w.relayNet()
+	seat := w.seat()
 	for i := range w.Colonies {
-		c := &w.Colonies[i]
-		reach := w.relayReach(c)
-		if c.Owner != 0 || c == w.capital() || reach == 0 {
-			continue
-		}
-		p := w.bodyPlace(c.Body, w.Time)
-		for _, o := range net {
-			if distance(p, o.p) <= min(reach, o.r) {
-				n++
-				break
-			}
+		if c := &w.Colonies[i]; c.Owner == 0 && c != seat && c.Silent == nil {
+			n++
 		}
 	}
 	return min(quantumNetEach*float64(n), quantumNetMax)
@@ -122,7 +113,7 @@ func (w *World) cloneStep() {
 		}
 		if s.Trip != nil {
 			s.Task = Task{}
-			w.event(EventOrderFailed, -1, false, "%s left its unfinished copy behind", s.Name)
+			w.shipEvent(s, EventOrderFailed, -1, false, "%s left its unfinished copy behind", s.Name)
 			continue
 		}
 		if s.Cloned += w.cloneRate(s); s.Cloned < s.Stats.Points {

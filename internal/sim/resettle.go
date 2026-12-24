@@ -95,8 +95,10 @@ func (w *World) migrate() {
 
 // resettlement runs daily: idle liners deliver their passengers to a
 // destination that can take them, and empty liners load at a source when
-// some destination can take the load.
-func (w *World) resettlement() {
+// some destination can take the load. An idle liner out of contact returns
+// into contact. accepted runs the proposed trips: the player's orders, which
+// do not reach liners out of contact.
+func (w *World) resettlement(accepted bool) {
 	a := &w.Resettlement
 	a.Proposals = a.Proposals[:0]
 	if a.Mode == Manual {
@@ -113,7 +115,7 @@ func (w *World) resettlement() {
 			}
 			continue
 		}
-		if s.Task.Kind != TaskNone || s.Manual {
+		if s.Task.Kind != TaskNone || s.Manual || s.Silent != nil && (accepted || a.Mode == Advised) {
 			continue
 		}
 		load := s.Stats.PeopleCapacity()
@@ -130,12 +132,13 @@ func (w *World) resettlement() {
 				if a.Mode == Advised {
 					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: src.Body})
 				} else if (MoveShip{Ship: s.ID, Target: src.Body}).apply(w) == nil {
-					w.event(EventLogistics, src.ID, true, "%s returns to %s for settlers", s.Name, src.Name)
+					w.shipEvent(s, EventLogistics, src.ID, true, "%s returns to %s for settlers", s.Name, src.Name)
 				}
+				continue
 			}
-			continue
 		}
 		if target == nil {
+			w.returnToContact(s, a)
 			continue
 		}
 		if a.Mode == Advised {
@@ -163,7 +166,7 @@ func (w *World) resettle(s *Ship, from, c *Colony) {
 		return
 	}
 	s.Task = Task{Kind: TaskResettle, Colony: c.ID}
-	w.event(EventLogistics, c.ID, true, "%s carries %s settlers to %s", s.Name, formatPeople(s.Colonists), c.Name)
+	w.shipEvent(s, EventLogistics, c.ID, true, "%s carries %s settlers to %s", s.Name, formatPeople(s.Colonists), c.Name)
 }
 
 // nearestDestination returns the destination nearest to s that can take n
@@ -251,7 +254,7 @@ type AcceptResettlement struct{}
 func (AcceptResettlement) apply(w *World) error {
 	mode := w.Resettlement.Mode
 	w.Resettlement.Mode = Automatic
-	w.resettlement()
+	w.resettlement(true)
 	w.Resettlement.Mode = mode
 	return nil
 }

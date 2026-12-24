@@ -23,15 +23,15 @@ type shipView struct {
 	tx, ty float64 // trip end on screen, px; equal to x, y in orbit
 }
 
-// shipViews returns the ships at their last known positions (light lag).
+// shipViews returns the ships at their last known positions.
 // Ships in orbit sit in a row beside their body so they do not overlap it.
 func (m *systemMap) shipViews() []shipView {
 	w, c, scale := m.g.world, &m.cam, m.g.scale
 	perBody := map[sim.BodyID]int{}
 	vs := make([]shipView, 0, len(w.Ships))
 	for i := range w.Ships {
-		s := &w.Ships[i]
-		t := w.Time - w.ShipReportAge(s)
+		s, age := w.KnownShip(&w.Ships[i])
+		t := w.Time - age
 		p := w.ShipPlace(s, t)
 		if p.Warp || p.System != m.g.system {
 			continue

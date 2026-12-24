@@ -105,11 +105,15 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 // population and facilities, others with their owner.
 func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 	for _, c := range w.OwnColonies(id) {
+		c, age := w.KnownColony(c)
 		if c.Type == sim.Surface {
 			line("Colony      yours, on the surface")
 		} else {
 			line("%s", c.Name)
 			line("Habitat     yours, %v", c.Type)
+		}
+		if age > 0 {
+			line("No contact  as of %s ago", formatAge(age))
 		}
 		line("Population  %s", formatPeople(c.Population()))
 		line("Facilities  %d", c.FacilityCount())
@@ -149,6 +153,7 @@ func richnessText(w *sim.World, id sim.BodyID) string {
 
 // shipDetails returns the details panel text for ship s.
 func shipDetails(w *sim.World, s *sim.Ship) string {
+	s, age := w.KnownShip(s)
 	var sb strings.Builder
 	line := func(format string, args ...any) { fmt.Fprintf(&sb, format+"\n", args...) }
 	line("%s", s.Name)
@@ -156,8 +161,10 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	if s.Manual {
 		line("Manual, no automated jobs")
 	}
-	if age := w.ShipReportAge(s); age > 0 {
-		line("Last known  %s ago (signal lag)", formatDuration(age))
+	if age > 0 {
+		line("No contact  as of %s ago", formatAge(age))
+	} else {
+		line("In contact")
 	}
 	switch {
 	case s.Trip != nil:
@@ -209,7 +216,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Power       %.0f%% of %.0f kW", 100*w.ShipPower(s), use/1e3)
 	}
 	if st.Relay {
-		line("FTL relay on board")
+		line("Relay on board")
 	}
 	if st.Sail {
 		line("Laser sail on board")
@@ -232,16 +239,12 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	return sb.String()
 }
 
-// formatDuration formats a game duration such as "3 h 20 min" or "45 s".
-func formatDuration(t sim.Time) string {
-	switch {
-	case t >= sim.Hour:
-		return fmt.Sprintf("%d h %d min", t/sim.Hour, t%sim.Hour/sim.Minute)
-	case t >= sim.Minute:
-		return fmt.Sprintf("%d min", (t+sim.Minute-1)/sim.Minute)
-	default:
-		return fmt.Sprintf("%d s", t)
+// formatAge formats how old the last report of a ship or colony is.
+func formatAge(t sim.Time) string {
+	if t < 2*sim.Day {
+		return fmt.Sprintf("%d hours", t/sim.Hour)
 	}
+	return formatBuildTime(float64(t) / float64(sim.Day))
 }
 
 // lifeLines adds what the player knows about life on body id.

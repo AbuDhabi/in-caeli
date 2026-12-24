@@ -224,7 +224,7 @@ func (w *World) scrapArrived() {
 			w.scrap(s)
 		} else {
 			s.Task = Task{}
-			w.event(EventOrderFailed, -1, false, "%s found no shipyard to be scrapped at", s.Name)
+			w.shipEvent(s, EventOrderFailed, -1, false, "%s found no shipyard to be scrapped at", s.Name)
 		}
 	}
 }

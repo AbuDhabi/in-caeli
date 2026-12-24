@@ -104,7 +104,7 @@ the details panel overlays the main view instead.
 |-----|--------|---------|
 | F1 | System map | Orbits, bodies, ships and stations of one star system; enemy fleets are red diamonds below their body |
 | F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
-| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact. Click a row to select the colony's body; double click opens the colony on F4. Built so far: name, body, type, population, life support met, industry and research points, number of facilities. |
+| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact. Click a row to select the colony's body; double click opens the colony on F4. Built so far: name, body, type, population, life support met, industry and research points, number of facilities, contact. |
 | F4 | Economy | One colony: its jobs, society, facilities and projects. See [Economy screen](#economy-screen-f4). |
 | F5 | Research | One column per field: the field's label with a focus switch, and its progress bar, above its technologies in line order: a filled slot with its icon for each known one (tooltip: field, sub-area, core or start, effect), an empty slot for each one not known, missed or not reached yet; the column header gives known of all; each column scrolls. The focus switch is on for at most one field; its tooltip says that focus doubles this field, halves the others and loses a quarter of all points. The top shows research points a day. |
 | F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, factions with loyalty and please, smear and suppress buttons, under them the policy toggles (those whose technology is known, total mobilization only during a war; the list scrolls with the mouse wheel), colony stability. Every button has a terse tooltip: its effects in numbers, the factions it angers (trait shifts for candidates, losers of power for reforms, satisfaction shifts and excluded policies for policies), and the current fatigue |
@@ -188,7 +188,8 @@ and richness. < and > step through the colonies, habitats at the same body
 after its surface colony. Selecting a body with several colonies shows the
 first; a row of tabs under the header picks the others. A body without a
 colony of the player's shows the list of colonies instead. A colony out of
-contact shows its last known state with its age, and its buttons are off.
+contact shows its last known state with its age, and its buttons are off
+(built).
 
 | Column | Contents |
 |--------|----------|
@@ -198,7 +199,8 @@ contact shows its last known state with its age, and its buttons are off.
 
 ### Fleets screen (F7)
 
-Specification of the redesign, not built yet. The rules are in
+Specification of the redesign, not built yet, except what it says about
+contact. The rules are in
 [design/ships.md](design/ships.md). Four columns:
 
 1. **Ships**: a scrolling list with class, place, job, "(manual)" and "(no

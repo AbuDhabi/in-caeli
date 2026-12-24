@@ -8,7 +8,7 @@ import (
 
 // Command is a player action. The client never changes World directly; it
 // passes commands to World.Apply, which validates and applies them at once,
-// also while paused, except orders delayed by light lag (see lag.go).
+// also while paused. It refuses orders to what is out of contact (contact.go).
 type Command interface {
 	apply(w *World) error
 }
@@ -177,7 +177,11 @@ func (c ShowBuild) apply(w *World) error {
 	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) {
 		return fmt.Errorf("no colony %d", c.Colony)
 	}
-	w.Colonies[c.Colony].HideBuild = !c.Show
+	col := &w.Colonies[c.Colony]
+	col.HideBuild = !c.Show
+	if col.Silent != nil {
+		col.Silent.Known.HideBuild = !c.Show
+	}
 	return nil
 }
 
@@ -191,7 +195,11 @@ func (c ShowQueue) apply(w *World) error {
 	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) {
 		return fmt.Errorf("no colony %d", c.Colony)
 	}
-	w.Colonies[c.Colony].HideQueue = !c.Show
+	col := &w.Colonies[c.Colony]
+	col.HideQueue = !c.Show
+	if col.Silent != nil {
+		col.Silent.Known.HideQueue = !c.Show
+	}
 	return nil
 }
 

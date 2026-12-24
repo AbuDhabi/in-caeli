@@ -59,13 +59,16 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 	its = append(its, item{r: row(), text: fmt.Sprintf("Ships (%d)", len(w.Ships)), tip: "Click selects a ship; Ctrl+click adds or removes one, Shift+click selects a range."})
 	from := len(its)
 	for i := range w.Ships {
-		sh := &w.Ships[i]
+		sh, age := w.KnownShip(&w.Ships[i])
 		where := "-> " + w.Bodies[sh.TripTarget()].Name
 		if sh.Trip == nil {
 			where = "at " + w.Bodies[sh.Body].Name
 		}
 		if sh.Manual {
 			where += "  (manual)"
+		}
+		if age > 0 {
+			where += "  (no contact, " + formatAge(age) + ")"
 		}
 		id := sh.ID
 		its = append(its, item{r: row(), text: sh.Name + "  " + where, on: slices.Contains(sel, id),
@@ -103,7 +106,8 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		if anchor == nil {
 			anchor = w.Ship(sel[0])
 		}
-		here := w.ShipPlace(anchor, w.Time).System
+		known, age := w.KnownShip(anchor)
+		here := w.ShipPlace(known, w.Time-age).System
 		if g.star >= 0 && g.star != here {
 			star := g.star
 			order(w.Systems[star].Name+" (galaxy map selection)", func(o *sim.Ship) sim.Command {
@@ -130,11 +134,12 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		scroll(2, from)
 	case sh == nil:
 		label("Select a ship")
+	case sh.Silent != nil:
+		label("Orders: " + sh.Name)
+		its = append(its, item{r: row(), text: "  No contact for " + formatAge(w.Time-sh.Silent.Since) + ": no orders", tip: shipSilentTip, dim: true, clr: colorHardship})
+		sh = nil
 	default:
 		label("Orders: " + sh.Name)
-		if age := w.ShipReportAge(sh); age > 0 {
-			label("  orders arrive in " + formatDuration(age))
-		}
 		auto := "Automatic: on"
 		if sh.Manual {
 			auto = "Automatic: off"
@@ -223,6 +228,10 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 					mark += ", no known giant"
 					tip += "\nWarning: we know of no gas or ice giant there to refuel at. The ship may not get back."
 				}
+				if !w.ContactAt(sh, g.star, sim.NoBody) {
+					mark += ", no contact"
+					tip += silentTargetTip
+				}
 				its = append(its, item{r: row(), text: w.Systems[g.star].Name + mark,
 					cmd: sim.SendToSystem{Ship: sh.ID, System: g.star}, tip: tip})
 			}
@@ -239,6 +248,10 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 			mark, tip := "", ""
 			if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
 				mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
+			}
+			if !w.ContactAt(sh, b.System, b.ID) {
+				mark += " (no contact)"
+				tip = strings.TrimPrefix(tip+silentTargetTip, "\n")
 			}
 			its = append(its, item{r: row(), text: b.Name + mark, cmd: sim.MoveShip{Ship: sh.ID, Target: b.ID}, tip: tip})
 		}
@@ -288,6 +301,10 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		}
 		colony, at, rate, queue = c.ID, c.Body, w.IndustryPoints(c), c.Queue
 		its = append(its, colonySwitcher(row(), "Build at "+c.Name, g.stepBuildColony)...)
+		if text := noContact(w, c.ID); text != "" {
+			its = append(its, item{r: row(), text: "  " + text, tip: noContactTip, dim: true, clr: colorHardship})
+			return its, top
+		}
 		if !c.Has(sim.Shipyard) {
 			label("  No shipyard here")
 			label("  (build one on F4)")
@@ -326,11 +343,6 @@ func (s *fleetsScreen) items() (its []item, top [4]float64) {
 		tip = fmt.Sprintf("Project %d of %d here. %sClick to remove; points spent on it are lost.", i+1, len(queue), tip)
 		its = append(its, item{r: row(), text: text, cmd: sim.RemoveBuildItem{Colony: colony, Ship: ship, Index: i}, tip: tip})
 	}
-	if ship == 0 {
-		for _, o := range w.OrdersTo(colony, true) {
-			its = append(its, item{r: row(), text: inTransit(w, o), dim: true})
-		}
-	}
 	scroll(3, from)
 	return its, top
 }
@@ -348,6 +360,8 @@ func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
 
 // Tooltips of the fleets screen.
 const (
+	shipSilentTip   = "Outside the capital's system a ship needs a relay module in range of the capital, a colony's relay or another ship in contact, or a colony's relay at its body. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
+	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. A relay on board becomes the entanglement relay of the colony."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."

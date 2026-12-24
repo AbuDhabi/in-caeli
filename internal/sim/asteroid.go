@@ -94,13 +94,13 @@ func (w *World) deliverAsteroid(s *Ship) {
 		effect = fmt.Sprintf("water and ice now cover %.0f%% of it", 100*b.Water)
 	}
 	s.Asteroid, s.Task = 0, Task{}
-	w.event(EventShipArrived, -1, false, "%s brought %s to %s; %s", s.Name, name, b.Name, effect)
+	w.shipEvent(s, EventShipArrived, -1, false, "%s brought %s to %s; %s", s.Name, name, b.Name, effect)
 }
 
 // towingAutomation runs daily: each idle tug brings comets or asteroids to a
 // world of the player's in its system that
 // has an atmospheric processor and too little water. The ship's own
-// automation acts, so there is no light lag.
+// automation acts, so it needs no contact.
 func (w *World) towingAutomation() {
 	a := &w.TowingAuto
 	a.Proposals = a.Proposals[:0]
@@ -129,7 +129,7 @@ func (w *World) towingAutomation() {
 		case s.Body != belt:
 			w.send(s, belt, a, "to fetch water for "+w.Bodies[to].Name+" from")
 		case a.Mode == Advised:
-			a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: to, Rock: true})
+			a.propose(s, ShipProposal{Ship: s.ID, Target: to, Rock: true})
 			coming[to] += rockWater(w.Bodies[belt].Kind, &w.Bodies[to])
 		default:
 			if w.haul(s, to) == nil {
@@ -208,7 +208,7 @@ func (w *World) haul(s *Ship, to BodyID) error {
 		s.Asteroid, s.Task = 0, Task{}
 		return err
 	}
-	w.event(EventLogistics, -1, true, "%s brings a rock from %s to %s", s.Name, from, w.Bodies[to].Name)
+	w.shipEvent(s, EventLogistics, -1, true, "%s brings a rock from %s to %s", s.Name, from, w.Bodies[to].Name)
 	return nil
 }
 

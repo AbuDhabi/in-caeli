@@ -168,25 +168,25 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 const eventLogTip = "[!] urgent, [*] notable. (auto): done by automation. F10 lists all events."
 
 // selectedColony returns the colony F7 builds ships at: the player colony
-// selected last, by selecting its body or with F7's < and >.
+// selected last, by selecting its body or with F7's < and >, as last known.
 func (g *Game) selectedColony() *sim.Colony {
 	if int(g.colony) < len(g.world.Colonies) {
-		return &g.world.Colonies[g.colony]
+		c, _ := g.world.KnownColony(&g.world.Colonies[g.colony])
+		return c
 	}
 	return nil
 }
 
 // bodyColony returns the player's colony at body id, or nil: of several the
-// one selected last, or else the first.
+// one selected last, or else the first. Out of contact it is as last known.
 func (g *Game) bodyColony(id sim.BodyID) *sim.Colony {
 	own := g.world.OwnColonies(id)
-	if i := slices.IndexFunc(own, func(c *sim.Colony) bool { return c.ID == g.colony }); i >= 0 {
-		return own[i]
+	if len(own) == 0 {
+		return nil
 	}
-	if len(own) > 0 {
-		return own[0]
-	}
-	return nil
+	i := slices.IndexFunc(own, func(c *sim.Colony) bool { return c.ID == g.colony })
+	c, _ := g.world.KnownColony(own[max(i, 0)])
+	return c
 }
 
 // syncColony makes a newly selected body's colony the one F7 builds at.

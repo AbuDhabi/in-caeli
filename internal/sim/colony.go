@@ -71,6 +71,8 @@ type Colony struct {
 	VolcanoUntil  Time                      // a volcanic winter raises the life support need until then
 	FlareUntil    Time                      // a stellar flare keeps industry and research down until then
 	Milestone     int64                     // last population milestone reported, people
+
+	Silent *Silence[Colony] // out of contact since then, or nil in contact; set every tick
 }
 
 // Population returns the number of people in the colony.

@@ -32,6 +32,8 @@ type Ship struct {
 	Manual     bool        // automation gives it no new jobs
 	Bombard    bool        // it bombards enemy colonies it orbits
 	Queue      []BuildItem // ships and habitats its construction modules build, in this order
+
+	Silent *Silence[Ship] // out of contact since then, or nil in contact; set every tick
 }
 
 // Ship returns the ship with id, or nil.
@@ -255,7 +257,7 @@ func (w *World) supplyShips() {
 		}
 		if s.Supplies > 0 {
 			s.Supplies = 0
-			w.event(EventOutOfSupplies, -1, false, "%s is out of supplies; the people aboard are starving", s.Name)
+			w.shipEvent(s, EventOutOfSupplies, -1, false, "%s is out of supplies; the people aboard are starving", s.Name)
 		}
 		s.Crew -= max(1, int(float64(s.Crew)*crewLossPerDay))
 		s.Crew = max(s.Crew, 0)

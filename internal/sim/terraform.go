@@ -367,7 +367,11 @@ func (c ShowTerraform) apply(w *World) error {
 	if c.Colony < 0 || int(c.Colony) >= len(w.Colonies) {
 		return fmt.Errorf("no colony %d", c.Colony)
 	}
-	w.Colonies[c.Colony].HideTerraform = !c.Show
+	col := &w.Colonies[c.Colony]
+	col.HideTerraform = !c.Show
+	if col.Silent != nil {
+		col.Silent.Known.HideTerraform = !c.Show
+	}
 	return nil
 }
 

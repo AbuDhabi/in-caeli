@@ -129,20 +129,9 @@ func TestCourseChange(t *testing.T) {
 	}
 
 	s.Stats.Relay = false
+	w.updateContact()
 	if err := w.Apply(MoveShip{Ship: s.ID, Target: 2}); err == nil {
 		t.Error("order reached a ship in warp without a relay")
-	}
-}
-
-func TestInterstellarLag(t *testing.T) {
-	w := twoSystems()
-	s := scout(w)
-	w.EnsureSystem(1)
-	s.Body = w.Systems[1].FirstBody + 1
-	s.Stats.Relay = false
-	got := w.orderLag(MoveShip{Ship: s.ID, Target: w.Systems[1].FirstBody})
-	if want := lightTime(5 * LightYear); got != want {
-		t.Errorf("lag %v, want %v", got, want)
 	}
 }
 

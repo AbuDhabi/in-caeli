@@ -764,7 +764,7 @@ Rules for this milestone:
   automation, native life. Removes the old options.
   Done when: tests take Mars through the steps of the table in
   terraforming.md, cover leaking air, a field that fails, and life that dies.
-- [ ] **M14.8 Contact.** Contact or none for ships and colonies, refusal of
+- [x] **M14.8 Contact.** Contact or none for ships and colonies, refusal of
   orders, last known state, relay chains and ranges, behavior out of
   contact. Removes `lag.go` and pending orders.
   Done when: tests cover a chain of relay ships, a lost link, a colony that

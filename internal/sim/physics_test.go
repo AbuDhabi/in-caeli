@@ -5,34 +5,6 @@ import (
 	"testing"
 )
 
-func TestRelayReach(t *testing.T) {
-	for _, tt := range []struct {
-		name   string
-		module bool // the ship has a relay module
-		colony bool // a colony in its system has a relay
-		tech   []TechID
-		want   float64 // ly
-	}{
-		{"none", false, true, nil, 0},
-		{"module", true, false, nil, RelayRange},
-		{"longer range", true, false, []TechID{TechCompactRelays, TechDelayTolerantNetworking}, 1.5 * 1.5 * RelayRange},
-		{"long coherence", true, false, []TechID{TechLongCoherence}, math.Inf(1)},
-		{"through the colony", false, true, []TechID{TechRelayBandwidth}, math.Inf(1)},
-		{"no colony relay", false, false, []TechID{TechRelayBandwidth}, 0},
-	} {
-		w := solarWorld()
-		s := farShip(w, 30*AU)
-		s.Stats.Relay = tt.module
-		w.Colonies[0].Facilities[Relay] = tt.colony
-		for _, id := range tt.tech {
-			w.learn(id)
-		}
-		if got := w.shipRelayReach(s) / LightYear; got != tt.want && !near(got, tt.want) {
-			t.Errorf("%s: reach %g ly, want %g", tt.name, got, tt.want)
-		}
-	}
-}
-
 func TestCombineModifiers(t *testing.T) {
 	w := testWorld()
 	w.learn(TechSuperconductors)

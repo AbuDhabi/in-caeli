@@ -20,6 +20,13 @@ type ShipProposal struct {
 	Rock   bool // the ship first captures a rock where it is
 }
 
+// propose adds trip p of ship s to the proposals. Out of contact s cannot ask.
+func (a *ShipAutomation) propose(s *Ship, p ShipProposal) {
+	if s.Silent == nil {
+		a.Proposals = append(a.Proposals, p)
+	}
+}
+
 // TaskKind is what an automated ship is doing.
 type TaskKind uint8
 
@@ -46,7 +53,7 @@ func (s *Ship) isSurveyor() bool {
 // surveyed goes to the nearest unsurveyed body no other survey ship is
 // heading for, in its own system first; an FTL surveyor with no unsurveyed
 // body left there scouts a detected system it can survey and get back from.
-// The ship's own automation acts, so there is no light lag.
+// The ship's own automation acts, so it needs no contact.
 func (w *World) surveyAutomation() {
 	a := &w.SurveyAuto
 	a.Proposals = a.Proposals[:0]
@@ -121,9 +128,12 @@ func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 	return true
 }
 
-// restock sends s, which has nothing to do, to base if it is short of what
-// base has. A ship at its base is serviced daily.
+// restock sends s, which has nothing to do, back into contact, or to base if
+// it is short of what base has. A ship at its base is serviced daily.
 func (w *World) restock(s *Ship, base *Colony, a *ShipAutomation) {
+	if w.returnToContact(s, a) {
+		return
+	}
 	if base != nil && s.Body != base.Body && (s.Supplies < s.Stats.Supplies || base.Has(Refinery) && s.Propellant < s.Stats.Propellant) {
 		w.send(s, base.Body, a, "to restock at")
 	}
@@ -133,7 +143,7 @@ func (w *World) restock(s *Ship, base *Colony, a *ShipAutomation) {
 // such as "to survey".
 func (w *World) send(s *Ship, target BodyID, a *ShipAutomation, why string) {
 	if a.Mode == Advised {
-		a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: target})
+		a.propose(s, ShipProposal{Ship: s.ID, Target: target})
 		return
 	}
 	from := w.SystemOf(s.Body)
@@ -144,7 +154,7 @@ func (w *World) send(s *Ship, target BodyID, a *ShipAutomation, why string) {
 	if to := w.SystemOf(target); to != from {
 		where += " in " + w.Systems[to].Name
 	}
-	w.event(EventLogistics, -1, true, "%s leaves %s %s", s.Name, why, where)
+	w.shipEvent(s, EventLogistics, -1, true, "%s leaves %s %s", s.Name, why, where)
 }
 
 // supplyMargin is how much more supply a crewed survey ship must carry than
@@ -447,14 +457,17 @@ func (w *World) defenseAutomation() {
 			}
 		}
 		if target == NoBody {
+			if !s.Bombard {
+				w.returnToContact(s, a)
+			}
 			continue
 		}
 		if a.Mode == Advised {
-			a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: target})
+			a.propose(s, ShipProposal{Ship: s.ID, Target: target})
 			continue
 		}
 		if err := (MoveShip{Ship: s.ID, Target: target}).apply(w); err == nil {
-			w.event(EventCombat, -1, true, "%s leaves to defend %s", s.Name, w.Bodies[target].Name)
+			w.shipEvent(s, EventCombat, -1, true, "%s leaves to defend %s", s.Name, w.Bodies[target].Name)
 		}
 	}
 }

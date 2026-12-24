@@ -13,9 +13,7 @@ starting classes and designer; ships in the project queue of a colony with a
 shipyard; fuel, supplies and repairs; survey; interception and jamming; the
 defense laser, garrisons, orbital minefields and fortresses; the propulsion
 laser; the relay of a colony, which reaches any distance; construction ships
-and habitats; towing with its automation; von Neumann copies. Not built yet, and what the code does until then:
-
-- Light lag remains for whatever has no relay in contact (until M14.8).
+and habitats; towing with its automation; von Neumann copies; contact.
 
 All numbers are first-pass values to tune in play-testing. "(human)" marks a
 decision by the human; everything else is a proposal that they can overrule.
@@ -302,13 +300,21 @@ contact**, seen and commanded at once, or **out of contact**.
   colony's system.
 - Out of contact, the UI shows the last known state and its age, and refuses
   orders. The ship or colony itself goes on: a ship finishes its job, and
-  automation runs as it was set. A colony without a relay on Manual switches
-  its construction to Automatic, so that it builds one.
+  automation runs as it was set. A colony without a relay on Manual or
+  Advised switches its construction to Automatic, so that it builds one, and
+  stays on it. It skips a relay that would take it more than 50 years, like
+  any facility.
+- What happens to a ship or colony out of contact reaches the event log only
+  when contact is back, with its date. New ships and colonies, discoveries,
+  and the loss of a ship or colony are known at once (simplification).
+- In Advised mode a ship out of contact makes no proposals.
 - An automatic ship out of contact with nothing to do returns to the nearest
-  place where it has contact, if it can.
+  place where it has contact, if it can. This goes for the ships that survey,
+  defense, towing and resettlement automation runs, while that automation is
+  Automatic; a ship ordered to bombard stays.
 - Relays of other polities do not count.
 - If the capital falls and the government moves, contact is counted from the
-  new capital.
+  new capital: the player's most populous colony.
 
 ## Survey
 

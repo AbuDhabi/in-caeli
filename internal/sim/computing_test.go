@@ -142,17 +142,19 @@ func TestResearchBonuses(t *testing.T) {
 		{"no relays there", false, 3, false, 1},
 		{"both multiply", true, 3, true, 1.1 * 1.06},
 	} {
-		w := solarWorld()
+		w := twoSystems()
+		w.EnsureSystem(1)
 		w.learn(TechHomomorphicEncryption)
 		w.learn(TechQuantumInternet)
 		w.Policies[PolicyDataCommons] = tt.commons
 		for range tt.colonies {
-			c := Colony{ID: ColonyID(len(w.Colonies)), Body: 2}
+			c := Colony{ID: ColonyID(len(w.Colonies)), Body: w.Systems[1].FirstBody}
 			if tt.relays {
 				c.Facilities[Relay] = true
 			}
 			w.Colonies = append(w.Colonies, c)
 		}
+		w.updateContact()
 		if got := w.ResearchModifier(); !near(got, tt.want) {
 			t.Errorf("%s: research ×%g, want ×%g", tt.name, got, tt.want)
 		}

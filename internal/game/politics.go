@@ -138,12 +138,16 @@ func (s *politicsScreen) items() (its []item, top float64) {
 	setCol(2)
 	its = append(its, item{r: row(), text: "Stability", tip: stabilityTip})
 	for i := range w.Colonies {
-		c := &w.Colonies[i]
+		c, age := w.KnownColony(&w.Colonies[i])
 		if c.Owner != 0 {
 			text(c.Name + ": seceded")
 			continue
 		}
-		its = append(its, item{r: row(), text: fmt.Sprintf("%s: %.0f, %v", c.Name, c.Stability, c.Unrest), tip: stabilityTip})
+		known := ""
+		if age > 0 {
+			known = " (no contact, " + formatAge(age) + ")"
+		}
+		its = append(its, item{r: row(), text: fmt.Sprintf("%s: %.0f, %v%s", c.Name, c.Stability, c.Unrest, known), tip: stabilityTip})
 		for _, part := range w.StabilityBreakdown(c) {
 			text(fmt.Sprintf("  %+.0f %s", part.Value, part.Name))
 		}

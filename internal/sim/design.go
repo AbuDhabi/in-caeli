@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -41,12 +40,6 @@ func (w *World) classInUse(i int) bool {
 	if slices.ContainsFunc(w.Colonies, func(c Colony) bool { return slices.ContainsFunc(c.Queue, builds) }) ||
 		slices.ContainsFunc(w.Ships, func(s Ship) bool { return slices.ContainsFunc(s.Queue, builds) }) {
 		return true
-	}
-	for _, o := range w.Orders {
-		var a AddShipOrder
-		if o.Type == typeName(a) && json.Unmarshal(o.Cmd, &a) == nil && a.Class == i {
-			return true
-		}
 	}
 	return false
 }

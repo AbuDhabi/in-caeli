@@ -44,17 +44,17 @@ func TestResettlement(t *testing.T) {
 		t.Fatal("liner stats, or a liner founded a colony")
 	}
 	pop := mars.Population()
-	w.resettlement()
+	w.resettlement(false)
 	if s.Colonists != 10000 || s.Trip == nil || s.Trip.Target != mars.Body || s.Task.Kind != TaskResettle {
 		t.Fatalf("liner did not load and leave: %d aboard, task %v", s.Colonists, s.Task)
 	}
 	s.Trip, s.Body = nil, mars.Body
-	w.resettlement()
+	w.resettlement(false)
 	if mars.Population() != pop+10000 || s.Colonists != 0 || s.Task.Kind != TaskNone {
 		t.Errorf("not settled: Mars %d (was %d), %d aboard", mars.Population(), pop, s.Colonists)
 	}
 	// Mars could take more: the empty liner flies back to the source.
-	w.resettlement()
+	w.resettlement(false)
 	if s.Trip == nil || s.Trip.Target != w.Home || s.Colonists != 0 {
 		t.Errorf("empty liner did not return to the source: trip %+v", s.Trip)
 	}
@@ -62,14 +62,14 @@ func TestResettlement(t *testing.T) {
 	// A source and a destination are not enough: Mars has no spare life support.
 	w, mars, s = resettleWorld()
 	mars.Share[JobLifeSupport] = 0
-	w.resettlement()
+	w.resettlement(false)
 	if s.Colonists != 0 || s.Trip != nil {
 		t.Error("liner left for a destination that cannot feed them")
 	}
 
 	w, _, s = resettleWorld()
 	w.Resettlement.Mode = Advised
-	w.resettlement()
+	w.resettlement(false)
 	if len(w.Resettlement.Proposals) != 1 || s.Trip != nil {
 		t.Fatalf("advised: %v", w.Resettlement.Proposals)
 	}

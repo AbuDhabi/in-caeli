@@ -19,7 +19,7 @@ func TestManualShipsSkipped(t *testing.T) {
 		{"resettlement", func(t *testing.T) (*World, *Ship) {
 			w, _, s := resettleWorld()
 			return w, s
-		}, func(w *World) { w.resettlement() }},
+		}, func(w *World) { w.resettlement(false) }},
 		{"towing", func(t *testing.T) (*World, *Ship) {
 			w, s := dryWorld()
 			return w, s
@@ -53,7 +53,7 @@ func TestManualShipsSkipped(t *testing.T) {
 // way still settles its passengers, then takes no new job.
 func TestManualShipFinishesJob(t *testing.T) {
 	w, mars, s := resettleWorld()
-	w.resettlement()
+	w.resettlement(false)
 	if s.Task.Kind != TaskResettle {
 		t.Fatalf("liner not sent: %+v", s.Task)
 	}
@@ -61,11 +61,11 @@ func TestManualShipFinishesJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Trip, s.Body = nil, mars.Body
-	w.resettlement()
+	w.resettlement(false)
 	if s.Colonists != 0 || s.Task.Kind != TaskNone {
 		t.Fatalf("manual liner did not finish its job: %d aboard, task %+v", s.Colonists, s.Task)
 	}
-	w.resettlement()
+	w.resettlement(false)
 	if s.Trip != nil {
 		t.Error("manual liner took a new job")
 	}

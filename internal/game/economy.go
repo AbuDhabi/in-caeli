@@ -24,11 +24,18 @@ func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad(
 
 func (s *coloniesScreen) tableData() ui.Table {
 	w := s.g.world
-	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Life support", "Industry/d", "Research/d", "Facilities"},
-		Tips: []string{"", "", "", "", "Share of the life support need met; below 100% people die.", "Industry points a day.", "Research points a day.", "Facilities of all types."}}
-	for _, c := range w.Colonies {
+	t := ui.Table{Columns: []string{"Colony", "Body", "Type", "Population", "Life support", "Industry/d", "Research/d", "Facilities", "Contact"},
+		Tips: []string{"", "", "", "", "Share of the life support need met; below 100% people die.", "Industry points a day.", "Research points a day.", "Facilities of all types.", "Without contact: how old the row is."}}
+	for i := range w.Colonies {
+		c, age := w.KnownColony(&w.Colonies[i])
+		contact := "yes"
+		if c.Owner != 0 {
+			contact = "not ours"
+		} else if age > 0 {
+			contact = "no, " + formatAge(age)
+		}
 		t.Rows = append(t.Rows, []string{c.Name, w.Bodies[c.Body].Name, c.Type.String(),
-			formatNumber(float64(c.Population())), formatMet(w, &c, sim.JobLifeSupport), formatPoints(w.IndustryPoints(&c)), formatPoints(w.ResearchPoints(&c)), strconv.Itoa(c.FacilityCount())})
+			formatNumber(float64(c.Population())), formatMet(w, c, sim.JobLifeSupport), formatPoints(w.IndustryPoints(c)), formatPoints(w.ResearchPoints(c)), strconv.Itoa(c.FacilityCount()), contact})
 	}
 	return t
 }
@@ -378,6 +385,8 @@ func standing(c *sim.Colony) []sim.FacilityType {
 	return fs
 }
 
+const tearDown = "Tear down"
+
 // tearItems returns a tear-down button for each row of the facility table t
 // shown in r.
 func (s *economyScreen) tearItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item {
@@ -386,7 +395,7 @@ func (s *economyScreen) tearItems(c *sim.Colony, t *ui.Table, r ui.Rect) []item 
 	idx, rows := s.g.p.Shown(r, t, &s.facilities)
 	for k, i := range idx {
 		f := fs[i]
-		its = append(its, item{r: t.Cells(rows[k])[tearColumn], text: "Tear down", tip: "Removes it at once. Nothing is refunded.",
+		its = append(its, item{r: t.Cells(rows[k])[tearColumn], text: tearDown, tip: "Removes it at once. Nothing is refunded.",
 			do: func() {
 				s.g.confirm(fmt.Sprintf("Tear down the %v at %s? Nothing is refunded.", f, c.Name), func() {
 					s.g.overlay = nil
@@ -477,6 +486,9 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 	y := col.Y
 	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
 	its = append(its, colonySwitcher(row(), c.Name+", "+formatPeople(c.Population()), s.g.stepSelectedColony)...)
+	if text := noContact(s.g.world, c.ID); text != "" {
+		its = append(its, item{r: row(), text: text, tip: noContactTip, dim: true, clr: colorHardship})
+	}
 	if u := c.Uprising; u != nil {
 		text, tip := uprisingText(s.g.world, c)
 		its = append(its, item{r: row(), text: text, tip: tip, dim: true, clr: colorHardship})
@@ -555,9 +567,6 @@ func (s *economyScreen) items(c *sim.Colony) (its []item, top [2]float64, lists 
 			}
 			its = append(its, item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "x", tip: "Remove; points spent on it are lost", cmd: sim.RemoveBuildItem{Colony: c.ID, Index: i}})
 		}
-		for _, o := range s.g.world.OrdersTo(c.ID, false) {
-			its = append(its, item{r: row(), text: inTransit(s.g.world, o), dim: true})
-		}
 		if len(c.Proposals) > 0 {
 			its = append(its, item{r: row(), text: "Proposed", tip: "Advised construction proposes; Accept adds to the queue."})
 			for i, q := range c.Proposals {
@@ -630,7 +639,7 @@ func (s *economyScreen) Update() error {
 	}
 	its = append(its, s.societyItems(c, society)...)
 	its = append(its, s.tearItems(c, &ft, cols[1])...)
-	g.updateItems(append(its, s.targetItems(c, &jt, cols[0])...))
+	g.updateItems(g.reachable(c, append(its, s.targetItems(c, &jt, cols[0])...)))
 	return nil
 }
 
@@ -652,7 +661,7 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 	its, _, _ := s.items(c)
 	its = append(its, s.societyItems(c, society)...)
 	its = append(its, s.tearItems(c, &ft, cols[1])...)
-	g.drawItems(dst, append(its, s.targetItems(c, &jt, cols[0])...))
+	g.drawItems(dst, g.reachable(c, append(its, s.targetItems(c, &jt, cols[0])...)))
 }
 
 // Tooltips of the economy screen.
@@ -661,7 +670,7 @@ const (
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In standard habitats: ×1.65 for lack of gravity. In all others: none."
-	constructionTip = "Manual: you queue. Advised: proposals to accept. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
+	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
 	migrationTip    = "People leave sources for destinations that have room, life support and stability: up to 0.5% a month between colonies at the same body, without ships, and by passenger liner to others."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
 	queueTip        = "Built in order with the colony's industry points; what one project leaves goes to the next. Ships and habitats (from F7) wait without a shipyard and during a blockade."
@@ -672,7 +681,7 @@ var airSteps = [sim.NumAirTargets]float64{sim.AirPressure: 0.25, sim.AirOxygen: 
 
 // facilityRoles says what each facility type does.
 var facilityRoles = [sim.NumFacilityTypes]string{
-	sim.Relay:            "Orders and reports have no light lag, at any distance. With planetary administration also no stability penalty for distance from the capital.",
+	sim.Relay:            "Keeps the colony in contact at any distance, and with it ships without a relay in orbit here and ships with one within its range. With planetary administration also no stability penalty for distance from the capital.",
 	sim.Shipyard:         "Lets the colony build ships and habitats (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
 	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
 	sim.Fortifications:   "Garrison ×2 and +5 stability from policing.",
@@ -718,7 +727,37 @@ func formatNumber(v float64) string {
 	return string(out)
 }
 
-// inTransit describes an order still on its way at light speed.
-func inTransit(w *sim.World, o sim.InTransit) string {
-	return fmt.Sprintf("%s (in transit, arrives in %s)", o.Text, formatDuration(o.Arrive-w.Time))
+// noContact says that colony id is out of contact and how old what we know of
+// it is, or returns "" if it is in contact.
+func noContact(w *sim.World, id sim.ColonyID) string {
+	c := &w.Colonies[id]
+	if c.Silent == nil {
+		return ""
+	}
+	return "No contact: as of " + formatAge(w.Time-c.Silent.Since) + " ago"
+}
+
+const noContactTip = "Outside the capital's system a colony needs an entanglement relay. Until it has one it takes no orders, and its construction is automatic, to build one."
+
+// reachable returns its, the items for colony c, without the orders if c is
+// out of contact. Buttons that only change the display stay.
+func (g *Game) reachable(c *sim.Colony, its []item) []item {
+	if g.world.Colonies[c.ID].Silent == nil {
+		return its
+	}
+	var out []item
+	for _, it := range its {
+		switch it.cmd.(type) {
+		case nil, sim.ShowBuild, sim.ShowQueue, sim.ShowTerraform:
+		default:
+			if len(it.text) == 1 {
+				continue // -, +, x and ^ say nothing without their button
+			}
+			it.cmd, it.dim = nil, true
+		}
+		if it.text != tearDown {
+			out = append(out, it)
+		}
+	}
+	return out
 }

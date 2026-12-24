@@ -131,8 +131,10 @@ testing possible.
   paused, so the UI shows its effect immediately.
 - A command to a ship or colony out of contact is refused with an error (see
   [design/ships.md](design/ships.md#contact)). There is no light lag and no
-  queue of orders under way (redesign, [roadmap M14](roadmap.md#m14-redesign);
-  until it is built, `sim/lag.go` holds both).
+  queue of orders under way. `sim/contact.go` finds out at the end of every
+  tick what is in contact. `Silent` on a ship or colony out of contact holds
+  a copy of its last known state, which the client shows (`KnownShip`,
+  `KnownColony`), and the news that waits.
 - Replays record each command with the game time at which it was given.
 
 Read access from the client is direct (the client may read `World` fields)
@@ -182,7 +184,7 @@ because the simulation and the client run on the same goroutine.
 
 ### Save files
 
-- Format: `{"version": 8, "rng": <PCG state>, "world": <World>}` encoded
+- Format: `{"version": 9, "rng": <PCG state>, "world": <World>}` encoded
   with `encoding/json`, compressed with `compress/gzip`
   (`sim.World.Save`, `sim.Load`). JSON keeps saves debuggable; gzip keeps
   them small.

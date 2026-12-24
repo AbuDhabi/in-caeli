@@ -66,7 +66,7 @@ func (s *automationScreen) items() (its []item, top float64) {
 	label("Construction per colony (job allocation on F4)")
 	var own []*sim.Colony
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 {
+		if c, _ := w.KnownColony(&w.Colonies[i]); c.Owner == 0 {
 			own = append(own, c)
 		}
 	}

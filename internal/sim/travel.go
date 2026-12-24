@@ -241,7 +241,7 @@ func (w *World) moveShips() {
 			s.Trip = nil
 			w.deliverAsteroid(s)
 			w.visit(w.SystemOf(s.Body))
-			w.event(EventShipArrived, -1, false, "%s arrived at %s", s.Name, w.Bodies[s.Body].Name)
+			w.shipEvent(s, EventShipArrived, -1, false, "%s arrived at %s", s.Name, w.Bodies[s.Body].Name)
 		}
 	}
 }

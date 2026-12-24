@@ -200,8 +200,8 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 	}
 	// Ships in warp at their last known positions, with course lines.
 	for i := range w.Ships {
-		sh := &w.Ships[i]
-		t := w.Time - w.ShipReportAge(sh)
+		sh, age := w.KnownShip(&w.Ships[i])
+		t := w.Time - age
 		p := w.ShipPlace(sh, t)
 		if !p.Warp {
 			continue

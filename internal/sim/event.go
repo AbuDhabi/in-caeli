@@ -112,12 +112,27 @@ func (w *World) Pauses(k EventKind) bool {
 	return k.Severity() == Urgent
 }
 
-// event records an event and requests a pause if its kind pauses.
+// event records an event and requests a pause if its kind pauses. News of a
+// colony out of contact waits until contact is back.
 func (w *World) event(k EventKind, c ColonyID, auto bool, format string, args ...any) {
-	w.Events = append(w.Events, Event{Time: w.Time, Kind: k, Colony: c, Auto: auto, Text: fmt.Sprintf(format, args...)})
+	e := Event{Time: w.Time, Kind: k, Colony: c, Auto: auto, Text: fmt.Sprintf(format, args...)}
+	if c >= 0 && int(c) < len(w.Colonies) && w.Colonies[c].Silent != nil && w.Colonies[c].Owner == 0 {
+		w.Colonies[c].Silent.News = append(w.Colonies[c].Silent.News, e)
+		return
+	}
+	w.Events = append(w.Events, e)
 	if w.Pauses(k) {
 		w.PauseRequested = true
 	}
+}
+
+// shipEvent records news of ship s, which waits while s is out of contact.
+func (w *World) shipEvent(s *Ship, k EventKind, c ColonyID, auto bool, format string, args ...any) {
+	if s.Silent != nil {
+		s.Silent.News = append(s.Silent.News, Event{Time: w.Time, Kind: k, Colony: c, Auto: auto, Text: fmt.Sprintf(format, args...)})
+		return
+	}
+	w.event(k, c, auto, format, args...)
 }
 
 // formatPeople formats a number of people, such as "8.2 billion".
