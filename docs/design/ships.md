@@ -383,8 +383,9 @@ it passes over a colony that it would starve on the way to or be stuck at.
   stars or belts: those take habitats.
 - The ship is used up (human). Its colonists and crew become the people. The
   colony gets an entanglement relay, whose price is part of the colony
-  module's, whether or not the ship had a relay module (human). Nothing else
-  is left.
+  module's, whether or not the ship had a relay module (human). It has
+  [living space](economy.md#living-space) for 110% of the people the ship can
+  carry, loaded or not (human). Nothing else is left.
 - An automated colony ship takes colonists aboard like any other. The player
   can unload them first; the ship then founds an empty colony (human).
 
@@ -392,7 +393,8 @@ it passes over a colony that it would starve on the way to or be stuck at.
 
 - A passenger or colony ship at a player colony loads up to its capacity, at
   most half of the colony's people, and settles them at another player
-  colony below its population limit.
+  colony below its population limit, or its living space on a world without
+  habitability.
 - **Resettlement automation**: idle passenger ships carry people from
   colonies marked as sources to destinations that can take them (see
   [economy.md](economy.md#moving-people)).

@@ -12,6 +12,7 @@ func resettleWorld() (*World, *Colony, *Ship) {
 	home, mars := &w.Colonies[0], &w.Colonies[1]
 	home.Migration, mars.Migration = MigrationSource, MigrationDestination
 	home.Stability, mars.Stability = 80, 80
+	mars.Space = 1e6
 	w.Resettlement.Mode = Automatic
 	w.launch(home, &w.Classes[caravel], w.Classes[caravel].Stats())
 	return w, mars, &w.Ships[len(w.Ships)-1]
@@ -27,6 +28,7 @@ func TestCanTake(t *testing.T) {
 		{"not a destination", func(c *Colony) { c.Migration = MigrationSource }, false},
 		{"life support short", func(c *Colony) { c.Share[JobLifeSupport] /= 2 }, false},
 		{"no room", func(c *Colony) { c.Pops[0].Size = peoplePerEarth }, false},
+		{"no living space", func(c *Colony) { c.Space = 15000 }, false},
 		{"unrest", func(c *Colony) { c.Stability = 20 }, false},
 	}
 	for _, tt := range tests {

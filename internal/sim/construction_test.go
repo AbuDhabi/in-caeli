@@ -80,7 +80,10 @@ func TestBuild(t *testing.T) {
 		t.Errorf("moved: %v, queue %+v", err, c.Queue)
 	}
 	c.Queue = nil
-	w.build(c) // the points are lost
+	w.build(c) // the points are lost: this world is habitable
+	if c.Space != 0 {
+		t.Errorf("living space for %g on a habitable world", c.Space)
+	}
 	c.Queue = []BuildItem{{Type: Fortifications}}
 	if w.build(c); !near(c.Queue[0].Progress, day) {
 		t.Errorf("%g points after a day, want %g", c.Queue[0].Progress, day)

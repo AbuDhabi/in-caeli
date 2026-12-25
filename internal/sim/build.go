@@ -116,10 +116,13 @@ func (w *World) QueueDays(c *Colony) []float64 {
 	return days
 }
 
-// build spends colony c's industry points of the day on its queue. It may add
-// colonies, so c is not valid afterwards.
+// build spends colony c's industry points of the day on its queue, and what
+// that leaves on living space. It may add colonies, so c is not valid
+// afterwards.
 func (w *World) build(c *Colony) {
-	w.work(&c.Queue, w.IndustryPoints(c), c.Body, c, c.Name, c.canBuild)
+	id := c.ID
+	left := w.work(&c.Queue, w.IndustryPoints(c), c.Body, c, c.Name, c.canBuild)
+	w.buildSpace(&w.Colonies[id], left)
 }
 
 // shipsBuild has the construction ships work on their queues for a day. A
@@ -144,10 +147,10 @@ func (w *World) shipsBuild() {
 }
 
 // work spends points on queue q of a builder at body b, in order, skipping
-// what can says has to wait. What an item leaves goes to the next one; points
-// left over are lost. The first free habitat goes on next to that, as fast as
-// all the points would build it. c is the builder if it is a colony, else nil.
-func (w *World) work(q *[]BuildItem, points float64, b BodyID, c *Colony, builder string, can func(*BuildItem) bool) {
+// what can says has to wait. What an item leaves goes to the next one; it
+// returns the points left over. The first free habitat goes on next to that,
+// as fast as all the points would build it. c is the builder if it is a colony, else nil.
+func (w *World) work(q *[]BuildItem, points float64, b BodyID, c *Colony, builder string, can func(*BuildItem) bool) float64 {
 	var habitats []ColonyType
 	next := func(free bool) int {
 		return slices.IndexFunc(*q, func(it BuildItem) bool { return w.FreeHabitat(it.Habitat, b) == free && can(&it) })
@@ -173,6 +176,7 @@ func (w *World) work(q *[]BuildItem, points float64, b BodyID, c *Colony, builde
 		left := w.ItemPoints(b, it) - it.Progress
 		if points*speed < left {
 			it.Progress += points * speed
+			points = 0
 			break
 		}
 		points -= max(0, left) / speed
@@ -196,6 +200,7 @@ func (w *World) work(q *[]BuildItem, points float64, b BodyID, c *Colony, builde
 	for _, t := range habitats {
 		w.addHabitat(t, b, builder)
 	}
+	return points
 }
 
 // credit puts points into the project at the front of c's queue, if any.

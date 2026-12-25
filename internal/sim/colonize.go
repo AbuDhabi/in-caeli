@@ -42,6 +42,7 @@ func (c FoundColony) apply(w *World) error {
 		Construction: Automatic,
 		Faction:      w.Ruling(),
 		Milestone:    milestoneBelow(people),
+		Space:        spaceMargin * float64(s.Stats.PeopleCapacity()+int64(s.Stats.Crew)),
 	}
 	if people > 0 {
 		col.Pops = []Pop{{Species: "human", Size: people}}

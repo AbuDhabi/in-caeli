@@ -128,7 +128,7 @@ func TestNatives(t *testing.T) {
 	}
 
 	// Births are natives, whatever the deaths.
-	mars.Pops[0].Size, mars.Natives = 1e6, 0.5
+	mars.Pops[0].Size, mars.Natives, mars.Space = 1e6, 0.5, 1e9
 	births, _ := w.Growth(mars)
 	w.grow(mars)
 	if want := (0.5 + births/12) / (1 + births/12); births <= 0 || !near(mars.Natives, want) {

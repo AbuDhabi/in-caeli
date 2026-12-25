@@ -191,6 +191,10 @@ func TestSettleAndLoadColonists(t *testing.T) {
 	id = shipAtMars(w, ark)
 	s := w.Ship(id)
 	n := s.Colonists
+	if applyNow(w, Settle{Ship: id, Colony: 1}) == nil {
+		t.Error("settled more people than the living space holds")
+	}
+	mars.Space = 1e5
 	if err := applyNow(w, Settle{Ship: id, Colony: 1}); err != nil || mars.Population() != pop+n || s.Colonists != 0 {
 		t.Fatalf("settle: %v, population %d (was %d), ship keeps %d", err, mars.Population(), pop, s.Colonists)
 	}

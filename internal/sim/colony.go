@@ -48,6 +48,8 @@ type Colony struct {
 	WorldShare                     [NumJobs]float64 // Share before a habitat left its world, for the next one
 	IndustryWeight, ResearchWeight float64          // how the automatic targets split what the needs leave
 
+	Space float64 // people a surface colony has built living space for; see NeedsSpace
+
 	TowedBy ShipID // tug that has this habitat in tow, or 0
 
 	Owner     PolityID // 0 is the player
@@ -94,9 +96,42 @@ func (c *Colony) Population() int64 {
 	return n
 }
 
-// capacity returns how many people the colony holds: on a world by its
-// size, in a habitat by its type.
+// Living space on worlds where nobody can live in the open (human).
+const (
+	spaceMargin   = 1.1 // room a new colony has, against the people its ship could bring
+	spacePerPoint = 10  // people that an industry point builds living space for
+)
+
+// NeedsSpace reports whether colony c is on a world without habitability, so
+// that it holds only as many people as it has built living space for.
+func (w *World) NeedsSpace(c *Colony) bool {
+	return c.Type == Surface && w.Bodies[c.Body].Habitability == 0
+}
+
+// buildSpace adds living space at colony c for the industry points of the day
+// that its projects left over.
+func (w *World) buildSpace(c *Colony, points float64) {
+	if !w.NeedsSpace(c) {
+		return
+	}
+	if c.Space == 0 { // the home world, or a save from before living space
+		c.Space = float64(c.Population())
+	}
+	c.Space = max(c.Space, min(c.Space+spacePerPoint*points, c.maxPeople(w)))
+}
+
+// capacity returns how many people the colony holds: maxPeople, or the living
+// space if it needs that.
 func (c *Colony) capacity(w *World) float64 {
+	if w.NeedsSpace(c) {
+		return min(c.Space, c.maxPeople(w))
+	}
+	return c.maxPeople(w)
+}
+
+// maxPeople returns how many people the colony can hold at most: on a world
+// by its size, in a habitat by its type.
+func (c *Colony) maxPeople(w *World) float64 {
 	if c.Type == Surface {
 		return peoplePerEarth * w.Bodies[c.Body].area() * w.Modifier(ModOutdoors)
 	}

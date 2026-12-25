@@ -33,7 +33,7 @@ A colony is one of:
 
 | Kind | Where | People it holds |
 |------|-------|-----------------|
-| Surface colony | a world with a solid surface; at most one per world | by the size of the world |
+| Surface colony | a world with a solid surface; at most one per world | by the size of the world, on one without habitability by its [living space](#living-space) |
 | Orbital habitat | in orbit of any body, or in a belt; any number per body | by the habitat type, see [ships.md](ships.md#orbital-habitats) |
 
 A colony founded on a world that nobody can live on in the open is still a
@@ -44,13 +44,38 @@ player's.
 
 ### Population limit
 
-The size of the world alone sets how many people a surface colony holds;
-habitability does not matter (human):
+The size of the world alone sets how many people a surface colony can hold
+(human):
 
 `limit = 2e10 × (radius / Earth radius)²`
 
 Earth holds 20 billion, Mars 5.7 billion, the Moon 1.5 billion. Technologies
 raise the limit of worlds, not of habitats.
+
+### Living space
+
+While the habitability of a world is 0, a surface colony holds only as many
+people as it has built living space for, whatever the world could hold (human):
+
+- A colony ship leaves living space for 110% of the colonists it can carry
+  plus its crew, loaded or not (human): 11 000 people for one colony module.
+- Industry points that the projects leave over build more, up to the limit
+  of the world (human): room for 10 people per point (tune). So projects come
+  first, and a colony that always has some builds no living space.
+- Nobody moves into a colony that is full, and births stop there. Before
+  that, births do not slow down: only the size of the world does that.
+- From habitability 1 on this limit is gone and no more living space is
+  built. What there is stays, and counts again if the habitability falls
+  back to 0 (human). People beyond it then stay too, but no more are born.
+- A colony on such a world that never had any, like the home world, starts
+  with living space for the people it has.
+
+Industry grows with the square root of the people and births with their
+number, so living space holds back large colonies more than small ones, and
+immigration most: a colony of 10 000 on Mars adds room for some 2 500 people a
+year, a quarter of a passenger ship's load. Measured over 300 years on three
+seeds, colonies that grow by births alone end with 50 to 80% of the people they
+had without this limit.
 
 ## Richness
 
@@ -209,7 +234,8 @@ Everything built costs industry points: facilities, ships and habitats.
 
 - Each colony has one **project queue**. The colony's industry points of the
   day go to the first item; what is left when it finishes goes to the next.
-  Points left over with an empty queue are lost.
+  Points left over build [living space](#living-space) on a world without
+  habitability; elsewhere they are lost.
 - A colony builds only with its own industry (human). Construction ships
   have their own small output and their own queue (see
   [ships.md](ships.md#construction)).
@@ -274,7 +300,8 @@ are the player's. **Advised** proposes the same choice.
 
 Monthly, per colony, with rates per year:
 
-- `births = 3% × fertility × (1 − people / limit) × surplus bonus / health strain`
+- `births = 3% × fertility × (1 − people / limit) × surplus bonus / health strain`,
+  with the limit of the world's size, and none beyond the [living space](#living-space)
 - `deaths = 0.8% × health strain × medicine + 50% × missing life support`
 - `fertility = 1 / (1 + 4 × decadence)`, times the policies on births.
 - Health strain comes from gravity, temperature, air, water and radiation,
@@ -357,7 +384,7 @@ Daily, per colony, in colony order:
 
 1. Needs, met shares, industry and research points.
 2. Terraforming effort from the life support surplus.
-3. Projects.
+3. Projects, then living space from what they leave.
 
 Monthly, per colony: allocation automation, movement toward the targets,
 births and deaths, migration at the same body, decadence. Politics runs

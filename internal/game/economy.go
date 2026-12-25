@@ -385,7 +385,7 @@ func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 var jobTips = [sim.NumJobs]string{
 	sim.JobLifeSupport: "Air, water, food and shelter. The need is small on habitable worlds; on hostile ones richness lowers it. Below 100% people die; a surplus raises births by up to 10%.",
 	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. If the need is not met, stability falls; a surplus raises stability and decadence.",
-	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. Unused points are lost.",
+	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. What the projects leave builds living space on worlds without habitability; elsewhere it is lost.",
 	sim.JobResearch:    "Research points for the whole empire. They grow with the square root of the workers and with richness.",
 }
 
@@ -732,6 +732,13 @@ func (s *economyScreen) projectsColumn(l *rowList, c *sim.Colony) {
 	for i, q := range c.Proposals {
 		l.button("Accept "+q.Type.String(), "Adds the proposed project to the queue.", sim.AcceptProposal{Colony: c.ID, Index: i})
 	}
+	if w.NeedsSpace(c) {
+		clr := color.Color(nil)
+		if float64(c.Population()+1) > w.Housing(c) {
+			clr = colorHardship
+		}
+		l.line("Living space for "+formatPeople(int64(w.Housing(c))), spaceTip, clr)
+	}
 	l.toggle(fmt.Sprintf("Projects (%d)", len(c.Queue)), queueTip, c.HideQueue, sim.ShowQueue{Colony: c.ID, Show: c.HideQueue})
 	if !c.HideQueue {
 		g.queueRows(l, c.ID, 0, c.Body, c.Queue, w.QueueDays(c))
@@ -938,6 +945,7 @@ const (
 	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system, one per system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
 	migrationTip    = "People leave sources for destinations that have room, life support and order. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
+	spaceTip        = "Nobody can live in the open here, so the colony holds only as many people as it has living space for. Full, it has no births and takes no one in.\nIndustry points that the projects leave over build more, up to what the world can hold. The limit ends once habitability is above 0."
 	queueTip        = "Built in order with the colony's industry points; what one project leaves goes to the next. Ships and habitats (from F7) wait without a shipyard and during a blockade."
 )
 

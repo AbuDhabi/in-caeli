@@ -134,11 +134,77 @@ func TestHealthStrain(t *testing.T) {
 	}
 }
 
-// The size of a world alone sets how many people it holds.
+// TestLivingSpace checks the room of a colony on a world where nobody can
+// live in the open (human): what its ship brings and 10% more, then what the
+// industry its projects leave over builds, up to what the world can hold.
+func TestLivingSpace(t *testing.T) {
+	for _, loaded := range []bool{true, false} {
+		w := solarWorld()
+		s := w.Ship(shipAtMars(w, ark))
+		want := 1.1 * float64(10000+s.Stats.Crew)
+		if !loaded {
+			s.Colonists = 0
+		}
+		if err := applyNow(w, FoundColony{Ship: s.ID}); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.Colonies[1].capacity(w); !near(got, want) {
+			t.Errorf("loaded %v: room for %g, want %g", loaded, got, want)
+		}
+	}
+
+	w, c := bareColony(1e6)
+	b := &w.Bodies[0]
+	b.Habitability, c.Space = 0, 1e6
+	w.startJobs(c) // more life support
+	points := w.IndustryPoints(c)
+	c.Queue = []BuildItem{{Type: Fortifications}}
+	if w.build(c); c.Space != 1e6 {
+		t.Errorf("a project took all the points, and there is room for %g", c.Space)
+	}
+	c.Queue[0].Progress = w.FacilityPoints(c, Fortifications) - points/4
+	if w.build(c); !near(c.Space, 1e6+spacePerPoint*points*3/4) {
+		t.Errorf("room for %g with three quarters of %g points", c.Space, points)
+	}
+	c.Space = c.maxPeople(w) - 1
+	if w.build(c); c.Space != c.maxPeople(w) {
+		t.Errorf("room for %g, the world holds %g", c.Space, c.maxPeople(w))
+	}
+
+	// Births fill the room and stop.
+	c.Pops[0].Size, c.Space = 999_900, 1e6
+	for range 24 {
+		w.grow(c)
+	}
+	if n := c.Population(); n != 1e6 {
+		t.Errorf("%d people with room for a million", n)
+	}
+	// A habitable world has no such limit, and keeps the living space.
+	b.Habitability = 1
+	if w.build(c); c.capacity(w) != c.maxPeople(w) || c.Space != 1e6 {
+		t.Errorf("habitable: holds %g, living space %g", c.capacity(w), c.Space)
+	}
+	if w.grow(c); c.Population() <= 1e6 {
+		t.Error("no growth past the living space on a habitable world")
+	}
+	// Too many people when it is not habitable any more: they stay, but no
+	// more are born.
+	b.Habitability, c.Pops[0].Size = 0, 2e6
+	if births, deaths := w.Growth(c); births != 0 || deaths > 0.02 {
+		t.Errorf("crowded: births %g, deaths %g", births, deaths)
+	}
+	// A world that never needed any starts with room for its people.
+	c.Space, c.Queue = 0, nil
+	if w.build(c); c.Space < 2e6 {
+		t.Errorf("room for %g of 2 million", c.Space)
+	}
+}
+
+// The size of a world alone sets how many people it can hold.
 func TestPopulationLimit(t *testing.T) {
 	w, c := bareColony(1e6)
 	for _, tt := range []struct{ r, want float64 }{{1, 2e10}, {0.532, 5.66e9}, {0.273, 1.49e9}} {
-		w.Bodies[0].Radius, w.Bodies[0].Habitability = tt.r*EarthRadius, 0
+		w.Bodies[0].Radius, w.Bodies[0].Habitability = tt.r*EarthRadius, 50
 		if got := c.capacity(w); math.Abs(got/tt.want-1) > 0.01 {
 			t.Errorf("%g Earth radii: %g people, want %g", tt.r, got, tt.want)
 		}

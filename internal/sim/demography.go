@@ -59,14 +59,18 @@ func (w *World) BirthsBelowDeaths(c *Colony) bool {
 // a year.
 func (w *World) Growth(c *Colony) (births, deaths float64) {
 	crowding := 1.0
-	if capacity := c.capacity(w); capacity > 0 {
-		crowding = float64(c.Population()) / capacity
+	people := float64(c.Population())
+	if most := c.maxPeople(w); most > 0 {
+		crowding = people / most
 	}
 	met := w.Met(c, JobLifeSupport)
 	surplus := 1 + min(surplusMax, surplusBirths*max(0, met-1))
 	strain := w.HealthStrain(c)
 	births = birthRate * w.Fertility(c) * surplus / strain * max(0, 1-crowding)
 	deaths = deathRate*w.deathFactor()*strain + starveRate*max(0, 1-met)
+	if people > 0 && w.NeedsSpace(c) { // no more than what fills the living space in a month
+		births = min(births, max(0, deaths+12*(c.capacity(w)/people-1)))
+	}
 	return births, deaths
 }
 
