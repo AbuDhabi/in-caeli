@@ -23,6 +23,13 @@ life support allocations required are lower proportionally to how habitable the 
 
 Habitability does not define how many people can live on a world; world size alone does that.
 
+Until a world gets its habitability above minimum, it has strict limits on how many colonists can live there.
+The initial colony founded by a colony module equipped ship should provide living space for 10% more than the 
+total amount of colonists it could have brought plus crew (regardless if it was loaded). A colony like this
+spends its unused industry output on constructing additional living space, up to the maximum the world can
+hold based on its size. Once the world is habitable, this limit vanishes, but the existing spaces are kept
+in case it ever reverts to uninhabitable again.
+
 ## Health
 
 Non-optimal gravity, temperature, moisture, radiation and atmospheric factors also affect the death and 
