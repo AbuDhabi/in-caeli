@@ -46,6 +46,13 @@ Stability represents the placidity and obedience of the population to the govern
 stability means unrest, disorder and disobedience. High stability means order, internal peace
 and following orders.
 
+Maximum stability means, among other things, that the job allocations will actually be obeyed
+(eventually). Less than that means some compromise between that and what the population requires
+in terms of life support and indulgences, proportional to the instability. At minimum value,
+deviance from life support and indulgences are essentially ignored, and other allocations change
+very slowly. More stability - quicker changes, closer to the targets. Less stability - slower
+changes, compromised to some extent by life support and indulgences requirements.
+
 ## Resources
 
 Natural resources are treated abstractly, per type of world. Rocky worlds have abundant mineral
