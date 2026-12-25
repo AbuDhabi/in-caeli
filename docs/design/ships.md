@@ -133,7 +133,7 @@ Drives power themselves.
 | Pathfinder survey ship | survey, 1 rocket, 1 tank | 112 t | 10 300 | 15.3 km/s |
 | Ark colony ship | colony, 8 rockets, 130 tanks | 14 900 t | 214 000 | 15 km/s |
 | Caravel passenger liner | passenger, 6 rockets, 80 tanks | 9 000 t | 114 000 | 15 km/s |
-| Mason construction ship | construction, 4 rockets, 30 tanks | 3 600 t | 158 000 | 15 km/s |
+| Mason construction ship | construction, 7 rockets, 56 tanks, stores for 20 years | 6 400 t | 299 000 | 15 km/s |
 | Wayfarer warp scout | survey, fusion drive, warp drive, relay, scoops | 266 t | 56 800 | 212 km/s |
 | Exodus warp colony ship | colony, 8 fusion drives, warp drive, relay | 12 600 t | 286 000 | 78 km/s |
 
@@ -170,6 +170,13 @@ Ships and habitats are built in two places (human):
    ones. A ship under way does not build, nor does one with an enemy fleet at
   the same body. Supplies of the crew keep running
    down away from colonies.
+
+   One module needs 110 years for an inflatable habitat, 205 for a standard one
+   and 340 for an asteroid habitat, before technology; with all of it an
+   asteroid habitat takes 5. Whoever wants it faster puts more construction
+   modules on the ship (decision, human): ten of them build a standard
+   habitat in 20 years. The Mason carries stores for 20 years; for longer work
+   it needs a colony at the same body or an automation module.
 
 - A finished ship takes its crew, and colony ships and troop bays their
   people, from the colony. One built by a construction ship takes them from
@@ -352,7 +359,8 @@ Survey automation is unchanged in its choice of targets and its safety
 margins. The way back is planned on the fuel that the way out leaves. A
 survey ship low on fuel goes to the nearest colony with a refinery
 or, with fuel scoops, to a giant. For helium-3 it uses giants and habitats
-with a refinery there.
+with a refinery there. If its supplies do not last for the trip, it restocks
+at the nearest colony first, or at the one it reaches soonest.
 
 ## Colonization
 

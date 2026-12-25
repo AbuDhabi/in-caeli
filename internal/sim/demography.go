@@ -17,7 +17,7 @@ const (
 	decadenceRise     = 0.01     // always
 	decadenceHarsh    = 0.015    // fall at habitability 0
 	decadenceIndulged = 0.04     // rise at a full surplus of indulgences
-	decadenceWant     = 0.2      // fall without any indulgences or life support
+	decadenceWant     = 0.04     // fall without any indulgences or life support
 	decadenceBattle   = 1.0 / 60 // fall per day of ground combat at the colony
 	decadenceWork     = 0.25     // working share lost at full decadence
 	decadenceDefense  = 0.5      // defense firepower lost at full decadence

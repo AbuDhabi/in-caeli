@@ -130,6 +130,9 @@ func (w *World) spread(n *network, gone func(*Ship) bool) {
 func (w *World) contactNetwork(gone func(*Ship) bool, torn ColonyID) *network {
 	n := &network{systems: map[SystemID]bool{}}
 	add := func(b BodyID) {
+		if n.systems[w.SystemOf(b)] {
+			return // one relay does for a system; finding its place is slow
+		}
 		p := w.bodyPlace(b, w.Time)
 		n.hubs, n.systems[p.System] = append(n.hubs, p), true
 	}

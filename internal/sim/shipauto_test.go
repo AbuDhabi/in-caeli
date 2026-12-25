@@ -99,6 +99,30 @@ func TestSurveyRefuel(t *testing.T) {
 	}
 }
 
+// TestSurveyRefuelFeedsCrew checks that a crewed ship low on propellant heads
+// for the refinery at home only if its supplies last, and else for the nearest
+// colony.
+func TestSurveyRefuelFeedsCrew(t *testing.T) {
+	for _, tt := range []struct {
+		supplies float64 // share of full
+		want     BodyID
+	}{{1, 1}, {0.01, 3}} {
+		w := solarWorld()
+		w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Deimos", Kind: KindRocky, Parent: 2, Orbit: Orbit{A: 2.35e7, GM: 4.28e13}})
+		w.startSurveys()
+		w.Surveys[2].Level = OrbitalSurvey
+		w.SurveyAuto.Mode = Automatic
+		w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
+		w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Deimos", Body: 3})
+		s := &w.Ships[0]
+		s.Body, s.Propellant, s.Supplies = 2, 0.2*s.Stats.Propellant, tt.supplies*s.Stats.Supplies
+		w.surveyAutomation()
+		if s.Trip == nil || s.Trip.Target != tt.want {
+			t.Errorf("supplies %g: trip %+v, want to %d", tt.supplies, s.Trip, tt.want)
+		}
+	}
+}
+
 // ftlWorld is twoSystems with Mars surveyed, Far detected, and a full
 // Wayfarer at Earth. The home system has nothing left to survey, so the
 // automation looks across systems.

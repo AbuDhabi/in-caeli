@@ -779,18 +779,17 @@ Rules for this milestone:
 - [x] **M14.10 Screens.** F3, F4, F5, F7 and F9 as specified, body details,
   galaxy list, new game and load screens; icons of removed things deleted.
   Done when: layout tests pass and a human confirms the screens.
-- [ ] **M14.11 Balance.** After M15, which changes stability, decadence and
-  coups; measuring before it would be done twice. Automatic games over 900 years on several seeds:
-  population, decadence, stability, building times, technology dates,
-  uprisings; the numbers in the documents follow. Known problem, for the
-  human to decide: at 2 points a day a Mason needs about 190 years for a
-  standard habitat, and its supplies last 853 days, too short for the trip to
-  a giant or a far belt. A free asteroid habitat takes it 340 years, an
-  O'Neill cylinder 6 800 and a McKendree cylinder 274 000; with every
-  technology 5, 94 and 3 750. In most automatic games the home world falls
-  from 8 billion people to 1 to 5 billion in a few centuries, by decadence;
-  the technology thresholds are tuned to that and need another look when it
-  changes.
+- [ ] **M14.11 Balance.** Measured and tuned; waits for a human to play a
+  game. Automatic games over 900 years on several seeds, and games with a
+  scripted player who founds colonies: population, decadence, stability,
+  factions in power, coups, independence, technology dates. The results are in
+  [economy.md](design/economy.md#the-home-world-over-centuries),
+  [politics.md](design/politics.md#measured) and
+  [technology.md](design/technology.md#breakthroughs).
+  Changed: missing indulgences and life support lower decadence five times
+  slower; coups against a stable government succeed more often; the Mason has
+  stores for 20 years. Decided (human): the Mason stays at 2 points a day, and
+  the decline of the home world stays.
   Done when: the results are written into the design documents and a human
   has played a game.
 
@@ -866,11 +865,3 @@ Rules for this milestone:
   a relay is given up, events that pause.
   Done when: layout tests pass, a test shows that no screen text or event
   contains a number for stability or loyalty, and a human confirms the screens.
-
-After that M14.11, with more to measure: how often each faction holds power, how
-long colonies stay with and without a garrison, coups per century, how often
-lost relays break up the polity. A rough model outside the game (600 years,
-120 runs, colonies that grow to a billion and more) gave 0.7 coups in the
-capital, populists in power 75% of the time, and without any garrison 25% to
-50% of the colonies leaving, most after more than a century; with 200 firepower
-in the system none left.

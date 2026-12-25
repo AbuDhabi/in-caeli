@@ -108,7 +108,8 @@ func (w *World) surveyAutomation() {
 
 // refuel has idle ship s fill its tanks if they are low, for automation a,
 // and reports whether that keeps it from other work: in its system if it
-// can, else at the nearest refinery, else it at least restocks at base.
+// can, else at the nearest refinery its supplies last for, else it at least
+// restocks at base.
 func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 	if w.refuelling(s, base) {
 		return true
@@ -117,10 +118,10 @@ func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 		return false
 	}
 	to, ok := w.fuelStop(s, base, false)
-	if depot := w.surveyBase(s, true); !ok && depot != nil {
+	if depot := w.surveyBase(s, true); !ok && depot != nil && w.feedsTrip(s, depot.Body) {
 		to, ok = depot.Body, true
 	} else if !ok && base != nil {
-		to, ok = base.Body, true
+		to, ok = w.haven(s, base).Body, true
 	}
 	if ok && to != s.Body {
 		w.send(s, to, a, "to refuel at")
@@ -128,11 +129,45 @@ func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 	return true
 }
 
+// feedsTrip reports whether the supplies of s, with supplyMargin, last for
+// the trip to target. A ship may set out for a colony of ours without them,
+// but automation must not starve a crew that another colony could feed.
+func (w *World) feedsTrip(s *Ship, target BodyID) bool {
+	if s.Crew == 0 || s.Body == target {
+		return true
+	}
+	tr, _, err := w.PlanTrip(s, target)
+	return err == nil && float64(tr.Arrive-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
+}
+
+// haven returns where s should restock: base, the nearest colony, or, if its
+// supplies do not last for the trip there, the one it reaches soonest. A warp
+// trip to the next system can be faster than a slow one across this one.
+func (w *World) haven(s *Ship, base *Colony) *Colony {
+	if w.feedsTrip(s, base.Body) {
+		return base
+	}
+	best, soonest := base, Time(math.MaxInt64)
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c.Owner != 0 || c.Blockaded || w.UnderWay(c) {
+			continue
+		}
+		if tr, _, err := w.PlanTrip(s, c.Body); err == nil && tr.Arrive < soonest {
+			best, soonest = c, tr.Arrive
+		}
+	}
+	return best
+}
+
 // restock sends s, which has nothing to do, back into contact, or to base if
 // it is short of what base has. A ship at its base is serviced daily.
 func (w *World) restock(s *Ship, base *Colony, a *ShipAutomation) {
 	if w.returnToContact(s, a) {
 		return
+	}
+	if base != nil && s.Body != base.Body {
+		base = w.haven(s, base)
 	}
 	if base != nil && s.Body != base.Body && (s.Supplies < s.Stats.Supplies || base.Has(Refinery) && s.Propellant < s.Stats.Propellant) {
 		w.send(s, base.Body, a, "to restock at")

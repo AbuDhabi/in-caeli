@@ -30,7 +30,8 @@ func (w *World) refuelling(s *Ship, base *Colony) bool {
 	if base != nil && s.Body == base.Body || w.harvest(s, true) < 1 {
 		return false
 	}
-	return s.Crew == 0 || w.suppliesReach(s, s.Body, w.Time+Day, base)
+	return s.Crew == 0 || w.suppliesReach(s, s.Body, w.Time+Day, base) ||
+		base != nil && !w.feedsTrip(s, w.haven(s, base).Body) // on its way it would starve; more fuel makes it faster
 }
 
 // suppliesReach reports whether the supplies of s, with supplyMargin, last
@@ -60,7 +61,7 @@ func (w *World) fuelStop(s *Ship, base *Colony, helium bool) (BodyID, bool) {
 			continue
 		}
 		depot := (b.Kind.IsGiant() || !helium) && w.ownAt(b.ID, (*Colony).refuels) != nil
-		if !depot && (s.Stats.Scoop == 0 || !b.Kind.IsGiant()) {
+		if !depot && (s.Stats.Scoop == 0 || !b.Kind.IsGiant()) || depot && !w.feedsTrip(s, b.ID) {
 			continue
 		}
 		t := *s

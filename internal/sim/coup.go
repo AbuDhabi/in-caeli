@@ -6,17 +6,15 @@ import "slices"
 // docs/design/politics.md#coups.
 
 const (
-	coupRisk       = 0.01  // chance of an attempt a year
-	coupUnrest     = 0.006 // added per point of stability below coupStability
-	coupStability  = 50
-	coupSuccess    = 0.5  // chance to succeed at coupStability
-	coupPoint      = 0.01 // added per point below it, taken off per point above
-	coupForts      = 0.1  // taken off by fortifications
-	coupSuccessMin = 0.1
-	coupSuccessMax = 0.9
-	coupShock      = 20        // stability lost at first after an attempt
-	coupShockTime  = 2 * Year  // over which that fades
-	coupPause      = 10 * Year // least time between attempts on a world
+	coupRisk      = 0.01  // chance of an attempt a year
+	coupUnrest    = 0.006 // added per point of stability below coupStability
+	coupStability = 50
+	coupSuccess   = 0.5       // chance to succeed at coupStability
+	coupPoint     = 0.005     // added per point below it, taken off per point above
+	coupForts     = 0.1       // taken off by fortifications
+	coupShock     = 20        // stability lost at first after an attempt
+	coupShockTime = 2 * Year  // over which that fades
+	coupPause     = 10 * Year // least time between attempts on a world
 
 	surveillanceCoup = 0.5 // risk multiplier under total surveillance
 	secureCoup       = 0.5 // the same under secure communications
@@ -43,7 +41,7 @@ func (w *World) coupOdds(c *Colony) float64 {
 	if c.Has(Fortifications) {
 		p -= coupForts
 	}
-	return min(max(p, coupSuccessMin), coupSuccessMax)
+	return p
 }
 
 // coupWeights returns how likely each faction is to attempt a coup at colony

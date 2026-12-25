@@ -436,8 +436,8 @@ func StartingClasses() []ShipClass {
 		{Name: "Legion warp troop ship", Parts: []Part{{CompHull, 6}, {CompFusionDrive, 2}, {CompTank, 2},
 			{CompWarpDrive, 1}, {CompWarpTank, 2}, {CompScoops, 1}, {CompRelay, 1}, {CompTroopBay, 2},
 			{CompQuarters, 1}, {CompSupplies, 2}, {CompReactor, 1}}},
-		{Name: "Mason construction ship", Parts: []Part{{CompHull, 25}, {CompThermalRocket, 4}, {CompTank, 30},
-			{CompConstruction, 1}, {CompQuarters, 11}, {CompSupplies, 60}, {CompReactor, 3}}},
+		{Name: "Mason construction ship", Parts: []Part{{CompHull, 45}, {CompThermalRocket, 7}, {CompTank, 56},
+			{CompConstruction, 1}, {CompQuarters, 11}, {CompSupplies, 529}, {CompReactor, 3}}},
 		{Name: "Drover tug", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 1}, {CompTank, 5},
 			{CompTug, 1}, {CompQuarters, 1}, {CompSupplies, 9}, {CompSolarReactor, 1}}},
 	}

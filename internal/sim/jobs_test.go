@@ -120,7 +120,7 @@ func TestIndulgencesMet(t *testing.T) {
 	}
 	d1, s1 := yearly(1)
 	for _, tt := range []struct{ met, decadence, stability float64 }{
-		{0.5, 0.01 - 0.1, s1 - livingWeight*0.25},
+		{0.5, 0.01 - 0.02, s1 - livingWeight*0.25},
 		{1, 0.01, s1},
 		{1.25, 0.03, s1 + 5},
 		{1.5, 0.05, s1 + 10},

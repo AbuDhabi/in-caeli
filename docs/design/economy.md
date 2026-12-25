@@ -291,8 +291,8 @@ strength of defenses. Change per year:
 | Always | +0.01 |
 | Low habitability | −0.015 × (1 − h) |
 | Indulgences above the need | +0.04 at a surplus of 50% or more, less in proportion |
-| Indulgences below the need | −0.2 × missing share |
-| Life support below the need | −0.2 × missing share |
+| Indulgences below the need | −0.04 × missing share |
+| Life support below the need | −0.04 × missing share |
 | Ground combat at the colony | −1/60 per day |
 
 Policies and technologies scale the rises (see
@@ -302,6 +302,28 @@ ones. Holding indulgences below the need keeps it down, at the price of
 stability.
 
 The prosperity count is gone; decadence alone lowers fertility.
+
+### The home world over centuries
+
+Measured over 12 automatic games of 900 years in which nobody founds colonies:
+
+| Year | Median people | Lowest and highest game |
+|------|---------------|-------------------------|
+| 1 | 8.0 billion | |
+| 150 | 6.1 billion | 4 and 10 billion |
+| 300 | 5.1 billion | 2 and 13 billion |
+| 600 | 7.6 billion | 1 and 22 billion |
+| 900 | 7.4 billion | 0.6 and 17 billion |
+
+Under populists the home world is completely decadent after about 90 years and
+then shrinks. This is meant to be the long-term threat (decision, human). The
+ways out are colonies, medicine, century planning, policies, and a coup:
+militarists hold indulgences at half the need, which takes 0.01 off decadence
+a year, as fast as it rises under the others.
+
+A colony founded with 10 000 people grows to some ten or hundred thousand in
+two centuries by births alone. A few passenger ships on resettlement make it
+tens of millions in the same time.
 
 ## Start of a game
 

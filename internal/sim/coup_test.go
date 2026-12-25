@@ -41,7 +41,7 @@ func TestCoupOdds(t *testing.T) {
 	for _, tt := range []struct {
 		stability   float64
 		plain, fort float64
-	}{{50, 0.5, 0.4}, {85, 0.15, 0.1}, {100, 0.1, 0.1}, {20, 0.8, 0.7}, {0, 0.9, 0.9}} {
+	}{{50, 0.5, 0.4}, {80, 0.35, 0.25}, {100, 0.25, 0.15}, {20, 0.65, 0.55}, {0, 0.75, 0.65}} {
 		w, c := bareColony(1e6)
 		c.Stability = tt.stability
 		plain := w.coupOdds(c)
