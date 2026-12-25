@@ -40,6 +40,8 @@ world habitability, ground combat and policies.
 
 ## Stability
 
+See also [human_design/politics.md](human_design/politics.md)
+
 Stability represents the placidity and obedience of the population to the government. Low
 stability means unrest, disorder and disobedience. High stability means order, internal peace
 and following orders.

@@ -1,6 +1,65 @@
 # Politics
 
-TODO: Not reworked yet.
+## Stability
+
+See also [human_design/economy.md](human_design/economy.md)
+
+Stability is the representation of the orderliness and placidity of the general population (per
+world or habitat). Low stability means the masses are angry about something, as distinct from the
+elites. It is represented internally as a number, but to the player as a verbal category, hiding
+the exact number.
+
+## Loyalty
+
+Each world has a loyalty metric, representing the local government's loyalty to the central 
+government. It is also only verbally communicated to the player, much like decadence and stability.
+Since the capital world represents the central government, it has a complete loyalty to itself.
+
+Factors affecting loyalty between capital and other worlds:
+- Relative strength (tiny colonies more loyal than populous ones).
+- Relative decadence (less decadent societies resent rule by more decadent ones).
+- Travel distance (closer worlds more loyal).
+- Military ships in system (naval garrison increases loyalty).
+- Native population (immigrants from homeworld more loyal than people born there).
+- Faction in power (same faction is more loyal than cross-faction).
+
+If loyalty drops low enough, a world may seek to demand independence (which the player may grant
+or deny; in the latter case, causing further drop in loyalty), and/or to declare independence, 
+(with or without other colonies also suffering from low loyalty), forming a new polity at war with
+the player's central government.
+
+## Factions
+
+The general form and restrictions of the government is determined by what faction happens to be
+at the reins of power, and thereby what ideological self-restrictions that imposes. 
+
+The factions are: Populists, Militarists, Moralists.
+
+### Populists
+
+Populists seek to please the masses of people (while retaining power and comfort for themselves,
+of course). If they are in power, allocations to life support and indulgences cannot be
+voluntarily lowered below required levels.
+
+### Militarists
+
+Militarists seek to increase and maintain the polity's military strength, despising weakness.
+While they are in power, indulgences cannot be higher than half the required level.
+
+### Moralists
+
+Moralists seek to promote moral behaviour and look suspiciously upon novelty. While they are in
+power, indulgences cannot be targeted higher than the required level and research allocation
+cannot be higher than life support.
+
+## Coups
+
+Occasionally, a world government may suffer a coup d'etat. When this happens, the world stays
+part of the same polity, but may be more or less loyal, and every coup temporarily decreases
+stability of the place it affects. Not every coup is successful - if it is, the new faction rises
+to power; if it isn't, the old faction stays in power and the pretender faction is suppressed.
+
+This may even happen to the capital, changing the ruling faction (or not).
 
 ## Relays
 
@@ -16,4 +75,6 @@ limits.
 Relays are a network, which can split into multiple chunks, too, with natural consequences.
 
 Contact can be re-established later, but the former subjects may or may not want to rejoin their
-former overlords, particularly if it has been a long time since losing contact.
+former overlords, particularly if it has been a long time since losing contact. More likely if it
+wasn't very long and the detached parts aren't very strong compared to the central government's 
+controlled colonies.
