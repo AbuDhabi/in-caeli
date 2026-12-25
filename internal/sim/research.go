@@ -121,7 +121,9 @@ func (w *World) researchStep() {
 	r := &w.Research
 	total := 0.0
 	for i := range w.Colonies {
-		total += w.baseResearch(&w.Colonies[i])
+		if c := &w.Colonies[i]; c.Owner == 0 {
+			total += w.baseResearch(c)
+		}
 	}
 	total *= w.ResearchModifier()
 	r.Daily = total

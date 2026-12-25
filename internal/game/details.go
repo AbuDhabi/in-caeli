@@ -125,7 +125,7 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		}
 	}
 	for c := range w.ColoniesAt(id) {
-		if c.Owner == 0 {
+		if c.Ours() {
 			continue
 		}
 		if c.Type != sim.Surface {

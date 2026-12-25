@@ -134,9 +134,19 @@ func (s *fleetsScreen) shipsColumn(l *rowList) int {
 func (s *fleetsScreen) allButton(l *rowList, text, tip string, mk func(*sim.Ship) sim.Command) {
 	g := s.g
 	l.add(item{r: l.next(), text: text, tip: tip, do: func() {
-		if msg := orderAll(g.world, g.selectedShips(), mk); msg != "" {
-			g.notify(msg)
+		var cmds []sim.Command
+		for _, id := range g.selectedShips() {
+			if sh := g.world.Ship(id); sh != nil {
+				if cmd := mk(sh); cmd != nil {
+					cmds = append(cmds, cmd)
+				}
+			}
 		}
+		g.guard(func() {
+			if msg := orderAll(g.world, g.selectedShips(), mk); msg != "" {
+				g.notify(msg)
+			}
+		}, cmds...)
 	}})
 }
 
@@ -179,11 +189,12 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	} else if sh.Task.Kind != sim.TaskScrap {
 		l.button("Scrap at the nearest shipyard", scrapTip, sim.ScrapShip{Ship: sh.ID})
 	}
-	id, name, people := sh.ID, sh.Name, int64(sh.Crew)+sh.Colonists
-	l.add(item{r: l.next(), text: "Scuttle", tip: scuttleTip(people), do: func() {
-		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", name, people), func() {
+	id, name, people := sh.ID, sh.Name, sh.People()
+	l.add(item{r: l.next(), text: "Scuttle", tip: scuttleTip, do: func() {
+		cmd := sim.ScuttleShip{Ship: id}
+		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", name, people)+cutWarning(w, cmd), func() {
 			g.overlay = nil
-			g.order(sim.ScuttleShip{Ship: id})
+			g.apply(cmd)
 		})
 	}})
 	from := len(l.its)
@@ -235,7 +246,7 @@ func warpWarning(w *sim.World, sh *sim.Ship, sys sim.SystemID) (mark, tip string
 	if !w.KnownGiant(sys) {
 		mark, tip = ", no known giant", "\nWarning: we know of no gas or ice giant there to refuel at. The ship may not get back."
 	}
-	if !w.ContactAt(sh, sys, sim.NoBody) {
+	if !w.ContactAt(sh, sys) {
 		mark += ", no contact"
 		tip += silentTargetTip
 	}
@@ -298,10 +309,6 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 		if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
 			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
 		}
-		if !w.ContactAt(known, b.System, b.ID) {
-			mark += " (no contact)"
-			tip = strings.TrimPrefix(tip+silentTargetTip, "\n")
-		}
 		send(b.Name+mark, tip, moveTo(b.ID))
 	}
 	return from
@@ -359,7 +366,7 @@ func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
 
 // Tooltips of the fleets screen.
 const (
-	shipSilentTip   = "Outside the capital's system a ship needs a relay module in range of the capital, a colony's relay or another ship in contact, or a colony's relay at its body. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
+	shipSilentTip   = "Outside the capital's system a ship needs a relay in its system, a colony's or another ship's, or a relay module of its own. Ships' relays need the capital, a colony's relay or another ship's relay in range. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."
@@ -372,7 +379,7 @@ const (
 )
 
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
-	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; labor and clergy loyalty −0.1.\n" +
+	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; if there are people, every world of ours but the capital becomes a little less loyal.\n" +
 	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, destroys a facility with a chance of 1% a day per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
 
 const towHabitatTip = "Couples this habitat of %s t to the ship. Then send the ship to another body in this system; it lets go there. The ship's drive moves the whole mass, so the trip can take years.\nUnder way everybody in the habitat works in life support: it makes no indulgences, industry or research, and no ship can reach it."
@@ -546,11 +553,4 @@ func (s *fleetsScreen) Draw(dst *ebiten.Image) {
 	s.g.drawItems(dst, its)
 }
 
-// scuttleTip says what scuttling a ship with people aboard costs.
-func scuttleTip(people int64) string {
-	t := "Destroys the ship and everyone aboard. Nothing salvaged."
-	if d := sim.ScuttleAnger(people); d > 0 {
-		t += fmt.Sprintf("\n%d aboard: labor and military loyalty −%.0f (1 per 10, 2 to 20).", people, d)
-	}
-	return t
-}
+const scuttleTip = "Destroys the ship and everyone aboard. Nothing salvaged. With people aboard, every world becomes less stable, the more the worse."

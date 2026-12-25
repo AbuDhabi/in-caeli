@@ -126,7 +126,7 @@ func TestCannotColonizeAlienHome(t *testing.T) {
 }
 
 func TestSecededColonyOwnPolicy(t *testing.T) {
-	w := politicsWorld()
+	w := solarWorld()
 	id := shipAtMars(w, ark)
 	applyNow(w, FoundColony{Ship: id})
 	mars := &w.Colonies[1]

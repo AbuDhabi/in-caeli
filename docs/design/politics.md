@@ -13,11 +13,8 @@ two differ, and the [sketch](../sketch.md):
   inside the game. Loyalty and control point at the government.
 - No victory condition. The player loses when they have no people left.
 
-**Status:** specification of the politics rework,
-[roadmap M15](../roadmap.md#m15-politics-rework). Not built yet, except for
-[Catastrophes and decay](#catastrophes-and-decay) and
-[Loss condition](#loss-condition). What the game does until then is described
-in this file in git at `0783de8`.
+**Status:** built, [roadmap M15](../roadmap.md#m15-politics-rework).
+The old politics, described in this file in git at `0783de8`, is gone.
 
 Numbers marked "tune" are first guesses. "World" means one colony: a surface
 colony or a habitat.
@@ -34,16 +31,17 @@ The player has no direct political actions (human). They work through the
 allocation of people, ships, fortifications, policies, and the answer to a
 demand for independence.
 
-The **capital** is the home world. If it is lost, the player's most populous
-colony becomes the capital.
+The **capital** is the home world. If it is lost or its people die out, the
+player's most populous colony is the capital.
 
 ## What the player sees
 
 Stability, loyalty and decadence are numbers from 0 to 100 (decadence 0 to 1)
 inside the game only. The player sees a word (human) and, in the tooltip, the
 causes in order of weight with marks instead of numbers: `++` and `+` for what
-helps, `−` and `−−` for what hurts (double from 10 points up). Events use the
-words too.
+helps, `−` and `−−` for what hurts (double from 10 points up). Living conditions
+help in full, and what is missing hurts as "unmet needs". Events use the words
+too.
 
 | Stability | Word | Output | Life support output |
 |-----------|------|--------|---------------------|
@@ -110,7 +108,7 @@ completely loyal to itself: always 100. Elsewhere the target is 90 plus
 
 - `difficulty.unrest` multiplies the negative parts.
 - Loyalty closes 5% of the gap to its target each month. A new colony starts
-  at its target.
+  at its target, and so does one retaken by force.
 - **Natives:** each colony keeps the share of its people who were born there.
   Births are natives; everyone who arrives, by ship or from another colony at
   the same body, is not; deaths take both alike. With usual births half of
@@ -170,10 +168,13 @@ the **targets** of that world's allocation, in every allocation mode:
 - "Need" is the share of workers that covers 100%, see
   [economy.md](economy.md#allocation). It moves with decadence and technology,
   so the limits are applied every month: a target outside them is moved to the
-  limit, and the other jobs share the difference in proportion.
+  limit. Workers a job has too many of go to industry, which no faction limits.
+  Those it lacks come from industry and research in proportion, then from
+  what the other need has beyond its own. Locked targets move too.
 - If populists cannot meet both needs, life support comes first.
 - The limits count for the targets, not for the actual shares, which follow at
   the usual pace. A habitat in open space or in tow has no targets and no limits.
+- A target the player sets stops at the limit.
 - Automatic allocation works within the limits. Under militarists it sets
   indulgences to half the need: decadence dies out in a decade, and the people
   are orderly instead of placid.
@@ -202,14 +203,16 @@ also the capital (tune).
   | Moralists | 1 + 4 × decadence |
 
 - **Success:** 50% plus 1% per point of stability below 50, or minus 1% per
-  point above, between 10% and 90%; 10 points less with fortifications.
-- **If it succeeds**, the faction takes power, with its limits. The world stays
-  in the polity. Its loyalty changes through the part for another faction in
-  power: down if it left the capital's faction, up if it joined it.
+  point above; 10 points less with fortifications; always between 10% and 90%.
+- **If it succeeds**, the faction takes power, and its limits apply at once.
+  The world stays in the polity. Its loyalty changes through the part for
+  another faction in power: down if it left the capital's faction, up if it
+  joined it.
 - **If it fails**, the old faction stays and the attempt is over for ten years.
 - Either way stability takes the coup part of its table.
-- **In the capital** a successful coup changes the loyalty of every world at
-  once by the same part, and switches off the policies the new faction forbids.
+- **In the capital** a successful coup changes the loyalty target of every
+  world at once, by the same part. It also switches off the policies the new
+  faction forbids.
 
 There are no elections and revolutions any more; a very unstable world has
 coups instead.
@@ -225,12 +228,13 @@ relay or a ship's.
 - If it has no link at the next monthly step, its colonies with people
   **secede** (human). All that can still reach each other, in one system or
   through relays, form one polity together. It is independent, not at war.
-  The month's grace keeps a passing gap in a chain of ships from breaking up
-  the state.
-- The player learns nothing of it: the colonies stay on the lists as out of
-  contact, with their last known state, until one of the player's relays in
-  contact reaches the system again. Then the event log says since when they
-  have governed themselves.
+  So a gap in a chain of ships that closes before the month ends does not break
+  up the state.
+- A colony with a machine uprising does not secede before that is over.
+- The player hears of the lost contact, but learns nothing of the secession:
+  the colonies stay on the lists as out of contact, with their last known
+  state, until one of the player's relays in contact reaches the system again.
+  Then the event log says since when they have governed themselves.
 - Colonies without people cannot secede. They stay the player's, out of
   contact, and their construction automation builds a relay.
 
@@ -242,8 +246,9 @@ A polity that left by losing contact may rejoin (human):
   in percent, from 0 to 100.
 - That is the chance that it asks to rejoin when contact is back, and again
   every 5 years while there is contact and peace. The player accepts or
-  refuses on F6 within a year.
-- Its worlds come back with their factions, and loyalty at its target.
+  refuses on F6 within a year; no answer is a refusal.
+- Its worlds come back with their factions, and loyalty at its target. Those
+  still out of contact stay on their own.
 
 Polities that demanded or declared independence do not ask.
 
@@ -298,27 +303,23 @@ make ×1.02. Points add up. All numbers: tune.
   (decision, human).
 - Longevity treatments and ageless citizens can run together, and both count
   (decision, human).
-- New here, because their old effects were about the old factions: the effects
-  of citizens' assemblies, liquid democracy, transparent ledgers and AI
-  ministers.
+- A policy whose technology is forgotten stops working, and so does its price.
 
 ### Technologies that change politics
 
-[tech-list.md](../tech-list.md) and the game keep the old texts until M15.6.
-
-| Technology | Effect | |
-|------------|--------|-|
-| Planetary administration | the distance part of loyalty ×0.5 | new |
-| Mass media analytics | +5 stability on every world | new |
-| Digital government | coups, denied demands and force are forgotten twice as fast; workers change jobs 25% faster | first half new |
-| Memetic engineering | the natives part of loyalty ×0.5 | new |
-| Distributed command | a blockade costs 10 stability instead of 20 | second half gone |
-| Multiplexed entanglement | riots, accidents, disasters and uprisings never destroy a relay | new |
-| Restorative justice | riots destroy nothing, and stability rises twice as fast | |
-| Interstellar law | declaring war costs 15 relation instead of 30, and peace is accepted at −70 instead of −40 | |
-| Narrative warfare | relations settle 15 points higher | |
-| Xenosociology | a new contact starts 20 points above where the relation settles, and the species' traits show at once | |
-| Century planning | decadence never passes 0.5; a colony above it falls to it by 0.2 a year (decision, human) | |
+| Technology | Effect |
+|------------|--------|
+| Planetary administration | the distance part of loyalty ×0.5 |
+| Mass media analytics | +5 stability on every world |
+| Digital government | coups, denied demands and conquests are forgotten twice as fast; workers change jobs 25% faster |
+| Memetic engineering | the natives part of loyalty ×0.5 |
+| Distributed command | a blockade costs 10 stability instead of 20 |
+| Multiplexed entanglement | riots, accidents, disasters and uprisings never destroy a colony's relay |
+| Restorative justice | riots destroy nothing, and stability rises twice as fast |
+| Interstellar law | declaring war costs 15 relation instead of 30, and peace is accepted at −70 instead of −40 |
+| Narrative warfare | relations settle 15 points higher |
+| Xenosociology | a new contact starts 20 points above where the relation settles, and the species' traits show at once |
+| Century planning | decadence never passes 0.5; a colony above it falls to it by 0.2 a year (decision, human) |
 
 Interstellar law and narrative warfare also apply to polities that left
 (decision, human).
@@ -328,7 +329,7 @@ Interstellar law and narrative warfare also apply to polities that left
 | Deed | Price |
 |------|-------|
 | Bombarding a world with people | 0.1 loyalty a day on every world but the capital; none on a world that machines hold |
-| Scuttling a ship with people aboard | 1 stability per 10 people on every world, from 2 to 20, once |
+| Scuttling a ship with people aboard, troops included | 1 stability per 10 people on every world, from 2 to 20, once |
 | Protecting a biosphere | +1 stability on every world for each, at most +3 |
 | Exploiting a biosphere | −1 stability on every world for each, at most −3; none with gene drives |
 | Sterilizing a biosphere, or terraforming over it | 10 stability on every world, once |

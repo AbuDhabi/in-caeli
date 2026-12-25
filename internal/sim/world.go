@@ -24,13 +24,13 @@ type World struct {
 
 	SurveyAuto ShipAutomation
 
-	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1
 	Fleets         []Fleet  // alien fleets
 	DefenseAuto    ShipAutomation
 	TowingAuto     ShipAutomation // tugs fetching comets
 	Resettlement   ShipAutomation
 	DesignAuto     AutoMode // ship class design automation
+	PoliticsAuto   AutoMode // answers to demands for independence and offers to return
 	Policies       [NumPolicies]bool
 	Disasters      Disasters  // difficulty: how often accidents and disasters strike
 	Unrest         Difficulty // difficulty: how hard bad conditions hit stability
@@ -95,10 +95,16 @@ func (w *World) Tick() {
 		w.designAutomation()
 		w.catastropheStep()
 		w.knowledgeDecay()
-		w.politicsStep()
+		w.coupStep()
+		w.stabilityStep()
+		w.loyaltyStep()
+		w.independenceStep()
 		w.checkLoss()
 	}
 	w.updateContact()
+	if w.Time.IsMonthStart() {
+		w.secessionStep()
+	}
 }
 
 // BodyPosition returns the position of body id at time t in the system

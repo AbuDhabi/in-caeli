@@ -1,6 +1,7 @@
 package sim
 
-// UnrestStage is how unruly a colony is. See docs/design/politics.md.
+// UnrestStage is how unruly a colony is. See
+// docs/design/politics.md#stability.
 type UnrestStage uint8
 
 const (
@@ -8,17 +9,17 @@ const (
 	Strikes
 	Riots
 	Insurgency
-	SecessionStage
+	Anarchy
 
 	NumUnrestStages
 )
 
-var unrestNames = [NumUnrestStages]string{"calm", "strikes", "riots", "insurgency", "secession"}
+var unrestNames = [NumUnrestStages]string{"calm", "strikes", "riots", "insurgency", "anarchy"}
 
 func (u UnrestStage) String() string { return unrestNames[u] }
 
 // unrestLevels are the stability below which each stage starts.
-var unrestLevels = [NumUnrestStages]float64{Strikes: 50, Riots: 35, Insurgency: 20, SecessionStage: 10}
+var unrestLevels = [NumUnrestStages]float64{Strikes: 50, Riots: 35, Insurgency: 20, Anarchy: 10}
 
 // unrestOutput is the share of normal output a colony makes in each stage.
 var unrestOutput = [NumUnrestStages]float64{1, 0.9, 0.75, 0.5, 0.3}
@@ -34,105 +35,112 @@ func stageFor(s float64) UnrestStage {
 	return st
 }
 
-// StabilityPart is one line of a stability breakdown.
-type StabilityPart struct {
+// StabilityWord returns stability s in a word.
+func StabilityWord(s float64) string {
+	switch {
+	case s >= 75:
+		return "placid"
+	case s >= unrestLevels[Strikes]:
+		return "orderly"
+	}
+	return stageFor(s).String()
+}
+
+// Cause is one line of a stability or loyalty breakdown.
+type Cause struct {
 	Name  string
 	Value float64
 }
 
 // Stability weights and limits.
 const (
-	factionWeight       = 0.5  // of faction satisfaction (0 to 100)
-	livingWeight        = 0.5  // of living conditions (0 to 100)
+	livingWeight        = 80   // stability from full living conditions
 	policing            = 5    // stability from fortifications
 	riotWreck           = 0.05 // chance that riots destroy a facility, a month
 	indulgenceStability = 10   // most stability gained from a surplus of indulgences
-	colonyDistrust      = 5    // colonies far from the capital are less loyal; a relay with planetary administration prevents it
-	disloyalLevel       = 50   // factions less loyal than this weigh on stability
-	disloyalWeight      = 0.2  // stability lost per point of size-weighted disloyalty
 	warStability        = 5    // stability lost per war, at most two wars' worth
 	blockadeStability   = 20   // stability lost by a blockaded colony
 )
 
 // StabilityBreakdown returns the parts of colony c's stability target.
 // They sum to the target before it is clamped to 0 to 100.
-func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
-	p := &w.Politics
-	sat := 0.0
-	for _, f := range p.Factions {
-		sat += f.Satisfaction * f.Size
-	}
-	parts := []StabilityPart{
-		{"faction satisfaction", factionWeight * sat},
-		{"living conditions", livingWeight * 100 * w.living(c)},
+func (w *World) StabilityBreakdown(c *Colony) []Cause {
+	parts := []Cause{
+		{"living conditions", livingWeight},
 		{"policing", w.policing(c)},
 	}
 	if s := fullSurplus(w.Met(c, JobIndulgences)); s > 0 {
-		parts = append(parts, StabilityPart{"indulgence surplus", indulgenceStability * s})
-	}
-	if p.Active() {
-		disloyal := 0.0
-		for _, f := range p.Factions {
-			disloyal += f.Size * max(0, disloyalLevel-f.Loyalty)
-		}
-		if disloyal > 0 {
-			parts = append(parts, StabilityPart{"disloyal factions", -disloyalWeight * disloyal})
-		}
+		parts = append(parts, Cause{"indulgence surplus", indulgenceStability * s})
 	}
 	if n := w.Wars(); n > 0 {
-		parts = append(parts, StabilityPart{"at war", -min(warStability*float64(n), 2*warStability)})
+		parts = append(parts, Cause{"at war", -min(warStability*float64(n), 2*warStability)})
 	}
 	if c.Blockaded {
 		v := -float64(blockadeStability)
 		if w.Research.Known[TechDistributedCommand] {
 			v = -blockadePrepared
 		}
-		parts = append(parts, StabilityPart{"blockade", v})
+		parts = append(parts, Cause{"blockade", v})
 	}
 	if c.Uprising != nil {
-		parts = append(parts, StabilityPart{"machine uprising", -uprisingStability})
+		parts = append(parts, Cause{"machine uprising", -uprisingStability})
 	}
-	if w.policyOn(PolicyMobilization) {
-		parts = append(parts, StabilityPart{"total mobilization", -mobilizationStability})
+	if s := w.coupShockOf(c); s > 0 {
+		parts = append(parts, Cause{"coup", -s})
 	}
-	if c != w.capital() {
-		if !c.Has(Relay) || !w.Research.Known[TechPlanetaryAdministration] {
-			parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})
+	if w.Research.Known[TechMediaAnalytics] {
+		parts = append(parts, Cause{Techs[TechMediaAnalytics].Name, mediaStability})
+	}
+	protected, exploited := w.biospheres()
+	if protected > 0 {
+		parts = append(parts, Cause{"protected biospheres", float64(min(protected, biosphereMax))})
+	}
+	if exploited > 0 && !w.Research.Known[TechGeneDrives] {
+		parts = append(parts, Cause{"exploited biospheres", -float64(min(exploited, biosphereMax))})
+	}
+	capital := w.Capital()
+	for p := range NumPolicies {
+		v := Policies[p].Stability
+		if capital != nil && c.ID == capital.ID {
+			v += Policies[p].SeatStability
 		}
-		if w.policyOn(PolicyFederation) {
-			parts = append(parts, StabilityPart{"federation", federationBonus})
+		if v != 0 && w.policyOn(p) {
+			parts = append(parts, Cause{p.String(), v})
 		}
 	}
-	if w.policyOn(PolicySocialCredit) {
-		parts = append(parts, StabilityPart{"social credit", socialCreditBonus})
+	w.scaleUnrest(parts)
+	if short := 1 - w.living(c); short > 0 { // difficulty does not scale it
+		parts = append(parts, Cause{"unmet needs", -livingWeight * short})
 	}
-	for _, tr := range p.Government.Leader.Traits {
-		if tr == Corrupt && w.CorruptionHurts() {
-			parts = append(parts, StabilityPart{"corrupt leader", -5})
-		}
-	}
+	return parts
+}
+
+// scaleUnrest multiplies the negative parts by the unrest difficulty.
+func (w *World) scaleUnrest(parts []Cause) {
 	for i := range parts {
 		if parts[i].Value < 0 {
 			parts[i].Value *= unrestFactors[w.Unrest]
 		}
 	}
-	return parts
 }
 
-// StabilityTarget returns the sum of the breakdown, clamped to 0 to 100.
-func (w *World) StabilityTarget(c *Colony) float64 {
+// target returns the sum of parts, clamped to 0 to 100.
+func target(parts []Cause) float64 {
 	t := 0.0
-	for _, part := range w.StabilityBreakdown(c) {
-		t += part.Value
+	for _, p := range parts {
+		t += p.Value
 	}
 	return min(max(t, 0), 100)
 }
 
+// StabilityTarget returns the sum of the breakdown, clamped to 0 to 100.
+func (w *World) StabilityTarget(c *Colony) float64 { return target(w.StabilityBreakdown(c)) }
+
 // stabilityPull is the share of the gap to its target stability closes each month.
 const stabilityPull = 0.3
 
-// stabilityStep moves each player colony's stability toward its target and
-// sets its unrest stage.
+// stabilityStep runs monthly: it moves each player colony's stability toward
+// its target and sets its unrest stage.
 func (w *World) stabilityStep() {
 	restorative := w.Research.Known[TechRestorativeJustice]
 	for i := range w.Colonies {
@@ -148,7 +156,7 @@ func (w *World) stabilityStep() {
 		old := c.Unrest
 		c.Unrest = stageFor(c.Stability)
 		if c.Unrest > old {
-			w.event(EventUnrest, c.ID, false, "%s: %v (stability %.0f)", c.Name, c.Unrest, c.Stability)
+			w.event(EventUnrest, c.ID, false, "%s: %v", c.Name, c.Unrest)
 		}
 		if c.Unrest >= Riots && !restorative {
 			w.riotDamage(c)

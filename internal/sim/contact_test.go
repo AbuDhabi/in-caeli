@@ -51,7 +51,7 @@ func TestShipContact(t *testing.T) {
 		if got := s.Silent == nil; got != tt.want {
 			t.Errorf("%s: contact %v, want %v", tt.name, got, tt.want)
 		}
-		if got := w.ContactAt(s, 1, s.Body); got != tt.want {
+		if got := w.ContactAt(s, 1); got != tt.want {
 			t.Errorf("%s: contact expected at the body %v, want %v", tt.name, got, tt.want)
 		}
 		s.Body = 2 // Mars, in the capital's system
@@ -113,9 +113,7 @@ func TestColonyContact(t *testing.T) {
 	}
 	check("no relay", false, false, false)
 	c.Facilities[Relay] = true
-	check("colony relay", true, true, false)
-	w.learn(TechRelayBandwidth)
-	check("multiplexed", true, true, true)
+	check("colony relay", true, true, true) // it links the whole system
 	c.Owner = 1
 	check("relay of another polity", true, false, false) // not ours: no last known state either
 }

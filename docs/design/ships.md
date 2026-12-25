@@ -289,9 +289,7 @@ Unchanged, except for where warp fuel comes from:
 
 There is no light lag (human). A ship or colony is either **in contact**, seen
 and commanded at once, or **out of contact**. Relays link whole systems
-(human). Not built yet: linking by system, and secession (M15.4); until then a
-colony needs its own relay, and a ship a relay module or a place at a colony
-with a relay.
+(human).
 
 **A system is linked** when it holds at least one relay of the player's that is
 connected to the capital's system, directly or through other relays:
@@ -313,6 +311,7 @@ capital is the player's; the others are out of contact.
 
 **Out of contact:**
 
+- An event reports the loss of contact with a colony with people.
 - The UI shows the last known state and its age, and refuses orders.
 - Colonies with people secede at the next monthly step, all those of one piece
   together; see [politics.md](politics.md#relays-and-lost-contact).
@@ -332,8 +331,10 @@ capital is the player's; the others are out of contact.
 **Losing a relay:** riots, bombardment, accidents, disasters and uprisings can
 destroy a colony's relay; it can be torn down; a ship with the only relay can
 leave or be lost. Tearing down the last relay of a system with people, or
-sending away the ship that carries it, asks for confirmation and names the
-colonies it cuts off. Ships on automation do not leave such a system.
+sending away, scrapping or scuttling the ships that carry it, asks for
+confirmation and names the colonies it cuts off. Ships on automation do not
+leave such a system, nor one whose relay carries the link of another system
+with people.
 
 If the capital falls and the government moves, contact is counted from the
 new capital: the player's most populous colony.
@@ -401,8 +402,7 @@ with a refinery there.
   the most water for the time and that its supplies allow, and refuels like a
   survey ship. Automatic by default, empire-wide.
 - **Scuttling** a ship with people aboard costs stability on every world, see
-  [politics.md](politics.md#other-deeds-with-a-political-price). (Until M15:
-  loyalty of labor and the military.)
+  [politics.md](politics.md#other-deeds-with-a-political-price).
 
 ## Conflict
 
@@ -422,9 +422,9 @@ codebreaking. Changes until the combat rework:
 - **Garrison**: 0.1% of the colony's people, twice as strong with
   fortifications (human). It regains 10% of its size a day without a fight.
 - Decadence lowers the strength of the defense laser and the garrison by up to
-  half. (Until M15 a disloyal military does too.)
+  half.
 - **Garrison of ships:** armed ships in a system raise the loyalty of its worlds
-  (human), see [politics.md](politics.md#loyalty). Not built yet (M15).
+  (human), see [politics.md](politics.md#loyalty).
 - Orbital minefields and orbital fortresses are technologies without a
   building, see [tech-list.md](../tech-list.md#military).
 - A conquered colony keeps its facilities for the new owner.

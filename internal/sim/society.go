@@ -1,63 +1,27 @@
 package sim
 
 // Effects of the Society technologies and their policies. See
-// docs/design/politics.md#society-technologies-and-policies.
+// docs/design/politics.md#policies.
 const (
-	mediaPropaganda    = 1.5  // propaganda multiplier with mass media analytics
 	predictivePolice   = 2    // policing multiplier under predictive policing
-	federationBonus    = 5    // stability of colonies under a federation
 	heritageDecadence  = 0.5  // decadence growth multiplier under heritage programs
-	digitalFatigue     = 2    // fatigue decay multiplier with digital government
 	surveillancePolice = 2    // policing multiplier under total surveillance
-	surveillanceCoup   = 0.5  // coup chance multiplier under it
 	basicIncomeWork    = 0.95 // working share multiplier under basic income
 	restorativePull    = 2    // multiplier of rising stability's pace with restorative justice
 	lawWarCost         = 0.5  // relation cost multiplier of declaring war with interstellar law
 	lawPeace           = -70  // peace threshold with it
 	frontierBirths     = 1.5  // birth multiplier under the frontier myth
 	frontierPeople     = 1e8  // colonies with fewer people have it
-	socialCreditBonus  = 10   // stability of every colony under social credit
 	narrativeRelation  = 15   // added to where relations settle with narrative warfare
 	charterOutput      = 1.25 // industry output multiplier outside the capital under chartered companies
-	liquidRepublic     = 5    // every faction's satisfaction target under liquid democracy in a republic
-	liquidReform       = 2    // reform progress multiplier under it
 	contactRelation    = 20   // added to the relation at first contact with xenosociology
 	centuryDecadence   = 0.5  // highest decadence with century planning
+	planetaryDistance  = 0.5  // multiplier of loyalty lost to distance with planetary administration
+	memeticNatives     = 0.5  // multiplier of loyalty lost to natives with memetic engineering
+	liquidFaction      = 0.5  // multiplier of loyalty lost to another faction under liquid democracy
+	mediaStability     = 5    // stability of every colony with mass media analytics
+	digitalForgetting  = 2    // how much faster coups and grudges fade with digital government
 )
-
-// PropagandaShift returns how much propaganda moves a faction's
-// satisfaction at fatigue 0.
-func (w *World) PropagandaShift() float64 {
-	if w.Research.Known[TechMediaAnalytics] {
-		return propagandaShift * mediaPropaganda
-	}
-	return propagandaShift
-}
-
-// FavoritismAnger returns the loyalty the other factions lose when one is
-// pleased, at fatigue 0.
-func (w *World) FavoritismAnger() float64 {
-	if w.Research.Known[TechMemeticEngineering] {
-		return 0
-	}
-	return favoritismAnger
-}
-
-// FatigueDecay returns how much fatigue from government actions falls a month.
-func (w *World) FatigueDecay() float64 {
-	if w.Research.Known[TechDigitalGovernment] {
-		return fatigueDecay * digitalFatigue
-	}
-	return fatigueDecay
-}
-
-// ReformStep returns the reform progress of one push at fatigue 0.
-func (w *World) ReformStep() float64 {
-	if w.policyOn(PolicyLiquidDemocracy) {
-		return reformStep * liquidReform
-	}
-	return reformStep
-}
 
 // WarCost returns the relation lost by declaring war.
 func (w *World) WarCost() float64 {
@@ -99,7 +63,7 @@ func (w *World) policing(c *Colony) float64 {
 // charterFactor returns the chartered companies' multiplier for colony c's
 // industry.
 func (w *World) charterFactor(c *Colony) float64 {
-	if c.Owner == 0 && c.Body != w.Home && w.policyOn(PolicyCharteredCompanies) {
+	if c.Owner == 0 && w.policyOn(PolicyCharteredCompanies) && c.ID != w.Capital().ID {
 		return charterOutput
 	}
 	return 1

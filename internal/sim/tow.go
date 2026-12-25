@@ -263,7 +263,7 @@ func (w *World) scrapyard(b BodyID) *Colony {
 func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
 	c.credit(scrapReturn * s.Stats.Points)
-	if n := int64(s.Crew) + s.Colonists + int64(s.Troops); n > 0 {
+	if n := s.People(); n > 0 {
 		c.addPeople(n)
 	}
 	w.event(EventShipArrived, c.ID, false, "%s was scrapped at %s", s.Name, c.Name)
@@ -281,24 +281,8 @@ func (w *World) dropShip(s *Ship) {
 	w.removeShip(s.ID)
 }
 
-// Scuttling destroys a ship where it is. Nothing is salvaged. Killing the
-// people aboard angers labor and the military.
-const (
-	scuttlePerLoyalty = 10 // people aboard per point of loyalty lost
-	scuttleMinAnger   = 2  // loyalty lost, at least, if anyone was aboard
-	scuttleMaxAnger   = 20 // loyalty lost, at most
-)
-
-// ScuttleAnger returns the loyalty labor and the military each lose when a
-// ship with people aboard (crew and colonists) is scuttled.
-func ScuttleAnger(people int64) float64 {
-	if people <= 0 {
-		return 0
-	}
-	return min(max(float64(people)/scuttlePerLoyalty, scuttleMinAnger), scuttleMaxAnger)
-}
-
-// ScuttleShip destroys a ship with everything and everyone aboard.
+// ScuttleShip destroys a ship where it is, with everything and everyone
+// aboard. Nothing is salvaged.
 type ScuttleShip struct {
 	Ship ShipID
 }
@@ -308,11 +292,8 @@ func (c ScuttleShip) apply(w *World) error {
 	if s == nil {
 		return fmt.Errorf("no ship %d", c.Ship)
 	}
-	people := int64(s.Crew) + s.Colonists
-	if d := ScuttleAnger(people); d > 0 && w.Politics.Active() {
-		w.Politics.Factions[Labor].loseLoyalty(d)
-		w.Politics.Factions[MilitaryFaction].loseLoyalty(d)
-	}
+	people := s.People()
+	w.outrage(ScuttleAnger(people))
 	if people > 0 {
 		w.event(EventShipArrived, -1, false, "%s was scuttled with %d aboard", s.Name, people)
 	} else {
@@ -321,6 +302,10 @@ func (c ScuttleShip) apply(w *World) error {
 	w.dropShip(s)
 	return nil
 }
+
+// People returns how many people are aboard: crew, colonists or passengers, and
+// troops.
+func (s *Ship) People() int64 { return int64(s.Crew) + s.Colonists + int64(s.Troops) }
 
 // scrapArrived scraps ships on a scrap task that reached their shipyard.
 // It runs every tick after moveShips.

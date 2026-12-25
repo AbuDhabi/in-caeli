@@ -17,7 +17,6 @@ const (
 	bombardCivilians = 100 // other people killed per firepower point per day
 	bombardRelation  = 1   // relation lost with the victims per day
 	bombardOthers    = 0.2 // relation lost with every other polity met per day
-	bombardLoyalty   = 0.1 // loyalty labor and the clergy lose per day
 
 	blockadePrepared = 10 // stability lost by a blockaded colony with distributed command
 
@@ -26,8 +25,6 @@ const (
 	deterrenceFirepower = 1000 // points our ships need for deterrence to work
 	deterrenceWar       = 0.25 // share of war declarations left then
 	deterrenceRelation  = 5    // points relations with aliens settle lower
-
-	mobilizationStability = 15 // stability lost with it
 
 	laserAttack   = 500  // firepower points of a defense laser
 	laserHP       = 5000 // its hit points
@@ -64,13 +61,9 @@ func (w *World) laserFire(c *Colony) float64 {
 }
 
 // moraleFactor multiplies the strength of colony c's defense laser and
-// garrison: decadence and a disloyal military take up to half each.
+// garrison: decadence takes up to half.
 func (w *World) moraleFactor(c *Colony) float64 {
-	f := 1 - decadenceDefense*c.Decadence
-	if c.Owner == 0 && !w.Research.Known[TechDistributedCommand] {
-		f *= w.LoyaltyOutput(MilitaryFaction)
-	}
-	return f
+	return 1 - decadenceDefense*c.Decadence
 }
 
 // navyFactor multiplies the firepower of the player's ships: technologies
@@ -183,9 +176,13 @@ func (w *World) bombard(c *Colony) bool {
 	soldiers := min(w.garrison(c), bombardSoldiers*fire)
 	c.GarrisonLoss += soldiers
 	c.takePeople(int64(math.Round(soldiers)))
+	people := c.Population() > 0
 	c.kill(int64(bombardCivilians * fire))
 	if c.Machines > 0 {
 		return true // nobody minds
+	}
+	if people {
+		w.bombedPeople()
 	}
 
 	for i := range w.Polities {
@@ -197,7 +194,6 @@ func (w *World) bombard(c *Colony) bool {
 			p.Relation = max(-100, p.Relation-bombardOthers)
 		}
 	}
-	w.bombardOutrage()
 	return true
 }
 
@@ -211,15 +207,6 @@ func (w *World) bombardFire(c *Colony) float64 {
 		}
 	}
 	return fire
-}
-
-// bombardOutrage is what a day of bombing people costs at home.
-func (w *World) bombardOutrage() {
-	if p := &w.Politics; p.Active() {
-		for _, k := range []FactionKind{Labor, Clergy} {
-			p.Factions[k].Loyalty = max(0, p.Factions[k].Loyalty-bombardLoyalty)
-		}
-	}
 }
 
 // Deterred reports whether our ships are strong enough for the deterrence

@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // AutoMode is how much a management area runs by itself.
 type AutoMode uint8
 
@@ -21,7 +23,7 @@ const maxAutoBuild = 50 * 365.25 // days
 // automate runs the daily construction automation for colony c: one
 // facility at a time, when nothing else is queued.
 func (w *World) automate(c *Colony) {
-	if c.Silent != nil {
+	if c.Silent != nil && c.Owner == 0 {
 		c.Construction = Automatic // nobody can give orders: it builds a relay itself
 	}
 	if c.Construction == Manual || c.Uprising != nil {
@@ -47,12 +49,12 @@ func (w *World) chooseBuild(c *Colony) (FacilityType, bool) {
 	if len(c.Queue) > 0 {
 		return 0, false
 	}
-	home, b := w.capital(), &w.Bodies[c.Body]
+	b := &w.Bodies[c.Body]
 	for _, x := range []struct {
 		t     FacilityType
 		wants bool
 	}{
-		{Relay, home == nil || w.SystemOf(home.Body) != b.System},
+		{Relay, w.lacksRelay(c)},
 		{Processor, b.Biosphere < Microbial && w.HabitabilityAtTargets(c) > b.Habitability},
 		{Shipyard, true},
 		{Refinery, true},
@@ -66,6 +68,19 @@ func (w *World) chooseBuild(c *Colony) (FacilityType, bool) {
 		}
 	}
 	return 0, false
+}
+
+// lacksRelay reports whether colony c should build a relay for its system:
+// one is enough, and the player's capital needs none.
+func (w *World) lacksRelay(c *Colony) bool {
+	sys := w.SystemOf(c.Body)
+	if capital := w.Capital(); c.Owner == 0 && capital != nil && w.SystemOf(capital.Body) == sys {
+		return false
+	}
+	return !slices.ContainsFunc(w.Colonies, func(o Colony) bool {
+		return o.Owner == c.Owner && w.SystemOf(o.Body) == sys &&
+			(o.Has(Relay) || slices.ContainsFunc(o.Queue, func(it BuildItem) bool { return !it.Ship && it.Habitat == Surface && it.Type == Relay }))
+	})
 }
 
 // radiationHurts reports whether radiation costs b habitability that a

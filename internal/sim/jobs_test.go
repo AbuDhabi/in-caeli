@@ -120,7 +120,7 @@ func TestIndulgencesMet(t *testing.T) {
 	}
 	d1, s1 := yearly(1)
 	for _, tt := range []struct{ met, decadence, stability float64 }{
-		{0.5, 0.01 - 0.1, s1 - livingWeight*100*0.25},
+		{0.5, 0.01 - 0.1, s1 - livingWeight*0.25},
 		{1, 0.01, s1},
 		{1.25, 0.03, s1 + 5},
 		{1.5, 0.05, s1 + 10},
@@ -190,23 +190,22 @@ func TestOpenSpace(t *testing.T) {
 
 func TestLaborSpeed(t *testing.T) {
 	for _, tt := range []struct {
-		form      GovForm
+		faction   Faction
 		stability float64
 		want      float64
 	}{
-		{Oligarchy, 50, 0.01},
-		{Oligarchy, 0, 0.005},
-		{Monarchy, 100, 0.015},
-		{Junta, 50, 0.015},
-		{Technocracy, 50, 0.0125},
-		{Republic, 50, 0.0075},
-		{Theocracy, 100, 0.01125},
+		{Moralists, 50, 0.01},
+		{Moralists, 0, 0.005},
+		{Moralists, 100, 0.015},
+		{Militarists, 50, 0.0125},
+		{Populists, 50, 0.0075},
+		{Populists, 100, 0.01125},
 	} {
 		w := testWorld()
 		c := &w.Colonies[0]
-		w.Politics.Government.Form, c.Stability = tt.form, tt.stability
+		c.Faction, c.Stability = tt.faction, tt.stability
 		if got := w.LaborSpeed(c); !near(got, tt.want) {
-			t.Errorf("%v at stability %g: %g a month, want %g", tt.form, tt.stability, got, tt.want)
+			t.Errorf("%v at stability %g: %g a month, want %g", tt.faction, tt.stability, got, tt.want)
 		}
 	}
 	w := testWorld()
@@ -223,15 +222,15 @@ func TestMoveWorkers(t *testing.T) {
 	c.Share = [NumJobs]float64{0.4, 0.1, 0.5, 0}
 	c.Target = [NumJobs]float64{0.4, 0.1, 0.3, 0.2}
 	w.moveWorkers(c)
-	if want := 0.01; math.Abs(c.Share[JobResearch]-want) > 1e-9 || math.Abs(c.Share[JobIndustry]-0.49) > 1e-9 {
+	if want := 0.0075; math.Abs(c.Share[JobResearch]-want) > 1e-9 || math.Abs(c.Share[JobIndustry]-0.4925) > 1e-9 {
 		t.Errorf("after a month %v, want research %g", c.Share, want)
 	}
-	for range 30 {
+	for range 39 {
 		w.moveWorkers(c)
 	}
 	for j := range NumJobs {
 		if math.Abs(c.Share[j]-c.Target[j]) > 1e-9 {
-			t.Errorf("after 31 months %v, want %v", c.Share, c.Target)
+			t.Errorf("after 40 months %v, want %v", c.Share, c.Target)
 			break
 		}
 	}
@@ -250,6 +249,8 @@ func TestAutoTarget(t *testing.T) {
 
 func TestAllocationCommands(t *testing.T) {
 	w, c := bareColony(1e6)
+	c.Faction = Militarists // limit nothing here but indulgences, to 4%
+	w.startJobs(c)
 	sum := func() (s float64) {
 		for _, v := range c.Target {
 			s += v
@@ -268,8 +269,8 @@ func TestAllocationCommands(t *testing.T) {
 			t.Errorf("research %g: %v, targets %v", share, err, c.Target)
 		}
 	}
-	c.Target, c.Locked = [NumJobs]float64{0.4, 0.1, 0.3, 0.2}, [NumJobs]bool{JobLifeSupport: true}
-	if err := applyNow(w, SetJobTarget{Job: JobResearch, Share: 0.4}); err != nil || c.Target[JobLifeSupport] != 0.4 || !near(c.Target[JobIndulgences], 0.05) || !near(c.Target[JobIndustry], 0.15) {
+	c.Target, c.Locked = [NumJobs]float64{0.4, 0.02, 0.38, 0.2}, [NumJobs]bool{JobLifeSupport: true}
+	if err := applyNow(w, SetJobTarget{Job: JobResearch, Share: 0.4}); err != nil || c.Target[JobLifeSupport] != 0.4 || !near(c.Target[JobIndulgences], 0.01) || !near(c.Target[JobIndustry], 0.19) {
 		t.Errorf("life support locked: %v, targets %v", err, c.Target)
 	}
 	if err := applyNow(w, SetJobTarget{Job: JobResearch, Share: 1}); err != nil || !near(c.Target[JobResearch], 0.6) || !near(sum(), 1) {
@@ -361,7 +362,6 @@ func TestHomeCentury(t *testing.T) {
 	}
 	w := testWorld()
 	c := &w.Colonies[0]
-	w.Politics.Auto.Mode = Automatic
 	start, low := c.Population(), 100.0
 	for range 100 {
 		for range Year / Hour {

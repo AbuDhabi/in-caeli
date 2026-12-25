@@ -49,22 +49,17 @@ func TestLaserAndGarrison(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
 		decadence       float64
-		loyalty         float64
 		techs           []TechID
 		laser, garrison float64 // against 500 firepower and 0.2% of the people
 	}{
-		{"at its best", 0, 100, nil, 1, 1},
-		{"decadent", 1, 100, nil, 0.5, 0.5},
-		{"disloyal", 0, 0, nil, 0.5, 0.5},
-		{"both", 1, 0, nil, 0.25, 0.25},
-		{"distributed command", 0, 0, []TechID{TechDistributedCommand}, 1, 1},
-		{"orbital fortresses", 0, 100, []TechID{TechOrbitalFortresses}, 3, 1},
+		{"at its best", 0, nil, 1, 1},
+		{"decadent", 1, nil, 0.5, 0.5},
+		{"orbital fortresses", 0, []TechID{TechOrbitalFortresses}, 3, 1},
 	} {
 		w := solarWorld()
 		c := &w.Colonies[0]
 		only(c, DefenseLaser, Fortifications)
 		c.Decadence = tc.decadence
-		w.Politics.Factions[MilitaryFaction].Loyalty = tc.loyalty
 		for _, id := range tc.techs {
 			w.Research.Known[id] = true
 		}
@@ -226,14 +221,13 @@ func TestBombardment(t *testing.T) {
 	w, c, s := setup()
 	other, victim := w.polity(1), w.polity(c.Owner)
 	other.Relation, victim.Relation = 0, 0
-	labor := w.Politics.Factions[Labor].Loyalty
 	fire := w.ShipFirepower(s)
 	w.groundStep()
 	if !near(c.GarrisonLoss, 10*fire) || math.Abs(float64(c.Population())-(1e7-110*fire)) > 2 {
 		t.Errorf("firepower %g: garrison lost %g, %d people left", fire, c.GarrisonLoss, c.Population())
 	}
-	if victim.Relation != -1 || other.Relation != -0.2 || !near(w.Politics.Factions[Labor].Loyalty, labor-0.1) {
-		t.Errorf("relations %g and %g, labor's loyalty %g of %g", victim.Relation, other.Relation, w.Politics.Factions[Labor].Loyalty, labor)
+	if victim.Relation != -1 || other.Relation != -0.2 {
+		t.Errorf("relations %g and %g", victim.Relation, other.Relation)
 	}
 	for range 60 {
 		w.groundStep()
@@ -288,7 +282,7 @@ func TestStandingNavy(t *testing.T) {
 	}
 	w.learn(TechMilitaryDoctrine)
 	s := warship(w, sentinel)
-	fire, industry, target := w.ShipFirepower(s), w.Modifier(ModIndustry), w.SatisfactionTarget(MilitaryFaction)
+	fire, industry := w.ShipFirepower(s), w.Modifier(ModIndustry)
 	if err := applyNow(w, SetPolicy{PolicyNavy, true}); err != nil {
 		t.Fatal(err)
 	}
@@ -297,9 +291,6 @@ func TestStandingNavy(t *testing.T) {
 	}
 	if got := w.Modifier(ModIndustry); !near(got, industry*0.95) {
 		t.Errorf("industry %g, was %g", got, industry)
-	}
-	if got := w.SatisfactionTarget(MilitaryFaction); !near(got, target+10) {
-		t.Errorf("the military's target %g, was %g", got, target)
 	}
 	// In battle too: one hour of fire on a fleet.
 	w, _ = warWorld()

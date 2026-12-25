@@ -41,6 +41,9 @@ func (w *World) armedAt(b BodyID) bool {
 // fire.
 func (w *World) lasersAt(b BodyID) []*Colony {
 	return slices.DeleteFunc(w.OwnColonies(b), func(c *Colony) bool {
+		if c.Owner != 0 {
+			return true
+		}
 		_, left := w.LaserHP(c)
 		return left <= 0 || w.UnderWay(c)
 	})
@@ -257,16 +260,19 @@ func (w *World) invade(c *Colony, troops *float64, f float64) bool {
 
 // capture gives colony c to polity owner (0 is the player).
 func (w *World) capture(c *Colony, owner PolityID) {
-	old := c.Owner
+	loser, ruling := w.polity(c.Owner), w.Ruling()
 	c.Owner, c.GarrisonLoss, c.Blockaded, c.TowedBy = owner, 0, false, 0
 	c.Queue, c.Proposals = nil, nil
 	c.Uprising, c.Machines = nil, 0
+	if loser != nil && loser.Level < 4 && w.regroup(loser) == nil && loser.War {
+		w.endWar(loser) // that was their last world
+	}
 	if owner == 0 {
-		p := w.polity(old)
-		w.event(EventCombat, c.ID, false, "Our troops took %s from the %s", c.Name, p.Name)
-		if p.Level == MachineLevel {
-			w.endWar(p) // they had one world
+		if c.Population() > 0 {
+			c.Faction, c.GrudgeUntil = ruling, w.Time+grudgeTime
 		}
+		c.Loyalty = w.LoyaltyTarget(c)
+		w.event(EventCombat, c.ID, false, "Our troops took %s from the %s", c.Name, loser.Name)
 		return
 	}
 	p := w.polity(owner)

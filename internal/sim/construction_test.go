@@ -226,11 +226,11 @@ func TestAutomationOrder(t *testing.T) {
 	if got := order(w, &w.Colonies[1]); len(got) == 0 || got[len(got)-1] != FieldGenerator {
 		t.Errorf("livable Mars, habitability %d: %v, want a field generator last", b.Habitability, got)
 	}
-	// Without a capital in the system: a relay first.
+	// In another system than the capital: a relay first.
 	w = world()
-	w.Colonies[0].Owner = 1
+	w.Bodies[2].System = 1
 	if got := order(w, &w.Colonies[1]); len(got) == 0 || got[0] != Relay {
-		t.Errorf("cut off from the capital: %v, want a relay first", got)
+		t.Errorf("far from the capital: %v, want a relay first", got)
 	}
 
 	// What takes longer than 50 years is skipped, and nothing is added while

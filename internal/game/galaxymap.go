@@ -162,7 +162,7 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 	scale := g.scale
 	owned := map[sim.SystemID]bool{}
 	for i := range w.Colonies {
-		if w.Colonies[i].Owner == 0 {
+		if w.Colonies[i].Ours() {
 			owned[w.SystemOf(w.Colonies[i].Body)] = true
 		}
 	}

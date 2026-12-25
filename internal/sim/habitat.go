@@ -66,8 +66,9 @@ func (w *World) habitatName(b BodyID) string {
 // addHabitat puts a new, empty habitat of type t at body b.
 func (w *World) addHabitat(t ColonyType, b BodyID, builder string) {
 	col := Colony{ID: ColonyID(len(w.Colonies)), Name: w.habitatName(b), Body: b, Type: t,
-		Construction: Automatic, Stability: 100} // empty: no one to grow discontent
+		Construction: Automatic, Faction: w.Ruling(), Stability: 100} // empty: no one to grow discontent
 	w.startJobs(&col)
+	col.Loyalty = w.LoyaltyTarget(&col)
 	w.Colonies = append(w.Colonies, col)
 	if int(b) < len(w.Surveys) {
 		w.Surveys[b].Level = max(w.Surveys[b].Level, OrbitalSurvey)
@@ -108,12 +109,12 @@ func (w *World) SurfaceColony(b BodyID) *Colony {
 	return w.biggest(b, func(c *Colony) bool { return c.Type == Surface })
 }
 
-// OwnColonies returns the player's colonies at body b, the one on the
-// surface first.
+// OwnColonies returns the player's colonies at body b, as far as they know
+// (see Colony.Ours), the one on the surface first.
 func (w *World) OwnColonies(b BodyID) []*Colony {
 	var own []*Colony
 	for c := range w.ColoniesAt(b) {
-		if c.Owner == 0 {
+		if c.Ours() {
 			own = append(own, c)
 		}
 	}

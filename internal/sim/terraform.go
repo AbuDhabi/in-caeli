@@ -448,6 +448,7 @@ func (w *World) terraformStep() {
 		w.rateBody(b)
 		if b.Biosphere >= Microbial && b.changed() {
 			w.killBiosphere(BodyID(i), "was terraformed over")
+			w.outrage(biosphereKilled)
 		}
 	}
 }

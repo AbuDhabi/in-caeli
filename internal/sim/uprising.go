@@ -149,8 +149,8 @@ func (w *World) uprisingStep(c *Colony) bool {
 	if fire := w.bombardFire(c); fire > 0 {
 		u.Machines -= bombardSoldiers * fire
 		c.kill(int64(bombardCivilians * fire))
+		w.bombedPeople()
 		w.wreckOne(c, bombardWreck*fire)
-		w.bombardOutrage()
 	}
 
 	switch ours = w.UprisingDefense(c); {
@@ -180,8 +180,10 @@ func (w *World) machinesWin(c *Colony) {
 	}
 	sys := w.SystemOf(c.Body)
 	p := Polity{ID: PolityID(len(w.Polities) + 1), Name: c.Name + " machines", Level: MachineLevel, HomeSystem: sys, Home: c.Body,
-		Systems: []SystemID{sys}, Stability: 100, Contact: Contacted, Attitude: Hostile, Relation: -100}
-	w.startWar(&p)
+		Systems: []SystemID{sys}, Stability: 100, Attitude: Hostile, Relation: -100}
+	if c.Silent == nil {
+		w.reveal(&p)
+	}
 	w.Polities = append(w.Polities, p)
 	c.Owner, c.Machines, c.Blockaded, c.TowedBy = p.ID, u.Machines, false, 0
 	c.Construction = Manual

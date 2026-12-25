@@ -95,9 +95,6 @@ technologies change the share (see [politics.md](politics.md)).
   | Moralists | 1 |
   | Populists | 0.75 |
 
-  Until [roadmap M15](../roadmap.md#m15-politics-rework) the game still has a
-  factor per government form.
-
   The change is spread over the jobs in proportion to how far each is from
   its target. Turning a third of a stable populist world's workers from industry
   to research thus takes two and a half to three years.
@@ -107,7 +104,7 @@ technologies change the share (see [politics.md](politics.md)).
   populists keep life support and indulgences at the need or above, militarists
   indulgences at half the need or below, moralists indulgences at the need or
   below and research at or below life support (human). See
-  [politics.md](politics.md#factions). Not built yet (M15).
+  [politics.md](politics.md#factions).
 
 ### Allocation automation
 
@@ -177,7 +174,6 @@ and for the home world, and many colonies beat one big one.
 - `industry points a day = √(industry workers / 1000) × richness × modifiers`
 - `research points a day = 2 × √(research workers / 1000) × richness × modifiers`
 - Modifiers multiply: technologies, policies, unrest, automated facilities.
-  (Until M15 also the loyalty of the interest group that runs the job.)
 
 Industry points a day with half of the workers left over from the needs in
 industry, at base technology:
@@ -218,7 +214,7 @@ buildings give a plain effect instead.
 | Entanglement relay | 3 000 | start | instant communication at any distance, see [ships.md](ships.md#contact) |
 | Shipyard | 50 000 | start | builds and repairs ships, builds habitats |
 | Fuel refinery | 20 000 | start | propellant for ships; at a habitat in orbit of a gas or ice giant also helium-3 |
-| Fortifications | 30 000 | start | garrison fights with twice the strength; +5 stability from policing; coups succeed less often (M15) |
+| Fortifications | 30 000 | start | garrison fights with twice the strength; +5 stability from policing; coups succeed less often |
 | Atmospheric processor | 200 000 × area | atmospheric processors | changes the air, see [terraforming.md](terraforming.md#facilities) |
 | Magnetic field generator | 1 000 000 × area | room-temperature superconductors | shields a world from radiation, see [terraforming.md](terraforming.md#facilities) |
 | Propulsion laser | 100 000 | laser sails | cheaper trips for ships with a laser sail, see [ships.md](ships.md#laser-sails) |
@@ -245,8 +241,8 @@ Each colony has a mode. **Automatic** (default) queues one facility at a
 time when nothing else is queued, the first of this list that the colony
 lacks and can build:
 
-1. entanglement relay, outside the capital's system; from M15 only if no other
-   colony of the player's in the system has one
+1. entanglement relay, outside the capital's system, only if no other
+   colony of the player's in that system has one or is building it
 2. atmospheric processor, if its automatic targets would raise the world's
    habitability and it has no native life
 3. shipyard, fuel refinery

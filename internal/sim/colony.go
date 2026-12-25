@@ -50,11 +50,13 @@ type Colony struct {
 
 	TowedBy ShipID // tug that has this habitat in tow, or 0
 
-	Owner        PolityID // 0 is the player
-	Stability    float64  // 0 to 100
-	Unrest       UnrestStage
-	SecedeMonths int  // months in a row in the secession stage
-	Failing      bool // life support covers less than the need; checked daily
+	Owner     PolityID // 0 is the player
+	Stability float64  // 0 to 100
+	Unrest    UnrestStage
+	Faction   Faction // in power here
+	Loyalty   float64 // of the government here to the capital, 0 to 100
+	Natives   float64 // share of the people who were born here, 0 to 1
+	Failing   bool    // life support covers less than the need; checked daily
 
 	Blockaded    bool    // an enemy fleet is in orbit; set daily
 	LaserDamage  float64 // points of damage the defense laser has taken
@@ -72,6 +74,10 @@ type Colony struct {
 	HideBuild     bool                      // F4 shows the build buttons collapsed; a display choice kept with the save
 	HideQueue     bool                      // F4 shows the queue collapsed; a display choice kept with the save
 	Decadence     float64                   // 0 to 1; see demography.go
+	GrudgeUntil   Time                      // a denied demand or a conquest costs loyalty until then, less and less
+	DemandUntil   Time                      // its demand for independence must be answered by then; 0 without one
+	NextDemand    Time                      // no demand before
+	NextCoup      Time                      // no coup is attempted before; 0 if none ever was
 	VolcanoUntil  Time                      // a volcanic winter raises the life support need until then
 	FlareUntil    Time                      // a stellar flare keeps industry and research down until then
 	Milestone     int64                     // last population milestone reported, people
@@ -119,6 +125,8 @@ func (w *World) FoundHomeColony() ColonyID {
 		Facilities:   homeFacilities,
 		Decadence:    homeDecadence,
 		Stability:    70,
+		Loyalty:      100,
+		Natives:      1,
 		Construction: Automatic,
 		Milestone:    milestoneBelow(homePopulation),
 	})
@@ -130,8 +138,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.TowingAuto.Mode = Automatic
 	w.Resettlement.Mode = Automatic
 	w.DesignAuto = Advised
-	w.startPolitics()
-	w.Politics.Auto.Mode = Automatic
+	w.PoliticsAuto = Advised
 	w.startJobs(&w.Colonies[id])
 	return id
 }
@@ -139,10 +146,18 @@ func (w *World) FoundHomeColony() ColonyID {
 // Housing returns how many people colony c houses.
 func (w *World) Housing(c *Colony) float64 { return c.capacity(w) }
 
-// capital returns the colony on the home world.
-func (w *World) capital() *Colony {
-	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 {
+// Capital returns the colony the government sits in: the home world or, if
+// that has fallen or died out, the player's most populous colony. It is nil if the player
+// has no colony.
+func (w *World) Capital() *Colony {
+	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 && c.Population() > 0 {
 		return c
 	}
-	return nil
+	var best *Colony
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Owner == 0 && (best == nil || c.Population() > best.Population()) {
+			best = c
+		}
+	}
+	return best
 }

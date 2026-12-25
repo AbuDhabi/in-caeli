@@ -251,6 +251,16 @@ func (p *Painter) Slider(dst *ebiten.Image, r Rect, v, lo, hi float64, hover boo
 	vector.FillCircle(dst, float32(x), float32(cy), float32(r.H/3), clr, true)
 }
 
+// SliderMarks marks the limits from and to of the values from lo to hi that
+// slider r can take.
+func (p *Painter) SliderMarks(dst *ebiten.Image, r Rect, from, to, lo, hi float64) {
+	for _, v := range []float64{from, to} {
+		if v > lo && v < hi {
+			fill(dst, Rect{SliderX(r, v, lo, hi) - p.Scale, r.Y, 2 * p.Scale, r.H}, ColorAccent)
+		}
+	}
+}
+
 // Bar draws a progress bar filled to share (0 to 1).
 func (p *Painter) Bar(dst *ebiten.Image, r Rect, share float64) {
 	fill(dst, r, colorButton)

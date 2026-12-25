@@ -42,6 +42,8 @@ func testGame(t *testing.T, w, h, scale float64) *Game {
 		wd.Ships = append(wd.Ships, sim.Ship{ID: sim.ShipID(i + 1), Name: cl.Name + " 1", Class: cl.Name, Stats: cl.Stats(), Body: c.Body, Crew: 5, Manual: true})
 	}
 	wd.NextShip = 40
+	wd.Colonies[1].DemandUntil = sim.Year
+	wd.Polities = append(wd.Polities, sim.Polity{ID: sim.PolityID(len(wd.Polities) + 1), Name: "Free State", Level: -1, Contact: sim.Contacted, ReturnUntil: sim.Year})
 	g.selected = c.Body
 	return g
 }
@@ -72,7 +74,7 @@ var layoutSizes = []struct {
 func TestScreenLayouts(t *testing.T) {
 	for _, sz := range layoutSizes {
 		g := testGame(t, sz.w, sz.h, sz.scale)
-		for screen, name := range map[int]string{navEconomy: "F4", navFleets: "F7", navAutomation: "F9"} {
+		for screen, name := range map[int]string{navEconomy: "F4", navPolitics: "F6", navFleets: "F7", navAutomation: "F9"} {
 			g.current = screen
 			g.relayout()
 			for _, scrolled := range []float64{0, 3, 1000} {
@@ -83,6 +85,9 @@ func TestScreenLayouts(t *testing.T) {
 					case *economyScreen:
 						s.scroll = [3]float64{scrolled, scrolled, scrolled}
 						its, _, _ = s.items(g.bodyColony(g.selected))
+					case *politicsScreen:
+						s.scroll = [2]float64{scrolled, scrolled}
+						its, _ = s.items()
 					case *fleetsScreen:
 						s.scroll = [4]float64{scrolled, scrolled, scrolled, scrolled}
 						its, _, _ = s.items()
@@ -181,12 +186,71 @@ func TestShipLine(t *testing.T) {
 func TestColoniesTable(t *testing.T) {
 	g := testGame(t, 1280, 720, 1)
 	table := (&coloniesScreen{g: g}).tableData()
-	if len(table.Rows) != 3 || len(table.Widths) != len(table.Columns) || len(table.Tips) != len(table.Columns) {
-		t.Fatalf("%d rows, %d columns, %d widths, %d tips", len(table.Rows), len(table.Columns), len(table.Widths), len(table.Tips))
+	checkTable(t, "F3", table, 3)
+	i := slices.Index(table.Columns, "Stability")
+	if i < 0 || table.Rows[0][i] != "orderly" || !strings.Contains(table.CellTip(0, i), "++ living conditions") ||
+		table.Rows[0][i-1] != "populists" || table.Rows[0][i+1] != "devoted" || table.CellTip(0, 0) != "" {
+		t.Errorf("columns %q, first row %q", table.Columns, table.Rows[0])
 	}
-	for _, r := range table.Rows {
+}
+
+// checkTable checks that t has rows rows and that all its parts fit together.
+func checkTable(t *testing.T, name string, table ui.Table, rows int) {
+	t.Helper()
+	if len(table.Rows) != rows || len(table.Widths) != len(table.Columns) || len(table.Tips) != len(table.Columns) {
+		t.Fatalf("%s: %d rows, %d columns, %d widths, %d tips", name, len(table.Rows), len(table.Columns), len(table.Widths), len(table.Tips))
+	}
+	for i, r := range table.Rows {
 		if len(r) != len(table.Columns) {
-			t.Errorf("row %q does not match columns %q", r, table.Columns)
+			t.Errorf("%s: row %q does not match columns %q", name, r, table.Columns)
+		}
+		for j := range r {
+			table.CellTip(i, j)
+		}
+	}
+	for col, by := range table.SortBy {
+		if len(by) != rows {
+			t.Errorf("%s: %d values to sort column %d by", name, len(by), col)
+		}
+	}
+}
+
+// The words for stability, loyalty and factions fit their cells on F3 and F6.
+func TestWordsFit(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	check := func(screen int, table ui.Table, area func() ui.Rect, first int) {
+		g.current = screen
+		g.relayout()
+		cells := table.Cells(area())
+		for i, words := range [][]string{{"militarists", "In power v"}, {"insurgency", "Stability v"}, {"rebellious", "Loyalty v"}} {
+			for _, s := range words {
+				if w, _ := g.p.Measure(s); w+g.p.Pad() > cells[first+i].W {
+					t.Errorf("%s: %q takes %.0f of %.0f px", navItems[screen].name, s, w+g.p.Pad(), cells[first+i].W)
+				}
+			}
+		}
+	}
+	f3 := g.screens[navColonies].(*coloniesScreen)
+	table := f3.tableData()
+	g.current = navColonies
+	g.relayout()
+	for i, s := range map[int]string{1: "surface", 2: "8.00G", 3: "20.9G", 5: "0.55?", 6: "43%"} {
+		if w, _ := g.p.Measure(s); w+g.p.Pad() > table.Cells(f3.area())[i].W {
+			t.Errorf("F3: %q is cut", s)
+		}
+	}
+	check(navColonies, table, f3.area, slices.Index(table.Columns, "In power"))
+	f6 := g.screens[navPolitics].(*politicsScreen)
+	worlds, ids := f6.worlds()
+	check(navPolitics, worlds, func() ui.Rect { return f6.columns()[2] }, 1)
+	checkTable(t, "F6", worlds, len(ids))
+
+	g.current = navPolitics
+	g.relayout()
+	its, _ := f6.items()
+	for _, it := range its {
+		if got := g.fitText(it); got != it.text {
+			t.Errorf("F6: %q is cut to %q", it.text, got)
 		}
 	}
 }

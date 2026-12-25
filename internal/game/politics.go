@@ -10,116 +10,79 @@ import (
 	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
 
-// politicsScreen (F6) shows the government, factions and colony stability,
-// and offers the government's actions.
+// politicsScreen (F6) shows the government, the policies and the state of
+// every world, a column each.
 type politicsScreen struct {
 	g      *Game
-	scroll float64 // rows scrolled in the policy list
+	scroll [2]float64 // rows scrolled in the first two columns
+	table  ui.TableView
+	clicks clicks
 }
 
-// items lays out the screen. top is the policy list's scroll, clamped to it.
-func (s *politicsScreen) items() (its []item, top float64) {
-	g, p, w := s.g, &s.g.p, s.g.world
-	pol := &w.Politics
-	if !pol.Active() {
-		return nil, 0
-	}
-	area := g.frame.main.Inset(p.Pad())
-	rowH := p.RowHeight() + 2*g.scale
-	var col ui.Rect
-	y := 0.0
-	shares := []float64{0.34, 0.42, 0.24}
-	setCol := func(i int) {
-		x := area.X
-		for _, sh := range shares[:i] {
-			x += sh * area.W
-		}
-		col = ui.Rect{X: x, Y: area.Y, W: shares[i]*area.W - p.Pad(), H: area.H}
-		y = col.Y
-	}
-	row := func() ui.Rect { r := ui.Rect{X: col.X, Y: y, W: col.W, H: p.RowHeight()}; y += rowH; return r }
-	head := func(t string) { its = append(its, item{r: row(), text: t}) }
-	text := func(t string) { its = append(its, item{r: row(), text: t, dim: true}) }
-	note := func(t, tip string) { its = append(its, item{r: row(), text: t, dim: true, tip: tip}) }
-	button := func(t string, cmd sim.Command, tip string) {
-		its = append(its, item{r: row(), text: t, cmd: cmd, tip: tip})
-	}
+// politicsShares are the widths of the columns.
+var politicsShares = []float64{0.3, 0.27, 0.43}
 
-	// Column 1: government.
-	setCol(0)
-	gov := &pol.Government
-	head("Government")
-	text(fmt.Sprintf("%s, led by %s", title(gov.Form.String()), gov.Leader.Name))
-	var traits []string
-	for _, t := range gov.Leader.Traits {
-		traits = append(traits, t.String())
-	}
-	text("Traits: " + strings.Join(traits, ", "))
-	note(fmt.Sprintf("Coalition loyalty %.0f", gov.Support), "The coalition factions' loyalty, weighted by power. Below 25, most forms replace the leader.")
-	if c := w.CoupChance(); c > 0 {
-		note(fmt.Sprintf("Coup risk %.1f%% a month", 100*c), "Military loyalty below 35, scaled by its power; up to double while a reform runs.")
-	}
-	if gov.Progress > 0 {
-		note(fmt.Sprintf("Reform toward %v: %.0f%%", gov.Reform, gov.Progress), "At 100% the government changes form.")
-	}
-	if gov.Fatigue > 0 {
-		note(fmt.Sprintf("Recent changes: next one %.0f%% as effective", 100/(1+gov.Fatigue)), "Reforms and leader changes tire the government; it recovers over months.")
-	}
-	head("Appoint a leader (coalition loses loyalty)")
-	for i, l := range pol.Candidates {
-		var ts []string
-		for _, t := range l.Traits {
-			ts = append(ts, t.String())
-		}
-		button(fmt.Sprintf("%s (%s)", l.Name, strings.Join(ts, ", ")), sim.ReplaceLeader{Candidate: i}, leaderTip(w, l.Traits, gov.Fatigue))
-	}
-	head("Push a reform (losers lose loyalty)")
-	for f := range sim.NumGovForms {
-		if f != gov.Form {
-			button(fmt.Sprintf("Toward %v", f), sim.Reform{Form: f}, reformTip(pol.ReformLosers(f), w.ReformStep(), gov.Fatigue, w.FatigueDecay()))
-		}
-	}
-	next := (pol.Auto.Mode + 1) % 3
-	button("Politics automation: "+pol.Auto.Mode.String(), sim.SetPoliticsMode{Mode: next}, politicsAutoTip)
-	if pol.Auto.Proposal != nil {
-		button("Accept: "+pol.Auto.Proposal.String(), sim.AcceptPoliticsProposal{}, "Same as Please on that faction.")
-	}
+func (s *politicsScreen) columns() []ui.Rect {
+	pad := s.g.p.Pad()
+	return splitShares(s.g.frame.main.Inset(pad), politicsShares, 2*pad)
+}
 
-	// Column 2: factions, then policies in the space left.
-	setCol(1)
-	its = append(its, item{r: row(), text: "Factions (size, power, satisfaction, loyalty)", tip: factionsTip})
-	for _, f := range pol.Factions {
-		mark := ""
-		if pol.InCoalition(f.Kind) {
-			mark = "  [coalition]"
-		}
-		if f.Suppressed > w.Time {
-			mark += "  [suppressed]"
-		}
-		if f.Fatigue > 0 {
-			mark += fmt.Sprintf("  [tired: %.0f%%]", 100/(1+f.Fatigue))
-		}
-		note(fmt.Sprintf("%s  %.0f%%  %.0f%%  sat %.0f  loyal %.0f%s", title(f.Kind.String()),
-			100*f.Size, 100*f.Power, f.Satisfaction, f.Loyalty, mark), factionsTip)
-		r := row()
-		bw := r.W / 3
-		k := f.Kind
-		fat := fatigueNote(f.Fatigue, w.FatigueDecay())
-		for i, b := range []struct {
-			t, tip string
-			cmd    sim.Command
-		}{
-			{"Please", pleaseTip(w), sim.Propaganda{Faction: k, Up: true}},
-			{"Smear", fmt.Sprintf("Satisfaction −%g ÷ (1 + fatigue). Loyalty −5 × (1 + fatigue).", w.PropagandaShift()), sim.Propaganda{Faction: k}},
-			{"Suppress", "Power halved for 1 year. Satisfaction and loyalty −20 × (1 + fatigue).", sim.Suppress{Faction: k}},
-		} {
-			its = append(its, item{r: ui.Rect{X: r.X + float64(i)*bw, Y: r.Y, W: bw - p.Pad()/2, H: r.H}, text: b.t, cmd: b.cmd, tip: b.tip + "\n" + fat})
+// items lays out the first two columns. top is their scroll, clamped.
+func (s *politicsScreen) items() (its []item, top [2]float64) {
+	cols := s.columns()
+	for i, fill := range []func(*rowList){s.government, s.policies} {
+		l := s.g.rowsIn(cols[i])
+		fill(l)
+		top[i] = l.scroll(1, s.scroll[i], cols[i].Y+cols[i].H)
+		its = append(its, l.its...)
+	}
+	return its, top
+}
+
+// government says who rules and what that forbids, and what waits for an
+// answer.
+func (s *politicsScreen) government(l *rowList) {
+	w := s.g.world
+	c := w.Capital()
+	if c == nil {
+		l.head("No government", "")
+		return
+	}
+	text := func(t, tip string) {
+		for _, line := range wrap(t, governmentChars) {
+			l.line(line, tip, nil)
 		}
 	}
-	head("Policies")
-	from := len(its)
+	l.head("Capital: "+c.Name, "The home world, or our most populous world if that is lost.")
+	text("In power: "+c.Faction.String(), factionTipOf(w, c))
+	text("They want "+sim.FactionLimits(c.Faction)+" on this world.", "Every world follows the limits of its own faction in power.")
+	var banned []string
+	for id := range sim.NumPolicies {
+		if w.PolicyAvailable(id) && w.PolicyBanned(id) {
+			banned = append(banned, id.String())
+		}
+	}
+	forbidden := "They forbid none of the policies we know."
+	if len(banned) > 0 {
+		forbidden = "They forbid " + strings.Join(banned, ", ") + "."
+	}
+	text(forbidden, "On every world. After a coup here the new faction ends the policies it forbids.")
+	s.answers(l)
+}
+
+// governmentChars is how many characters of text fit in the first column.
+const governmentChars = 40
+
+// policies lists the policies whose technology is known.
+func (s *politicsScreen) policies(l *rowList) {
+	w := s.g.world
+	l.head("Policies", "They hold for the whole polity.")
 	for id := range sim.NumPolicies {
 		if !w.PolicyAvailable(id) {
+			continue
+		}
+		if w.PolicyBanned(id) {
+			l.add(item{r: l.next(), text: fmt.Sprintf("%s: forbidden by the %v", title(id.String()), w.Ruling()), dim: true, clr: ui.ColorDim, tip: policyTip(id)})
 			continue
 		}
 		on := w.Policies[id]
@@ -127,57 +90,88 @@ func (s *politicsScreen) items() (its []item, top float64) {
 		if on {
 			state = "on"
 		}
-		its = append(its, item{r: row(), text: fmt.Sprintf("%s: %s", title(id.String()), state), on: on,
+		l.add(item{r: l.next(), text: fmt.Sprintf("%s: %s", title(id.String()), state), on: on,
 			cmd: sim.SetPolicy{Policy: id, On: !on}, tip: policyTip(id)})
 	}
-	var rows []item
-	rows, top = scrollRows(its[from:], s.scroll, col.Y+col.H, rowH)
-	its = append(its[:from], rows...)
+}
 
-	// Column 3: colony stability.
-	setCol(2)
-	its = append(its, item{r: row(), text: "Stability", tip: stabilityTip})
-	for i := range w.Colonies {
-		c, age := w.KnownColony(&w.Colonies[i])
-		if c.Owner != 0 {
-			text(c.Name + ": seceded")
-			continue
-		}
-		known := ""
+// worlds is the table in the third column, with the colony of each row.
+func (s *politicsScreen) worlds() (ui.Table, []sim.ColonyID) {
+	w := s.g.world
+	t := ui.Table{Columns: []string{"World", "In power", "Stability", "Loyalty", "Contact"}, Widths: []float64{1.9, 1.2, 1.2, 1.2, 1.2},
+		Tips:   []string{"Click selects its body; double click opens it on F4.", "The faction in power there.", stabilityTip, loyaltyTip, "Without contact: how old the row is."},
+		SortBy: map[int][]float64{}}
+	var ids []sim.ColonyID
+	for _, id := range s.g.ownColonies() {
+		c, age := w.KnownColony(&w.Colonies[id])
+		contact := "yes"
 		if age > 0 {
-			known = " (no contact, " + formatAge(age) + ")"
+			contact = "no, " + formatAge(age)
 		}
-		its = append(its, item{r: row(), text: fmt.Sprintf("%s: %.0f, %v%s", c.Name, c.Stability, c.Unrest, known), tip: stabilityTip})
-		for _, part := range w.StabilityBreakdown(c) {
-			text(fmt.Sprintf("  %+.0f %s", part.Value, part.Name))
-		}
+		ids = append(ids, id)
+		t.Rows = append(t.Rows, append(append([]string{c.Name}, worldWords(c)...), contact))
+		t.SortBy[2], t.SortBy[3] = append(t.SortBy[2], c.Stability), append(t.SortBy[3], c.Loyalty)
 	}
-	return its, top
+	t.CellTip = func(row, col int) string {
+		c, _ := w.KnownColony(&w.Colonies[ids[row]])
+		return worldTip(w, c, col-1)
+	}
+	return t, ids
 }
 
-// pleaseTip explains propaganda that pleases a faction.
-func pleaseTip(w *sim.World) string {
-	tip := fmt.Sprintf("Satisfaction +%g ÷ (1 + fatigue).", w.PropagandaShift())
-	if a := w.FavoritismAnger(); a > 0 {
-		tip += fmt.Sprintf(" Other factions: loyalty −%g × (1 + fatigue).", a)
+// answers lists what waits for an answer of the player's.
+func (s *politicsScreen) answers(l *rowList) {
+	w := s.g.world
+	l.head("Waiting for an answer", "Worlds that demand independence, and states that offer to return.")
+	l.button("Answers: "+w.PoliticsAuto.String(), politicsAutoTip, sim.SetPoliticsMode{Mode: (w.PoliticsAuto + 1) % 3})
+	demands, returns := w.Demands(), w.Returns()
+	if len(demands)+len(returns) == 0 {
+		l.line("Nothing", "", nil)
+		return
 	}
-	return tip
+	ask := func(name, what, tip string, until sim.Time, yes, no string, onYes, onNo sim.Command) {
+		l.line(name, tip, nil)
+		l.line("  "+what+", "+formatAge(until-w.Time)+" left", tip, nil)
+		r := splitShares(l.next(), []float64{0.5, 0.5}, 2*s.g.scale)
+		l.add(item{r: r[0], text: yes, cmd: onYes}, item{r: r[1], text: no, cmd: onNo})
+	}
+	for _, c := range demands {
+		ask(c.Name, "demands independence", "Granted: it becomes an independent state at peace. Denied, or no answer: its loyalty falls, and recovers over ten years.", c.DemandUntil,
+			"Grant", "Deny", sim.AnswerDemand{Colony: c.ID, Grant: true}, sim.AnswerDemand{Colony: c.ID})
+	}
+	for _, p := range returns {
+		ask(p.Name, "offers to return", "Its worlds keep their factions in power. No answer counts as a refusal; it may offer again after 5 years.", p.ReturnUntil,
+			"Accept", "Refuse", sim.AnswerReturn{Polity: p.ID, Accept: true}, sim.AnswerReturn{Polity: p.ID})
+	}
+	if w.PoliticsAuto == sim.Advised {
+		l.button("Accept proposals", "Deny every demand, accept every return.", sim.AcceptPoliticsProposals{})
+	}
 }
 
-// policyTip lists a policy's effects and what it does to the factions'
-// satisfaction targets.
+const politicsAutoTip = "Automatic: denies demands for independence and accepts states that want to return. Advised: proposes the same. Manual: leaves it to you. Never changes policies."
+
+// policyTip lists a policy's effects, its price, who forbids it and what it
+// switches off.
 func policyTip(id sim.PolicyID) string {
-	var lines, parts []string
-	if e := policyEffects[id]; e != "" {
-		lines = append(lines, e)
+	var lines []string
+	if s := policyEffects[id]; s != "" {
+		lines = append(lines, s)
 	}
-	for k, v := range sim.Policies[id].Satisfaction {
-		if v != 0 {
-			parts = append(parts, fmt.Sprintf("%v %+.0f", sim.FactionKind(k), v))
+	info := &sim.Policies[id]
+	var points []string
+	for _, p := range []struct {
+		name string
+		v    float64
+	}{{"stability", info.Stability}, {"stability in the capital", info.SeatStability}, {"loyalty", info.Loyalty}} {
+		if p.v != 0 {
+			points = append(points, p.name+" "+mark(p.v))
 		}
 	}
-	if len(parts) > 0 {
-		lines = append(lines, "Satisfaction targets: "+strings.Join(parts, ", ")+".")
+	if len(points) > 0 {
+		lines = append(lines, title(strings.Join(points, ", "))+".")
+	}
+	for _, f := range info.Banned {
+		lines = append(lines, fmt.Sprintf("Forbidden by %v in power in the capital.", f))
 	}
 	if ex := sim.Policies[id].Excludes; len(ex) > 0 {
 		names := make([]string, len(ex))
@@ -189,102 +183,67 @@ func policyTip(id sim.PolicyID) string {
 	return strings.Join(lines, "\n")
 }
 
-// fatigueNote ends the tooltip of an action that adds fatigue, which falls
-// by decay a month.
-func fatigueNote(f, decay float64) string {
-	return fmt.Sprintf("Adds 1 fatigue; now %.2f, falls 1/%.0f a month.", f, 1/decay)
-}
-
-// leaderTip lists what a candidate's traits add to faction satisfaction
-// targets.
-func leaderTip(w *sim.World, traits []sim.Trait, fatigue float64) string {
-	var b strings.Builder
-	for _, t := range traits {
-		var parts []string
-		for k, v := range w.TraitSatisfaction(t) {
-			if v != 0 {
-				parts = append(parts, fmt.Sprintf("%v %+.0f", sim.FactionKind(k), v))
-			}
-		}
-		if len(parts) == 0 {
-			parts = []string{"no effect"}
-		}
-		fmt.Fprintf(&b, "%v: %s", t, strings.Join(parts, ", "))
-		if t == sim.Corrupt && w.CorruptionHurts() {
-			b.WriteString("; stability −5 in every colony")
-		}
-		b.WriteString("\n")
-	}
-	return b.String() + "Coalition: loyalty −10 × (1 + fatigue).\n" + fatigueNote(fatigue, w.FatigueDecay())
-}
-
-// reformTip names the factions a reform angers. step is the progress of
-// one push without fatigue.
-func reformTip(losers []sim.FactionKind, step, fatigue, decay float64) string {
-	names := "none"
-	if len(losers) > 0 {
-		ns := make([]string, len(losers))
-		for i, k := range losers {
-			ns[i] = k.String()
-		}
-		names = strings.Join(ns, ", ")
-	}
-	return fmt.Sprintf("Progress +%g%% ÷ (1 + fatigue); form changes at 100%%. New target resets progress. Raises coup risk.\n", step) +
-		"Lose power, loyalty −5 × (1 + fatigue): " + names + ".\n" + fatigueNote(fatigue, decay)
-}
-
-// Tooltips of the politics screen.
-const (
-	factionsTip = "Size: share of the people. Power: share of political weight. Satisfaction: how well its wants are met. Loyalty follows satisfaction; below 50 the job it runs loses output.\n" +
-		"[tired]: actions on it work at that share."
-	stabilityTip = "0 to 100, moving toward the sum below. Strikes below 50, riots below 35, insurgency below 20, secession below 10; output 90%, 75%, 50%, 30%."
-)
-
-const politicsAutoTip = "Manual: no actions. Advised: proposes one, accept below. Automatic: acts.\n" +
-	"Any colony below 40 stability: pleases least satisfied faction. Else: pleases least loyal coalition faction below 40 loyalty.\n" +
-	"Skips factions under 5% power or at 0.5+ fatigue."
-
-// policyEffects says what each policy does apart from the factions'
-// satisfaction, which policyTip adds; some do nothing else.
+// policyEffects says what each policy does, beside its stability and loyalty.
 var policyEffects = [sim.NumPolicies]string{
 	sim.PolicySafety:             "Machine uprisings and antimatter accidents ×0.5; the bonuses of the technologies and facilities behind them ×0.5.",
 	sim.PolicyPronatalism:        "Births ×1.5. Working share ×0.95.",
 	sim.PolicyWombs:              "Fertility at least 0.5.",
 	sim.PolicyPredictivePolicing: "Policing by fortifications ×2.",
 	sim.PolicyFiveYearPlans:      "Industry +25%. Indulgence output ×0.8.",
-	sim.PolicyFederation:         "Colonies other than the capital: stability +5.",
+	sim.PolicyFederation:         "",
 	sim.PolicyHeritage:           "Decadence grows half as fast.",
-	sim.PolicySurveillance:       "Policing by fortifications ×2. Coup chance ×0.5.",
+	sim.PolicySurveillance:       "Policing by fortifications ×2. Chance of a coup ×0.5.",
 	sim.PolicyBasicIncome:        "Indulgences needed +20%. Working share ×0.95.",
 	sim.PolicyFrontierMyth:       "Colonies under 100 million people: births ×1.5.",
-	sim.PolicySocialCredit:       "Every colony: stability +10.",
+	sim.PolicySocialCredit:       "",
 	sim.PolicyCharteredCompanies: "Industry +25% outside the capital.",
-	sim.PolicyLiquidDemocracy:    "In a republic every faction's satisfaction target +5. Reforms progress ×2.",
+	sim.PolicyLiquidDemocracy:    "Loyalty lost to another faction in power ×0.5.",
+	sim.PolicyAssemblies:         "Workers change jobs at ×0.75.",
+	sim.PolicyCognitiveLiberty:   "",
 	sim.PolicyLongevity:          "Deaths ×0.7. Births ×0.85.",
 	sim.PolicySymbionts:          "Colonies on worlds with alien life: births ×1.25, life support output ×1.25.",
 	sim.PolicyAgeless:            "Deaths ×0.25. Births ×0.5.",
 	sim.PolicyNavy:               "Ship firepower ×1.25. Industry output ×0.95.",
 	sim.PolicyDeterrence:         "Aliens declare war 75% less often while our ships have 1,000 firepower or more in all. Relations settle 5 lower.",
-	sim.PolicyMobilization:       "Ship construction speed ×2, industry ×1.25, indulgence output ×0.5. Stability −15 everywhere. Ends with the last war.",
-	sim.PolicySecureComms:        "Coup chance ×0.5.",
+	sim.PolicyMobilization:       "Ship construction speed ×2, industry ×1.25, indulgence output ×0.5. Ends with the last war.",
+	sim.PolicySecureComms:        "Chance of a coup ×0.5.",
 	sim.PolicyDataCommons:        "Research +10%.",
-	sim.PolicyLedgers:            "A corrupt leader costs no stability or satisfaction.",
+	sim.PolicyLedgers:            "",
 	sim.PolicyUploads:            "Deaths ×0.75. Working share ×1.1.",
-	sim.PolicyMinisters:          "Leader traits have no effect.",
+	sim.PolicyMinisters:          "Industry and research ×1.1.",
 }
 
 func title(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
 func (s *politicsScreen) Update() error {
+	g := s.g
 	its, top := s.items()
-	s.scroll = max(0, top-s.g.in.Wheel)
-	s.g.updateItems(its)
+	cols := s.columns()
+	for i := range s.scroll {
+		s.scroll[i] = top[i]
+		if cols[i].Contains(g.in.X, g.in.Y) {
+			s.scroll[i] = max(0, top[i]-g.in.Wheel)
+		}
+	}
+	g.updateItems(its)
+
+	t, ids := s.worlds()
+	s.table.Update(&g.p, cols[2], &t, g.in, g.keys)
+	if tip := g.p.Tip(cols[2], &t, &s.table, g.in.X, g.in.Y); tip != "" {
+		g.itemTip = tip
+	}
+	g.typing = g.typing || s.table.Focused
+	if i := g.clickedRow(cols[2], &t, &s.table); i >= 0 && i < len(ids) {
+		g.pickColony(&s.clicks, ids[i])
+	}
 	return nil
 }
 
 func (s *politicsScreen) Draw(dst *ebiten.Image) {
 	its, _ := s.items()
 	s.g.drawItems(dst, its)
+	t, _ := s.worlds()
+	s.g.p.Table(dst, s.columns()[2], t, &s.table)
 }
 
 // lossScreen shows the end summary.

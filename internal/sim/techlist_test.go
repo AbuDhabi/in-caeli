@@ -38,6 +38,9 @@ func modText(m Modifier, v float64) string {
 	case ModResearch:
 		return p + " research"
 	case ModLabor:
+		if v < 0 {
+			return "workers change jobs " + size + " slower"
+		}
 		return "workers change jobs " + size + " faster"
 	case ModFacilityCost:
 		return "facilities cost " + size + " less"
@@ -81,6 +84,27 @@ func modText(m Modifier, v float64) string {
 	return fmt.Sprintf("modifier %v", m)
 }
 
+// points formats points as the documents do: +5, −10.
+func points(v float64) string { return strings.TrimSuffix(percent(v/100), "%") }
+
+// priceTexts returns how tech-list.md writes a policy's points and who forbids
+// it.
+func priceTexts(p *PolicyInfo) (texts []string) {
+	if p.Stability != 0 {
+		texts = append(texts, "stability "+points(p.Stability))
+	}
+	if p.SeatStability != 0 {
+		texts = append(texts, "stability "+points(p.SeatStability)+" in the capital")
+	}
+	if p.Loyalty != 0 {
+		texts = append(texts, "loyalty "+points(p.Loyalty))
+	}
+	for _, f := range p.Banned {
+		texts = append(texts, "forbidden by "+f.String())
+	}
+	return texts
+}
+
 // TestTechList compares the technologies and their effects with
 // docs/tech-list.md.
 func TestTechList(t *testing.T) {
@@ -89,7 +113,6 @@ func TestTechList(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry := regexp.MustCompile(`(?m)^(\d+)\. (.+?)(?: \((start|core)\))?: (.+)\.$`)
-	shift := regexp.MustCompile(`(labor|industrialists|military|scientists|clergy|colonists) ([+−])(\d+)`)
 	sections := strings.Split(string(data), "\n## ")[1:]
 	if len(sections) != int(NumFields) {
 		t.Fatalf("%d fields, want %d", len(sections), NumFields)
@@ -134,21 +157,7 @@ func TestTechList(t *testing.T) {
 					for _, e := range Policies[p].Effects {
 						want = append(want, modText(e.Modifier, e.Value))
 					}
-					var listed [NumFactionKinds]float64
-					for _, m := range shift.FindAllStringSubmatch(text, -1) {
-						v, _ := strconv.ParseFloat(m[3], 64)
-						if m[2] == "−" {
-							v = -v
-						}
-						for k := range NumFactionKinds {
-							if k.String() == m[1] {
-								listed[k] = v
-							}
-						}
-					}
-					if listed != Policies[p].Satisfaction {
-						t.Errorf("%s: satisfaction %v listed, the policy has %v", tech.Name, listed, Policies[p].Satisfaction)
-					}
+					want = append(want, priceTexts(&Policies[p])...)
 				}
 			}
 			for _, s := range want {

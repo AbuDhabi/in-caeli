@@ -86,7 +86,7 @@ func TestShipyardBuildsHabitats(t *testing.T) {
 			t.Errorf("habitat %+v", c)
 		}
 	}
-	if w.capital().ID != home || w.OwnColonies(w.Home)[0].ID != home {
+	if w.Capital().ID != home || w.OwnColonies(w.Home)[0].ID != home {
 		t.Error("a habitat took the capital's place")
 	}
 	if err := w.Apply(RenameBody{Body: w.Home, Name: "Terra"}); err != nil || w.Colonies[0].Name != "Terra" || w.Colonies[2].Name != "Terra habitat 2" {

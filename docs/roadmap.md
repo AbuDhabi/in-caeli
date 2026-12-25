@@ -809,14 +809,13 @@ forbids some; stability and loyalty show as words only.
 
 Rules for this milestone:
 
-- Work on one branch, merged when M15.7 is done. Between M15.1 and M15.4 no
-  world leaves the player, so the game is too easy.
+- Work on one branch, merged when M15.7 is done.
 - Delete what a task replaces in the same task, tests included.
 - Every task removes "not built yet" and "until M15" from the documents where
   it builds the part.
 - Before M15.1, the human confirms the "Assumptions to confirm" in politics.md.
 
-- [ ] **M15.1 Factions in power and stability.** Remove interest groups, forms,
+- [x] **M15.1 Factions in power and stability.** Remove interest groups, forms,
   leaders, actions, reforms, regime changes and the old politics automation
   (`politics.go`, `actions.go`, `regime.go`, `politicsauto.go`), the output
   lost to disloyal groups, and secession from low stability. A faction in
@@ -830,17 +829,17 @@ Rules for this milestone:
   allocation under each faction, and the stability of an automatic home world
   under each faction (about 80 under populists and moralists and 60 under
   militarists, without fortifications).
-- [ ] **M15.2 Loyalty.** Loyalty per world with all its parts, the share of
+- [x] **M15.2 Loyalty.** Loyalty per world with all its parts, the share of
   natives, the words, the capital as reference, also after it moved.
   Done when: table tests give the examples in politics.md within 1 point,
   and tests cover natives with births, arrivals and deaths, a garrison that
   comes and goes, and a capital that falls.
-- [ ] **M15.3 Coups.** Chance, pretender, success, the loss of stability that
+- [x] **M15.3 Coups.** Chance, pretender, success, the loss of stability that
   fades, the pause of ten years, a coup in the capital.
   Done when: tests cover the chance at stability 85, 50 and 0, the weights of
   the pretenders, success and failure, the new limits after a coup, and the
   loyalty of a colony before and after a coup in the capital.
-- [ ] **M15.4 Contact by system and secession.** One relay links a system for
+- [x] **M15.4 Contact by system and secession.** One relay links a system for
   everything in it; pieces of the network; secession of colonies cut off at the
   monthly step, one polity per piece, unknown to the player until contact is
   back; polities with several worlds under automation; the construction
@@ -850,19 +849,19 @@ Rules for this milestone:
   month, a relay lost to riots, two systems that split off together, an empty
   colony that stays, a ship without a relay in a linked system, and the event
   when contact is back.
-- [ ] **M15.5 Independence and return.** Demands with grant and deny, the
+- [x] **M15.5 Independence and return.** Demands with grant and deny, the
   time limit, declarations that others join, war; polities that lost contact
   ask to rejoin; politics automation in three modes.
   Done when: tests cover each answer and none, a rebellion of two worlds, a
   world retaken by force, the chance to rejoin by years and strength, and each
   automation mode.
-- [ ] **M15.6 Policies and technologies.** Prices in stability and loyalty,
+- [x] **M15.6 Policies and technologies.** Prices in stability and loyalty,
   forbidden policies, the new effects of policies and technologies,
   biospheres, bombardment and scuttling; tech-list.md and its test follow.
   Done when: a test compares the policy table with politics.md, tests cover
   each changed technology and a policy switched off by a coup in the capital,
   and no interest group is left in code or documents.
-- [ ] **M15.7 Screens.** F6 as specified, words and causes on F3, F4 and F6, the
+- [x] **M15.7 Screens.** F6 as specified, words and causes on F3, F4 and F6, the
   limits on the sliders of F4, polities that left on F8, confirmations before
   a relay is given up, events that pause.
   Done when: layout tests pass, a test shows that no screen text or event
