@@ -15,14 +15,14 @@ two differ, and the [sketch](../sketch.md):
 
 **Status:** specification of the politics rework,
 [roadmap M15](../roadmap.md#m15-politics-rework). Built so far:
-[Stability](#stability) without the coup part, [Loyalty](#loyalty) without
+[Stability](#stability), [Coups](#coups), [Loyalty](#loyalty) without
 [Independence](#independence) (nothing follows from low loyalty yet),
 [Factions](#factions),
 [Catastrophes and decay](#catastrophes-and-decay) and
 [Loss condition](#loss-condition). The old politics, described in this file in
 git at `0783de8`, is gone. Until M15.4 no world leaves the player; until M15.6
-policies have only their effects on output, births, deaths and stability from
-policing and social credit, and bombardment, scuttling and biospheres have no
+policies have only their effects on output, births, deaths, the chance of
+coups, and stability from policing and social credit, and bombardment, scuttling and biospheres have no
 political price.
 
 Numbers marked "tune" are first guesses. "World" means one colony: a surface
@@ -213,14 +213,16 @@ also the capital (tune).
   | Moralists | 1 + 4 × decadence |
 
 - **Success:** 50% plus 1% per point of stability below 50, or minus 1% per
-  point above, between 10% and 90%; 10 points less with fortifications.
-- **If it succeeds**, the faction takes power, with its limits. The world stays
-  in the polity. Its loyalty changes through the part for another faction in
-  power: down if it left the capital's faction, up if it joined it.
+  point above; 10 points less with fortifications; always between 10% and 90%.
+- **If it succeeds**, the faction takes power, and its limits apply at once.
+  The world stays in the polity. Its loyalty changes through the part for
+  another faction in power: down if it left the capital's faction, up if it
+  joined it.
 - **If it fails**, the old faction stays and the attempt is over for ten years.
 - Either way stability takes the coup part of its table.
-- **In the capital** a successful coup changes the loyalty of every world at
-  once by the same part, and switches off the policies the new faction forbids.
+- **In the capital** a successful coup changes the loyalty target of every
+  world at once, by the same part. It also switches off the policies the new
+  faction forbids (not built yet, M15.6).
 
 There are no elections and revolutions any more; a very unstable world has
 coups instead.

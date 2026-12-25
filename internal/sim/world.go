@@ -94,6 +94,7 @@ func (w *World) Tick() {
 		w.designAutomation()
 		w.catastropheStep()
 		w.knowledgeDecay()
+		w.coupStep()
 		w.stabilityStep()
 		w.loyaltyStep()
 		w.checkLoss()

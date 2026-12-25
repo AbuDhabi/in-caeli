@@ -214,7 +214,7 @@ buildings give a plain effect instead.
 | Entanglement relay | 3 000 | start | instant communication at any distance, see [ships.md](ships.md#contact) |
 | Shipyard | 50 000 | start | builds and repairs ships, builds habitats |
 | Fuel refinery | 20 000 | start | propellant for ships; at a habitat in orbit of a gas or ice giant also helium-3 |
-| Fortifications | 30 000 | start | garrison fights with twice the strength; +5 stability from policing; coups succeed less often (M15.3) |
+| Fortifications | 30 000 | start | garrison fights with twice the strength; +5 stability from policing; coups succeed less often |
 | Atmospheric processor | 200 000 × area | atmospheric processors | changes the air, see [terraforming.md](terraforming.md#facilities) |
 | Magnetic field generator | 1 000 000 × area | room-temperature superconductors | shields a world from radiation, see [terraforming.md](terraforming.md#facilities) |
 | Propulsion laser | 100 000 | laser sails | cheaper trips for ships with a laser sail, see [ships.md](ships.md#laser-sails) |

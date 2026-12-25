@@ -880,7 +880,7 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Relay:            "Keeps the colony in contact at any distance, and with it ships without a relay in orbit here and ships with one within its range.",
 	sim.Shipyard:         "Lets the colony build ships and habitats (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
 	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
-	sim.Fortifications:   "Garrison ×2 and +5 stability from policing.",
+	sim.Fortifications:   "Garrison ×2 and +5 stability from policing. A coup succeeds less often.",
 	sim.Processor:        "Changes the air of the world toward the targets on F4, with the life support workers the colony does not need.",
 	sim.FieldGenerator:   "Shields the world from radiation. Takes life support workers, 5% of all before technology; without them to spare there is no field.",
 	sim.PropulsionLaser:  "Pushes ships with a laser sail: they use half the propellant to leave or reach this body.",

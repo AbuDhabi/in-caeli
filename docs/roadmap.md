@@ -835,7 +835,7 @@ Rules for this milestone:
   Done when: table tests give the examples in politics.md within 1 point,
   and tests cover natives with births, arrivals and deaths, a garrison that
   comes and goes, and a capital that falls.
-- [ ] **M15.3 Coups.** Chance, pretender, success, the loss of stability that
+- [x] **M15.3 Coups.** Chance, pretender, success, the loss of stability that
   fades, the pause of ten years, a coup in the capital.
   Done when: tests cover the chance at stability 85, 50 and 0, the weights of
   the pretenders, success and failure, the new limits after a coup, and the

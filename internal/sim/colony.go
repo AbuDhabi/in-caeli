@@ -75,6 +75,7 @@ type Colony struct {
 	HideQueue     bool                      // F4 shows the queue collapsed; a display choice kept with the save
 	Decadence     float64                   // 0 to 1; see demography.go
 	GrudgeUntil   Time                      // a denied demand or a conquest costs loyalty until then, less and less
+	NextCoup      Time                      // no coup is attempted before; 0 if none ever was
 	VolcanoUntil  Time                      // a volcanic winter raises the life support need until then
 	FlareUntil    Time                      // a stellar flare keeps industry and research down until then
 	Milestone     int64                     // last population milestone reported, people
