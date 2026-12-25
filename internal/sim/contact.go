@@ -306,17 +306,21 @@ func (w *World) returnToContact(s *Ship, a *ShipAutomation) bool {
 		return false
 	}
 	p := w.ShipPlace(s, w.Time)
-	to, best := NoBody, math.Inf(1)
+	var near *Colony
+	best := math.Inf(1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != 0 || c.Silent != nil {
 			continue
 		}
 		if d := distance(p, w.bodyPlace(c.Body, w.Time)); d < best {
-			to, best = c.Body, d
+			near, best = c, d
 		}
 	}
-	if to != NoBody && to != s.Body {
+	if near == nil {
+		return true
+	}
+	if to := w.haven(s, near, true).Body; to != s.Body {
 		w.send(s, to, a, "to regain contact at")
 	}
 	return true

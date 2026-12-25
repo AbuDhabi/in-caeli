@@ -135,7 +135,7 @@ Drives power themselves.
 | Caravel passenger liner | passenger, 6 rockets, 80 tanks | 9 000 t | 114 000 | 15 km/s |
 | Mason construction ship | construction, 7 rockets, 56 tanks, stores for 20 years | 6 400 t | 299 000 | 15 km/s |
 | Wayfarer warp scout | survey, fusion drive, warp drive, relay, scoops | 266 t | 56 800 | 212 km/s |
-| Exodus warp colony ship | colony, 8 fusion drives, warp drive, relay | 12 600 t | 286 000 | 78 km/s |
+| Exodus warp colony ship | colony, 8 fusion drives, warp drive, relay, scoops | 12 700 t | 296 500 | 78 km/s |
 
 Also a Sentinel frigate, a Lancer warp gunship, a Legion warp troop ship and
 a Drover tug. A class shows once all of its technologies are known. The home
@@ -234,7 +234,12 @@ A habitat is built like a ship but is a colony (see
   from any colony with a refinery).
 - Warp drives burn **helium-3**. It comes only from giants (human): from a
   habitat with a refinery there, or by **fuel scoops**. No planet supplies
-  it, the home world included, so a warp ship calls at a giant first.
+  it, the home world included, so a warp ship calls at a giant first. Both
+  warp classes above have scoops, and every home system has a giant.
+- Fetching helium-3 takes an Exodus about three years there and back, more than
+  the food for its 10 000 colonists lasts. So it goes with its crew alone, and
+  the colonists board after it is back home. A habitat with a refinery at the
+  giant does not shorten this; the ship has to call there too.
 - Each fuel scoop module collects 50 t of propellant and 50 t of helium-3 a
   day at a gas or ice giant into the ship's own tanks. It cannot fill other
   ships.
@@ -361,6 +366,13 @@ survey ship low on fuel goes to the nearest colony with a refinery
 or, with fuel scoops, to a giant. For helium-3 it uses giants and habitats
 with a refinery there. If its supplies do not last for the trip, it restocks
 at the nearest colony first, or at the one it reaches soonest.
+
+A warp scout does not strand itself without helium-3. On every survey it keeps
+enough to fly from the colony it returns to on to the nearest giant or habitat
+that has some. When nothing is left in reach, it goes there, also to another
+system, if the player knows of the giant (at least observed) and full tanks
+would bring a new target into reach. When it restocks or returns into contact,
+it passes over a colony that it would starve on the way to or be stuck at.
 
 ## Colonization
 

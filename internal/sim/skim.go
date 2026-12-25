@@ -31,7 +31,7 @@ func (w *World) refuelling(s *Ship, base *Colony) bool {
 		return false
 	}
 	return s.Crew == 0 || w.suppliesReach(s, s.Body, w.Time+Day, base) ||
-		base != nil && !w.feedsTrip(s, w.haven(s, base).Body) // on its way it would starve; more fuel makes it faster
+		base != nil && !w.feedsTrip(s, w.haven(s, base, false).Body) // on its way it would starve; more fuel makes it faster
 }
 
 // suppliesReach reports whether the supplies of s, with supplyMargin, last
@@ -48,16 +48,38 @@ func (w *World) suppliesReach(s *Ship, from BodyID, t Time, base *Colony) bool {
 	return err == nil && float64(back.Arrive-w.Time+t-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
 }
 
-// fuelStop returns the body in s's system, other than its own, where s can
-// have full tanks soonest: a colony of ours that has the fuel it needs or,
+// heliumReserve returns the warp fuel, t, that takes s from base's system to
+// the nearest one where it knows it can get more: 0 if that is base's own, or
+// if it knows none. With less, it could be stuck at base for good.
+func (w *World) heliumReserve(s *Ship, base *Colony) float64 {
+	home, reserve := w.SystemOf(base.Body), math.Inf(1)
+	for i := range w.Bodies {
+		b := &w.Bodies[i]
+		if !b.Kind.IsGiant() || w.SurveyOf(b.ID).Level < Observed || s.Stats.Scoop == 0 && w.ownAt(b.ID, (*Colony).refuels) == nil {
+			continue
+		}
+		if b.System == home {
+			return 0
+		}
+		reserve = min(reserve, warpEngageFuel+w.SystemDistance(home, b.System)*warpFuelPerLy)
+	}
+	if math.IsInf(reserve, 1) {
+		return 0
+	}
+	return reserve
+}
+
+// fuelStop returns the body other than its own, in s's system or, with abroad
+// true, in another that its warp fuel reaches, where s can have full tanks
+// soonest: a colony of ours that has the fuel it needs or,
 // with fuel scoops, a giant. With helium true it needs warp fuel, else
 // propellant. Before it scoops, its supplies must cover the trip there, the
 // scooping and the trip on to base.
-func (w *World) fuelStop(s *Ship, base *Colony, helium bool) (BodyID, bool) {
+func (w *World) fuelStop(s *Ship, base *Colony, helium, abroad bool) (BodyID, bool) {
 	best, soonest := NoBody, Time(math.MaxInt64)
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
-		if b.System != w.SystemOf(s.Body) || b.ID == s.Body {
+		if b.ID == s.Body || abroad == (b.System == w.SystemOf(s.Body)) || abroad && w.SurveyOf(b.ID).Level < Observed {
 			continue
 		}
 		depot := (b.Kind.IsGiant() || !helium) && w.ownAt(b.ID, (*Colony).refuels) != nil
@@ -73,7 +95,11 @@ func (w *World) fuelStop(s *Ship, base *Colony, helium bool) (BodyID, bool) {
 		end := out.Arrive
 		if !depot {
 			need := (s.Stats.Propellant - s.Propellant + w.tripBurn(&t, &out, dv)) / tonne
-			need = max(need, s.Stats.WarpFuel-s.WarpFuel)
+			helium := s.Stats.WarpFuel - s.WarpFuel
+			if out.FTL != nil {
+				helium += out.FTL.Fuel
+			}
+			need = max(need, helium)
 			t.Body = b.ID
 			rate := s.Stats.Scoop * w.ShipPower(&t)
 			if rate <= 0 {

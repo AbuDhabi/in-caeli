@@ -89,7 +89,7 @@ func (w *World) surveyAutomation() {
 		}
 		if s.Stats.WarpSpeed > 0 && len(w.CutOff(s)) == 0 {
 			if s.Stats.WarpFuel-s.WarpFuel >= 1 {
-				if to, ok := w.fuelStop(s, base, true); ok {
+				if to, ok := w.fuelStop(s, base, true, false); ok {
 					w.send(s, to, a, "to take on helium-3 at")
 					continue
 				}
@@ -100,16 +100,38 @@ func (w *World) surveyAutomation() {
 					w.send(s, target, a, "to survey")
 					continue
 				}
+				if w.heliumAbroad(s, claimed, base, a, ftl) {
+					continue
+				}
 			}
 		}
 		w.restock(s, base, a) // nothing to survey
 	}
 }
 
+// heliumAbroad sends s to another system for helium-3, and reports whether it
+// did. It stays if even full tanks would bring nothing to survey into reach.
+func (w *World) heliumAbroad(s *Ship, claimed map[BodyID]bool, base *Colony, a *ShipAutomation, ftl map[ftlKey]bool) bool {
+	if s.Stats.WarpFuel-s.WarpFuel < 1 {
+		return false
+	}
+	to, ok := w.fuelStop(s, base, true, true)
+	if !ok {
+		return false
+	}
+	full := *s
+	full.WarpFuel = s.Stats.WarpFuel
+	if _, ok := w.nearestFTLTarget(&full, claimed, base, ftl); !ok {
+		return false
+	}
+	w.send(s, to, a, "to take on helium-3 at")
+	return true
+}
+
 // refuel has idle ship s fill its tanks if they are low, for automation a,
 // and reports whether that keeps it from other work: in its system if it
-// can, else at the nearest refinery its supplies last for, else it at least
-// restocks at base.
+// can, else at the nearest refinery it is wellSupplied for, else it at least
+// restocks at a colony.
 func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 	if w.refuelling(s, base) {
 		return true
@@ -117,11 +139,18 @@ func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 	if !w.lowFuel(s) {
 		return false
 	}
-	to, ok := w.fuelStop(s, base, false)
-	if depot := w.surveyBase(s, true); !ok && depot != nil && w.feedsTrip(s, depot.Body) {
+	to, ok := w.fuelStop(s, base, false, false)
+	depot := w.surveyBase(s, true)
+	if !ok && depot != nil && w.wellSupplied(s, depot) {
 		to, ok = depot.Body, true
-	} else if !ok && base != nil {
-		to, ok = w.haven(s, base).Body, true
+	}
+	if !ok && base != nil {
+		to, ok = w.haven(s, base, false).Body, true
+		if to == s.Body { // nothing better than here, where there is no propellant
+			if to, ok = w.fuelStop(s, base, true, true); !ok && depot != nil && w.feedsTrip(s, depot.Body) {
+				to, ok = depot.Body, true
+			}
+		}
 	}
 	if ok && to != s.Body {
 		w.send(s, to, a, "to refuel at")
@@ -140,21 +169,40 @@ func (w *World) feedsTrip(s *Ship, target BodyID) bool {
 	return err == nil && float64(tr.Arrive-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
 }
 
-// haven returns where s should restock: base, the nearest colony, or, if its
-// supplies do not last for the trip there, the one it reaches soonest. A warp
-// trip to the next system can be faster than a slow one across this one.
-func (w *World) haven(s *Ship, base *Colony) *Colony {
-	if w.feedsTrip(s, base.Body) {
+// wellSupplied reports whether s can go to colony c without starving on the
+// way or, for want of helium-3, being stuck there.
+func (w *World) wellSupplied(s *Ship, c *Colony) bool {
+	if s.Body == c.Body {
+		return true
+	}
+	tr, _, err := w.PlanTrip(s, c.Body)
+	if err != nil || !w.feedsTrip(s, c.Body) {
+		return false
+	}
+	return tr.FTL == nil || s.WarpFuel-tr.FTL.Fuel >= w.heliumReserve(s, c)
+}
+
+// haven returns where s should restock: base, the nearest colony, if it is
+// wellSupplied for the trip there. Else it is the colony it reaches soonest
+// of those it is wellSupplied for, or without one of all. A warp trip to the
+// next system can be faster than a slow one across this one. With contact
+// true, only colonies in contact count.
+func (w *World) haven(s *Ship, base *Colony, contact bool) *Colony {
+	if w.wellSupplied(s, base) {
 		return base
 	}
-	best, soonest := base, Time(math.MaxInt64)
+	best, bestGood, soonest := base, false, Time(math.MaxInt64)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c.Blockaded || w.UnderWay(c) {
+		if c.Owner != 0 || c.Blockaded || w.UnderWay(c) || contact && c.Silent != nil {
 			continue
 		}
-		if tr, _, err := w.PlanTrip(s, c.Body); err == nil && tr.Arrive < soonest {
-			best, soonest = c, tr.Arrive
+		tr, _, err := w.PlanTrip(s, c.Body)
+		if err != nil {
+			continue
+		}
+		if g := w.wellSupplied(s, c); g && !bestGood || g == bestGood && tr.Arrive < soonest {
+			best, bestGood, soonest = c, g, tr.Arrive
 		}
 	}
 	return best
@@ -167,7 +215,7 @@ func (w *World) restock(s *Ship, base *Colony, a *ShipAutomation) {
 		return
 	}
 	if base != nil && s.Body != base.Body {
-		base = w.haven(s, base)
+		base = w.haven(s, base, false)
 	}
 	if base != nil && s.Body != base.Body && (s.Supplies < s.Stats.Supplies || base.Has(Refinery) && s.Propellant < s.Stats.Propellant) {
 		w.send(s, base.Body, a, "to restock at")
@@ -349,14 +397,18 @@ func (w *World) planReturnFTL(t *Ship, target BodyID, t0 Time, base *Colony) (Tr
 
 // nearestFTLTarget returns the first unsurveyed, unclaimed, non-star body
 // in a detected system other than s's that s can survey and get back from
-// (see canSurveyFTL), nearest system first. An ungenerated system is
-// generated only after cheap warp-fuel, supplies and warp-time checks have passed,
+// (see canSurveyFTL) with heliumReserve to spare, nearest system first. An
+// ungenerated system is generated only after cheap warp-fuel, supplies and
+// warp-time checks have passed,
 // so automation does not generate the galaxy just to look at it.
 //
 // ftl remembers canSurveyFTL answers within one day's automation: idle
 // survey ships of one class wait together at the base, and each would
 // otherwise plan the same failing trips to every body in reach.
 func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony, ftl map[ftlKey]bool) (BodyID, bool) {
+	spare := *s
+	spare.WarpFuel -= w.heliumReserve(s, base)
+	s = &spare
 	here := w.SystemOf(s.Body)
 	var ids []SystemID
 	for i := range w.Systems {

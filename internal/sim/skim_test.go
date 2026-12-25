@@ -78,23 +78,23 @@ func TestFuelStopAtDepot(t *testing.T) {
 	w, s := refineWorld(t)
 	s.Body, s.Stats.Scoop, s.Propellant = 1, 0, s.Stats.Propellant
 	base := &w.Colonies[0]
-	if b, ok := w.fuelStop(s, base, true); ok {
+	if b, ok := w.fuelStop(s, base, true, false); ok {
 		t.Errorf("helium-3 at body %d without scoops or a depot", b)
 	}
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Depot", Body: 2, Type: StandardHabitat})
-	if _, ok := w.fuelStop(s, base, true); ok {
+	if _, ok := w.fuelStop(s, base, true, false); ok {
 		t.Error("helium-3 at a colony without a refinery")
 	}
 	w.Colonies[1].Facilities[Refinery] = true
-	if b, ok := w.fuelStop(s, base, true); !ok || b != 2 {
+	if b, ok := w.fuelStop(s, base, true, false); !ok || b != 2 {
 		t.Errorf("helium-3 at %d, %v, want the giant", b, ok)
 	}
 	s.Body = 3 // Earth's refinery has propellant, but the depot is nearer
-	if b, _ := w.fuelStop(s, base, false); b != 2 {
+	if b, _ := w.fuelStop(s, base, false, false); b != 2 {
 		t.Errorf("propellant at %d, want the giant", b)
 	}
 	w.Colonies[1].Blockaded = true
-	if b, _ := w.fuelStop(s, base, false); b != 1 {
+	if b, _ := w.fuelStop(s, base, false, false); b != 1 {
 		t.Errorf("propellant at %d, want Earth", b)
 	}
 }

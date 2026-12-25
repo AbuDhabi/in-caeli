@@ -99,6 +99,63 @@ func TestSurveyRefuel(t *testing.T) {
 	}
 }
 
+// TestSurveyHeliumAbroad checks that a warp scout without the fuel for a
+// survey, the way back and the way from there to more goes to a giant in another system, if it knows one
+// and full tanks would let it survey again.
+func TestSurveyHeliumAbroad(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		giant, rocky SurveyLevel
+		fuel         float64 // t of helium-3
+		want         bool
+	}{
+		{"known giant", Observed, Observed, 4, true},
+		{"unknown giant", 0, Observed, 4, false},
+		{"nothing left to survey", OrbitalSurvey, OrbitalSurvey, 4, false},
+		{"out of reach", Observed, Observed, 3, false},
+		{"a survey would leave too little to reach the giant from home", Observed, Observed, 9, true},
+		{"enough for both", Observed, Observed, 11, false},
+	} {
+		w := farGiantWorld(t)
+		w.Surveys[2].Level = OrbitalSurvey
+		far := w.Systems[1].FirstBody
+		w.Surveys[far+1].Level, w.Surveys[far+2].Level = tt.rocky, tt.giant
+		s := scout(w)
+		s.Supplies, s.Propellant, s.WarpFuel = s.Stats.Supplies, s.Stats.Propellant, tt.fuel
+		w.surveyAutomation()
+		if got := s.Trip != nil && s.Trip.Target == far+2; got != tt.want {
+			t.Errorf("%s: trip %+v", tt.name, s.Trip)
+		}
+	}
+}
+
+// TestHavenLeavesHelium checks that a ship restocks at the nearest colony only
+// if it can get helium-3 from there, and else where it can.
+func TestHavenLeavesHelium(t *testing.T) {
+	w := farGiantWorld(t)
+	w.Systems = append(w.Systems, System{ID: 2, Name: "Mid", X: 2, Star: w.Systems[1].Star, Detected: true})
+	if err := w.EnsureSystem(2); err != nil {
+		t.Fatal(err)
+	}
+	w.Surveys[w.Systems[2].FirstBody+2].Level = 0 // its giant is not known
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Far b", Body: w.Systems[1].FirstBody + 1})
+	s := scout(w)
+	s.Supplies, s.Propellant, s.Body = s.Stats.Supplies, s.Stats.Propellant, w.Systems[2].FirstBody+1
+	for _, tt := range []struct {
+		fuel float64 // t of helium-3
+		want string
+	}{{10, w.Colonies[0].Name}, {4, "Far b"}} {
+		s.WarpFuel = tt.fuel
+		if got := w.haven(s, &w.Colonies[0], false).Name; got != tt.want {
+			t.Errorf("with %g t: %s, want %s", tt.fuel, got, tt.want)
+		}
+	}
+	w.Colonies[1].Silent = &Silence[Colony]{}
+	if got := w.haven(s, &w.Colonies[0], true).Name; got == "Far b" {
+		t.Error("sent to a colony out of contact to regain contact")
+	}
+}
+
 // TestSurveyRefuelFeedsCrew checks that a crewed ship low on propellant heads
 // for the refinery at home only if its supplies last, and else for the nearest
 // colony.
