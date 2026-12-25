@@ -48,45 +48,60 @@ type PolicyInfo struct {
 	Techs    []TechID   // any one of them makes it available; empty: always
 	Effects  []Effect   // Modify effects while it is on
 	Excludes []PolicyID // switched off when it is turned on; listed on both sides
+
+	Stability     float64   // points on every world
+	SeatStability float64   // points in the capital only
+	Loyalty       float64   // points on every world but the capital
+	Banned        []Faction // in power in the capital, they forbid it
 }
 
 // Policies is the policy table, indexed by PolicyID.
 var Policies = [NumPolicies]PolicyInfo{
-	PolicySafety:             {Name: "safety regulation", Techs: []TechID{TechIndustrialRobotics, TechRobotScientists, TechAntimatterCatalysis}},
-	PolicyPronatalism:        {Name: "pronatalism"},
-	PolicyWombs:              {Name: "artificial wombs", Techs: []TechID{TechArtificialWombs}},
-	PolicyPredictivePolicing: {Name: "predictive policing", Techs: []TechID{TechPredictivePolicing}},
+	PolicySafety: {Name: "safety regulation",
+		Techs: []TechID{TechIndustrialRobotics, TechRobotScientists, TechAntimatterCatalysis}},
+	PolicyPronatalism: {Name: "pronatalism"},
+	PolicyWombs: {Name: "artificial wombs", Techs: []TechID{TechArtificialWombs},
+		Stability: -5, Banned: []Faction{Moralists}},
+	PolicyPredictivePolicing: {Name: "predictive policing", Techs: []TechID{TechPredictivePolicing},
+		Loyalty: -5, Banned: []Faction{Populists}},
 	PolicyFiveYearPlans: {Name: "five-year plans", Techs: []TechID{TechPlannedEconomy},
-		Effects: []Effect{modify(ModIndustry, 0.25)}},
-	PolicyFederation: {Name: "federation", Techs: []TechID{TechFederalCharter}},
-	PolicyHeritage:   {Name: "heritage programs", Techs: []TechID{TechCulturalPreservation}},
-	PolicyAssemblies: {Name: "citizens' assemblies", Techs: []TechID{TechCitizensAssemblies}},
+		Effects: []Effect{modify(ModIndustry, 0.25)}, Banned: []Faction{Populists}},
+	PolicyFederation: {Name: "federation", Techs: []TechID{TechFederalCharter},
+		SeatStability: -5, Loyalty: 10, Banned: []Faction{Militarists}},
+	PolicyHeritage: {Name: "heritage programs", Techs: []TechID{TechCulturalPreservation}, Stability: -5},
+	PolicyAssemblies: {Name: "citizens' assemblies", Techs: []TechID{TechCitizensAssemblies},
+		Effects: []Effect{modify(ModLabor, -0.25)}, Stability: 5, Loyalty: 5, Banned: []Faction{Militarists}},
 	PolicySurveillance: {Name: "total surveillance", Techs: []TechID{TechSurveillanceState},
-		Excludes: []PolicyID{PolicyCognitiveLiberty}},
+		Excludes: []PolicyID{PolicyCognitiveLiberty}, Stability: -5, Loyalty: -5, Banned: []Faction{Populists}},
 	PolicyBasicIncome: {Name: "basic income", Techs: []TechID{TechBasicIncome},
-		Effects: []Effect{modify(ModIndulgenceNeed, 0.2)}},
-	PolicyFrontierMyth: {Name: "frontier myth", Techs: []TechID{TechFrontierMythology}},
+		Effects: []Effect{modify(ModIndulgenceNeed, 0.2)}, Stability: 10, Banned: []Faction{Militarists}},
+	PolicyFrontierMyth: {Name: "frontier myth", Techs: []TechID{TechFrontierMythology}, Loyalty: -5},
 	PolicySocialCredit: {Name: "social credit", Techs: []TechID{TechSocialCredit},
-		Excludes: []PolicyID{PolicyCognitiveLiberty}},
-	PolicyCharteredCompanies: {Name: "chartered companies", Techs: []TechID{TechCharteredCompanies}},
-	PolicyLiquidDemocracy:    {Name: "liquid democracy", Techs: []TechID{TechLiquidDemocracy}},
+		Excludes: []PolicyID{PolicyCognitiveLiberty}, Stability: 10, Loyalty: -10, Banned: []Faction{Populists}},
+	PolicyCharteredCompanies: {Name: "chartered companies", Techs: []TechID{TechCharteredCompanies},
+		Loyalty: -10},
+	PolicyLiquidDemocracy: {Name: "liquid democracy", Techs: []TechID{TechLiquidDemocracy},
+		Stability: -5, Banned: []Faction{Militarists}},
 	PolicyCognitiveLiberty: {Name: "cognitive liberty", Techs: []TechID{TechNeuralPrivacy},
-		Excludes: []PolicyID{PolicySurveillance, PolicySocialCredit}},
+		Excludes: []PolicyID{PolicySurveillance, PolicySocialCredit}, Stability: 5, Loyalty: 5, Banned: []Faction{Militarists}},
 	PolicyLongevity: {Name: "longevity treatments", Techs: []TechID{TechLongevity}},
-	PolicySymbionts: {Name: "alien symbionts", Techs: []TechID{TechAlienSymbiosis}},
-	PolicyAgeless:   {Name: "ageless citizens", Techs: []TechID{TechNegligibleSenescence}},
+	PolicySymbionts: {Name: "alien symbionts", Techs: []TechID{TechAlienSymbiosis},
+		Stability: -5, Banned: []Faction{Moralists}},
+	PolicyAgeless: {Name: "ageless citizens", Techs: []TechID{TechNegligibleSenescence},
+		Banned: []Faction{Moralists}},
 	PolicyNavy: {Name: "standing navy", Techs: []TechID{TechMilitaryDoctrine},
 		Effects: []Effect{modify(ModIndustry, -0.05)}},
 	PolicyDeterrence: {Name: "deterrence", Techs: []TechID{TechDeterrence}},
 	PolicyMobilization: {Name: "total mobilization", Techs: []TechID{TechTotalMobilization},
-		Effects: []Effect{modify(ModIndustry, 0.25), modify(ModShipbuilding, 1)}},
-	PolicySecureComms: {Name: "secure communications", Techs: []TechID{TechQuantumCryptography}},
+		Effects: []Effect{modify(ModIndustry, 0.25), modify(ModShipbuilding, 1)}, Stability: -15},
+	PolicySecureComms: {Name: "secure communications", Techs: []TechID{TechQuantumCryptography}, Loyalty: -5},
 	PolicyDataCommons: {Name: "private data commons", Techs: []TechID{TechHomomorphicEncryption},
-		Effects: []Effect{modify(ModResearch, 0.1)}},
-	PolicyLedgers: {Name: "transparent ledgers", Techs: []TechID{TechZeroKnowledge}},
+		Effects: []Effect{modify(ModResearch, 0.1)}, Stability: -5},
+	PolicyLedgers: {Name: "transparent ledgers", Techs: []TechID{TechZeroKnowledge}, Stability: -5, Loyalty: 10},
 	PolicyUploads: {Name: "uploaded minds", Techs: []TechID{TechBrainEmulation},
-		Effects: []Effect{modify(ModWorkforce, 0.1)}},
-	PolicyMinisters: {Name: "AI ministers", Techs: []TechID{TechAlgorithmicAdministration}},
+		Effects: []Effect{modify(ModWorkforce, 0.1)}, Stability: -5, Banned: []Faction{Moralists}},
+	PolicyMinisters: {Name: "AI ministers", Techs: []TechID{TechAlgorithmicAdministration},
+		Effects: []Effect{modify(ModIndustry, 0.1), modify(ModResearch, 0.1)}, Stability: -10, Banned: []Faction{Moralists}},
 }
 
 func (p PolicyID) String() string { return Policies[p].Name }
@@ -129,6 +144,9 @@ func (c SetPolicy) apply(w *World) error {
 		}
 		return fmt.Errorf("%v needs a technology first", c.Policy)
 	}
+	if c.On && w.PolicyBanned(c.Policy) {
+		return fmt.Errorf("the %v in the capital forbid %v", w.Ruling(), c.Policy)
+	}
 	w.Policies[c.Policy] = c.On
 	if c.On {
 		for _, p := range Policies[c.Policy].Excludes {
@@ -136,6 +154,23 @@ func (c SetPolicy) apply(w *World) error {
 		}
 	}
 	return nil
+}
+
+// PolicyBanned reports whether the faction in power in the capital forbids
+// policy p.
+func (w *World) PolicyBanned(p PolicyID) bool {
+	return slices.Contains(Policies[p].Banned, w.Ruling())
+}
+
+// banPolicies switches off the policies that the faction in power in the
+// capital forbids.
+func (w *World) banPolicies() {
+	for p := range NumPolicies {
+		if w.Policies[p] && w.PolicyBanned(p) {
+			w.Policies[p] = false
+			w.event(EventRegimeChange, -1, false, "The %v in the capital forbid %v: the policy ends", w.Ruling(), p)
+		}
+	}
 }
 
 // policyOn reports whether policy p is on and still available: a policy

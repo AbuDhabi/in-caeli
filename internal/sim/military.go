@@ -26,8 +26,6 @@ const (
 	deterrenceWar       = 0.25 // share of war declarations left then
 	deterrenceRelation  = 5    // points relations with aliens settle lower
 
-	mobilizationStability = 15 // stability lost with it
-
 	laserAttack   = 500  // firepower points of a defense laser
 	laserHP       = 5000 // its hit points
 	laserRegain   = 0.1  // share of them regained per day without an enemy in orbit
@@ -178,9 +176,13 @@ func (w *World) bombard(c *Colony) bool {
 	soldiers := min(w.garrison(c), bombardSoldiers*fire)
 	c.GarrisonLoss += soldiers
 	c.takePeople(int64(math.Round(soldiers)))
+	people := c.Population() > 0
 	c.kill(int64(bombardCivilians * fire))
 	if c.Machines > 0 {
 		return true // nobody minds
+	}
+	if people {
+		w.bombedPeople()
 	}
 
 	for i := range w.Polities {

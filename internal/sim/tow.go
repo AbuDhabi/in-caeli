@@ -263,7 +263,7 @@ func (w *World) scrapyard(b BodyID) *Colony {
 func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
 	c.credit(scrapReturn * s.Stats.Points)
-	if n := int64(s.Crew) + s.Colonists + int64(s.Troops); n > 0 {
+	if n := s.People(); n > 0 {
 		c.addPeople(n)
 	}
 	w.event(EventShipArrived, c.ID, false, "%s was scrapped at %s", s.Name, c.Name)
@@ -292,7 +292,8 @@ func (c ScuttleShip) apply(w *World) error {
 	if s == nil {
 		return fmt.Errorf("no ship %d", c.Ship)
 	}
-	people := int64(s.Crew) + s.Colonists
+	people := s.People()
+	w.outrage(ScuttleAnger(people))
 	if people > 0 {
 		w.event(EventShipArrived, -1, false, "%s was scuttled with %d aboard", s.Name, people)
 	} else {
@@ -301,6 +302,10 @@ func (c ScuttleShip) apply(w *World) error {
 	w.dropShip(s)
 	return nil
 }
+
+// People returns how many people are aboard: crew, colonists or passengers, and
+// troops.
+func (s *Ship) People() int64 { return int64(s.Crew) + s.Colonists + int64(s.Troops) }
 
 // scrapArrived scraps ships on a scrap task that reached their shipyard.
 // It runs every tick after moveShips.

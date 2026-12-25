@@ -180,6 +180,7 @@ func (c SetBioPolicy) apply(w *World) error {
 			return fmt.Errorf("sterilizing a world needs atmospheric processors")
 		}
 		w.killBiosphere(c.Body, "was destroyed")
+		w.outrage(biosphereKilled)
 		return nil
 	}
 	sv.Policy = c.Policy

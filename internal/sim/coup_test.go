@@ -166,7 +166,7 @@ func TestCoupInCapital(t *testing.T) {
 	if got := w.LoyaltyTarget(mars); !near(got, same) {
 		t.Errorf("after the same coup on Mars: target %g, want %g", got, same)
 	}
-	if w.ruling() != Moralists {
-		t.Errorf("the capital is ruled by %v", w.ruling())
+	if w.Ruling() != Moralists {
+		t.Errorf("the capital is ruled by %v", w.Ruling())
 	}
 }

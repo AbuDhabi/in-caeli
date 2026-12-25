@@ -48,6 +48,7 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 		return []Cause{{"seat of the government", 100}}
 	}
 	parts := []Cause{{"goodwill", loyaltyBase}}
+	known := &w.Research.Known
 	add := func(name string, v float64) {
 		if v != 0 {
 			parts = append(parts, Cause{name, v})
@@ -58,12 +59,17 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 	add("decadence of the capital", -decadenceLoyalty*max(0, capital.Decadence-c.Decadence))
 
 	sys, seat := w.SystemOf(c.Body), w.SystemOf(capital.Body)
+	distance := 0.0
 	switch {
 	case sys != seat:
-		add("distance", -min(farLoyaltyMax, farLoyalty+lightYearLoyalty*w.SystemDistance(sys, seat)))
+		distance = min(farLoyaltyMax, farLoyalty+lightYearLoyalty*w.SystemDistance(sys, seat))
 	case c.Body != capital.Body:
-		add("distance", -systemLoyalty)
+		distance = systemLoyalty
 	}
+	if known[TechPlanetaryAdministration] {
+		distance *= planetaryDistance
+	}
+	add("distance", -distance)
 	fire := 0.0
 	for i := range w.Ships {
 		if s := &w.Ships[i]; s.Stats.Attack > 0 && w.ShipPlace(s, w.Time).System == sys {
@@ -71,13 +77,37 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 		}
 	}
 	add("navy", navyLoyalty*min(1, fire/navyFull))
-	add("natives", -nativeLoyalty*c.Natives)
-	if c.Faction != capital.Faction {
-		add("another faction in power", -factionLoyalty)
+	natives := nativeLoyalty * c.Natives
+	if known[TechMemeticEngineering] {
+		natives *= memeticNatives
 	}
-	add("grudge", -grudgeLoyalty*max(0, float64(c.GrudgeUntil-w.Time)/float64(grudgeTime)))
+	add("natives", -natives)
+	if c.Faction != capital.Faction {
+		v := float64(factionLoyalty)
+		if w.policyOn(PolicyLiquidDemocracy) {
+			v *= liquidFaction
+		}
+		add("another faction in power", -v)
+	}
+	if c.GrudgeUntil > w.Time {
+		since := float64(w.Time - (c.GrudgeUntil - grudgeTime))
+		add("grudge", -grudgeLoyalty*max(0, 1-w.forgetting()*since/float64(grudgeTime)))
+	}
+	for p := range NumPolicies {
+		if w.policyOn(p) {
+			add(p.String(), Policies[p].Loyalty)
+		}
+	}
 	w.scaleUnrest(parts)
 	return parts
+}
+
+// forgetting returns how much faster than usual coups and grudges fade.
+func (w *World) forgetting() float64 {
+	if w.Research.Known[TechDigitalGovernment] {
+		return digitalForgetting
+	}
+	return 1
 }
 
 // LoyaltyTarget returns the sum of the breakdown, clamped to 0 to 100.

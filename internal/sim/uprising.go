@@ -149,6 +149,7 @@ func (w *World) uprisingStep(c *Colony) bool {
 	if fire := w.bombardFire(c); fire > 0 {
 		u.Machines -= bombardSoldiers * fire
 		c.kill(int64(bombardCivilians * fire))
+		w.bombedPeople()
 		w.wreckOne(c, bombardWreck*fire)
 	}
 

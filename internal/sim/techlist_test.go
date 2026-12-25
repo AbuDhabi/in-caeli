@@ -38,6 +38,9 @@ func modText(m Modifier, v float64) string {
 	case ModResearch:
 		return p + " research"
 	case ModLabor:
+		if v < 0 {
+			return "workers change jobs " + size + " slower"
+		}
 		return "workers change jobs " + size + " faster"
 	case ModFacilityCost:
 		return "facilities cost " + size + " less"
@@ -79,6 +82,27 @@ func modText(m Modifier, v float64) string {
 		return p + " population limit of worlds"
 	}
 	return fmt.Sprintf("modifier %v", m)
+}
+
+// points formats points as the documents do: +5, −10.
+func points(v float64) string { return strings.TrimSuffix(percent(v/100), "%") }
+
+// priceTexts returns how tech-list.md writes a policy's points and who forbids
+// it.
+func priceTexts(p *PolicyInfo) (texts []string) {
+	if p.Stability != 0 {
+		texts = append(texts, "stability "+points(p.Stability))
+	}
+	if p.SeatStability != 0 {
+		texts = append(texts, "stability "+points(p.SeatStability)+" in the capital")
+	}
+	if p.Loyalty != 0 {
+		texts = append(texts, "loyalty "+points(p.Loyalty))
+	}
+	for _, f := range p.Banned {
+		texts = append(texts, "forbidden by "+f.String())
+	}
+	return texts
 }
 
 // TestTechList compares the technologies and their effects with
@@ -133,6 +157,7 @@ func TestTechList(t *testing.T) {
 					for _, e := range Policies[p].Effects {
 						want = append(want, modText(e.Modifier, e.Value))
 					}
+					want = append(want, priceTexts(&Policies[p])...)
 				}
 			}
 			for _, s := range want {

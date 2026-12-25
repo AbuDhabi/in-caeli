@@ -260,7 +260,7 @@ func (w *World) invade(c *Colony, troops *float64, f float64) bool {
 
 // capture gives colony c to polity owner (0 is the player).
 func (w *World) capture(c *Colony, owner PolityID) {
-	loser, ruling := w.polity(c.Owner), w.ruling()
+	loser, ruling := w.polity(c.Owner), w.Ruling()
 	c.Owner, c.GarrisonLoss, c.Blockaded, c.TowedBy = owner, 0, false, 0
 	c.Queue, c.Proposals = nil, nil
 	c.Uprising, c.Machines = nil, 0

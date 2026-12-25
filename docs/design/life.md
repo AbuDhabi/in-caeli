@@ -162,7 +162,7 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
   compounds; 20% with a hazard (compatible life is always a disease risk).
   Complex life gets a body plan weighted by gravity, air, water and light.
 - Policies for confirmed life (level 2 and 3), set on F8. Their prices in
-  stability are not built yet (M15.6):
+  stability are those of [politics.md](politics.md#other-deeds-with-a-political-price):
   - Study: needs xenobiology and a colony there; 20 research points per
     day per level, whatever the colony's size; studied after 12 months.
   - Protect: +1 stability on every world per protected biosphere (at most +3).

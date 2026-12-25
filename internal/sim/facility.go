@@ -69,11 +69,17 @@ func (c *Colony) FacilityCount() int {
 	return n
 }
 
+// breakable reports whether riots, accidents, disasters and uprisings can
+// destroy facilities of type t.
+func (w *World) breakable(t FacilityType) bool {
+	return t != Relay || !w.Research.Known[TechRelayBandwidth]
+}
+
 // wreck destroys each of c's facilities with the given chance.
 func (w *World) wreck(c *Colony, chance float64) {
 	r := w.rand()
 	for t, has := range c.Facilities {
-		if has && r.Float64() < chance {
+		if has && w.breakable(FacilityType(t)) && r.Float64() < chance {
 			c.Facilities[t] = false
 		}
 	}
@@ -82,13 +88,18 @@ func (w *World) wreck(c *Colony, chance float64) {
 // wreckOne destroys a random facility of c with the given chance, and
 // returns which; ok is false if none fell.
 func (w *World) wreckOne(c *Colony, chance float64) (t FacilityType, ok bool) {
-	r, n := w.rand(), c.FacilityCount()
+	r, n := w.rand(), 0
+	for t, has := range c.Facilities {
+		if has && w.breakable(FacilityType(t)) {
+			n++
+		}
+	}
 	if n == 0 || r.Float64() >= chance {
 		return 0, false
 	}
 	k := r.IntN(n)
 	for t, has := range c.Facilities {
-		if !has {
+		if !has || !w.breakable(FacilityType(t)) {
 			continue
 		}
 		if k == 0 {

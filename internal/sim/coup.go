@@ -105,10 +105,11 @@ func (w *World) coupShockOf(c *Colony) float64 {
 		return 0
 	}
 	since := w.Time - (c.NextCoup - coupPause)
-	return coupShock * max(0, 1-float64(since)/float64(coupShockTime))
+	return coupShock * max(0, 1-w.forgetting()*float64(since)/float64(coupShockTime))
 }
 
-// coupStep runs monthly: it rolls for a coup at each colony of the player's.
+// coupStep runs monthly: it rolls for a coup at each colony of the player's
+// and ends the policies the capital now forbids.
 func (w *World) coupStep() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
@@ -117,4 +118,5 @@ func (w *World) coupStep() {
 		}
 		w.coup(c, w.pretender(c), w.rand().Float64() < w.coupOdds(c))
 	}
+	w.banPolicies() // also when another world became the capital
 }

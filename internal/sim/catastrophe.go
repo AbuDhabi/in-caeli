@@ -112,7 +112,8 @@ func (w *World) accidents(c *Colony) {
 // habitat: then only that is lost.
 func (w *World) endWorld(c *Colony, cause string) {
 	c.kill(c.Population())
-	c.Facilities, c.Queue = [NumFacilityTypes]bool{}, nil
+	c.Queue = nil
+	w.wreck(c, 1)
 	if c.Type != Surface {
 		w.event(EventDisaster, c.ID, false, "%s: a %s catastrophe killed everyone", c.Name, cause)
 		return

@@ -12,11 +12,15 @@ const (
 	lawPeace           = -70  // peace threshold with it
 	frontierBirths     = 1.5  // birth multiplier under the frontier myth
 	frontierPeople     = 1e8  // colonies with fewer people have it
-	socialCreditBonus  = 10   // stability of every colony under social credit
 	narrativeRelation  = 15   // added to where relations settle with narrative warfare
 	charterOutput      = 1.25 // industry output multiplier outside the capital under chartered companies
 	contactRelation    = 20   // added to the relation at first contact with xenosociology
 	centuryDecadence   = 0.5  // highest decadence with century planning
+	planetaryDistance  = 0.5  // multiplier of loyalty lost to distance with planetary administration
+	memeticNatives     = 0.5  // multiplier of loyalty lost to natives with memetic engineering
+	liquidFaction      = 0.5  // multiplier of loyalty lost to another faction under liquid democracy
+	mediaStability     = 5    // stability of every colony with mass media analytics
+	digitalForgetting  = 2    // how much faster coups and grudges fade with digital government
 )
 
 // WarCost returns the relation lost by declaring war.

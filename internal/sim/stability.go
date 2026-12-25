@@ -77,11 +77,25 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if s := w.coupShockOf(c); s > 0 {
 		parts = append(parts, Cause{"coup", -s})
 	}
-	if w.policyOn(PolicyMobilization) {
-		parts = append(parts, Cause{"total mobilization", -mobilizationStability})
+	if w.Research.Known[TechMediaAnalytics] {
+		parts = append(parts, Cause{Techs[TechMediaAnalytics].Name, mediaStability})
 	}
-	if w.policyOn(PolicySocialCredit) {
-		parts = append(parts, Cause{"social credit", socialCreditBonus})
+	protected, exploited := w.biospheres()
+	if protected > 0 {
+		parts = append(parts, Cause{"protected biospheres", float64(min(protected, biosphereMax))})
+	}
+	if exploited > 0 && !w.Research.Known[TechGeneDrives] {
+		parts = append(parts, Cause{"exploited biospheres", -float64(min(exploited, biosphereMax))})
+	}
+	capital := w.capital()
+	for p := range NumPolicies {
+		v := Policies[p].Stability
+		if capital != nil && c.ID == capital.ID {
+			v += Policies[p].SeatStability
+		}
+		if v != 0 && w.policyOn(p) {
+			parts = append(parts, Cause{p.String(), v})
+		}
 	}
 	w.scaleUnrest(parts)
 	return parts

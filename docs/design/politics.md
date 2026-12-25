@@ -19,12 +19,9 @@ two differ, and the [sketch](../sketch.md):
 [Independence](#independence), [Factions](#factions), [Coups](#coups),
 [Relays and lost contact](#relays-and-lost-contact),
 [Automation of politics](#automation-of-politics),
-[Catastrophes and decay](#catastrophes-and-decay) and
-[Loss condition](#loss-condition). The old politics, described in this file in
-git at `0783de8`, is gone. Until M15.6 policies have only their effects on
-output, births, deaths, the chance of coups, and stability from policing and
-social credit, and bombardment, scuttling and biospheres have no political
-price.
+[Policies](#policies), [Catastrophes and decay](#catastrophes-and-decay) and
+[Loss condition](#loss-condition). The screens are not finished yet (M15.7). The
+old politics, described in this file in git at `0783de8`, is gone.
 
 Numbers marked "tune" are first guesses. "World" means one colony: a surface
 colony or a habitat.
@@ -223,7 +220,7 @@ also the capital (tune).
 - Either way stability takes the coup part of its table.
 - **In the capital** a successful coup changes the loyalty target of every
   world at once, by the same part. It also switches off the policies the new
-  faction forbids (not built yet, M15.6).
+  faction forbids.
 
 There are no elections and revolutions any more; a very unstable world has
 coups instead.
@@ -314,27 +311,23 @@ make ×1.02. Points add up. All numbers: tune.
   (decision, human).
 - Longevity treatments and ageless citizens can run together, and both count
   (decision, human).
-- New here, because their old effects were about the old factions: the effects
-  of citizens' assemblies, liquid democracy, transparent ledgers and AI
-  ministers.
+- A policy whose technology is forgotten stops working, and so does its price.
 
 ### Technologies that change politics
 
-[tech-list.md](../tech-list.md) and the game keep the old texts until M15.6.
-
-| Technology | Effect | |
-|------------|--------|-|
-| Planetary administration | the distance part of loyalty ×0.5 | new |
-| Mass media analytics | +5 stability on every world | new |
-| Digital government | coups, denied demands and force are forgotten twice as fast; workers change jobs 25% faster | first half new |
-| Memetic engineering | the natives part of loyalty ×0.5 | new |
-| Distributed command | a blockade costs 10 stability instead of 20 | second half gone |
-| Multiplexed entanglement | riots, accidents, disasters and uprisings never destroy a relay | new |
-| Restorative justice | riots destroy nothing, and stability rises twice as fast | |
-| Interstellar law | declaring war costs 15 relation instead of 30, and peace is accepted at −70 instead of −40 | |
-| Narrative warfare | relations settle 15 points higher | |
-| Xenosociology | a new contact starts 20 points above where the relation settles, and the species' traits show at once | |
-| Century planning | decadence never passes 0.5; a colony above it falls to it by 0.2 a year (decision, human) | |
+| Technology | Effect |
+|------------|--------|
+| Planetary administration | the distance part of loyalty ×0.5 |
+| Mass media analytics | +5 stability on every world |
+| Digital government | coups, denied demands and conquests are forgotten twice as fast; workers change jobs 25% faster |
+| Memetic engineering | the natives part of loyalty ×0.5 |
+| Distributed command | a blockade costs 10 stability instead of 20 |
+| Multiplexed entanglement | riots, accidents, disasters and uprisings never destroy a colony's relay |
+| Restorative justice | riots destroy nothing, and stability rises twice as fast |
+| Interstellar law | declaring war costs 15 relation instead of 30, and peace is accepted at −70 instead of −40 |
+| Narrative warfare | relations settle 15 points higher |
+| Xenosociology | a new contact starts 20 points above where the relation settles, and the species' traits show at once |
+| Century planning | decadence never passes 0.5; a colony above it falls to it by 0.2 a year (decision, human) |
 
 Interstellar law and narrative warfare also apply to polities that left
 (decision, human).
@@ -344,7 +337,7 @@ Interstellar law and narrative warfare also apply to polities that left
 | Deed | Price |
 |------|-------|
 | Bombarding a world with people | 0.1 loyalty a day on every world but the capital; none on a world that machines hold |
-| Scuttling a ship with people aboard | 1 stability per 10 people on every world, from 2 to 20, once |
+| Scuttling a ship with people aboard, troops included | 1 stability per 10 people on every world, from 2 to 20, once |
 | Protecting a biosphere | +1 stability on every world for each, at most +3 |
 | Exploiting a biosphere | −1 stability on every world for each, at most −3; none with gene drives |
 | Sterilizing a biosphere, or terraforming over it | 10 stability on every world, once |

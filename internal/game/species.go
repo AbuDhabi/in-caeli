@@ -95,9 +95,9 @@ func (s *speciesScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) 
 var bioPolicyTips = [sim.NumBioPolicies]string{
 	sim.BioNone:      "No policy.",
 	sim.BioStudy:     "Needs xenobiology and a colony there. 20 research points a day per biosphere level; studied after 12 months.",
-	sim.BioProtect:   "Leaves the life alone.",
-	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Gene drives double the gain.",
-	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once.",
+	sim.BioProtect:   "Leaves the life alone. Stability +1 on every world for each protected biosphere, at most +3.",
+	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Stability −1 on every world for each exploited biosphere, at most −3. Gene drives double the gain and end the loss of stability.",
+	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Every world loses 10 stability.",
 }
 
 // polityLines describes what the player knows about a polity.

@@ -35,8 +35,8 @@ func (w *World) SetStartFaction(f Faction) {
 	c.Share = c.Target
 }
 
-// ruling returns the faction in power in the capital.
-func (w *World) ruling() Faction {
+// Ruling returns the faction in power in the capital.
+func (w *World) Ruling() Faction {
 	if c := w.capital(); c != nil {
 		return c.Faction
 	}

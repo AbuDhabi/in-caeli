@@ -16,11 +16,14 @@ func societyWorld() (w *World, home, mars *Colony) {
 	return w, &w.Colonies[0], &w.Colonies[1]
 }
 
-// enact learns p's technology and turns p on.
+// enact learns p's technology and turns p on, under a faction that allows it.
 func enact(t *testing.T, w *World, p PolicyID) {
 	t.Helper()
 	if techs := Policies[p].Techs; len(techs) > 0 {
 		w.learn(techs[0])
+	}
+	for f := NumFactions; w.PolicyBanned(p) && f > 0; f-- {
+		w.capital().Faction = f - 1
 	}
 	if err := w.Apply(SetPolicy{Policy: p, On: true}); err != nil {
 		t.Fatal(err)

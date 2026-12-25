@@ -809,8 +809,7 @@ forbids some; stability and loyalty show as words only.
 
 Rules for this milestone:
 
-- Work on one branch, merged when M15.7 is done. Between M15.1 and M15.6
-  policies have no political price, so the game is too easy.
+- Work on one branch, merged when M15.7 is done.
 - Delete what a task replaces in the same task, tests included.
 - Every task removes "not built yet" and "until M15" from the documents where
   it builds the part.
@@ -856,7 +855,7 @@ Rules for this milestone:
   Done when: tests cover each answer and none, a rebellion of two worlds, a
   world retaken by force, the chance to rejoin by years and strength, and each
   automation mode.
-- [ ] **M15.6 Policies and technologies.** Prices in stability and loyalty,
+- [x] **M15.6 Policies and technologies.** Prices in stability and loyalty,
   forbidden policies, the new effects of policies and technologies,
   biospheres, bombardment and scuttling; tech-list.md and its test follow.
   Done when: a test compares the policy table with politics.md, tests cover

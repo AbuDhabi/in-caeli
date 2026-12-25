@@ -402,8 +402,7 @@ with a refinery there.
   the most water for the time and that its supplies allow, and refuels like a
   survey ship. Automatic by default, empire-wide.
 - **Scuttling** a ship with people aboard costs stability on every world, see
-  [politics.md](politics.md#other-deeds-with-a-political-price). Not
-  built yet (M15.6).
+  [politics.md](politics.md#other-deeds-with-a-political-price).
 
 ## Conflict
 
