@@ -35,8 +35,8 @@ func stageFor(s float64) UnrestStage {
 	return st
 }
 
-// StabilityPart is one line of a stability breakdown.
-type StabilityPart struct {
+// Cause is one line of a stability or loyalty breakdown.
+type Cause struct {
 	Name  string
 	Value float64
 }
@@ -53,55 +53,63 @@ const (
 
 // StabilityBreakdown returns the parts of colony c's stability target.
 // They sum to the target before it is clamped to 0 to 100.
-func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
-	parts := []StabilityPart{
+func (w *World) StabilityBreakdown(c *Colony) []Cause {
+	parts := []Cause{
 		{"living conditions", livingWeight * w.living(c)},
 		{"policing", w.policing(c)},
 	}
 	if s := fullSurplus(w.Met(c, JobIndulgences)); s > 0 {
-		parts = append(parts, StabilityPart{"indulgence surplus", indulgenceStability * s})
+		parts = append(parts, Cause{"indulgence surplus", indulgenceStability * s})
 	}
 	if n := w.Wars(); n > 0 {
-		parts = append(parts, StabilityPart{"at war", -min(warStability*float64(n), 2*warStability)})
+		parts = append(parts, Cause{"at war", -min(warStability*float64(n), 2*warStability)})
 	}
 	if c.Blockaded {
 		v := -float64(blockadeStability)
 		if w.Research.Known[TechDistributedCommand] {
 			v = -blockadePrepared
 		}
-		parts = append(parts, StabilityPart{"blockade", v})
+		parts = append(parts, Cause{"blockade", v})
 	}
 	if c.Uprising != nil {
-		parts = append(parts, StabilityPart{"machine uprising", -uprisingStability})
+		parts = append(parts, Cause{"machine uprising", -uprisingStability})
 	}
 	if w.policyOn(PolicyMobilization) {
-		parts = append(parts, StabilityPart{"total mobilization", -mobilizationStability})
+		parts = append(parts, Cause{"total mobilization", -mobilizationStability})
 	}
 	if w.policyOn(PolicySocialCredit) {
-		parts = append(parts, StabilityPart{"social credit", socialCreditBonus})
+		parts = append(parts, Cause{"social credit", socialCreditBonus})
 	}
+	w.scaleUnrest(parts)
+	return parts
+}
+
+// scaleUnrest multiplies the negative parts by the unrest difficulty.
+func (w *World) scaleUnrest(parts []Cause) {
 	for i := range parts {
 		if parts[i].Value < 0 {
 			parts[i].Value *= unrestFactors[w.Unrest]
 		}
 	}
-	return parts
 }
 
-// StabilityTarget returns the sum of the breakdown, clamped to 0 to 100.
-func (w *World) StabilityTarget(c *Colony) float64 {
+// target returns the sum of parts, clamped to 0 to 100.
+func target(parts []Cause) float64 {
 	t := 0.0
-	for _, part := range w.StabilityBreakdown(c) {
-		t += part.Value
+	for _, p := range parts {
+		t += p.Value
 	}
 	return min(max(t, 0), 100)
 }
 
+// StabilityTarget returns the sum of the breakdown, clamped to 0 to 100.
+func (w *World) StabilityTarget(c *Colony) float64 { return target(w.StabilityBreakdown(c)) }
+
 // stabilityPull is the share of the gap to its target stability closes each month.
 const stabilityPull = 0.3
 
-// stabilityStep runs monthly: it moves each player colony's stability toward its target and
-// sets its unrest stage.
+// stabilityStep runs monthly: it moves each player colony's stability toward
+// its target and sets its unrest stage.
 func (w *World) stabilityStep() {
 	restorative := w.Research.Known[TechRestorativeJustice]
 	for i := range w.Colonies {

@@ -42,7 +42,7 @@ var navItems = [...]navItem{
 	{ebiten.KeyF3, "Colonies", "All colonies with population and output"},
 	{ebiten.KeyF4, "Economy", "Jobs, society, facilities and construction"},
 	{ebiten.KeyF5, "Research", "Research focus and known technologies"},
-	{ebiten.KeyF6, "Politics", "Policies, factions in power and stability"},
+	{ebiten.KeyF6, "Politics", "Policies, factions in power, stability and loyalty"},
 	{ebiten.KeyF7, "Fleets", "Ships, fleets and orders"},
 	{ebiten.KeyF8, "Species", "Known life and alien species"},
 	{ebiten.KeyF9, "Automation", "All automation settings"},

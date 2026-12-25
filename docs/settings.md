@@ -46,7 +46,7 @@ document in the same change that adds it to the code.
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | done | How fast unrest grows from bad conditions. Scales every negative part of stability, and from M15.2 of loyalty: x0.5 (low), x1, x1.5 (high). |
+| `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | done | How fast unrest grows from bad conditions. Scales every negative part of stability, and of loyalty: x0.5 (low), x1, x1.5 (high). |
 | `difficulty.disasters` | enum | `normal` | `rare`, `normal`, `frequent` | done | Frequency of accidents and natural disasters: chances x0.5, x1 or x2. Set on the new game screen and stored in the save. See [design/politics.md](design/politics.md#catastrophes-and-decay). |
 | `difficulty.aliens` | enum | `normal` | `passive`, `normal`, `aggressive` | done | Behavior of alien civilizations. `passive`: aliens never declare war and build fleets at half rate in a war; `aggressive`: twice the chance to declare war and 1.5 times the fleets. |
 | `difficulty.tech_luck` | enum | `normal` | `all`, `kind`, `normal`, `harsh` | done | Base chance that a breakthrough unlocks a non-core tech instead of missing it for good: `harsh` 35%, `normal` 50%, `kind` 65%, `all` 100% (nothing is missed). At least half of all techs unlock at every setting. See [design/technology.md](design/technology.md). |

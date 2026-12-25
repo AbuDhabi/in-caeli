@@ -15,7 +15,9 @@ two differ, and the [sketch](../sketch.md):
 
 **Status:** specification of the politics rework,
 [roadmap M15](../roadmap.md#m15-politics-rework). Built so far:
-[Stability](#stability) without the coup part, [Factions](#factions),
+[Stability](#stability) without the coup part, [Loyalty](#loyalty) without
+[Independence](#independence) (nothing follows from low loyalty yet),
+[Factions](#factions),
 [Catastrophes and decay](#catastrophes-and-decay) and
 [Loss condition](#loss-condition). The old politics, described in this file in
 git at `0783de8`, is gone. Until M15.4 no world leaves the player; until M15.6
@@ -38,13 +40,14 @@ The player has no direct political actions (human). They work through the
 allocation of people, ships, fortifications, policies, and the answer to a
 demand for independence.
 
-The **capital** is the home world. If it is lost, the player's most populous
-colony becomes the capital.
+The **capital** is the home world. If it is lost or its people die out, the
+player's most populous colony is the capital.
 
 ## What the player sees
 
 Stability, loyalty and decadence are numbers from 0 to 100 (decadence 0 to 1)
-inside the game only (until M15.7 F3, F4 and F6 show stability as a number).
+inside the game only (until M15.7 the screens show stability and loyalty as
+numbers).
 The player sees a word (human) and, in the tooltip, the
 causes in order of weight with marks instead of numbers: `++` and `+` for what
 helps, `−` and `−−` for what hurts (double from 10 points up). Events use the
@@ -115,7 +118,7 @@ completely loyal to itself: always 100. Elsewhere the target is 90 plus
 
 - `difficulty.unrest` multiplies the negative parts.
 - Loyalty closes 5% of the gap to its target each month. A new colony starts
-  at its target.
+  at its target, and so does one retaken by force.
 - **Natives:** each colony keeps the share of its people who were born there.
   Births are natives; everyone who arrives, by ship or from another colony at
   the same body, is not; deaths take both alike. With usual births half of

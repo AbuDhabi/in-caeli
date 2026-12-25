@@ -68,6 +68,7 @@ func (w *World) addHabitat(t ColonyType, b BodyID, builder string) {
 	col := Colony{ID: ColonyID(len(w.Colonies)), Name: w.habitatName(b), Body: b, Type: t,
 		Construction: Automatic, Faction: w.ruling(), Stability: 100} // empty: no one to grow discontent
 	w.startJobs(&col)
+	col.Loyalty = w.LoyaltyTarget(&col)
 	w.Colonies = append(w.Colonies, col)
 	if int(b) < len(w.Surveys) {
 		w.Surveys[b].Level = max(w.Surveys[b].Level, OrbitalSurvey)

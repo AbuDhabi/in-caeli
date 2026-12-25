@@ -451,6 +451,7 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 	l.line(fmt.Sprintf("Born %.1f%%, die %.1f%%: %+.1f%% a year", 100*births, 100*deaths, 100*(births-deaths)),
 		fmt.Sprintf("%s born and %s dead a year. Births fall as a colony fills up and stop at its limit.", formatNumber(births*people), formatNumber(deaths*people)), clr)
 	l.line(fmt.Sprintf("Stability: %.0f", c.Stability), "See F6 for its parts.", nil)
+	l.line(fmt.Sprintf("Loyalty: %.0f, %s", c.Loyalty, sim.LoyaltyWord(c.Loyalty)), "Of the government here to the capital. See F6 for its parts.", nil)
 	if w.Time < c.VolcanoUntil {
 		l.line("Volcanic winter until "+c.VolcanoUntil.String(), "Life support takes 10% more of the workers.", colorHardship)
 	}
@@ -876,7 +877,7 @@ var airSteps = [sim.NumAirTargets]float64{sim.AirPressure: 0.25, sim.AirOxygen: 
 
 // facilityRoles says what each facility type does.
 var facilityRoles = [sim.NumFacilityTypes]string{
-	sim.Relay:            "Keeps the colony in contact at any distance, and with it ships without a relay in orbit here and ships with one within its range. With planetary administration also no stability penalty for distance from the capital.",
+	sim.Relay:            "Keeps the colony in contact at any distance, and with it ships without a relay in orbit here and ships with one within its range.",
 	sim.Shipyard:         "Lets the colony build ships and habitats (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
 	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
 	sim.Fortifications:   "Garrison ×2 and +5 stability from policing.",

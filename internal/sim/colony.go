@@ -54,6 +54,8 @@ type Colony struct {
 	Stability float64  // 0 to 100
 	Unrest    UnrestStage
 	Faction   Faction // in power here
+	Loyalty   float64 // of the government here to the capital, 0 to 100
+	Natives   float64 // share of the people who were born here, 0 to 1
 	Failing   bool    // life support covers less than the need; checked daily
 
 	Blockaded    bool    // an enemy fleet is in orbit; set daily
@@ -72,6 +74,7 @@ type Colony struct {
 	HideBuild     bool                      // F4 shows the build buttons collapsed; a display choice kept with the save
 	HideQueue     bool                      // F4 shows the queue collapsed; a display choice kept with the save
 	Decadence     float64                   // 0 to 1; see demography.go
+	GrudgeUntil   Time                      // a denied demand or a conquest costs loyalty until then, less and less
 	VolcanoUntil  Time                      // a volcanic winter raises the life support need until then
 	FlareUntil    Time                      // a stellar flare keeps industry and research down until then
 	Milestone     int64                     // last population milestone reported, people
@@ -119,6 +122,8 @@ func (w *World) FoundHomeColony() ColonyID {
 		Facilities:   homeFacilities,
 		Decadence:    homeDecadence,
 		Stability:    70,
+		Loyalty:      100,
+		Natives:      1,
 		Construction: Automatic,
 		Milestone:    milestoneBelow(homePopulation),
 	})
@@ -138,10 +143,10 @@ func (w *World) FoundHomeColony() ColonyID {
 func (w *World) Housing(c *Colony) float64 { return c.capacity(w) }
 
 // capital returns the colony the government sits in: the home world or, if
-// that has fallen, the player's most populous colony. It is nil if the player
+// that has fallen or died out, the player's most populous colony. It is nil if the player
 // has no colony.
 func (w *World) capital() *Colony {
-	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 {
+	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 && c.Population() > 0 {
 		return c
 	}
 	var best *Colony

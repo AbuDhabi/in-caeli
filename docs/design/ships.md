@@ -424,7 +424,7 @@ codebreaking. Changes until the combat rework:
 - Decadence lowers the strength of the defense laser and the garrison by up to
   half.
 - **Garrison of ships:** armed ships in a system raise the loyalty of its worlds
-  (human), see [politics.md](politics.md#loyalty). Not built yet (M15.2).
+  (human), see [politics.md](politics.md#loyalty).
 - Orbital minefields and orbital fortresses are technologies without a
   building, see [tech-list.md](../tech-list.md#military).
 - A conquered colony keeps its facilities for the new owner.

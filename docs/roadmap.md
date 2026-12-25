@@ -830,7 +830,7 @@ Rules for this milestone:
   allocation under each faction, and the stability of an automatic home world
   under each faction (about 80 under populists and moralists and 60 under
   militarists, without fortifications).
-- [ ] **M15.2 Loyalty.** Loyalty per world with all its parts, the share of
+- [x] **M15.2 Loyalty.** Loyalty per world with all its parts, the share of
   natives, the words, the capital as reference, also after it moved.
   Done when: table tests give the examples in politics.md within 1 point,
   and tests cover natives with births, arrivals and deaths, a garrison that

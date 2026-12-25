@@ -40,7 +40,7 @@ func (s *politicsScreen) items() (its []item, top float64) {
 	its = l.its
 
 	l = g.rowsIn(cols[1])
-	l.head("Worlds: faction in power, stability", stabilityTip)
+	l.head("Worlds: faction in power, stability, loyalty", "")
 	for i := range w.Colonies {
 		c, age := w.KnownColony(&w.Colonies[i])
 		if c.Owner != 0 {
@@ -51,11 +51,16 @@ func (s *politicsScreen) items() (its []item, top float64) {
 		if age > 0 {
 			known = " (no contact, " + formatAge(age) + ")"
 		}
-		l.line(fmt.Sprintf("%s: %v, %.0f, %v%s", c.Name, c.Faction, c.Stability, c.Unrest, known),
-			"Limits the targets: "+sim.FactionLimits(c.Faction)+".\n"+stabilityTip, nil)
-		for _, part := range w.StabilityBreakdown(c) {
-			l.line(fmt.Sprintf("  %+.0f %s", part.Value, part.Name), "", nil)
+		l.line(fmt.Sprintf("%s: %v%s", c.Name, c.Faction, known), "Limits the targets: "+sim.FactionLimits(c.Faction)+".", nil)
+		causes := func(parts []sim.Cause) {
+			for _, p := range parts {
+				l.line(fmt.Sprintf("    %+.0f %s", p.Value, p.Name), "", nil)
+			}
 		}
+		l.line(fmt.Sprintf("  Stability %.0f, %v", c.Stability, c.Unrest), stabilityTip, nil)
+		causes(w.StabilityBreakdown(c))
+		l.line(fmt.Sprintf("  Loyalty %.0f, %s", c.Loyalty, sim.LoyaltyWord(c.Loyalty)), loyaltyTip, nil)
+		causes(w.LoyaltyBreakdown(c))
 	}
 	return append(its, l.its...), max(top, l.scroll(1, s.scroll, cols[1].Y+cols[1].H))
 }
@@ -72,6 +77,8 @@ func policyTip(id sim.PolicyID) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+const loyaltyTip = "Of the government there to the capital, 0 to 100, moving 5% of the way to the sum below each month."
 
 const stabilityTip = "0 to 100, moving toward the sum below. Strikes below 50, riots below 35, insurgency below 20, anarchy below 10; output 90%, 75%, 50%, 30%."
 

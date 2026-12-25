@@ -22,7 +22,7 @@ Status: specification. Nothing below is built yet unless it says so or the
    Exception (human): stability, loyalty and decadence show as words, never as
    numbers. Their tooltips list the causes by weight, marked ++, +, − or −−,
    see [politics.md](design/politics.md#what-the-player-sees). Not built yet for
-   stability and loyalty (M15).
+   stability and loyalty (M15.7).
    As implemented: tooltips are terse references, not tutorials. Every
    button, automation mode, policy, setting on the new game screen and
    table column whose meaning is not obvious has one: mode buttons say what
@@ -108,7 +108,7 @@ the details panel overlays the main view instead.
 |-----|--------|---------|
 | F1 | System map | Orbits, bodies, ships and stations of one star system; enemy fleets are red diamonds below their body |
 | F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
-| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact; from M15 also faction in power and loyalty, all in words. The jobs' columns are headed by their icons. A habitat shows no habitability. Click a row to select the colony's body; double click opens the colony on F4. Built. |
+| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact; from M15.7 also faction in power and loyalty, all in words. The jobs' columns are headed by their icons. A habitat shows no habitability. Click a row to select the colony's body; double click opens the colony on F4. Built. |
 | F4 | Economy | One colony: its jobs, society, facilities and projects. See [Economy screen](#economy-screen-f4). |
 | F5 | Research | One column per field: the field's label with a focus switch, and its progress bar, above its technologies in line order: a filled slot with its icon for each known one (tooltip: field, sub-area, core or start, effect), an empty slot for each one not known, missed or not reached yet; the column header gives known of all; each column scrolls. The focus switch is on for at most one field; its tooltip says that focus doubles this field, halves the others and loses a quarter of all points. The top shows research points a day, the mode of the focus automation and, in Advised mode, a button that accepts its proposal. Built. |
 | F6 | Politics | Demands, policies and worlds, see [Politics screen](#politics-screen-f6). |
@@ -193,7 +193,7 @@ with the whole of it; that holds for every screen with buttons and lines.
 
 | Column | Contents |
 |--------|----------|
-| 1 Jobs and society | Allocation mode, and in Advised mode a button that accepts the proposed targets. Two lines per job: name, workers and the result, then the target with a slider and - and + buttons (1% each) and the actual share. The result is for life support and indulgences the share of the need met (red below 100%), for industry and research points a day. Moving one slider shows how the other targets would change in proportion, and letting go sets them; "lock" on a job keeps its target. Automation ignores locks. The tooltip shows how the need or output is computed. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability; the faction in power, whose tooltip names its limits; from M15.7 also loyalty, and marks for the limits on the sliders; "Resettlement: none/source/destination". |
+| 1 Jobs and society | Allocation mode, and in Advised mode a button that accepts the proposed targets. Two lines per job: name, workers and the result, then the target with a slider and - and + buttons (1% each) and the actual share. The result is for life support and indulgences the share of the need met (red below 100%), for industry and research points a day. Moving one slider shows how the other targets would change in proportion, and letting go sets them; "lock" on a job keeps its target. Automation ignores locks. The tooltip shows how the need or output is computed. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability; the faction in power, whose tooltip names its limits; loyalty; from M15.7 also marks for the limits on the sliders; "Resettlement: none/source/destination". |
 | 2 Facilities and terraforming | One row per facility that is known or built: its icon, name and state (built, in the queue with progress, or a build button with price and time at the present output). Dangerous ones carry a warning mark. A built one can be torn down after a confirmation. A facility that cannot work here says why, in full in its tooltip. Under them, with an atmospheric processor or magnetic field generator: for pressure, oxygen and greenhouse strength the present value, the target with - and +, automatic or manual, the change a year and the years left; water with the comets still needed; the field on or off; and the habitability now and at the targets. |
 | 3 Projects | Construction mode and proposal. The queue: name, points done of all, time left; buttons to move up, down and remove. "Build ships and habitats" lists the classes and habitats that can be built here, with price and time. A habitat made from a belt's rock is marked free and goes on next to the others. The time left counts the projects before it; one that waits for a shipyard or the end of a blockade says so. During a machine uprising this column starts with the share the machines hold and the button that closes the job they come from. |
 
@@ -202,7 +202,8 @@ with the whole of it; that holds for every screen with buttons and lines.
 Specification for [roadmap M15](roadmap.md#m15-politics-rework); not built yet.
 The rules are in [design/politics.md](design/politics.md). Three columns, each
 scrolling by itself. Until M15.7 the screen has two plain columns:
-the policies, and each world with its faction in power, stability and its parts.
+the policies, and each world with its faction in power, stability and loyalty
+with their parts.
 
 | Column | Contents |
 |--------|----------|

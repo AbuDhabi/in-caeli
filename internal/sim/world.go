@@ -95,6 +95,7 @@ func (w *World) Tick() {
 		w.catastropheStep()
 		w.knowledgeDecay()
 		w.stabilityStep()
+		w.loyaltyStep()
 		w.checkLoss()
 	}
 	w.updateContact()

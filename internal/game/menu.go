@@ -207,7 +207,7 @@ func (s *newGame) options() []option {
 		{"Galaxy age: " + o.Era.Age.String(), cycle(&o.Era.Age, sim.NumGalaxyAges), "Young: more massive stars, fewer white dwarfs. Old: the reverse."},
 		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames))), "Chance that a breakthrough unlocks a non-core tech instead of missing it for good: harsh 35%, normal 50%, kind 65%, all 100% (every tech unlocks). Misses raise the chance; at least half of all techs unlock."},
 		{"Metallicity: " + o.Era.Metal.String(), cycle(&o.Era.Metal, sim.NumMetallicities), "Heavy elements: more and larger planets, and more giants, when high."},
-		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties), "Scales every negative stability part: x0.5, x1 or x1.5."},
+		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties), "Scales every negative part of stability and loyalty: x0.5, x1 or x1.5."},
 		{"Alien life: " + o.Abundance.String(), cycle(&o.Abundance, sim.NumAbundances), "Chance that a suitable body has life."},
 		{"Aliens: " + sim.AlienNames[st.Aliens], cycle(&st.Aliens, sim.NumDifficulties), "Passive: never declare war. Aggressive: twice the chance of war and 1.5 times the fleets."},
 		{"Alien civilizations: " + strconv.Itoa(o.Civilizations), func() {

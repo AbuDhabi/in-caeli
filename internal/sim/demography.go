@@ -86,6 +86,7 @@ func (w *World) workShare(c *Colony) float64 {
 // grow runs the monthly population step for colony c.
 func (w *World) grow(c *Colony) {
 	births, deaths := w.Growth(c)
+	c.Natives = (c.Natives + births/12) / (1 + births/12) // deaths take natives and others alike
 	for i := range c.Pops {
 		p := &c.Pops[i]
 		// Fractions carry over, so a small crew still grows, slowly.

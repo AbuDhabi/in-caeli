@@ -53,6 +53,7 @@ func (c FoundColony) apply(w *World) error {
 	if people > 0 {
 		col.Stability = w.StabilityTarget(&col)
 	}
+	col.Loyalty = w.LoyaltyTarget(&col)
 	w.Colonies = append(w.Colonies, col)
 	if int(col.Body) < len(w.Surveys) && w.Surveys[col.Body].Level < LandedSurvey {
 		w.Surveys[col.Body].Level = LandedSurvey // the colonists see for themselves
@@ -115,8 +116,12 @@ func (w *World) docked(s *Ship, id ColonyID) (*Colony, error) {
 	return col, nil
 }
 
-// addPeople adds n humans to colony c.
+// addPeople adds n humans who come from elsewhere to colony c.
 func (c *Colony) addPeople(n int64) {
+	if n > 0 {
+		there := float64(c.Population())
+		c.Natives *= there / (there + float64(n))
+	}
 	for i := range c.Pops {
 		if c.Pops[i].Species == "human" {
 			c.Pops[i].Size += n

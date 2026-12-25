@@ -1,0 +1,210 @@
+package sim
+
+import (
+	"math"
+	"testing"
+)
+
+// loyaltyWorld is the example of docs/design/politics.md#loyalty: 100 million
+// natives on Mars, not decadent, under a completely decadent home world of 8
+// billion.
+func loyaltyWorld() (w *World, home, mars *Colony) {
+	w, home, mars = societyWorld()
+	mars.Pops[0].Size, mars.Natives, home.Decadence = 1e8, 1, 1
+	return w, home, mars
+}
+
+// farAway moves Mars to a system d light-years from home.
+func farAway(w *World, d float64) {
+	w.Systems = []System{{ID: 0}, {ID: 1, X: d}}
+	w.Bodies[2].System = 1
+}
+
+// garrisonMars puts an armed ship of firepower fire at Mars.
+func garrisonMars(w *World, fire float64) *Ship {
+	s := w.Ship(shipAtMars(w, sentinel))
+	s.Stats.Attack = fire
+	return s
+}
+
+func TestLoyaltyTarget(t *testing.T) {
+	other := func(w *World, mars *Colony) { mars.Faction = Moralists }
+	far := func(w *World, mars *Colony) { farAway(w, 40) }
+	garrison := func(w *World, mars *Colony) { garrisonMars(w, 200) }
+	type change = func(w *World, mars *Colony)
+	for _, tt := range []struct {
+		name    string
+		changes []change
+		want    float64
+	}{
+		// The examples of politics.md.
+		{"Mars", nil, 54},
+		{"another faction", []change{other}, 34},
+		{"40 light-years away", []change{far}, 39},
+		{"far, another faction", []change{far, other}, 19},
+		{"far, another faction, garrison", []change{far, other, garrison}, 39},
+		// Each part at its limits.
+		{"no natives", []change{func(w *World, mars *Colony) { mars.Natives = 0 }}, 64},
+		{"more people than the capital", []change{func(w *World, mars *Colony) { mars.Pops[0].Size = 16e9 }}, 18},
+		{"more decadent than the capital", []change{func(w *World, mars *Colony) { w.Colonies[0].Decadence, mars.Decadence = 0.2, 0.9 }}, 74},
+		{"at the capital's body", []change{func(w *World, mars *Colony) { mars.Type, mars.Body = StandardHabitat, 1 }}, 56},
+		{"very far", []change{func(w *World, mars *Colony) { farAway(w, 1000) }}, 36},
+		{"large garrison", []change{func(w *World, mars *Colony) { garrisonMars(w, 1000) }}, 74},
+		{"small garrison", []change{func(w *World, mars *Colony) { garrisonMars(w, 50) }}, 59},
+		{"fresh grudge", []change{func(w *World, mars *Colony) { mars.GrudgeUntil = w.Time + grudgeTime }}, 34},
+		{"half forgotten grudge", []change{func(w *World, mars *Colony) { mars.GrudgeUntil = w.Time + grudgeTime/2 }}, 44},
+		{"old grudge", []change{func(w *World, mars *Colony) { w.Time, mars.GrudgeUntil = 20*Year, 15*Year }}, 54},
+		{"high unrest", []change{func(w *World, mars *Colony) { w.Unrest = 2 }}, 35},
+	} {
+		w, home, mars := loyaltyWorld()
+		for _, ch := range tt.changes {
+			ch(w, mars)
+		}
+		if got := w.LoyaltyTarget(mars); math.Abs(got-tt.want) > 1 {
+			t.Errorf("%s: target %.1f, want %g: %v", tt.name, got, tt.want, w.LoyaltyBreakdown(mars))
+		}
+		if got := w.LoyaltyTarget(home); got != 100 {
+			t.Errorf("%s: the capital's target is %g", tt.name, got)
+		}
+	}
+}
+
+func TestLoyaltyWord(t *testing.T) {
+	for _, tt := range []struct {
+		loyalty float64
+		want    string
+	}{{100, "devoted"}, {75, "devoted"}, {74, "loyal"}, {50, "loyal"}, {49, "wavering"}, {30, "wavering"},
+		{29, "resentful"}, {15, "resentful"}, {14, "rebellious"}, {0, "rebellious"}} {
+		if got := LoyaltyWord(tt.loyalty); got != tt.want {
+			t.Errorf("%g: %s, want %s", tt.loyalty, got, tt.want)
+		}
+	}
+}
+
+// TestLoyaltyPull checks the monthly step, and that a garrison counts only
+// while it is in the system.
+func TestLoyaltyPull(t *testing.T) {
+	w, _, mars := loyaltyWorld()
+	farAway(w, 40)
+	mars.Loyalty = w.LoyaltyTarget(mars)
+	base := mars.Loyalty
+	s := garrisonMars(w, 200)
+	w.loyaltyStep()
+	if want := base + loyaltyPull*navyLoyalty; !near(mars.Loyalty, want) {
+		t.Errorf("a month with a garrison: %g, want %g", mars.Loyalty, want)
+	}
+	for range 200 {
+		w.loyaltyStep()
+	}
+	if math.Abs(mars.Loyalty-base-navyLoyalty) > 0.1 {
+		t.Errorf("years with a garrison: %g, want %g", mars.Loyalty, base+navyLoyalty)
+	}
+	// Another body of the system will do; warp and other systems will not.
+	w.Bodies = append(w.Bodies, Body{ID: 3, Name: "Deimos", Kind: KindDwarfPlanet, Parent: 2, System: 1, Orbit: Orbit{A: 2e7, GM: 4e13}})
+	s = &w.Ships[0]
+	for _, tt := range []struct {
+		name  string
+		place func()
+		want  float64
+	}{
+		{"at a moon", func() { s.Body = 3 }, base + navyLoyalty},
+		{"in warp", func() {
+			s.Trip = &Trip{Target: 2, FTL: &FTL{From: 0, To: 1, Out: Trip{Arrive: w.Time - 1}, In: Trip{Depart: w.Time + 1000}}}
+		}, base},
+		{"at home", func() { s.Trip, s.Body = nil, 1 }, base},
+	} {
+		tt.place()
+		if got := w.LoyaltyTarget(mars); !near(got, tt.want) {
+			t.Errorf("%s: target %g, want %g", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestNatives(t *testing.T) {
+	w := marsColony(t)
+	mars := &w.Colonies[1]
+	if mars.Natives != 0 || !near(mars.Loyalty, w.LoyaltyTarget(mars)) {
+		t.Errorf("new colony: natives %g, loyalty %g of %g", mars.Natives, mars.Loyalty, w.LoyaltyTarget(mars))
+	}
+
+	// Births are natives, whatever the deaths.
+	mars.Pops[0].Size, mars.Natives = 1e6, 0.5
+	births, _ := w.Growth(mars)
+	w.grow(mars)
+	if want := (0.5 + births/12) / (1 + births/12); births <= 0 || !near(mars.Natives, want) {
+		t.Errorf("after a month with births of %g a year: %g, want %g", births, mars.Natives, want)
+	}
+	// Half of a colony is native after 30 to 50 years.
+	mars.Natives = 0
+	years := 0
+	for ; mars.Natives < 0.5 && years < 100; years++ {
+		mars.Pops[0].Size = 1e6
+		for range 12 {
+			w.grow(mars)
+		}
+	}
+	if years < 25 || years > 50 {
+		t.Errorf("half native after %d years", years)
+	}
+
+	// Arrivals are not natives; deaths and departures take both alike.
+	mars.Pops[0].Size, mars.Natives = 1e6, 0.8
+	mars.addPeople(1e6)
+	if !near(mars.Natives, 0.4) {
+		t.Errorf("after as many arrivals: %g, want 0.4", mars.Natives)
+	}
+	mars.kill(5e5)
+	mars.takePeople(5e5)
+	if !near(mars.Natives, 0.4) {
+		t.Errorf("after deaths and departures: %g, want 0.4", mars.Natives)
+	}
+	mars.kill(mars.Population())
+	mars.addPeople(100)
+	if mars.Natives != 0 {
+		t.Errorf("settled anew: %g", mars.Natives)
+	}
+}
+
+// TestCapitalFalls checks that loyalty follows the capital to the most
+// populous colony when the home world is conquered or dies out.
+func TestCapitalFalls(t *testing.T) {
+	for name, fall := range map[string]func(home *Colony){
+		"conquered": func(home *Colony) { home.Owner = 1 },
+		"died out":  func(home *Colony) { home.kill(home.Population()) },
+	} {
+		w, home, mars := loyaltyWorld()
+		w.Colonies = append(w.Colonies, Colony{ID: 2, Body: 2, Type: StandardHabitat, Faction: Moralists, Loyalty: 40, Natives: 1,
+			Pops: []Pop{{Species: "human", Size: 1e6}}})
+		home, mars = &w.Colonies[0], &w.Colonies[1]
+		mars.Faction, mars.Loyalty = Moralists, 20
+		hab := &w.Colonies[2]
+		before := w.LoyaltyTarget(hab)
+		fall(home)
+		if w.capital() != mars {
+			t.Fatalf("%s: the capital is colony %d", name, w.capital().ID)
+		}
+		// Same faction, same body, no decadence, 1% of the people.
+		if got, want := w.LoyaltyTarget(hab), 90-4.0-10; !near(got, want) || got <= before {
+			t.Errorf("%s: target of the habitat %g, was %g, want %g", name, got, before, want)
+		}
+		w.loyaltyStep()
+		if mars.Loyalty != 100 || hab.Loyalty <= 40 {
+			t.Errorf("%s: loyalty of the new capital %g, of the habitat %g", name, mars.Loyalty, hab.Loyalty)
+		}
+	}
+}
+
+// TestRetakenWorld checks what a conquest does to the world's government.
+func TestRetakenWorld(t *testing.T) {
+	w, home, mars := loyaltyWorld()
+	home.Faction, mars.Faction = Militarists, Moralists
+	calm := w.LoyaltyTarget(mars) + factionLoyalty
+	w.secede(mars)
+	w.capture(mars, 0)
+	if mars.Owner != 0 || mars.Faction != Militarists {
+		t.Errorf("owner %d, ruled by %v", mars.Owner, mars.Faction)
+	}
+	if !near(mars.Loyalty, calm-grudgeLoyalty) {
+		t.Errorf("loyalty %g, want %g", mars.Loyalty, calm-grudgeLoyalty)
+	}
+}
