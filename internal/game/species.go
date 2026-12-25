@@ -95,9 +95,9 @@ func (s *speciesScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) 
 var bioPolicyTips = [sim.NumBioPolicies]string{
 	sim.BioNone:      "No policy.",
 	sim.BioStudy:     "Needs xenobiology and a colony there. 20 research points a day per biosphere level; studied after 12 months.",
-	sim.BioProtect:   "Scientists and the clergy +4 satisfaction (at most +12 for all protected life).",
-	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Industrialists +4, scientists and the clergy -4. Gene drives double the gain and make it harmless: scientists and the clergy do not mind.",
-	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Scientists -20 satisfaction, the clergy -15.",
+	sim.BioProtect:   "Leaves the life alone.",
+	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Gene drives double the gain.",
+	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once.",
 }
 
 // polityLines describes what the player knows about a polity.
@@ -110,7 +110,7 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 		return []string{fmt.Sprintf("%s: they rose and killed the people of %s. They make no peace; only landed troops end this war.", p.Name, w.Bodies[p.Home].Name)}
 	}
 	if p.Level < 4 {
-		return []string{fmt.Sprintf("%s: seceded human state, %v, %v toward us.%s", p.Name, p.Form, p.Attitude, war)}
+		return []string{fmt.Sprintf("%s: seceded human state, ruled by %v, %v toward us.%s", p.Name, p.Faction, p.Attitude, war)}
 	}
 	head := fmt.Sprintf("%s (%s): %s, home %s", p.Name, p.Species.Name, sim.LevelName(p.Level), w.Systems[p.HomeSystem].Name)
 	if p.Contact == sim.Found {
@@ -121,7 +121,7 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 		return lines
 	}
 	return []string{
-		fmt.Sprintf("%s. %v, %s, %v toward us.%s", head, p.Form, plural(len(p.Systems), "system"), p.Attitude, war),
+		fmt.Sprintf("%s. Ruled by %v, %s, %v toward us.%s", head, p.Faction, plural(len(p.Systems), "system"), p.Attitude, war),
 		"  " + p.Species.Description,
 		"  " + traitText(p),
 	}

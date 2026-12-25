@@ -100,23 +100,6 @@ func TestBirthsAndWork(t *testing.T) {
 	}
 }
 
-func TestBiologyFactions(t *testing.T) {
-	w := testWorld()
-	for _, id := range []TechID{TechAlienSymbiosis, TechNegligibleSenescence} {
-		w.learn(id)
-	}
-	for _, tt := range []struct {
-		policy        PolicyID
-		labor, clergy float64
-	}{{PolicySymbionts, 0, -15}, {PolicyAgeless, 10, -20}} {
-		w.Policies[tt.policy] = true
-		if l, c := w.policySatisfaction(Labor), w.policySatisfaction(Clergy); l != tt.labor || c != tt.clergy {
-			t.Errorf("%v: labor %g, clergy %g", tt.policy, l, c)
-		}
-		w.Policies[tt.policy] = false
-	}
-}
-
 func TestExploitedLife(t *testing.T) {
 	w, c := livingWorld(1e6)
 	if got := w.exploitFactor(c); got != 1 {
@@ -124,14 +107,14 @@ func TestExploitedLife(t *testing.T) {
 	}
 	w.Surveys[2].Policy = BioExploit
 	for _, tt := range []struct {
-		drives            bool
-		gain, clergy, ind float64
-	}{{false, exploitGain * Microbial, -bioFactionEach, bioFactionEach}, {true, 2 * exploitGain * Microbial, 0, bioFactionEach}} {
+		drives bool
+		gain   float64
+	}{{false, exploitGain * Microbial}, {true, 2 * exploitGain * Microbial}} {
 		if tt.drives {
 			w.learn(TechGeneDrives)
 		}
-		if got := w.exploitFactor(c); !near(got, 1+tt.gain) || w.bioSatisfaction(Clergy) != tt.clergy || w.bioSatisfaction(Industrialists) != tt.ind {
-			t.Errorf("gene drives %v: life support ×%g, clergy %g, industrialists %g", tt.drives, got, w.bioSatisfaction(Clergy), w.bioSatisfaction(Industrialists))
+		if got := w.exploitFactor(c); !near(got, 1+tt.gain) {
+			t.Errorf("gene drives %v: life support ×%g", tt.drives, got)
 		}
 	}
 	w.Surveys[2].Life = LifeStudied

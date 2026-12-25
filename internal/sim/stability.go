@@ -1,6 +1,7 @@
 package sim
 
-// UnrestStage is how unruly a colony is. See docs/design/politics.md.
+// UnrestStage is how unruly a colony is. See
+// docs/design/politics.md#stability.
 type UnrestStage uint8
 
 const (
@@ -8,17 +9,17 @@ const (
 	Strikes
 	Riots
 	Insurgency
-	SecessionStage
+	Anarchy
 
 	NumUnrestStages
 )
 
-var unrestNames = [NumUnrestStages]string{"calm", "strikes", "riots", "insurgency", "secession"}
+var unrestNames = [NumUnrestStages]string{"calm", "strikes", "riots", "insurgency", "anarchy"}
 
 func (u UnrestStage) String() string { return unrestNames[u] }
 
 // unrestLevels are the stability below which each stage starts.
-var unrestLevels = [NumUnrestStages]float64{Strikes: 50, Riots: 35, Insurgency: 20, SecessionStage: 10}
+var unrestLevels = [NumUnrestStages]float64{Strikes: 50, Riots: 35, Insurgency: 20, Anarchy: 10}
 
 // unrestOutput is the share of normal output a colony makes in each stage.
 var unrestOutput = [NumUnrestStages]float64{1, 0.9, 0.75, 0.5, 0.3}
@@ -42,14 +43,10 @@ type StabilityPart struct {
 
 // Stability weights and limits.
 const (
-	factionWeight       = 0.5  // of faction satisfaction (0 to 100)
-	livingWeight        = 0.5  // of living conditions (0 to 100)
+	livingWeight        = 80   // stability from full living conditions
 	policing            = 5    // stability from fortifications
 	riotWreck           = 0.05 // chance that riots destroy a facility, a month
 	indulgenceStability = 10   // most stability gained from a surplus of indulgences
-	colonyDistrust      = 5    // colonies far from the capital are less loyal; a relay with planetary administration prevents it
-	disloyalLevel       = 50   // factions less loyal than this weigh on stability
-	disloyalWeight      = 0.2  // stability lost per point of size-weighted disloyalty
 	warStability        = 5    // stability lost per war, at most two wars' worth
 	blockadeStability   = 20   // stability lost by a blockaded colony
 )
@@ -57,27 +54,12 @@ const (
 // StabilityBreakdown returns the parts of colony c's stability target.
 // They sum to the target before it is clamped to 0 to 100.
 func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
-	p := &w.Politics
-	sat := 0.0
-	for _, f := range p.Factions {
-		sat += f.Satisfaction * f.Size
-	}
 	parts := []StabilityPart{
-		{"faction satisfaction", factionWeight * sat},
-		{"living conditions", livingWeight * 100 * w.living(c)},
+		{"living conditions", livingWeight * w.living(c)},
 		{"policing", w.policing(c)},
 	}
 	if s := fullSurplus(w.Met(c, JobIndulgences)); s > 0 {
 		parts = append(parts, StabilityPart{"indulgence surplus", indulgenceStability * s})
-	}
-	if p.Active() {
-		disloyal := 0.0
-		for _, f := range p.Factions {
-			disloyal += f.Size * max(0, disloyalLevel-f.Loyalty)
-		}
-		if disloyal > 0 {
-			parts = append(parts, StabilityPart{"disloyal factions", -disloyalWeight * disloyal})
-		}
 	}
 	if n := w.Wars(); n > 0 {
 		parts = append(parts, StabilityPart{"at war", -min(warStability*float64(n), 2*warStability)})
@@ -95,21 +77,8 @@ func (w *World) StabilityBreakdown(c *Colony) []StabilityPart {
 	if w.policyOn(PolicyMobilization) {
 		parts = append(parts, StabilityPart{"total mobilization", -mobilizationStability})
 	}
-	if c != w.capital() {
-		if !c.Has(Relay) || !w.Research.Known[TechPlanetaryAdministration] {
-			parts = append(parts, StabilityPart{"distance from the capital", -colonyDistrust})
-		}
-		if w.policyOn(PolicyFederation) {
-			parts = append(parts, StabilityPart{"federation", federationBonus})
-		}
-	}
 	if w.policyOn(PolicySocialCredit) {
 		parts = append(parts, StabilityPart{"social credit", socialCreditBonus})
-	}
-	for _, tr := range p.Government.Leader.Traits {
-		if tr == Corrupt && w.CorruptionHurts() {
-			parts = append(parts, StabilityPart{"corrupt leader", -5})
-		}
 	}
 	for i := range parts {
 		if parts[i].Value < 0 {
@@ -131,7 +100,7 @@ func (w *World) StabilityTarget(c *Colony) float64 {
 // stabilityPull is the share of the gap to its target stability closes each month.
 const stabilityPull = 0.3
 
-// stabilityStep moves each player colony's stability toward its target and
+// stabilityStep runs monthly: it moves each player colony's stability toward its target and
 // sets its unrest stage.
 func (w *World) stabilityStep() {
 	restorative := w.Research.Known[TechRestorativeJustice]

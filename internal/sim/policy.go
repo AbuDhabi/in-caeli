@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Empire-wide policies. See docs/design/politics.md#catastrophes-and-decay.
+// Empire-wide policies. See docs/design/politics.md#policies.
 
 // PolicyID is a policy the player can turn on or off.
 type PolicyID uint8
@@ -44,72 +44,49 @@ const (
 // PolicyInfo describes a policy. Effects that are not listed here are in
 // the rules they change, behind policyOn.
 type PolicyInfo struct {
-	Name         string
-	Techs        []TechID                 // any one of them makes it available; empty: always
-	Satisfaction [NumFactionKinds]float64 // added to the factions' satisfaction targets
-	Effects      []Effect                 // Modify effects while it is on
-	Excludes     []PolicyID               // switched off when it is turned on; listed on both sides
+	Name     string
+	Techs    []TechID   // any one of them makes it available; empty: always
+	Effects  []Effect   // Modify effects while it is on
+	Excludes []PolicyID // switched off when it is turned on; listed on both sides
 }
 
 // Policies is the policy table, indexed by PolicyID.
 var Policies = [NumPolicies]PolicyInfo{
-	PolicySafety: {Name: "safety regulation", Techs: []TechID{TechIndustrialRobotics, TechRobotScientists, TechAntimatterCatalysis},
-		Satisfaction: [NumFactionKinds]float64{Industrialists: -10}},
-	PolicyPronatalism: {Name: "pronatalism"},
-	PolicyWombs: {Name: "artificial wombs", Techs: []TechID{TechArtificialWombs},
-		Satisfaction: [NumFactionKinds]float64{Clergy: -15}},
-	PolicyPredictivePolicing: {Name: "predictive policing", Techs: []TechID{TechPredictivePolicing},
-		Satisfaction: [NumFactionKinds]float64{Labor: -5}},
+	PolicySafety:             {Name: "safety regulation", Techs: []TechID{TechIndustrialRobotics, TechRobotScientists, TechAntimatterCatalysis}},
+	PolicyPronatalism:        {Name: "pronatalism"},
+	PolicyWombs:              {Name: "artificial wombs", Techs: []TechID{TechArtificialWombs}},
+	PolicyPredictivePolicing: {Name: "predictive policing", Techs: []TechID{TechPredictivePolicing}},
 	PolicyFiveYearPlans: {Name: "five-year plans", Techs: []TechID{TechPlannedEconomy},
 		Effects: []Effect{modify(ModIndustry, 0.25)}},
-	PolicyFederation: {Name: "federation", Techs: []TechID{TechFederalCharter},
-		Satisfaction: [NumFactionKinds]float64{Colonists: 10, MilitaryFaction: -10}},
-	PolicyHeritage: {Name: "heritage programs", Techs: []TechID{TechCulturalPreservation},
-		Satisfaction: [NumFactionKinds]float64{Clergy: 5, Scientists: -5}},
-	PolicyAssemblies: {Name: "citizens' assemblies", Techs: []TechID{TechCitizensAssemblies},
-		Satisfaction: [NumFactionKinds]float64{Labor: 10, Colonists: 10, Industrialists: -10, MilitaryFaction: -5}},
+	PolicyFederation: {Name: "federation", Techs: []TechID{TechFederalCharter}},
+	PolicyHeritage:   {Name: "heritage programs", Techs: []TechID{TechCulturalPreservation}},
+	PolicyAssemblies: {Name: "citizens' assemblies", Techs: []TechID{TechCitizensAssemblies}},
 	PolicySurveillance: {Name: "total surveillance", Techs: []TechID{TechSurveillanceState},
-		Satisfaction: [NumFactionKinds]float64{Labor: -10, Scientists: -10},
-		Excludes:     []PolicyID{PolicyCognitiveLiberty}},
+		Excludes: []PolicyID{PolicyCognitiveLiberty}},
 	PolicyBasicIncome: {Name: "basic income", Techs: []TechID{TechBasicIncome},
-		Satisfaction: [NumFactionKinds]float64{Labor: 15},
-		Effects:      []Effect{modify(ModIndulgenceNeed, 0.2)}},
-	PolicyFrontierMyth: {Name: "frontier myth", Techs: []TechID{TechFrontierMythology},
-		Satisfaction: [NumFactionKinds]float64{Industrialists: -5}},
+		Effects: []Effect{modify(ModIndulgenceNeed, 0.2)}},
+	PolicyFrontierMyth: {Name: "frontier myth", Techs: []TechID{TechFrontierMythology}},
 	PolicySocialCredit: {Name: "social credit", Techs: []TechID{TechSocialCredit},
-		Satisfaction: [NumFactionKinds]float64{Labor: -5, Scientists: -10, Clergy: -5},
-		Excludes:     []PolicyID{PolicyCognitiveLiberty}},
-	PolicyCharteredCompanies: {Name: "chartered companies", Techs: []TechID{TechCharteredCompanies},
-		Satisfaction: [NumFactionKinds]float64{Colonists: -15}},
-	// In a republic every faction gets liquidRepublic more.
-	PolicyLiquidDemocracy: {Name: "liquid democracy", Techs: []TechID{TechLiquidDemocracy},
-		Satisfaction: [NumFactionKinds]float64{MilitaryFaction: -10}},
+		Excludes: []PolicyID{PolicyCognitiveLiberty}},
+	PolicyCharteredCompanies: {Name: "chartered companies", Techs: []TechID{TechCharteredCompanies}},
+	PolicyLiquidDemocracy:    {Name: "liquid democracy", Techs: []TechID{TechLiquidDemocracy}},
 	PolicyCognitiveLiberty: {Name: "cognitive liberty", Techs: []TechID{TechNeuralPrivacy},
-		Satisfaction: [NumFactionKinds]float64{Scientists: 15, Labor: 5},
-		Excludes:     []PolicyID{PolicySurveillance, PolicySocialCredit}},
+		Excludes: []PolicyID{PolicySurveillance, PolicySocialCredit}},
 	PolicyLongevity: {Name: "longevity treatments", Techs: []TechID{TechLongevity}},
-	PolicySymbionts: {Name: "alien symbionts", Techs: []TechID{TechAlienSymbiosis},
-		Satisfaction: [NumFactionKinds]float64{Clergy: -15}},
-	PolicyAgeless: {Name: "ageless citizens", Techs: []TechID{TechNegligibleSenescence},
-		Satisfaction: [NumFactionKinds]float64{Labor: 10, Clergy: -20}},
+	PolicySymbionts: {Name: "alien symbionts", Techs: []TechID{TechAlienSymbiosis}},
+	PolicyAgeless:   {Name: "ageless citizens", Techs: []TechID{TechNegligibleSenescence}},
 	PolicyNavy: {Name: "standing navy", Techs: []TechID{TechMilitaryDoctrine},
-		Satisfaction: [NumFactionKinds]float64{MilitaryFaction: 10},
-		Effects:      []Effect{modify(ModIndustry, -0.05)}},
+		Effects: []Effect{modify(ModIndustry, -0.05)}},
 	PolicyDeterrence: {Name: "deterrence", Techs: []TechID{TechDeterrence}},
 	PolicyMobilization: {Name: "total mobilization", Techs: []TechID{TechTotalMobilization},
 		Effects: []Effect{modify(ModIndustry, 0.25), modify(ModShipbuilding, 1)}},
-	PolicySecureComms: {Name: "secure communications", Techs: []TechID{TechQuantumCryptography},
-		Satisfaction: [NumFactionKinds]float64{Scientists: -5}},
+	PolicySecureComms: {Name: "secure communications", Techs: []TechID{TechQuantumCryptography}},
 	PolicyDataCommons: {Name: "private data commons", Techs: []TechID{TechHomomorphicEncryption},
-		Satisfaction: [NumFactionKinds]float64{Industrialists: -10},
-		Effects:      []Effect{modify(ModResearch, 0.1)}},
-	PolicyLedgers: {Name: "transparent ledgers", Techs: []TechID{TechZeroKnowledge},
-		Satisfaction: [NumFactionKinds]float64{Industrialists: -5}},
+		Effects: []Effect{modify(ModResearch, 0.1)}},
+	PolicyLedgers: {Name: "transparent ledgers", Techs: []TechID{TechZeroKnowledge}},
 	PolicyUploads: {Name: "uploaded minds", Techs: []TechID{TechBrainEmulation},
-		Satisfaction: [NumFactionKinds]float64{Clergy: -20},
-		Effects:      []Effect{modify(ModWorkforce, 0.1)}},
-	PolicyMinisters: {Name: "AI ministers", Techs: []TechID{TechAlgorithmicAdministration},
-		Satisfaction: [NumFactionKinds]float64{Scientists: 10, Labor: -10}},
+		Effects: []Effect{modify(ModWorkforce, 0.1)}},
+	PolicyMinisters: {Name: "AI ministers", Techs: []TechID{TechAlgorithmicAdministration}},
 }
 
 func (p PolicyID) String() string { return Policies[p].Name }
@@ -164,21 +141,6 @@ func (c SetPolicy) apply(w *World) error {
 // policyOn reports whether policy p is on and still available: a policy
 // whose technology was forgotten stops working.
 func (w *World) policyOn(p PolicyID) bool { return w.Policies[p] && w.PolicyAvailable(p) }
-
-// policySatisfaction returns what the policies add to faction k's
-// satisfaction target.
-func (w *World) policySatisfaction(k FactionKind) float64 {
-	t := 0.0
-	for p := range NumPolicies {
-		if w.policyOn(p) {
-			t += Policies[p].Satisfaction[k]
-		}
-	}
-	if w.policyOn(PolicyLiquidDemocracy) && w.Politics.Government.Form == Republic {
-		t += liquidRepublic
-	}
-	return t
-}
 
 // policyFactor returns the policies' multiplier for modifier m. Percentages
 // multiply: +20% twice is ×1.44.

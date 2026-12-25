@@ -137,13 +137,9 @@ func (p BioPolicy) String() string { return bioPolicyNames[p] }
 
 // Effects of the policies.
 const (
-	studyPoints      = 20 // research points per day per biosphere level at a studied body
-	studyMonths      = 12 // months of study until the biosphere counts as studied
-	compoundsFactor  = 2  // exploitation multiplier for life with useful compounds, once studied
-	bioFactionEach   = 4  // faction satisfaction per protected or exploited biosphere
-	bioFactionMax    = 12 // cap on that
-	sterilizeAnger   = 20 // scientists' satisfaction lost at once
-	sterilizeAngerCl = 15 // the clergy's
+	studyPoints     = 20 // research points per day per biosphere level at a studied body
+	studyMonths     = 12 // months of study until the biosphere counts as studied
+	compoundsFactor = 2  // exploitation multiplier for life with useful compounds, once studied
 )
 
 // SetBioPolicy sets the policy for the biosphere on Body.
@@ -188,36 +184,6 @@ func (c SetBioPolicy) apply(w *World) error {
 	}
 	sv.Policy = c.Policy
 	return nil
-}
-
-// bioCount returns how many biospheres have policy p.
-func (w *World) bioCount(p BioPolicy) int {
-	n := 0
-	for i := range w.Surveys {
-		if w.Surveys[i].Policy == p && w.Bodies[i].Biosphere >= Microbial {
-			n++
-		}
-	}
-	return n
-}
-
-// bioSatisfaction is how the treatment of alien life moves faction k's
-// satisfaction target: scientists and clergy like protection and dislike
-// exploitation, until gene drives make it harmless; industrialists like
-// exploitation.
-func (w *World) bioSatisfaction(k FactionKind) float64 {
-	prot := min(float64(bioFactionEach*w.bioCount(BioProtect)), bioFactionMax)
-	expl := min(float64(bioFactionEach*w.bioCount(BioExploit)), bioFactionMax)
-	switch k {
-	case Scientists, Clergy:
-		if w.Research.Known[TechGeneDrives] {
-			return prot
-		}
-		return prot - expl
-	case Industrialists:
-		return expl
-	}
-	return 0
 }
 
 // biosphere returns the level of the native life at colony c and the policy
@@ -290,18 +256,13 @@ func (w *World) StudyText(b BodyID) string {
 	return s
 }
 
-// killBiosphere destroys the native life on body id, as sterilizing does:
-// scientists and the clergy are angered. how ends the event text.
+// killBiosphere destroys the native life on body id, as sterilizing does.
+// how ends the event text.
 func (w *World) killBiosphere(id BodyID, how string) {
 	b := &w.Bodies[id]
 	b.Biosphere = 0
 	if int(id) < len(w.Surveys) {
 		w.Surveys[id].Policy = BioSterilize
-	}
-	if w.Politics.Active() {
-		f := w.Politics.Factions
-		f[Scientists].Satisfaction = max(f[Scientists].Satisfaction-sterilizeAnger, 0)
-		f[Clergy].Satisfaction = max(f[Clergy].Satisfaction-sterilizeAngerCl, 0)
 	}
 	w.event(EventLifeFound, -1, false, "The biosphere of %s %s", b.Name, how)
 }

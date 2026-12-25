@@ -61,9 +61,6 @@ const (
 	flareOutput     = 0.5  // industry and research after a stellar flare
 )
 
-// laborFactor is how freely workers change jobs under each government.
-var laborFactor = [NumGovForms]float64{Republic: 0.75, Oligarchy: 1, Junta: 1.5, Monarchy: 1, Technocracy: 1.25, Theocracy: 0.75}
-
 // unrestLife is the share of its life support a colony keeps up in each
 // stage of unrest.
 var unrestLife = [NumUnrestStages]float64{1, 0.97, 0.95, 0.9, 0.85}
@@ -151,9 +148,6 @@ func (w *World) output(c *Colony, j Job) float64 {
 		}
 	case JobIndustry:
 		f *= w.Richness(c) * w.Modifier(ModIndustry) * w.charterFactor(c)
-		if c.Owner == 0 {
-			f *= w.LoyaltyOutput(Industrialists)
-		}
 		f *= w.automatedFactor(c, AutomatedMine) * w.automatedFactor(c, AutomatedFactory)
 		if (b.Kind == KindIcyWorld || b.Kind == KindCometBelt) && w.Research.Known[TechPlasmaOreSeparation] {
 			f *= 1 + icyGain
@@ -169,9 +163,6 @@ func (w *World) output(c *Colony, j Job) float64 {
 		}
 	case JobResearch:
 		f *= w.Richness(c)
-		if c.Owner == 0 {
-			f *= w.LoyaltyOutput(Scientists)
-		}
 		f *= w.automatedFactor(c, AutomatedLab)
 	}
 	if (j == JobIndustry || j == JobResearch) && w.Time < c.FlareUntil {
@@ -231,7 +222,8 @@ func (w *World) baseResearch(c *Colony) float64 {
 // AutoTarget returns how allocation automation shares out colony c's
 // workers: its needs first, life support (with that of a magnetic field)
 // before indulgences, then a share for terraforming, and the rest by the
-// weights of industry and research.
+// weights of industry and research, all within the limits of the faction in
+// power.
 func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
 	if w.Adrift(c) {
 		return allLife
@@ -239,7 +231,8 @@ func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
 	t[JobLifeSupport] = min(1, targetMargin*(w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c)))
 	left := 1 - t[JobLifeSupport]
 	if n := w.JobNeed(c, JobIndulgences); !math.IsInf(n, 1) {
-		t[JobIndulgences] = min(left, n)
+		_, hi := w.JobLimits(c, t, JobIndulgences)
+		t[JobIndulgences] = min(left, n, hi)
 	}
 	left -= t[JobIndulgences]
 	if w.Terraforming(c) {
@@ -251,7 +244,7 @@ func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
 		a = c.IndustryWeight / sum
 	}
 	t[JobIndustry], t[JobResearch] = left*a, left*(1-a)
-	return t
+	return w.limited(c, t)
 }
 
 // living returns the living conditions of colony c, 0 to 1: the mean of
@@ -270,15 +263,11 @@ func (w *World) startJobs(c *Colony) {
 // LaborSpeed returns the share of colony c's workers that can change jobs in
 // a month.
 func (w *World) LaborSpeed(c *Colony) float64 {
-	form := 1.0
-	if c.Owner == 0 && w.Politics.Active() {
-		form = laborFactor[w.Politics.Government.Form]
-	}
-	return laborSpeed * (0.5 + c.Stability/100) * form * w.Modifier(ModLabor)
+	return laborSpeed * (0.5 + c.Stability/100) * laborFactor[c.Faction] * w.Modifier(ModLabor)
 }
 
-// moveWorkers runs monthly: automation sets the targets, and workers change
-// jobs toward them.
+// moveWorkers runs monthly: automation sets the targets, the faction in power
+// keeps them within its limits, and workers change jobs toward them.
 func (w *World) moveWorkers(c *Colony) {
 	if w.Adrift(c) {
 		c.Share = allLife
@@ -286,6 +275,8 @@ func (w *World) moveWorkers(c *Colony) {
 	}
 	if c.Allocation == Automatic {
 		c.Target = w.AutoTarget(c)
+	} else {
+		c.Target = w.limited(c, c.Target) // the needs move
 	}
 	gap := 0.0 // share of the workers in the wrong job
 	for j := range NumJobs {
@@ -302,7 +293,7 @@ func (w *World) moveWorkers(c *Colony) {
 
 // checkLifeSupport reports when colony c's life support starts to fail.
 func (w *World) checkLifeSupport(c *Colony) {
-	failing := c.Population() > 0 && w.Met(c, JobLifeSupport) < 1
+	failing := c.Population() > 0 && w.Met(c, JobLifeSupport) < 1-1e-9 // a target at the need is enough
 	if failing && !c.Failing {
 		w.event(EventLifeSupport, c.ID, false, "%s: life support covers only %.0f%% of the need; people are dying",
 			c.Name, math.Floor(100*w.Met(c, JobLifeSupport)))
@@ -375,7 +366,8 @@ func (c *Colony) WithTarget(j Job, share float64) [NumJobs]float64 {
 }
 
 // SetJobTarget sets the target share of one job at colony Colony, and changes
-// the others as WithTarget does. An automatic colony turns manual.
+// the others as WithTarget does, as far as the faction in power allows. An
+// automatic colony turns manual.
 type SetJobTarget struct {
 	Colony ColonyID
 	Job    Job
@@ -396,7 +388,7 @@ func (c SetJobTarget) apply(w *World) error {
 	if col.Locked[c.Job] {
 		return fmt.Errorf("%s is locked at %s", c.Job, col.Name)
 	}
-	col.Target = col.WithTarget(c.Job, c.Share)
+	col.Target = w.TargetWith(col, c.Job, c.Share)
 	if col.Allocation == Automatic {
 		col.Allocation = Manual
 	}

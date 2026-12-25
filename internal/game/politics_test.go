@@ -15,9 +15,9 @@ func TestPolicyTip(t *testing.T) {
 		id   sim.PolicyID
 		want string
 	}{
-		{sim.PolicyWombs, "Fertility at least 0.5.\nSatisfaction targets: clergy -15."},
+		{sim.PolicyWombs, "Fertility at least 0.5."},
 		{sim.PolicyPronatalism, "Births ×1.5. Working share ×0.95."},
-		{sim.PolicyCognitiveLiberty, "Satisfaction targets: labor +5, scientists +15.\nTurning it on switches off total surveillance and social credit."},
+		{sim.PolicyCognitiveLiberty, "No effect yet.\nTurning it on switches off total surveillance and social credit."},
 	} {
 		if got := policyTip(tt.id); got != tt.want {
 			t.Errorf("%v: tip %q, want %q", tt.id, got, tt.want)

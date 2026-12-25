@@ -40,6 +40,7 @@ func (c FoundColony) apply(w *World) error {
 	col := Colony{
 		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: Surface,
 		Construction: Automatic,
+		Faction:      w.ruling(),
 		Milestone:    milestoneBelow(people),
 	}
 	if people > 0 {

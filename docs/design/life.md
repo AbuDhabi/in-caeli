@@ -162,8 +162,7 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
   compounds; 20% with a hazard (compatible life is always a disease risk).
   Complex life gets a body plan weighted by gravity, air, water and light.
 - Policies for confirmed life (level 2 and 3), set on F8. Their prices in
-  stability come with M15; until then they are satisfaction of the old interest
-  groups:
+  stability are not built yet (M15.6):
   - Study: needs xenobiology and a colony there; 20 research points per
     day per level, whatever the colony's size; studied after 12 months.
   - Protect: +1 stability on every world per protected biosphere (at most +3).
@@ -212,7 +211,7 @@ Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
   omnivores, burrowing scavengers) that shifts the six traits, plus noise;
   limbs and main sense for the description. The faction in power follows
   the traits (bold or hierarchical: militarists; very xenophobic or
-  long-term: moralists; else populists). Until M15 it is a government form.
+  long-term: moralists; else populists).
 - Technology lead in years: level 4 -500, 5 -100, 6 -20; level 7 from -9
   to +290 (log-uniform), so most interstellar powers are well ahead.
 - Contact: a landed survey of a level 4 world finds them (they do not

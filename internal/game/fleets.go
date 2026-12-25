@@ -180,7 +180,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		l.button("Scrap at the nearest shipyard", scrapTip, sim.ScrapShip{Ship: sh.ID})
 	}
 	id, name, people := sh.ID, sh.Name, int64(sh.Crew)+sh.Colonists
-	l.add(item{r: l.next(), text: "Scuttle", tip: scuttleTip(people), do: func() {
+	l.add(item{r: l.next(), text: "Scuttle", tip: scuttleTip, do: func() {
 		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", name, people), func() {
 			g.overlay = nil
 			g.order(sim.ScuttleShip{Ship: id})
@@ -546,11 +546,4 @@ func (s *fleetsScreen) Draw(dst *ebiten.Image) {
 	s.g.drawItems(dst, its)
 }
 
-// scuttleTip says what scuttling a ship with people aboard costs.
-func scuttleTip(people int64) string {
-	t := "Destroys the ship and everyone aboard. Nothing salvaged."
-	if d := sim.ScuttleAnger(people); d > 0 {
-		t += fmt.Sprintf("\n%d aboard: labor and military loyalty −%.0f (1 per 10, 2 to 20).", people, d)
-	}
-	return t
-}
+const scuttleTip = "Destroys the ship and everyone aboard. Nothing salvaged."

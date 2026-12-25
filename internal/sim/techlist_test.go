@@ -89,7 +89,6 @@ func TestTechList(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry := regexp.MustCompile(`(?m)^(\d+)\. (.+?)(?: \((start|core)\))?: (.+)\.$`)
-	shift := regexp.MustCompile(`(labor|industrialists|military|scientists|clergy|colonists) ([+−])(\d+)`)
 	sections := strings.Split(string(data), "\n## ")[1:]
 	if len(sections) != int(NumFields) {
 		t.Fatalf("%d fields, want %d", len(sections), NumFields)
@@ -133,21 +132,6 @@ func TestTechList(t *testing.T) {
 					}
 					for _, e := range Policies[p].Effects {
 						want = append(want, modText(e.Modifier, e.Value))
-					}
-					var listed [NumFactionKinds]float64
-					for _, m := range shift.FindAllStringSubmatch(text, -1) {
-						v, _ := strconv.ParseFloat(m[3], 64)
-						if m[2] == "−" {
-							v = -v
-						}
-						for k := range NumFactionKinds {
-							if k.String() == m[1] {
-								listed[k] = v
-							}
-						}
-					}
-					if listed != Policies[p].Satisfaction {
-						t.Errorf("%s: satisfaction %v listed, the policy has %v", tech.Name, listed, Policies[p].Satisfaction)
 					}
 				}
 			}

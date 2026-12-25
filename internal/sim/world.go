@@ -24,7 +24,6 @@ type World struct {
 
 	SurveyAuto ShipAutomation
 
-	Politics       Politics
 	Polities       []Polity // computer polities; ID is index+1
 	Fleets         []Fleet  // alien fleets
 	DefenseAuto    ShipAutomation
@@ -95,7 +94,7 @@ func (w *World) Tick() {
 		w.designAutomation()
 		w.catastropheStep()
 		w.knowledgeDecay()
-		w.politicsStep()
+		w.stabilityStep()
 		w.checkLoss()
 	}
 	w.updateContact()

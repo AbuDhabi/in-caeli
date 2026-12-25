@@ -124,41 +124,21 @@ func TestTowInWarp(t *testing.T) {
 	}
 }
 
-func TestScuttleAnger(t *testing.T) {
-	tests := []struct {
-		people int64
-		want   float64
-	}{
-		{0, 0},
-		{4, scuttleMinAnger},
-		{100, 10},
-		{10000, scuttleMaxAnger},
-	}
-	for _, tt := range tests {
-		if got := ScuttleAnger(tt.people); got != tt.want {
-			t.Errorf("ScuttleAnger(%d) = %g, want %g", tt.people, got, tt.want)
-		}
-	}
-}
-
 func TestScuttle(t *testing.T) {
 	tests := []struct {
-		name  string
-		crew  int
-		angry bool
+		name string
+		crew int
 	}{
-		{"crewed", 50, true},
-		{"empty", 0, false},
+		{"crewed", 50},
+		{"empty", 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w, tug, wreck := tugWorld()
-			w.startPolitics()
 			applyNow(w, TowShip{Tug: tug, Target: wreck})
 			s := w.Ship(tug)
 			s.Crew, s.Colonists = tt.crew, 0
 			pop := w.Colonies[0].Population()
-			labor, mil := w.Politics.Factions[Labor].Loyalty, w.Politics.Factions[MilitaryFaction].Loyalty
 			if err := applyNow(w, ScuttleShip{Ship: tug}); err != nil {
 				t.Fatal(err)
 			}
@@ -170,11 +150,6 @@ func TestScuttle(t *testing.T) {
 			}
 			if w.Colonies[0].Population() != pop {
 				t.Error("people salvaged")
-			}
-			gotL, gotM := w.Politics.Factions[Labor].Loyalty, w.Politics.Factions[MilitaryFaction].Loyalty
-			want := ScuttleAnger(int64(tt.crew))
-			if labor-gotL != want || mil-gotM != want || tt.angry != (want > 0) {
-				t.Errorf("loyalty lost: labor %g, military %g, want %g", labor-gotL, mil-gotM, want)
 			}
 		})
 	}

@@ -223,7 +223,7 @@ func civilizations(seed uint64, systems []sim.System, home int, opt Options) []s
 		sp := species(r)
 		p := sim.Polity{ID: sim.PolityID(len(ps) + 1), Name: sp.Name + " " + []string{"Clans", "Realm", "Union", "Concord", "Dominion"}[r.IntN(5)],
 			Species: sp, Level: level, HomeSystem: sim.SystemID(h), Home: sim.NoBody,
-			Systems: []sim.SystemID{sim.SystemID(h)}, Form: formFor(&sp), Stability: uniform(r, 50, 90)}
+			Systems: []sim.SystemID{sim.SystemID(h)}, Faction: factionFor(&sp), Stability: uniform(r, 50, 90)}
 		switch level {
 		case 4:
 			p.Population, p.TechLead = int64(logUniform(r, 1e6, 1e8)), -500
@@ -290,20 +290,14 @@ func species(r *rand.Rand) sim.Species {
 	return sp
 }
 
-// formFor picks a polity's government form from its traits.
-func formFor(sp *sim.Species) sim.GovForm {
+// factionFor picks the faction in power in a polity from its species' traits.
+func factionFor(sp *sim.Species) sim.Faction {
 	ps := sp.Psych
 	switch {
-	case ps[sim.Hierarchy] >= 1 && ps[sim.Risk] >= 1:
-		return sim.Junta
-	case ps[sim.Sociality] >= 2:
-		return sim.Oligarchy
-	case ps[sim.Hierarchy] >= 1:
-		return sim.Monarchy
-	case ps[sim.Horizon] >= 1:
-		return sim.Technocracy
-	case ps[sim.Xenophobia] >= 2:
-		return sim.Theocracy
+	case ps[sim.Hierarchy] >= 1 || ps[sim.Risk] >= 1:
+		return sim.Militarists
+	case ps[sim.Xenophobia] >= 2 || ps[sim.Horizon] >= 1:
+		return sim.Moralists
 	}
-	return sim.Republic
+	return sim.Populists
 }

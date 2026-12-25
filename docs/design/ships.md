@@ -401,8 +401,8 @@ with a refinery there.
   the most water for the time and that its supplies allow, and refuels like a
   survey ship. Automatic by default, empire-wide.
 - **Scuttling** a ship with people aboard costs stability on every world, see
-  [politics.md](politics.md#other-deeds-with-a-political-price). (Until M15:
-  loyalty of labor and the military.)
+  [politics.md](politics.md#other-deeds-with-a-political-price). Not
+  built yet (M15.6).
 
 ## Conflict
 
@@ -422,9 +422,9 @@ codebreaking. Changes until the combat rework:
 - **Garrison**: 0.1% of the colony's people, twice as strong with
   fortifications (human). It regains 10% of its size a day without a fight.
 - Decadence lowers the strength of the defense laser and the garrison by up to
-  half. (Until M15 a disloyal military does too.)
+  half.
 - **Garrison of ships:** armed ships in a system raise the loyalty of its worlds
-  (human), see [politics.md](politics.md#loyalty). Not built yet (M15).
+  (human), see [politics.md](politics.md#loyalty). Not built yet (M15.2).
 - Orbital minefields and orbital fortresses are technologies without a
   building, see [tech-list.md](../tech-list.md#military).
 - A conquered colony keeps its facilities for the new owner.

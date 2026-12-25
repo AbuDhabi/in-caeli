@@ -7,10 +7,9 @@ import (
 	"testing"
 )
 
-// societyWorld is politicsWorld with a colony of a million people on Mars.
+// societyWorld is solarWorld with a colony of a million people on Mars.
 func societyWorld() (w *World, home, mars *Colony) {
-	w = politicsWorld()
-	w.Politics.Government.Leader.Traits = nil
+	w = solarWorld()
 	w.Colonies = append(w.Colonies, Colony{ID: 1, Body: 2, Name: "Mars", Stability: 50,
 		Pops: []Pop{{Species: "human", Size: 1e6}}})
 	w.startJobs(&w.Colonies[1])
@@ -90,119 +89,33 @@ func TestSocietyModifiers(t *testing.T) {
 	}
 }
 
-func TestPolicySatisfaction(t *testing.T) {
-	for _, tt := range []struct {
-		policy PolicyID
-		form   GovForm
-		want   [NumFactionKinds]float64 // change of the satisfaction targets
-	}{
-		{PolicyPredictivePolicing, Republic, [NumFactionKinds]float64{Labor: -5}},
-		{PolicyFederation, Republic, [NumFactionKinds]float64{Colonists: 10, MilitaryFaction: -10}},
-		{PolicyHeritage, Republic, [NumFactionKinds]float64{Clergy: 5, Scientists: -5}},
-		{PolicyAssemblies, Republic, [NumFactionKinds]float64{Labor: 10, Colonists: 10, Industrialists: -10, MilitaryFaction: -5}},
-		{PolicySurveillance, Republic, [NumFactionKinds]float64{Labor: -10, Scientists: -10}},
-		{PolicyBasicIncome, Republic, [NumFactionKinds]float64{Labor: 15}},
-		{PolicyFrontierMyth, Republic, [NumFactionKinds]float64{Industrialists: -5}},
-		{PolicySocialCredit, Republic, [NumFactionKinds]float64{Labor: -5, Scientists: -10, Clergy: -5}},
-		{PolicyCharteredCompanies, Republic, [NumFactionKinds]float64{Colonists: -15}},
-		{PolicyLiquidDemocracy, Republic, [NumFactionKinds]float64{5, 5, -5, 5, 5, 5}},
-		{PolicyLiquidDemocracy, Junta, [NumFactionKinds]float64{MilitaryFaction: -10}},
-		{PolicyCognitiveLiberty, Republic, [NumFactionKinds]float64{Scientists: 15, Labor: 5}},
-	} {
-		w, home, mars := societyWorld()
-		w.Politics.Government.Form = tt.form
-		// Targets away from 0 and 100, where they are clamped.
-		for _, c := range []*Colony{home, mars} {
-			c.Share = [NumJobs]float64{}
-			c.Share[JobLifeSupport] = w.JobNeed(c, JobLifeSupport) // but no indulgences
-			c.Share[JobIndustry], c.Share[JobResearch] = jobWanted/2, jobWanted/2
-		}
-		var before [NumFactionKinds]float64
-		for k := range NumFactionKinds {
-			before[k] = w.SatisfactionTarget(k)
-		}
-		enact(t, w, tt.policy)
-		for k := range NumFactionKinds {
-			if got := w.SatisfactionTarget(k) - before[k]; !closeTo(got, tt.want[k]) {
-				t.Errorf("%v in a %v: %v %+g, want %+g", tt.policy, tt.form, k, got, tt.want[k])
-			}
-		}
-	}
-}
-
 func TestSocietyStability(t *testing.T) {
 	for _, tt := range []struct {
-		name       string
-		policies   []PolicyID
-		relay      bool
-		part       string
-		home, mars float64 // with fortifications
+		name     string
+		policies []PolicyID
+		part     string
+		want     float64 // with fortifications
 	}{
-		{"nothing", nil, false, "distance from the capital", 0, -5},
-		{"relay with planetary administration", nil, true, "distance from the capital", 0, 0},
-		{"federation", []PolicyID{PolicyFederation}, false, "federation", 0, 5},
-		{"social credit", []PolicyID{PolicySocialCredit}, false, "social credit", 10, 10},
-		{"policing", nil, false, "policing", 5, 5},
-		{"predictive policing", []PolicyID{PolicyPredictivePolicing}, false, "policing", 10, 10},
-		{"surveillance", []PolicyID{PolicySurveillance}, false, "policing", 10, 10},
-		{"both", []PolicyID{PolicyPredictivePolicing, PolicySurveillance}, false, "policing", 20, 20},
+		{"social credit", []PolicyID{PolicySocialCredit}, "social credit", 10},
+		{"policing", nil, "policing", 5},
+		{"predictive policing", []PolicyID{PolicyPredictivePolicing}, "policing", 10},
+		{"surveillance", []PolicyID{PolicySurveillance}, "policing", 10},
+		{"both", []PolicyID{PolicyPredictivePolicing, PolicySurveillance}, "policing", 20},
 	} {
 		w, home, mars := societyWorld()
-		only(home, Fortifications) // the capital needs no relay
+		only(home, Fortifications)
 		only(mars, Fortifications)
-		mars.Facilities[Relay] = tt.relay
-		w.learn(TechPlanetaryAdministration)
 		for _, p := range tt.policies {
 			enact(t, w, p)
 		}
-		if h, m := partOf(w, home, tt.part), partOf(w, mars, tt.part); h != tt.home || m != tt.mars {
-			t.Errorf("%s: %s %g at home, %g on Mars; want %g, %g", tt.name, tt.part, h, m, tt.home, tt.mars)
+		if h, m := partOf(w, home, tt.part), partOf(w, mars, tt.part); h != tt.want || m != tt.want {
+			t.Errorf("%s: %s %g at home, %g on Mars; want %g", tt.name, tt.part, h, m, tt.want)
 		}
-	}
-	w, _, mars := societyWorld()
-	only(mars, Relay)
-	if got := partOf(w, mars, "distance from the capital"); got != -5 {
-		t.Errorf("distance costs %g without planetary administration, want -5", got)
-	}
-}
-
-func TestPropagandaTechs(t *testing.T) {
-	w := politicsWorld()
-	labor, clergy := &w.Politics.Factions[Labor], &w.Politics.Factions[Clergy]
-	labor.Satisfaction = 50
-	w.learn(TechMediaAnalytics)
-	w.learn(TechMemeticEngineering)
-	loyal := clergy.Loyalty
-	if err := w.Apply(Propaganda{Faction: Labor, Up: true}); err != nil {
-		t.Fatal(err)
-	}
-	if labor.Satisfaction != 50+1.5*propagandaShift || clergy.Loyalty != loyal {
-		t.Errorf("satisfaction %g, clergy loyalty %g; want %g, %g", labor.Satisfaction, clergy.Loyalty, 50+1.5*propagandaShift, loyal)
-	}
-	w.learn(TechDigitalGovernment)
-	w.Politics.Government.Fatigue = 1
-	months(w, 3)
-	if !near(labor.Fatigue, 0.5) || !near(w.Politics.Government.Fatigue, 0.5) {
-		t.Errorf("fatigue %g and %g after 3 months, want 0.5", labor.Fatigue, w.Politics.Government.Fatigue)
-	}
-}
-
-func TestReformAndCoup(t *testing.T) {
-	w := politicsWorld()
-	w.Politics.Factions[MilitaryFaction].Loyalty = 10
-	before := w.CoupChance()
-	enact(t, w, PolicySurveillance)
-	if got := w.CoupChance(); before == 0 || !near(got, before/2) {
-		t.Errorf("coup chance %g under surveillance, %g before", got, before)
-	}
-	enact(t, w, PolicyLiquidDemocracy)
-	if err := w.Apply(Reform{Form: Oligarchy}); err != nil || w.Politics.Government.Progress != 50 {
-		t.Errorf("reform progress %g (%v), want 50", w.Politics.Government.Progress, err)
 	}
 }
 
 func TestExcludedPolicies(t *testing.T) {
-	w := politicsWorld()
+	w := solarWorld()
 	enact(t, w, PolicySurveillance)
 	enact(t, w, PolicySocialCredit)
 	enact(t, w, PolicyHeritage)
@@ -393,7 +306,7 @@ func TestDecadencePolicies(t *testing.T) {
 }
 
 func TestPoliciesSurviveSave(t *testing.T) {
-	w := politicsWorld()
+	w := solarWorld()
 	enact(t, w, PolicyCognitiveLiberty)
 	var buf bytes.Buffer
 	if err := w.Save(&buf); err != nil {

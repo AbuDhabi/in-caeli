@@ -8,36 +8,13 @@ import (
 // PolityID identifies a polity. 0 is the player's.
 type PolityID int32
 
-// secessionMonths is how long a colony stays in the secession stage
-// before it leaves.
-const secessionMonths = 3
-
-// secessionStep counts months in the secession stage for colonies other
-// than the capital, and lets them go.
-func (w *World) secessionStep() {
-	capital := w.capital()
-	for i := range w.Colonies {
-		c := &w.Colonies[i]
-		if c.Owner != 0 || c == capital || c.Population() == 0 {
-			continue // empty colonies cannot secede
-		}
-		if c.Unrest < SecessionStage || c.Uprising != nil {
-			c.SecedeMonths = 0
-			continue
-		}
-		c.SecedeMonths++
-		if c.SecedeMonths >= secessionMonths {
-			w.secede(c)
-		}
-	}
-}
-
 // secede moves colony c to a new computer polity.
+// TODO(M15.4): no world leaves the player until then.
 func (w *World) secede(c *Colony) {
 	id := PolityID(len(w.Polities) + 1)
 	name := c.Name + " Free State"
 	w.Polities = append(w.Polities, Polity{ID: id, Name: name, Level: -1, HomeSystem: w.SystemOf(c.Body), Home: c.Body,
-		Systems: []SystemID{w.SystemOf(c.Body)}, Form: w.Politics.Government.Form, Stability: c.Stability,
+		Systems: []SystemID{w.SystemOf(c.Body)}, Faction: c.Faction, Stability: c.Stability,
 		Contact: Contacted, Attitude: Wary})
 	c.Owner, c.TowedBy = id, 0
 	c.Queue = nil

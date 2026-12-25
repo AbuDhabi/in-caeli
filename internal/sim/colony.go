@@ -50,11 +50,11 @@ type Colony struct {
 
 	TowedBy ShipID // tug that has this habitat in tow, or 0
 
-	Owner        PolityID // 0 is the player
-	Stability    float64  // 0 to 100
-	Unrest       UnrestStage
-	SecedeMonths int  // months in a row in the secession stage
-	Failing      bool // life support covers less than the need; checked daily
+	Owner     PolityID // 0 is the player
+	Stability float64  // 0 to 100
+	Unrest    UnrestStage
+	Faction   Faction // in power here
+	Failing   bool    // life support covers less than the need; checked daily
 
 	Blockaded    bool    // an enemy fleet is in orbit; set daily
 	LaserDamage  float64 // points of damage the defense laser has taken
@@ -130,8 +130,6 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.TowingAuto.Mode = Automatic
 	w.Resettlement.Mode = Automatic
 	w.DesignAuto = Advised
-	w.startPolitics()
-	w.Politics.Auto.Mode = Automatic
 	w.startJobs(&w.Colonies[id])
 	return id
 }
@@ -139,10 +137,18 @@ func (w *World) FoundHomeColony() ColonyID {
 // Housing returns how many people colony c houses.
 func (w *World) Housing(c *Colony) float64 { return c.capacity(w) }
 
-// capital returns the colony on the home world.
+// capital returns the colony the government sits in: the home world or, if
+// that has fallen, the player's most populous colony. It is nil if the player
+// has no colony.
 func (w *World) capital() *Colony {
 	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 {
 		return c
 	}
-	return nil
+	var best *Colony
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Owner == 0 && (best == nil || c.Population() > best.Population()) {
+			best = c
+		}
+	}
+	return best
 }

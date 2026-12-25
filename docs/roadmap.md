@@ -816,7 +816,7 @@ Rules for this milestone:
   it builds the part.
 - Before M15.1, the human confirms the "Assumptions to confirm" in politics.md.
 
-- [ ] **M15.1 Factions in power and stability.** Remove interest groups, forms,
+- [x] **M15.1 Factions in power and stability.** Remove interest groups, forms,
   leaders, actions, reforms, regime changes and the old politics automation
   (`politics.go`, `actions.go`, `regime.go`, `politicsauto.go`), the output
   lost to disloyal groups, and secession from low stability. A faction in

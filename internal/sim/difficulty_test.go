@@ -7,7 +7,6 @@ import (
 
 func TestUnrestDifficulty(t *testing.T) {
 	w, _ := warWorld()
-	w.startPolitics()
 	c := &w.Colonies[0]
 	c.Share[JobLifeSupport] = 0
 	normal := w.StabilityBreakdown(c)

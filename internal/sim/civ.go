@@ -83,7 +83,7 @@ type Polity struct {
 	Home       BodyID   // home world, or NoBody until its system is generated
 	Systems    []SystemID
 	Population int64
-	Form       GovForm
+	Faction    Faction // in power
 	Stability  float64 // 0 to 100
 
 	Contact   ContactState
@@ -131,7 +131,7 @@ const (
 	borderContact    = 10    // ly from a player colony at which interstellar territory makes contact
 	radioRange       = 25    // ly per sensor technology at which industrial emissions are heard
 	relationPull     = 0.05  // share of the gap to the base relation closed each month
-	regimeStability  = 20    // below this a polity changes its form
+	regimeStability  = 20    // below this the faction in power falls
 	stabilityDrift   = 3     // stability random walk per month
 	stabilityRestore = 0.05  // pull back toward 70 each month
 )
@@ -282,11 +282,11 @@ func (w *World) civStep() {
 		p.Stability += stabilityDrift*(2*r.Float64()-1) + stabilityRestore*(70-p.Stability)
 		p.Stability = min(max(p.Stability, 0), 100)
 		if p.Stability < regimeStability {
-			old := p.Form
-			p.Form = (p.Form + 1 + GovForm(r.IntN(int(NumGovForms)-1))) % NumGovForms
+			old := p.Faction
+			p.Faction = (p.Faction + 1 + Faction(r.IntN(int(NumFactions)-1))) % NumFactions
 			p.Stability = 60
 			if p.Contact != NoContact {
-				w.event(EventContact, -1, false, "%s: the %v fell; it is now a %v", p.Name, old, p.Form)
+				w.event(EventContact, -1, false, "%s: the %v fell; the %v are in power now", p.Name, old, p.Faction)
 			}
 		}
 		if p.Level == 7 && p.NextClaim == 0 {

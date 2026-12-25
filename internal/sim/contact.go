@@ -78,32 +78,16 @@ func (w *World) KnownColony(c *Colony) (*Colony, Time) {
 	return &c.Silent.Known, w.Time - c.Silent.Since
 }
 
-// seat returns the colony contact is counted from: the capital or, if that
-// has fallen, the player's most populous colony, where the government moved.
-// It is nil if the player has no colony.
-func (w *World) seat() *Colony {
-	if c := w.capital(); c != nil {
-		return c
-	}
-	var best *Colony
-	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 && (best == nil || c.Population() > best.Population()) {
-			best = c
-		}
-	}
-	return best
-}
-
 // updateContact finds out which ships and colonies are in contact. It runs
 // at the end of every tick.
 func (w *World) updateContact() {
-	seat := w.seat()
-	if seat == nil {
+	capital := w.capital()
+	if capital == nil {
 		return
 	}
-	home := w.SystemOf(seat.Body)
+	home := w.SystemOf(capital.Body)
 	// Colonies: those in the capital's system and those with a relay.
-	hubs := []Place{w.bodyPlace(seat.Body, w.Time)} // relays in contact
+	hubs := []Place{w.bodyPlace(capital.Body, w.Time)} // relays in contact
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != 0 {
@@ -169,8 +153,8 @@ func (w *World) updateContact() {
 // sys, or anywhere in the system if b is NoBody, with the relays there are
 // now.
 func (w *World) ContactAt(s *Ship, sys SystemID, b BodyID) bool {
-	seat := w.seat()
-	if seat == nil || sys == w.SystemOf(seat.Body) || w.atRelay(b, sys) {
+	capital := w.capital()
+	if capital == nil || sys == w.SystemOf(capital.Body) || w.atRelay(b, sys) {
 		return true
 	}
 	if !s.Stats.Relay {
@@ -180,7 +164,7 @@ func (w *World) ContactAt(s *Ship, sys SystemID, b BodyID) bool {
 	p.GX, p.GY = w.GalaxyPosition(sys)
 	reach := w.shipRelayReach()
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 && (c == seat || c.Has(Relay)) && p.lightYears(w.bodyPlace(c.Body, w.Time)) <= reach {
+		if c := &w.Colonies[i]; c.Owner == 0 && (c == capital || c.Has(Relay)) && p.lightYears(w.bodyPlace(c.Body, w.Time)) <= reach {
 			return true
 		}
 	}

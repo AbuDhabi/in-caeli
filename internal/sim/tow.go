@@ -281,24 +281,8 @@ func (w *World) dropShip(s *Ship) {
 	w.removeShip(s.ID)
 }
 
-// Scuttling destroys a ship where it is. Nothing is salvaged. Killing the
-// people aboard angers labor and the military.
-const (
-	scuttlePerLoyalty = 10 // people aboard per point of loyalty lost
-	scuttleMinAnger   = 2  // loyalty lost, at least, if anyone was aboard
-	scuttleMaxAnger   = 20 // loyalty lost, at most
-)
-
-// ScuttleAnger returns the loyalty labor and the military each lose when a
-// ship with people aboard (crew and colonists) is scuttled.
-func ScuttleAnger(people int64) float64 {
-	if people <= 0 {
-		return 0
-	}
-	return min(max(float64(people)/scuttlePerLoyalty, scuttleMinAnger), scuttleMaxAnger)
-}
-
-// ScuttleShip destroys a ship with everything and everyone aboard.
+// ScuttleShip destroys a ship where it is, with everything and everyone
+// aboard. Nothing is salvaged.
 type ScuttleShip struct {
 	Ship ShipID
 }
@@ -309,10 +293,6 @@ func (c ScuttleShip) apply(w *World) error {
 		return fmt.Errorf("no ship %d", c.Ship)
 	}
 	people := int64(s.Crew) + s.Colonists
-	if d := ScuttleAnger(people); d > 0 && w.Politics.Active() {
-		w.Politics.Factions[Labor].loseLoyalty(d)
-		w.Politics.Factions[MilitaryFaction].loseLoyalty(d)
-	}
 	if people > 0 {
 		w.event(EventShipArrived, -1, false, "%s was scuttled with %d aboard", s.Name, people)
 	} else {

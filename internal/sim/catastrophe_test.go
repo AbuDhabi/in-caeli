@@ -7,7 +7,6 @@ import (
 
 func TestPolicies(t *testing.T) {
 	w := testWorld()
-	w.startPolitics()
 	if applyNow(w, SetPolicy{Policy: PolicySafety, On: true}) == nil {
 		t.Error("safety regulation without a dangerous technology")
 	}
@@ -15,19 +14,16 @@ func TestPolicies(t *testing.T) {
 		t.Error("artificial wombs without the technology")
 	}
 
-	// Safety regulation: half the dangerous bonuses, industrialists unhappier.
+	// Safety regulation: half the dangerous bonuses.
 	w.learn(TechAntimatterCatalysis)
 	home := &w.Colonies[0]
 	home.Facilities[AutomatedFactory] = true
-	before, ind := w.IndustryPoints(home), w.SatisfactionTarget(Industrialists)
+	before := w.IndustryPoints(home)
 	if err := applyNow(w, SetPolicy{Policy: PolicySafety, On: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := w.IndustryPoints(home), before*1.15/1.3*(1+automatedGain/2)/(1+automatedGain); !near(got, want) {
 		t.Errorf("industry %g under regulation, want %g", got, want)
-	}
-	if got := w.SatisfactionTarget(Industrialists); got != max(ind+Policies[PolicySafety].Satisfaction[Industrialists], 0) {
-		t.Errorf("industrialists' target %g, was %g", got, ind)
 	}
 
 	// Pronatalism: more births, fewer workers. Wombs: a fertility floor.
@@ -41,13 +37,9 @@ func TestPolicies(t *testing.T) {
 	}
 	applyNow(w, SetPolicy{Policy: PolicyPronatalism, On: false})
 	w.learn(TechArtificialWombs)
-	cl := w.SatisfactionTarget(Clergy)
 	applyNow(w, SetPolicy{Policy: PolicyWombs, On: true})
 	if w.Fertility(c) != wombsFertility || w.BirthsBelowDeaths(c) {
 		t.Errorf("wombs: fertility %g", w.Fertility(c))
-	}
-	if got := w.SatisfactionTarget(Clergy); got != max(cl+Policies[PolicyWombs].Satisfaction[Clergy], 0) {
-		t.Errorf("clergy target %g, was %g", got, cl)
 	}
 	// A forgotten technology turns its policy off in effect.
 	w.forget(TechArtificialWombs)

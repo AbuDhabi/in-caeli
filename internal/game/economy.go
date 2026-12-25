@@ -373,7 +373,7 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 	g, w := s.g, s.g.world
 	target := c.Target
 	if k, ok := g.drag.(jobKey); ok && k.colony == c.ID {
-		target = c.WithTarget(k.job, g.dragTo) // what letting go would set
+		target = w.TargetWith(c, k.job, g.dragTo) // what letting go would set
 	}
 	for j := range sim.NumJobs {
 		tip := jobTip(w, c, j)
@@ -426,8 +426,9 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 		l.button("Accept "+proposedJobs(w, c), "Proposed targets, in the order below.", sim.AcceptAllocation{Colony: c.ID})
 	}
 	s.jobRows(l, c)
+	l.line("In power: "+c.Faction.String(), "Limits the targets: "+sim.FactionLimits(c.Faction)+".", nil)
 	l.line(fmt.Sprintf("%.1f%% of the workers change jobs a month", 100*w.LaborSpeed(c)),
-		"Faster with stability, under some governments and with some technologies.", nil)
+		"Faster with stability, under militarists and with some technologies; slowest under populists.", nil)
 	a, b := c.IndustryWeight, c.ResearchWeight
 	set := func(industry, research float64) sim.Command {
 		return sim.SetJobWeights{Colony: c.ID, Industry: max(0, industry), Research: max(0, research)}

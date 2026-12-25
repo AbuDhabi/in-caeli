@@ -14,10 +14,14 @@ two differ, and the [sketch](../sketch.md):
 - No victory condition. The player loses when they have no people left.
 
 **Status:** specification of the politics rework,
-[roadmap M15](../roadmap.md#m15-politics-rework). Not built yet, except for
+[roadmap M15](../roadmap.md#m15-politics-rework). Built so far:
+[Stability](#stability) without the coup part, [Factions](#factions),
 [Catastrophes and decay](#catastrophes-and-decay) and
-[Loss condition](#loss-condition). What the game does until then is described
-in this file in git at `0783de8`.
+[Loss condition](#loss-condition). The old politics, described in this file in
+git at `0783de8`, is gone. Until M15.4 no world leaves the player; until M15.6
+policies have only their effects on output, births, deaths and stability from
+policing and social credit, and bombardment, scuttling and biospheres have no
+political price.
 
 Numbers marked "tune" are first guesses. "World" means one colony: a surface
 colony or a habitat.
@@ -40,7 +44,8 @@ colony becomes the capital.
 ## What the player sees
 
 Stability, loyalty and decadence are numbers from 0 to 100 (decadence 0 to 1)
-inside the game only. The player sees a word (human) and, in the tooltip, the
+inside the game only (until M15.7 F3, F4 and F6 show stability as a number).
+The player sees a word (human) and, in the tooltip, the
 causes in order of weight with marks instead of numbers: `++` and `+` for what
 helps, `−` and `−−` for what hurts (double from 10 points up). Events use the
 words too.
@@ -170,10 +175,13 @@ the **targets** of that world's allocation, in every allocation mode:
 - "Need" is the share of workers that covers 100%, see
   [economy.md](economy.md#allocation). It moves with decadence and technology,
   so the limits are applied every month: a target outside them is moved to the
-  limit, and the other jobs share the difference in proportion.
+  limit. Workers a job has too many of go to industry, which no faction limits.
+  Those it lacks come from industry and research in proportion, then from
+  what the other need has beyond its own. Locked targets move too.
 - If populists cannot meet both needs, life support comes first.
 - The limits count for the targets, not for the actual shares, which follow at
   the usual pace. A habitat in open space or in tow has no targets and no limits.
+- A target the player sets stops at the limit.
 - Automatic allocation works within the limits. Under militarists it sets
   indulgences to half the need: decadence dies out in a decade, and the people
   are orderly instead of placid.

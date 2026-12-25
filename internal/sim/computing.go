@@ -8,34 +8,11 @@ import (
 // Rules of the Computing technologies. See docs/design/technology.md and
 // docs/tech-list.md#computing.
 
-// Policies of the Computing technologies.
 const (
-	secureCoup        = 0.5  // coup chance multiplier under secure communications
 	quantumNetEach    = 0.02 // research bonus of the quantum internet per colony in contact
 	quantumNetMax     = 0.2
 	codebreakerFactor = 1.2 // firepower multiplier against alien fleets
 )
-
-// TraitSatisfaction returns what leader trait t adds to each faction's
-// satisfaction target: nothing under AI ministers, and under transparent
-// ledgers a corrupt leader only pleases (decision, human).
-func (w *World) TraitSatisfaction(t Trait) [NumFactionKinds]float64 {
-	if w.policyOn(PolicyMinisters) {
-		return [NumFactionKinds]float64{}
-	}
-	s := traitSatisfaction[t]
-	if t == Corrupt && w.policyOn(PolicyLedgers) {
-		for k := range s {
-			s[k] = max(s[k], 0)
-		}
-	}
-	return s
-}
-
-// CorruptionHurts reports whether a corrupt leader costs stability.
-func (w *World) CorruptionHurts() bool {
-	return !w.policyOn(PolicyMinisters) && !w.policyOn(PolicyLedgers)
-}
 
 // ResearchModifier returns the multiplier of research points: technologies
 // and policies, times the bonus of the quantum internet.
@@ -48,9 +25,9 @@ func (w *World) quantumNet() float64 {
 		return 0
 	}
 	n := 0
-	seat := w.seat()
+	capital := w.capital()
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 && c != seat && c.Silent == nil {
+		if c := &w.Colonies[i]; c.Owner == 0 && c != capital && c.Silent == nil {
 			n++
 		}
 	}

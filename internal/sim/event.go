@@ -36,7 +36,6 @@ const (
 	EventOrderFailed
 	EventUnrest
 	EventRegimeChange
-	EventLeaderChange
 	EventSecession
 	EventGameLost
 	EventSystemVisited
@@ -66,7 +65,6 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventOrderFailed:         Notable,
 	EventUnrest:              Urgent,
 	EventRegimeChange:        Urgent,
-	EventLeaderChange:        Notable,
 	EventSecession:           Urgent,
 	EventGameLost:            Urgent,
 	EventSystemVisited:       Notable,
@@ -84,7 +82,7 @@ var eventKeys = [NumEventKinds]string{
 	"construction_done", "life_support", "population_milestone", "auto_build",
 	"breakthrough", "ship_built", "ship_arrived", "out_of_supplies", "survey_done",
 	"colony_founded", "logistics", "order_failed", "unrest", "regime_change",
-	"leader_change", "secession", "game_lost", "system_visited",
+	"secession", "game_lost", "system_visited",
 	"life_found", "contact", "war", "combat", "disaster", "forgotten",
 }
 

@@ -66,7 +66,7 @@ func (w *World) habitatName(b BodyID) string {
 // addHabitat puts a new, empty habitat of type t at body b.
 func (w *World) addHabitat(t ColonyType, b BodyID, builder string) {
 	col := Colony{ID: ColonyID(len(w.Colonies)), Name: w.habitatName(b), Body: b, Type: t,
-		Construction: Automatic, Stability: 100} // empty: no one to grow discontent
+		Construction: Automatic, Faction: w.ruling(), Stability: 100} // empty: no one to grow discontent
 	w.startJobs(&col)
 	w.Colonies = append(w.Colonies, col)
 	if int(b) < len(w.Surveys) {

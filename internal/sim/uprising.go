@@ -150,7 +150,6 @@ func (w *World) uprisingStep(c *Colony) bool {
 		u.Machines -= bombardSoldiers * fire
 		c.kill(int64(bombardCivilians * fire))
 		w.wreckOne(c, bombardWreck*fire)
-		w.bombardOutrage()
 	}
 
 	switch ours = w.UprisingDefense(c); {

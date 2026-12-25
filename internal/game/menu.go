@@ -136,7 +136,7 @@ type setup struct {
 	Disasters sim.Disasters
 	Unrest    sim.Difficulty
 	Aliens    sim.Difficulty
-	Form      sim.GovForm
+	Faction   sim.Faction
 	Galaxy    gen.Options // zero means the defaults
 }
 
@@ -150,7 +150,7 @@ func (s setup) newWorld() *sim.World {
 	w.Empire = s.Empire
 	w.Research.Luck = s.Luck
 	w.Disasters, w.Unrest, w.Aliens = s.Disasters, s.Unrest, s.Aliens
-	w.SetStartForm(s.Form)
+	w.SetStartFaction(s.Faction)
 	return w
 }
 
@@ -203,7 +203,7 @@ func (s *newGame) options() []option {
 		{"Galaxy shape: " + o.Shape.String(), cycle(&o.Shape, sim.NumShapes), "Layout of the systems on the galaxy map."},
 		{"Start system: " + map[bool]string{false: "generated", true: "Sol"}[o.Sol], func() { o.Sol = !o.Sol }, "Sol: the real Solar System, with Earth as the home world."},
 		{"Galaxy density: " + o.Density.String(), cycle(&o.Density, sim.NumDensities), "Typical distance to the nearest system: 10 (sparse), 6 or 4 (dense) light-years."},
-		{"Government: " + st.Form.String(), cycle(&st.Form, sim.NumGovForms), "Starting form of government; it can change by reform, coup or revolution."},
+		{"In power: " + st.Faction.String(), cycle(&st.Faction, sim.NumFactions), "Faction in power on the home world; it limits what you can allocate there. Populists: life support and indulgences at the need or above. Militarists: indulgences at half the need or below. Moralists: indulgences at the need or below, research at life support or below."},
 		{"Galaxy age: " + o.Era.Age.String(), cycle(&o.Era.Age, sim.NumGalaxyAges), "Young: more massive stars, fewer white dwarfs. Old: the reverse."},
 		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames))), "Chance that a breakthrough unlocks a non-core tech instead of missing it for good: harsh 35%, normal 50%, kind 65%, all 100% (every tech unlocks). Misses raise the chance; at least half of all techs unlock."},
 		{"Metallicity: " + o.Era.Metal.String(), cycle(&o.Era.Metal, sim.NumMetallicities), "Heavy elements: more and larger planets, and more giants, when high."},

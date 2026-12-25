@@ -86,7 +86,6 @@ func TestColonyConfirmsLife(t *testing.T) {
 
 func TestBioPolicies(t *testing.T) {
 	w := lifeWorld(true, true)
-	w.startPolitics()
 	if applyNow(w, SetBioPolicy{Body: 2, Policy: BioProtect}) == nil {
 		t.Error("policy for unconfirmed life accepted")
 	}
@@ -96,15 +95,8 @@ func TestBioPolicies(t *testing.T) {
 		t.Error("study without a colony accepted")
 	}
 
-	base := [NumFactionKinds]float64{}
-	for k := range NumFactionKinds {
-		base[k] = w.SatisfactionTarget(k)
-	}
 	if err := applyNow(w, SetBioPolicy{Body: 2, Policy: BioProtect}); err != nil {
 		t.Fatal(err)
-	}
-	if w.SatisfactionTarget(Scientists) != min(base[Scientists]+bioFactionEach, 100) {
-		t.Error("protection does not please scientists")
 	}
 
 	applyNow(w, FoundColony{Ship: shipAtMars(w, ark)})
@@ -124,19 +116,15 @@ func TestBioPolicies(t *testing.T) {
 	}
 
 	applyNow(w, SetBioPolicy{Body: 2, Policy: BioExploit})
-	if w.SatisfactionTarget(Industrialists) < base[Industrialists] {
-		t.Error("exploitation does not please industrialists")
-	}
 
 	if applyNow(w, SetBioPolicy{Body: 2, Policy: BioSterilize}) == nil {
 		t.Error("sterilize without atmospheric processors")
 	}
 	w.Research.Known[TechAtmosphericProcessors] = true
-	sci := w.Politics.Factions[Scientists].Satisfaction
 	if err := applyNow(w, SetBioPolicy{Body: 2, Policy: BioSterilize}); err != nil {
 		t.Fatal(err)
 	}
-	if w.Bodies[2].Biosphere != 0 || w.Politics.Factions[Scientists].Satisfaction != max(sci-sterilizeAnger, 0) {
+	if w.Bodies[2].Biosphere != 0 {
 		t.Error("sterilizing")
 	}
 	if applyNow(w, SetBioPolicy{Body: 2, Policy: BioProtect}) == nil {
