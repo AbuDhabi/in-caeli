@@ -369,7 +369,9 @@ at the nearest colony first, or at the one it reaches soonest.
 
 A warp scout does not strand itself without helium-3. On every survey it keeps
 enough to fly from the colony it returns to on to the nearest giant or habitat
-that has some. When nothing is left in reach, it goes there, also to another
+that has some. While it waits at a colony, it looks for work in other systems
+only every ten days, because planning all those trips is slow; in Advised mode
+it does so daily. When nothing is left in reach, it goes there, also to another
 system, if the player knows of the giant (at least observed) and full tanks
 would bring a new target into reach. When it restocks or returns into contact,
 it passes over a colony that it would starve on the way to or be stuck at.

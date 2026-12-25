@@ -228,6 +228,25 @@ func TestSurveyFTL(t *testing.T) {
 	}
 }
 
+// TestSurveyFTLSearchDays checks that a ship at its base looks for work in
+// other systems only every ftlSearchDays, and one elsewhere at once.
+func TestSurveyFTLSearchDays(t *testing.T) {
+	w, s := ftlWorld(t, Automatic)
+	w.Time = Day
+	if w.surveyAutomation(); s.Trip != nil {
+		t.Errorf("left its base on day 1: %+v", s.Trip)
+	}
+	w.Time = ftlSearchDays * Day
+	if w.surveyAutomation(); s.Trip == nil || s.Trip.FTL == nil {
+		t.Errorf("did not leave on day %d: %+v", ftlSearchDays, s.Trip)
+	}
+	w, s = ftlWorld(t, Automatic)
+	w.Time, s.Body = Day, 2 // Mars, without a colony
+	if w.surveyAutomation(); s.Trip == nil || s.Trip.FTL == nil {
+		t.Errorf("away from its base, did not leave at once: %+v", s.Trip)
+	}
+}
+
 func TestSurveyFTLRefused(t *testing.T) {
 	// Warp fuel for the way out only: the round trip is refused before
 	// the system is even generated.

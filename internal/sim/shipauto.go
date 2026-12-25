@@ -52,7 +52,8 @@ func (s *Ship) isSurveyor() bool {
 // surveyAutomation runs daily: each idle survey ship whose body is already
 // surveyed goes to the nearest unsurveyed body no other survey ship is
 // heading for, in its own system first; an FTL surveyor with no unsurveyed
-// body left there scouts a detected system it can survey and get back from.
+// body left there scouts a detected system it can survey and get back from,
+// which it looks for every ftlSearchDays while it is at its base.
 // The ship's own automation acts, so it needs no contact.
 func (w *World) surveyAutomation() {
 	a := &w.SurveyAuto
@@ -94,7 +95,11 @@ func (w *World) surveyAutomation() {
 					continue
 				}
 			}
-			if base != nil {
+			// Planning trips to every body in reach is slow, and a ship at its
+			// base loses nothing by waiting.
+			// ponytail: Advised still searches daily, as proposals are made anew each day.
+			wait := base != nil && s.Body == base.Body && a.Mode == Automatic && w.Time/Day%ftlSearchDays != 0
+			if base != nil && !wait {
 				if target, ok := w.nearestFTLTarget(s, claimed, base, ftl); ok {
 					claimed[target] = true
 					w.send(s, target, a, "to survey")
@@ -255,6 +260,7 @@ const supplyMargin = 1.2
 const (
 	refuelDeltaV      = 0.4
 	maxUncrewedSurvey = Year
+	ftlSearchDays     = 10 // days between searches of other systems by a ship at its base
 )
 
 // lowFuel reports whether s should refuel before its next survey.
