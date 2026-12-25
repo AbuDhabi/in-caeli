@@ -15,16 +15,16 @@ two differ, and the [sketch](../sketch.md):
 
 **Status:** specification of the politics rework,
 [roadmap M15](../roadmap.md#m15-politics-rework). Built so far:
-[Stability](#stability), [Coups](#coups), [Loyalty](#loyalty) without
-[Independence](#independence) (nothing follows from low loyalty yet),
-[Factions](#factions),
+[Stability](#stability), [Loyalty](#loyalty) with
+[Independence](#independence), [Factions](#factions), [Coups](#coups),
+[Relays and lost contact](#relays-and-lost-contact),
+[Automation of politics](#automation-of-politics),
 [Catastrophes and decay](#catastrophes-and-decay) and
 [Loss condition](#loss-condition). The old politics, described in this file in
-git at `0783de8`, is gone. [Lost contact](#relays-and-lost-contact) makes
-worlds secede, but they do not ask to come back yet. Until M15.6
-policies have only their effects on output, births, deaths, the chance of
-coups, and stability from policing and social credit, and bombardment, scuttling and biospheres have no
-political price.
+git at `0783de8`, is gone. Until M15.6 policies have only their effects on
+output, births, deaths, the chance of coups, and stability from policing and
+social credit, and bombardment, scuttling and biospheres have no political
+price.
 
 Numbers marked "tune" are first guesses. "World" means one colony: a surface
 colony or a habitat.
@@ -257,8 +257,9 @@ A polity that left by losing contact may rejoin (human):
   in percent, from 0 to 100.
 - That is the chance that it asks to rejoin when contact is back, and again
   every 5 years while there is contact and peace. The player accepts or
-  refuses on F6 within a year.
-- Its worlds come back with their factions, and loyalty at its target.
+  refuses on F6 within a year; no answer is a refusal.
+- Its worlds come back with their factions, and loyalty at its target. Those
+  still out of contact stay on their own.
 
 Polities that demanded or declared independence do not ask.
 

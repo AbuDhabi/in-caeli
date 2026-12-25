@@ -23,7 +23,9 @@ func (s *politicsScreen) items() (its []item, top float64) {
 	cols := splitShares(g.frame.main.Inset(g.p.Pad()), []float64{0.5, 0.5}, g.p.Pad())
 
 	l := g.rowsIn(cols[0])
+	s.answers(l)
 	l.head("Policies", "")
+	from := len(l.its)
 	for id := range sim.NumPolicies {
 		if !w.PolicyAvailable(id) {
 			continue
@@ -36,7 +38,7 @@ func (s *politicsScreen) items() (its []item, top float64) {
 		l.add(item{r: l.next(), text: fmt.Sprintf("%s: %s", title(id.String()), state), on: on,
 			cmd: sim.SetPolicy{Policy: id, On: !on}, tip: policyTip(id)})
 	}
-	top = l.scroll(1, s.scroll, cols[0].Y+cols[0].H)
+	top = l.scroll(from, s.scroll, cols[0].Y+cols[0].H)
 	its = l.its
 
 	l = g.rowsIn(cols[1])
@@ -64,6 +66,35 @@ func (s *politicsScreen) items() (its []item, top float64) {
 	}
 	return append(its, l.its...), max(top, l.scroll(1, s.scroll, cols[1].Y+cols[1].H))
 }
+
+// answers lists what waits for an answer of the player's.
+func (s *politicsScreen) answers(l *rowList) {
+	w := s.g.world
+	l.button("Answers: "+w.PoliticsAuto.String(), politicsAutoTip, sim.SetPoliticsMode{Mode: (w.PoliticsAuto + 1) % 3})
+	demands, returns := w.Demands(), w.Returns()
+	if len(demands)+len(returns) == 0 {
+		return
+	}
+	l.head("Waiting for an answer", "")
+	ask := func(text, tip string, until sim.Time, yes, no string, onYes, onNo sim.Command) {
+		l.line(fmt.Sprintf("%s (%s left)", text, formatAge(until-w.Time)), tip, nil)
+		r := splitShares(l.next(), []float64{0.5, 0.5}, 2*s.g.scale)
+		l.add(item{r: r[0], text: yes, cmd: onYes}, item{r: r[1], text: no, cmd: onNo})
+	}
+	for _, c := range demands {
+		ask(c.Name+" demands independence", "Granted: it becomes an independent state at peace. Denied, or no answer: its loyalty falls by up to 20 for ten years.", c.DemandUntil,
+			"Grant", "Deny", sim.AnswerDemand{Colony: c.ID, Grant: true}, sim.AnswerDemand{Colony: c.ID})
+	}
+	for _, p := range returns {
+		ask("The "+p.Name+" offers to return", "Its worlds keep their factions in power. No answer counts as a refusal; it may offer again after 5 years.", p.ReturnUntil,
+			"Accept", "Refuse", sim.AnswerReturn{Polity: p.ID, Accept: true}, sim.AnswerReturn{Polity: p.ID})
+	}
+	if w.PoliticsAuto == sim.Advised {
+		l.button("Accept proposals: deny demands, accept returns", "", sim.AcceptPoliticsProposals{})
+	}
+}
+
+const politicsAutoTip = "Automatic: denies demands for independence and accepts states that want to return. Advised: proposes the same. Manual: leaves it to you. Never changes policies."
 
 // policyTip lists a policy's effects and what it switches off.
 func policyTip(id sim.PolicyID) string {

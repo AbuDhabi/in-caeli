@@ -75,6 +75,8 @@ type Colony struct {
 	HideQueue     bool                      // F4 shows the queue collapsed; a display choice kept with the save
 	Decadence     float64                   // 0 to 1; see demography.go
 	GrudgeUntil   Time                      // a denied demand or a conquest costs loyalty until then, less and less
+	DemandUntil   Time                      // its demand for independence must be answered by then; 0 without one
+	NextDemand    Time                      // no demand before
 	NextCoup      Time                      // no coup is attempted before; 0 if none ever was
 	VolcanoUntil  Time                      // a volcanic winter raises the life support need until then
 	FlareUntil    Time                      // a stellar flare keeps industry and research down until then
@@ -136,6 +138,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.TowingAuto.Mode = Automatic
 	w.Resettlement.Mode = Automatic
 	w.DesignAuto = Advised
+	w.PoliticsAuto = Advised
 	w.startJobs(&w.Colonies[id])
 	return id
 }

@@ -202,8 +202,8 @@ with the whole of it; that holds for every screen with buttons and lines.
 Specification for [roadmap M15](roadmap.md#m15-politics-rework); not built yet.
 The rules are in [design/politics.md](design/politics.md). Three columns, each
 scrolling by itself. Until M15.7 the screen has two plain columns:
-the policies, and each world with its faction in power, stability and loyalty
-with their parts.
+what waits for an answer with the policies, and each world with its faction in
+power, stability and loyalty with their parts.
 
 | Column | Contents |
 |--------|----------|

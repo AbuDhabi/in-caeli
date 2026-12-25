@@ -91,6 +91,11 @@ type Polity struct {
 	Relation  float64 // -100 to 100; sets the attitude
 	NextClaim Time    // interstellar polities expand at this time
 
+	Left        Time // when this human polity left the player's
+	LostContact bool // it left by losing contact, so it may offer to return
+	ReturnUntil Time // its offer to return must be answered by then; 0 without one
+	NextReturn  Time // no offer before
+
 	War       bool    // at war with the player
 	Reserve   float64 // firepower points saved toward the next fleet
 	Lost      float64 // points of their forces destroyed in this war

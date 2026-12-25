@@ -30,6 +30,7 @@ type World struct {
 	TowingAuto     ShipAutomation // tugs fetching comets
 	Resettlement   ShipAutomation
 	DesignAuto     AutoMode // ship class design automation
+	PoliticsAuto   AutoMode // answers to demands for independence and offers to return
 	Policies       [NumPolicies]bool
 	Disasters      Disasters  // difficulty: how often accidents and disasters strike
 	Unrest         Difficulty // difficulty: how hard bad conditions hit stability
@@ -97,6 +98,7 @@ func (w *World) Tick() {
 		w.coupStep()
 		w.stabilityStep()
 		w.loyaltyStep()
+		w.independenceStep()
 		w.checkLoss()
 	}
 	w.updateContact()

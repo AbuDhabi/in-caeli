@@ -11,10 +11,10 @@ type PolityID int32
 // secede moves colonies cs to a new computer polity, named after the most
 // populous. The player learns of it only once there is contact.
 func (w *World) secede(cs ...*Colony) *Polity {
-	p := Polity{ID: PolityID(len(w.Polities) + 1), Level: -1}
+	p := Polity{ID: PolityID(len(w.Polities) + 1), Level: -1, Left: w.Time}
 	for _, c := range cs {
 		c.Owner, c.TowedBy = p.ID, 0
-		c.Queue, c.Proposals = nil, nil
+		c.Queue, c.Proposals, c.DemandUntil = nil, nil, 0
 		c.Construction, c.Allocation = Automatic, Automatic // computer control
 	}
 	main := w.regroup(&p)
@@ -89,7 +89,7 @@ func (w *World) secessionStep() {
 				piece = append(piece, c)
 			}
 		}
-		w.secede(piece...)
+		w.secede(piece...).LostContact = true
 	}
 }
 

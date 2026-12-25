@@ -809,8 +809,8 @@ forbids some; stability and loyalty show as words only.
 
 Rules for this milestone:
 
-- Work on one branch, merged when M15.7 is done. Between M15.1 and M15.5 no
-  world rebels, so the game is too easy.
+- Work on one branch, merged when M15.7 is done. Between M15.1 and M15.6
+  policies have no political price, so the game is too easy.
 - Delete what a task replaces in the same task, tests included.
 - Every task removes "not built yet" and "until M15" from the documents where
   it builds the part.
@@ -850,7 +850,7 @@ Rules for this milestone:
   month, a relay lost to riots, two systems that split off together, an empty
   colony that stays, a ship without a relay in a linked system, and the event
   when contact is back.
-- [ ] **M15.5 Independence and return.** Demands with grant and deny, the
+- [x] **M15.5 Independence and return.** Demands with grant and deny, the
   time limit, declarations that others join, war; polities that lost contact
   ask to rejoin; politics automation in three modes.
   Done when: tests cover each answer and none, a rebellion of two worlds, a

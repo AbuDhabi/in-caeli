@@ -70,3 +70,19 @@ func TestSpeciesTraitsAtFirstSight(t *testing.T) {
 		t.Error("xenosociology does not show the traits")
 	}
 }
+
+// Demands for independence and offers to return can be answered on F6.
+func TestAnswersOnPoliticsScreen(t *testing.T) {
+	g := &Game{scale: 1, frame: layoutFrame(1280, 720, 1), world: gen.NewWorld(1, gen.DefaultOptions())}
+	g.p = ui.Painter{Scale: 1}
+	w := g.world
+	w.Colonies[0].DemandUntil = sim.Year // the screen does not care that it is the capital
+	w.Polities = append(w.Polities, sim.Polity{ID: sim.PolityID(len(w.Polities) + 1), Name: "Free State", ReturnUntil: sim.Year})
+	id := w.Polities[len(w.Polities)-1].ID
+	its, _ := (&politicsScreen{g: g}).items()
+	for _, want := range []sim.Command{sim.AnswerDemand{Grant: true}, sim.AnswerDemand{}, sim.AnswerReturn{Polity: id, Accept: true}, sim.AnswerReturn{Polity: id}, sim.AcceptPoliticsProposals{}} {
+		if !slices.ContainsFunc(its, func(it item) bool { return it.cmd == want }) {
+			t.Errorf("no button for %#v", want)
+		}
+	}
+}

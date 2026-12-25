@@ -27,6 +27,10 @@ func (s *automationScreen) items() (its []item, top float64) {
 	if f, ok := w.ProposedFocus(); ok {
 		l.button("  Accept: "+focusName(f), proposalTip(f), sim.AcceptResearchProposal{})
 	}
+	l.button("Answers to worlds that leave or return (F6): "+w.PoliticsAuto.String(), politicsAutoTip, sim.SetPoliticsMode{Mode: next(w.PoliticsAuto)})
+	if w.PoliticsAuto == sim.Advised && len(w.Demands())+len(w.Returns()) > 0 {
+		l.button("  Accept: deny demands, accept returns", "", sim.AcceptPoliticsProposals{})
+	}
 	l.button("Ship design (F7 designer): "+w.DesignAuto.String(), designAutoTip, sim.SetDesignMode{Mode: next(w.DesignAuto)})
 	l.head("Ships (F7)", "")
 	for _, it := range shipAutomation(w) {

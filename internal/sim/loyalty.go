@@ -32,9 +32,9 @@ func LoyaltyWord(l float64) string {
 		return "devoted"
 	case l >= 50:
 		return "loyal"
-	case l >= 30:
+	case l >= resentfulLevel:
 		return "wavering"
-	case l >= 15:
+	case l >= rebelliousLevel:
 		return "resentful"
 	}
 	return "rebellious"
