@@ -41,6 +41,7 @@ task, in order, unless a task says it can run in parallel.
 | M12 Catastrophes and depth | Accidents, decadence, demography, disasters | fall apart in interesting ways |
 | M13 Polish | Art, audio, balance, tutorial hints | enjoy it |
 | M14 Redesign | Jobs instead of goods, yes-or-no facilities, orbital habitats, new modules, climate | run colonies by allocating people |
+| M15 Politics rework | Loyalty, three factions, coups, contact by system, independence | hold an empire together |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -606,8 +607,7 @@ open questions in the design docs first.
 - [x] **M11.1 Politics rework.** Remove influence points, cabal influence,
   compliance, sway and the player's coup. Free actions with diminishing
   returns; faction loyalty drives support, coups, stability and output;
-  leader candidates. See
-  [design/politics.md](design/politics.md#the-player-and-the-government).
+  leader candidates. See design/politics.md at `0783de8`. Replaced by M15.
   Done when: tests cover actions, fatigue, coups, loyalty output and
   automation, and old saves load.
 - [ ] **M11.2 Politics screen.** F6 without the cabal: loyalty, coup risk,
@@ -701,8 +701,8 @@ technology ([human_design/](human_design/)), as specified in
 [economy.md](design/economy.md), [terraforming.md](design/terraforming.md),
 [ships.md](design/ships.md), [technology.md](design/technology.md),
 [tech-list.md](tech-list.md) and [interface.md](interface.md#economy-screen-f4).
-Politics and combat wait for the human's rework; here they only follow the
-new economy.
+Politics (now M15) and combat wait for the human's rework; here they only
+follow the new economy.
 
 Decided (human): output grows with the square root of workers and each
 colony builds with its own industry; no light lag, only contact or none; the
@@ -779,7 +779,8 @@ Rules for this milestone:
 - [x] **M14.10 Screens.** F3, F4, F5, F7 and F9 as specified, body details,
   galaxy list, new game and load screens; icons of removed things deleted.
   Done when: layout tests pass and a human confirms the screens.
-- [ ] **M14.11 Balance.** Automatic games over 900 years on several seeds:
+- [ ] **M14.11 Balance.** After M15, which changes stability, decadence and
+  coups; measuring before it would be done twice. Automatic games over 900 years on several seeds:
   population, decadence, stability, building times, technology dates,
   uprisings; the numbers in the documents follow. Known problem, for the
   human to decide: at 2 points a day a Mason needs about 190 years for a
@@ -792,3 +793,85 @@ Rules for this milestone:
   changes.
   Done when: the results are written into the design documents and a human
   has played a game.
+
+## M15 Politics rework
+
+Goal: the human's politics ([human_design/politics.md](human_design/politics.md)),
+as specified in [politics.md](design/politics.md),
+[ships.md](design/ships.md#contact), [economy.md](design/economy.md#allocation)
+and [interface.md](interface.md#politics-screen-f6).
+
+Decided (human): nothing of the old politics stays that the human text does
+not name (interest groups, government forms, leaders, elections, revolutions,
+propaganda, suppression, reforms); each world is limited by its own faction in
+power; policies stay, cost stability or loyalty, and the capital's faction
+forbids some; stability and loyalty show as words only.
+
+Rules for this milestone:
+
+- Work on one branch, merged when M15.7 is done. Between M15.1 and M15.4 no
+  world leaves the player, so the game is too easy.
+- Delete what a task replaces in the same task, tests included.
+- Every task removes "not built yet" and "until M15" from the documents where
+  it builds the part.
+- Before M15.1, the human confirms the "Assumptions to confirm" in politics.md.
+
+- [ ] **M15.1 Factions in power and stability.** Remove interest groups, forms,
+  leaders, actions, reforms, regime changes and the old politics automation
+  (`politics.go`, `actions.go`, `regime.go`, `politicsauto.go`), the output
+  lost to disloyal groups, and secession from low stability. A faction in
+  power per colony and per polity; its limits on targets in every allocation
+  mode; the speed of changing jobs by faction; stability from living
+  conditions with the new stages; `start.faction` on the new game screen
+  instead of the form. Policies keep only their effects on the economy
+  for now. F6 shrinks to policies and a plain list of worlds. `SaveVersion` 11.
+  Done when: tests cover each limit with targets below and above it, a need
+  that moves past a target, both needs not fitting under populists, automatic
+  allocation under each faction, and the stability of an automatic home world
+  under each faction (about 80 under populists and moralists and 60 under
+  militarists, without fortifications).
+- [ ] **M15.2 Loyalty.** Loyalty per world with all its parts, the share of
+  natives, the words, the capital as reference, also after it moved.
+  Done when: table tests give the examples in politics.md within 1 point,
+  and tests cover natives with births, arrivals and deaths, a garrison that
+  comes and goes, and a capital that falls.
+- [ ] **M15.3 Coups.** Chance, pretender, success, the loss of stability that
+  fades, the pause of ten years, a coup in the capital.
+  Done when: tests cover the chance at stability 85, 50 and 0, the weights of
+  the pretenders, success and failure, the new limits after a coup, and the
+  loyalty of a colony before and after a coup in the capital.
+- [ ] **M15.4 Contact by system and secession.** One relay links a system for
+  everything in it; pieces of the network; secession of colonies cut off at the
+  monthly step, one polity per piece, unknown to the player until contact is
+  back; polities with several worlds under automation; the construction
+  automation builds one relay per system; automated ships stay where their
+  relay is the last one.
+  Done when: tests cover a system linked by a ship only, a gap shorter than a
+  month, a relay lost to riots, two systems that split off together, an empty
+  colony that stays, a ship without a relay in a linked system, and the event
+  when contact is back.
+- [ ] **M15.5 Independence and return.** Demands with grant and deny, the
+  time limit, declarations that others join, war; polities that lost contact
+  ask to rejoin; politics automation in three modes.
+  Done when: tests cover each answer and none, a rebellion of two worlds, a
+  world retaken by force, the chance to rejoin by years and strength, and each
+  automation mode.
+- [ ] **M15.6 Policies and technologies.** Prices in stability and loyalty,
+  forbidden policies, the new effects of policies and technologies,
+  biospheres, bombardment and scuttling; tech-list.md and its test follow.
+  Done when: a test compares the policy table with politics.md, tests cover
+  each changed technology and a policy switched off by a coup in the capital,
+  and no interest group is left in code or documents.
+- [ ] **M15.7 Screens.** F6 as specified, words and causes on F3, F4 and F6, the
+  limits on the sliders of F4, polities that left on F8, confirmations before
+  a relay is given up, events that pause.
+  Done when: layout tests pass, a test shows that no screen text or event
+  contains a number for stability or loyalty, and a human confirms the screens.
+
+After that M14.11, with more to measure: how often each faction holds power, how
+long colonies stay with and without a garrison, coups per century, how often
+lost relays break up the polity. A rough model outside the game (600 years,
+120 runs, colonies that grow to a billion and more) gave 0.7 coups in the
+capital, populists in power 75% of the time, and without any garrison 25% to
+50% of the colonies leaving, most after more than a century; with 200 firepower
+in the system none left.

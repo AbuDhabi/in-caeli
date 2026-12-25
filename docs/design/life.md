@@ -124,7 +124,7 @@ What the player can do depends on the level:
 
 | Level | Player options |
 |-------|----------------|
-| 2 to 3 | Study (research bonus), protect (stability bonus with some factions), exploit (useful compounds), sterilize or terraform over (unrest with some factions) |
+| 2 to 3 | Study (research bonus), protect (stability bonus), exploit (useful compounds), sterilize or terraform over (unrest) |
 | 4 | Observe secretly, uplift (share technology), exploit, conquer, ignore |
 | 5 | As level 4, plus first contact, trade, cultural exchange |
 | 6 | Diplomacy, trade, war inside their system |
@@ -161,25 +161,24 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
   hydrocarbons sometimes); 3% compatible with humans; 40% with useful
   compounds; 20% with a hazard (compatible life is always a disease risk).
   Complex life gets a body plan weighted by gravity, air, water and light.
-- Policies for confirmed life (level 2 and 3), set on F8:
+- Policies for confirmed life (level 2 and 3), set on F8. Their prices in
+  stability come with M15; until then they are satisfaction of the old interest
+  groups:
   - Study: needs xenobiology and a colony there; 20 research points per
     day per level, whatever the colony's size; studied after 12 months.
-  - Protect: +4 satisfaction for scientists and the clergy per protected
-    biosphere (at most +12).
+  - Protect: +1 stability on every world per protected biosphere (at most +3).
   - Exploit: needs a colony there; +5% life support output of that world's
-    colonies per level, doubled for studied life with useful compounds; +4
-    for industrialists and -4 for scientists and the clergy per exploited
-    biosphere (at most 12). Gene drives double the bonus and remove the
-    anger of scientists and the clergy.
+    colonies per level, doubled for studied life with useful compounds; −1
+    stability on every world per exploited biosphere (at most −3). Gene
+    drives double the bonus and remove the loss of stability.
   - Sterilize: needs atmospheric processors; destroys the biosphere at
-    once; scientists lose 20 satisfaction, the clergy 15. Terraforming a world
+    once; every world loses 10 stability. Terraforming a world
     with native life kills it the same way once the world has changed
     enough ([terraforming.md](terraforming.md#native-life)).
 - Alien symbionts (policy, after alien symbiosis): colonies on worlds with
   microbial life or more have 25% more births and 25% more life support
-  output;
-  the clergy's satisfaction target -15. Prebiotic chemistry and the home
-  world's own life do not count, and the bonus ends if the life dies
+  output. Its price is in [politics.md](politics.md#policies). Prebiotic
+  chemistry and the home world's own life do not count, and the bonus ends if the life dies
   (decision, human).
 - Xenopharmacology counts every biosphere ever studied, also one that has
   died since.
@@ -188,7 +187,7 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
 ## Decisions (M9)
 
 - Alien polities are **abstract**: territory (systems), population, a
-  technology lead, psychology traits, a government form and stability, and
+  technology lead, psychology traits, a faction in power and stability, and
   simple growth and expansion rules. They do not run colonies, facilities
   or ships. Conflict (M10) gives them abstract fleets (see ships.md).
 - Diplomacy is **minimal** in M9: first contact and an attitude label.
@@ -211,10 +210,9 @@ Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
 - Species: a syllable name, an ancestral ecology (pack hunters, herd
   grazers, solitary ambush predators, colonial filter feeders, foraging
   omnivores, burrowing scavengers) that shifts the six traits, plus noise;
-  limbs and main sense for the description. The government form follows
-  the traits (bold and hierarchical: junta; hive-like: oligarchy;
-  hierarchical: monarchy; long-term: technocracy; very xenophobic:
-  theocracy; else republic).
+  limbs and main sense for the description. The faction in power follows
+  the traits (bold or hierarchical: militarists; very xenophobic or
+  long-term: moralists; else populists). Until M15 it is a government form.
 - Technology lead in years: level 4 -500, 5 -100, 6 -20; level 7 from -9
   to +290 (log-uniform), so most interstellar powers are well ahead.
 - Contact: a landed survey of a level 4 world finds them (they do not
@@ -231,9 +229,10 @@ Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
 - Alien AI (monthly): industrial and later civilizations grow 0.1% a
   month; interstellar ones claim the nearest free system within 20 ly
   every 30 years, halved per expansion point; stability walks randomly and
-  a polity below 20 changes its form.
-- Alien home worlds cannot be colonized. Seceded colonies become polities
-  that run their colony on automatic construction with their own policy.
+  a polity below 20 changes its faction in power.
+- Alien home worlds cannot be colonized. Colonies that leave the
+  player become polities that run their worlds by automation, see
+  [politics.md](politics.md#independent-polities).
 
 ## Open questions
 

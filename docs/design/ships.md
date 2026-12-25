@@ -88,7 +88,7 @@ need none (human).
 |--------|------|----------|------|------------|--------|------|
 | Survey | start | 3 | 2 | 10 | 2 500 | 1 survey point a day |
 | Construction | orbital assembly (core) | 2 000 | 200 | 1 000 | 100 000 | builds ships and habitats, see [Construction](#construction) |
-| Entanglement relay | start | 2 | | 20 | 2 500 | contact within 25 ly, see [Contact](#contact) |
+| Entanglement relay | start | 2 | | 20 | 2 500 | links the system it is in, within 25 ly, see [Contact](#contact) |
 | Tug | asteroid capture (core) | 5 | 1 | | 1 500 | tows ships, habitats, asteroids and comets, see [Towing](#towing) |
 | Von Neumann | self-replicating machines | 50 | | 200 | 25 000 | copies the ship, see [Construction](#construction) |
 
@@ -287,36 +287,56 @@ Unchanged, except for where warp fuel comes from:
 
 ## Contact
 
-There is no light lag any more (human). A ship or colony is either **in
-contact**, seen and commanded at once, or **out of contact**.
+There is no light lag (human). A ship or colony is either **in contact**, seen
+and commanded at once, or **out of contact**. Relays link whole systems
+(human). Not built yet: linking by system, and secession (M15.4); until then a
+colony needs its own relay, and a ship a relay module or a place at a colony
+with a relay.
 
-- Everything in the capital's system is always in contact.
-- Elsewhere a colony needs an entanglement relay facility, which works at any
-  distance.
-- Elsewhere a ship needs a relay module within 25 ly of the capital, of a
-  colony with a relay, or of another ship with a relay that is itself in
-  contact (relays pass messages on). Compact relays and delay-tolerant
-  networking raise the range by 50% each, long-coherence entanglement removes the limit.
-- A ship without a relay is also in contact while it is at the same body as a
-  player colony with a relay; with multiplexed entanglement, anywhere in that
-  colony's system.
-- Out of contact, the UI shows the last known state and its age, and refuses
-  orders. The ship or colony itself goes on: a ship finishes its job, and
-  automation runs as it was set. A colony without a relay on Manual or
-  Advised switches its construction to Automatic, so that it builds one, and
-  stays on it. It skips a relay that would take it more than 50 years, like
-  any facility.
+**A system is linked** when it holds at least one relay of the player's that is
+connected to the capital's system, directly or through other relays:
+
+- The capital's system is always linked, and needs no relay for anything
+  inside it.
+- A colony's entanglement relay connects to every other colony's relay and to
+  the capital at any distance.
+- A ship's relay module connects to a colony's relay, the capital, or another
+  ship's relay within 25 ly. Compact relays and delay-tolerant networking
+  raise that by 50% each, long-coherence entanglement removes the limit.
+- One relay is enough for everything in its system: colonies, habitats, and
+  ships without a relay (human). Signals inside a system need no relay.
+- Ships in warp are linked only by their own relay.
+- Relays of other polities do not count.
+
+So the relays form a network that can fall apart into pieces. The piece with the
+capital is the player's; the others are out of contact.
+
+**Out of contact:**
+
+- The UI shows the last known state and its age, and refuses orders.
+- Colonies with people secede at the next monthly step, all those of one piece
+  together; see [politics.md](politics.md#relays-and-lost-contact).
+- Ships go on: a ship finishes its job, and automation runs as it was set.
+- A colony without people switches its construction to Automatic, so that it
+  builds a relay, and stays on it. It skips a relay that would take it more
+  than 50 years, like any facility.
 - What happens to a ship or colony out of contact reaches the event log only
-  when contact is back, with its date. New ships and colonies, discoveries,
-  and the loss of a ship or colony are known at once (simplification).
+  when contact is back, with its date. New ships, discoveries and the loss of
+  a ship are known at once (simplification). The secession is not.
 - In Advised mode a ship out of contact makes no proposals.
 - An automatic ship out of contact with nothing to do returns to the nearest
   place where it has contact, if it can. This goes for the ships that survey,
   defense, towing and resettlement automation runs, while that automation is
   Automatic; a ship ordered to bombard stays.
-- Relays of other polities do not count.
-- If the capital falls and the government moves, contact is counted from the
-  new capital: the player's most populous colony.
+
+**Losing a relay:** riots, bombardment, accidents, disasters and uprisings can
+destroy a colony's relay; it can be torn down; a ship with the only relay can
+leave or be lost. Tearing down the last relay of a system with people, or
+sending away the ship that carries it, asks for confirmation and names the
+colonies it cuts off. Ships on automation do not leave such a system.
+
+If the capital falls and the government moves, contact is counted from the
+new capital: the player's most populous colony.
 
 ## Survey
 
@@ -380,8 +400,9 @@ with a refinery there.
   less than 40% water, the oldest colony first. It picks the belt that gives
   the most water for the time and that its supplies allow, and refuels like a
   survey ship. Automatic by default, empire-wide.
-- **Scuttling** a ship with people aboard costs labor and military loyalty,
-  unchanged.
+- **Scuttling** a ship with people aboard costs stability on every world, see
+  [politics.md](politics.md#other-deeds-with-a-political-price). (Until M15:
+  loyalty of labor and the military.)
 
 ## Conflict
 
@@ -400,8 +421,10 @@ codebreaking. Changes until the combat rework:
   Only the player's colonies use theirs.
 - **Garrison**: 0.1% of the colony's people, twice as strong with
   fortifications (human). It regains 10% of its size a day without a fight.
-- Decadence and a disloyal military lower the strength of the defense laser
-  and the garrison by up to half each.
+- Decadence lowers the strength of the defense laser and the garrison by up to
+  half. (Until M15 a disloyal military does too.)
+- **Garrison of ships:** armed ships in a system raise the loyalty of its worlds
+  (human), see [politics.md](politics.md#loyalty). Not built yet (M15).
 - Orbital minefields and orbital fortresses are technologies without a
   building, see [tech-list.md](../tech-list.md#military).
 - A conquered colony keeps its facilities for the new owner.

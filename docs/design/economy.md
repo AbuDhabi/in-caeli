@@ -87,20 +87,27 @@ technologies change the share (see [politics.md](politics.md)).
 - Each month the actual shares move toward the targets. At most this share
   of all workers changes jobs in a month:
 
-  `1% × (0.5 + stability / 100) × government form × technologies`
+  `1% × (0.5 + stability / 100) × faction in power × technologies`
 
-  | Government | Factor |
-  |------------|--------|
-  | Junta | 1.5 |
-  | Technocracy | 1.25 |
-  | Oligarchy, monarchy | 1 |
-  | Republic, theocracy | 0.75 |
+  | Faction in power | Factor |
+  |------------------|--------|
+  | Militarists | 1.25 |
+  | Moralists | 1 |
+  | Populists | 0.75 |
+
+  Until [roadmap M15](../roadmap.md#m15-politics-rework) the game still has a
+  factor per government form.
 
   The change is spread over the jobs in proportion to how far each is from
-  its target. Turning a third of a stable republic's workers from industry
+  its target. Turning a third of a stable populist world's workers from industry
   to research thus takes two and a half to three years.
 - A new colony starts at the automatic target, with the stability its
   conditions lead to.
+- The **faction in power** on a world limits its targets, in every mode:
+  populists keep life support and indulgences at the need or above, militarists
+  indulgences at half the need or below, moralists indulgences at the need or
+  below and research at or below life support (human). See
+  [politics.md](politics.md#factions). Not built yet (M15).
 
 ### Allocation automation
 
@@ -115,7 +122,8 @@ Each colony has a mode (see [interface.md](../interface.md#automation)):
 - **Manual** leaves the targets to the player.
 
 If the needs of life support and indulgences do not both fit, life support
-comes first.
+comes first. The automation works within the limits of the faction in power, so
+under militarists it sets indulgences to half the need.
 
 ## Life support
 
@@ -142,7 +150,7 @@ the targets, and that always covers the need.
 - Technologies divide the need: with +50% life support output, a need of 70%
   becomes 46.7%.
 - `met = actual share × output / need`. Unrest (see
-  [politics.md](politics.md#stability-and-unrest)) lowers the output.
+  [politics.md](politics.md#stability)) lowers the output.
 - Below 1: people die, 50% a year times the missing share; stability and
   decadence fall.
 - Above 1: births rise by half the surplus, by at most 10%.
@@ -168,8 +176,8 @@ and for the home world, and many colonies beat one big one.
 
 - `industry points a day = √(industry workers / 1000) × richness × modifiers`
 - `research points a day = 2 × √(research workers / 1000) × richness × modifiers`
-- Modifiers multiply: technologies, policies, unrest, the loyalty of the
-  faction that runs the job, automated facilities.
+- Modifiers multiply: technologies, policies, unrest, automated facilities.
+  (Until M15 also the loyalty of the interest group that runs the job.)
 
 Industry points a day with half of the workers left over from the needs in
 industry, at base technology:
@@ -210,7 +218,7 @@ buildings give a plain effect instead.
 | Entanglement relay | 3 000 | start | instant communication at any distance, see [ships.md](ships.md#contact) |
 | Shipyard | 50 000 | start | builds and repairs ships, builds habitats |
 | Fuel refinery | 20 000 | start | propellant for ships; at a habitat in orbit of a gas or ice giant also helium-3 |
-| Fortifications | 30 000 | start | garrison fights with twice the strength; +5 stability from policing |
+| Fortifications | 30 000 | start | garrison fights with twice the strength; +5 stability from policing; coups succeed less often (M15) |
 | Atmospheric processor | 200 000 × area | atmospheric processors | changes the air, see [terraforming.md](terraforming.md#facilities) |
 | Magnetic field generator | 1 000 000 × area | room-temperature superconductors | shields a world from radiation, see [terraforming.md](terraforming.md#facilities) |
 | Propulsion laser | 100 000 | laser sails | cheaper trips for ships with a laser sail, see [ships.md](ships.md#laser-sails) |
@@ -237,7 +245,8 @@ Each colony has a mode. **Automatic** (default) queues one facility at a
 time when nothing else is queued, the first of this list that the colony
 lacks and can build:
 
-1. entanglement relay, outside the capital's system
+1. entanglement relay, outside the capital's system; from M15 only if no other
+   colony of the player's in the system has one
 2. atmospheric processor, if its automatic targets would raise the world's
    habitability and it has no native life
 3. shipyard, fuel refinery
@@ -337,6 +346,7 @@ that belong to them.
 
 ## Open questions
 
-- A budget and taxes wait for the politics rework.
+- A budget and taxes: the politics rework does not name them, so there are
+  none.
 - Trade with aliens was to be barter in goods. Without goods it needs a new
   idea, for example industry points or technologies.

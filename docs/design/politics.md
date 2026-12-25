@@ -1,142 +1,345 @@
 # Politics and the loss condition
 
-How politics works. Goals from the [sketch](../sketch.md):
+How politics works. Written from the human's
+[human_design/politics.md](../human_design/politics.md), which wins where the
+two differ, and the [sketch](../sketch.md):
 
-- Known, abstract principles of politics apply. The main reference is *The
-  Dictator's Handbook* (selectorate theory).
 - The player's job is to keep control and focus: prevent unrest, rebellion,
   coups, alien conquest, demographic collapse, world-destroying accidents,
   decadence.
 - The player steers the government from behind the scenes and stays in the
-  game through coups, revolutions and changes of government. The "shadowy
-  cabal" of the sketch is only an explanation of how the player steers; it
-  is not a group inside the game. Nobody in the game is loyal to the
-  player: loyalty and control point at the government.
+  game through coups and changes of government. The "shadowy cabal" of the
+  sketch is only an explanation of how the player steers; it is not a group
+  inside the game. Loyalty and control point at the government.
 - No victory condition. The player loses when they have no people left.
 
-Code: `internal/sim`.
+**Status:** specification of the politics rework,
+[roadmap M15](../roadmap.md#m15-politics-rework). Not built yet, except for
+[Catastrophes and decay](#catastrophes-and-decay) and
+[Loss condition](#loss-condition). What the game does until then is described
+in this file in git at `0783de8`.
 
-**Status:** politics waits for its own rework by the human
-([human_design/politics.md](../human_design/politics.md)). Until then this
-document keeps the current politics and changes only what the redesigned
-economy forces ([roadmap M14](../roadmap.md#m14-redesign)): jobs instead of
-facilities with staff, indulgences instead of consumer goods, decadence
-without prosperity, yes-or-no facilities. Built: all of that.
+Numbers marked "tune" are first guesses. "World" means one colony: a surface
+colony or a habitat.
 
-## The player and the government
+## Overview
 
-- **The government** is a regime with a form (republic, oligarchy, junta,
-  and so on), a leader, and a coalition of supporters. It runs the state:
-  budgets, laws, wars. Governments rise and fall.
-- **The player** is the puppeteer of whichever government holds power. The
-  player controls it directly, within what the interface offers. The
-  player needs no influence over the government, and the government never
-  ignores the player's orders.
+| Measure | Of | Moves with | When it is low |
+|---------|----|-----------|----------------|
+| [Stability](#stability) | the people of a world | living conditions, war, policing | strikes, riots, insurgency, coups |
+| [Loyalty](#loyalty) | the government of a world, toward the capital | strength, decadence, distance, navy, natives, faction | demands for independence, rebellion |
+| [Faction in power](#factions) | the government of a world | coups | limits what the player may allocate |
 
-Political actions cost no points. Each has **consequences** instead: a
-faction angered, unrest raised, a coup made more likely. What limits the
-player is what those consequences do to the state, not a resource to
-spend.
+The player has no direct political actions (human). They work through the
+allocation of people, ships, fortifications, policies, and the answer to a
+demand for independence.
 
-Any influence mechanic is between **the government and third parties**:
-factions, colonies, alien polities. For example, a faction's loyalty to the
-government, or a colony's.
+The **capital** is the home world. If it is lost, the player's most populous
+colony becomes the capital.
 
-## Selectorate model
+## What the player sees
 
-Each polity (the player's state, and each alien state) has three nested
-groups, as in selectorate theory:
+Stability, loyalty and decadence are numbers from 0 to 100 (decadence 0 to 1)
+inside the game only. The player sees a word (human) and, in the tooltip, the
+causes in order of weight with marks instead of numbers: `++` and `+` for what
+helps, `−` and `−−` for what hurts (double from 10 points up). Events use the
+words too.
 
-| Group | Meaning | Example |
-|-------|---------|---------|
-| Residents | everyone | all population |
-| Selectorate | those who could have a say in choosing the leader | citizens, party members, officers |
-| Winning coalition | those whose support the leader needs | voters of the majority, top generals |
+| Stability | Word | Output | Life support output |
+|-----------|------|--------|---------------------|
+| 75 and up | placid | 100% | 100% |
+| 50 to 75 | orderly | 100% | 100% |
+| 35 to 50 | strikes | 90% | 97% |
+| 20 to 35 | riots | 75% | 95% |
+| 10 to 20 | insurgency | 50% | 90% |
+| below 10 | anarchy | 30% | 85% |
 
-The government form sets the sizes:
+| Loyalty | Word | Meaning |
+|---------|------|---------|
+| 75 and up | devoted | |
+| 50 to 75 | loyal | |
+| 30 to 50 | wavering | |
+| 15 to 30 | resentful | may demand independence, joins a rebellion |
+| below 15 | rebellious | may declare independence |
 
-| Form | Selectorate | Coalition | Notes |
-|------|-------------|-----------|-------|
-| Republic | large | large | spends on public goods; stable but slow |
-| Oligarchy | medium | small | spends on private rewards for elites |
-| Junta | small | small | military-backed; strong policing, coup-prone |
-| Monarchy | small | small | stable succession, weak at reforms |
-| Technocracy | medium | medium | research bonus; unpopular with the masses |
-| Theocracy | large | small | strong cohesion; resists some technologies |
+Decadence keeps its words: driven, comfortable, complacent, decadent.
 
-The core rule: a leader must keep the winning coalition better off than a
-challenger would. Small coalitions are cheap to buy with private rewards;
-large coalitions need public goods (infrastructure, safety, prosperity).
+## Stability
+
+How orderly and placid the masses of a world are, as distinct from the
+elites. The target is the sum of (tune):
+
+| Part | Points |
+|------|--------|
+| Living conditions: the mean of the shares met of life support and indulgences, each at most 100% | up to 80 |
+| Surplus of indulgences, full at 50% | up to 10 |
+| Fortifications (policing) | 5 |
+| Each war, at most two | −5 |
+| Blockade | −20 |
+| Machine uprising | −20 |
+| Coup, fading to 0 over two years | −20 |
+| Policies and technologies | see [below](#policies) |
+
+- `difficulty.unrest` multiplies the negative parts.
+- Stability closes 30% of the gap to its target each month.
+- During riots or worse a random facility is destroyed with a chance of 5% a
+  month. If it is the relay that links the system, the world is
+  [cut off](#relays-and-lost-contact).
+- Decadence is not a part: it is independent of stability (human). Neither is
+  the faction in power, but the militarists' limit on indulgences costs 20
+  points of living conditions.
+
+## Loyalty
+
+How loyal the government of a world is to the capital's. The capital is
+completely loyal to itself: always 100. Elsewhere the target is 90 plus
+(tune):
+
+| Part | Points |
+|------|--------|
+| Strength | −40 × √(people / people of the capital), at most −40 |
+| Decadence | −20 × (decadence of the capital − of the world), only if the capital's is higher |
+| Distance, same body as the capital | 0 |
+| Distance, same system | −2 |
+| Distance, other system | −5 − 0.3 per light-year, at most −20 |
+| Navy: the player's armed ships in the system | +20 × firepower / 200, at most +20 |
+| Natives | −10 × share of people born there |
+| Another faction in power than in the capital | −20 |
+| Denied demand, or retaken by force; fades to 0 over ten years | −20 |
+| Policies and technologies | see [below](#policies) |
+
+- `difficulty.unrest` multiplies the negative parts.
+- Loyalty closes 5% of the gap to its target each month. A new colony starts
+  at its target.
+- **Natives:** each colony keeps the share of its people who were born there.
+  Births are natives; everyone who arrives, by ship or from another colony at
+  the same body, is not; deaths take both alike. With usual births half of
+  a colony is native after 30 to 50 years.
+- Firepower counts the modules before technology. Ships at any place in the
+  system count for every world there; ships passing through in warp do not.
+
+Example: a colony on Mars with 100 million people, fully native, under a
+completely decadent capital of 8 billion while it has no decadence itself:
+90 − 4 − 20 − 2 − 10 = 54, loyal. With another faction in power 34, wavering.
+The same colony 40 light-years away: 39, and 19 with another faction, which is
+resentful. A garrison of 200 firepower lifts that to 39.
+
+### Independence
+
+Checked monthly for every world of the player's with people, in contact, other
+than the capital, and without a machine uprising. Chances are per month
+(tune).
+
+- **Demand:** a resentful world demands independence with a chance of 2%, at
+  most once in 5 years. The player grants or denies it on F6. No answer within a year
+  is a denial.
+  - Granted: the world becomes an independent polity at peace, with a
+    relation of +20.
+  - Denied: loyalty takes the "denied demand" part of the table.
+- **Declaration:** a rebellious world declares independence with a chance of
+  5%. Every other resentful or rebellious world joins with a chance of 50%.
+  Together they form one new polity, at war with the player.
+
+### Independent polities
+
+- A polity that left holds one or more worlds. Its main world is the most
+  populous; the polity is named after it ("Mars Free State") and its worlds are
+  the polity's systems.
+- Each world goes on under computer control: automatic allocation, within the
+  limits of its own faction in power, and automatic construction, with their
+  own policy.
+- Like now, such polities build no fleets. Their garrisons and defenses
+  resist. Whether rebels fight back in space waits for the combat rework.
+- Relations drift as before (see [life.md](life.md#as-implemented-m9)); peace
+  can be offered.
+- A world retaken by troops gets the capital's faction in power and the
+  "retaken by force" part.
+- The player's ships in the systems of a polity that left stay the player's.
 
 ## Factions
 
-The population is grouped into **factions**: interest groups such as
-industrialists, military, scientists, labor, clergy, colonists,
-xenophiles, xenophobes. Each faction has:
+Every world has one of three factions in power (human). The faction limits
+the **targets** of that world's allocation, in every allocation mode:
 
-- **Size**: share of residents.
-- **Power**: share of the selectorate and coalition it controls.
-- **Demands**: a few things it wants (budget share, policies, wars, rights
-  for colonies).
-- **Satisfaction**: how well its demands are met.
-- **Loyalty to the government**: how far it backs the government, the
-  measure that replaces the old "cabal influence".
+| Faction | Wants | Limits |
+|---------|-------|--------|
+| Populists | to please the masses | life support and indulgences not below the need |
+| Militarists | strength, despising weakness | indulgences not above half the need |
+| Moralists | moral behavior, wary of novelty | indulgences not above the need; research not above life support |
 
-Factions are generated from the starting society and change over time
-(colonies grow colonist factions, alien contact creates xeno factions).
+- "Need" is the share of workers that covers 100%, see
+  [economy.md](economy.md#allocation). It moves with decadence and technology,
+  so the limits are applied every month: a target outside them is moved to the
+  limit, and the other jobs share the difference in proportion.
+- If populists cannot meet both needs, life support comes first.
+- The limits count for the targets, not for the actual shares, which follow at
+  the usual pace. A habitat in open space or in tow has no targets and no limits.
+- Automatic allocation works within the limits. Under militarists it sets
+  indulgences to half the need: decadence dies out in a decade, and the people
+  are orderly instead of placid.
+- Workers change jobs at a speed that depends on the faction: militarists
+  1.25, moralists 1, populists 0.75.
+- The capital's faction also decides which [policies](#policies) are allowed
+  anywhere.
+- A new colony or habitat starts with the capital's faction. The home world
+  starts with the one from `start.faction` (populists by default).
 
-## Government actions
+## Coups
 
-The government acts on factions and on its own form. Actions are free;
-their consequences are the price. Repeating an action on the same target
-gives **diminishing returns**: it works less and its side effects grow,
-until the target's fatigue wears off over about a year.
+Checked monthly for every world with people and without a machine uprising,
+also the capital (tune).
 
-| Action | Effect | Consequence |
-|--------|--------|-------------|
-| Propaganda (please) | raise a faction's satisfaction | the other factions resent the favoritism and lose loyalty |
-| Propaganda (smear) | lower a faction's satisfaction | that faction loses loyalty |
-| Suppress | halve a faction's power for a year | it loses satisfaction and loyalty, so unrest rises |
-| Push a reform | change the government form gradually | factions with less power under the new form lose loyalty; a coup gets more likely while it runs |
-| Replace the leader | appoint one of a few candidates | the coalition loses loyalty over the change |
+- **Chance:** 1% a year, plus 0.6% for each point of stability below 50, so
+  up to 31%. Policies lower it. None within ten years of the last attempt
+  on that world.
+- **Who:** one of the two factions not in power, drawn by weight. This is how
+  the player influences what comes next:
 
-**Loyalty** drives what the government must fear: the coalition's loyalty
-is the government's support (elections, reshuffles); a disloyal military
-stages coups; disloyal factions lower stability and so feed unrest and
-revolution; and disloyal factions work less in the jobs they run.
+  | Faction | Weight |
+  |---------|--------|
+  | Populists | 1 + 4 × missing share of living conditions |
+  | Militarists | 2 + 1 per war, at most 2, + 1 during a blockade |
+  | Moralists | 1 + 4 × decadence |
 
-## Stability and unrest
+- **Success:** 50% plus 1% per point of stability below 50, or minus 1% per
+  point above, between 10% and 90%; 10 points less with fortifications.
+- **If it succeeds**, the faction takes power, with its limits. The world stays
+  in the polity. Its loyalty changes through the part for another faction in
+  power: down if it left the capital's faction, up if it joined it.
+- **If it fails**, the old faction stays and the attempt is over for ten years.
+- Either way stability takes the coup part of its table.
+- **In the capital** a successful coup changes the loyalty of every world at
+  once by the same part, and switches off the policies the new faction forbids.
 
-- Each colony has **stability** (0 to 100) from: faction satisfaction,
-  living conditions (life support, indulgences), policing, propaganda,
-  recent events.
-- Low stability raises **unrest**. Unrest produces, in rising order:
-  strikes (lower output), riots (damage), insurgency (armed resistance),
-  secession (the colony leaves and becomes an independent polity under
-  computer control; see [Loss condition](#loss-condition)).
-- Every number in stability has a breakdown tooltip (see
-  [interface.md](../interface.md#principles)).
+There are no elections and revolutions any more; a very unstable world has
+coups instead.
 
-## Regime change
+## Relays and lost contact
 
-Governments fall in three ways:
+What is in contact and how relays link systems is specified in
+[ships.md](ships.md#contact): a system is linked as a whole, by a colony's
+relay or a ship's.
 
-| Event | Cause | Result |
-|-------|-------|--------|
-| Election or succession | regular, by form | new leader, same form |
-| Coup | coalition loyalty low, military faction strong | new leader, often new form (junta) |
-| Revolution | residents' unrest high across many colonies | new form, new coalition; violent |
+- When a system outside the capital's loses its link, its ships and colonies are
+  out of contact at once. The player sees their last known state.
+- If it has no link at the next monthly step, its colonies with people
+  **secede** (human). All that can still reach each other, in one system or
+  through relays, form one polity together. It is independent, not at war.
+  The month's grace keeps a passing gap in a chain of ships from breaking up
+  the state.
+- The player learns nothing of it: the colonies stay on the lists as out of
+  contact, with their last known state, until one of the player's relays in
+  contact reaches the system again. Then the event log says since when they
+  have governed themselves.
+- Colonies without people cannot secede. They stay the player's, out of
+  contact, and their construction automation builds a relay.
 
-After a regime change the player steers the new government at once. Its
-form changes who holds power and whom it must keep content.
+### Coming back
+
+A polity that left by losing contact may rejoin (human):
+
+- `willingness = 100 − 1.5 × years apart − 100 × its people / the player's people`,
+  in percent, from 0 to 100.
+- That is the chance that it asks to rejoin when contact is back, and again
+  every 5 years while there is contact and peace. The player accepts or
+  refuses on F6 within a year.
+- Its worlds come back with their factions, and loyalty at its target.
+
+Polities that demanded or declared independence do not ask.
+
+## Automation of politics
+
+One mode for the whole polity (see [interface.md](../interface.md#automation)):
+Automatic denies demands for independence and accepts polities that want to
+come back; Advised, the default, proposes the same; Manual leaves it to the
+player. It never changes policies or allocation.
+
+## Policies
+
+Toggles for the whole polity, off until the player turns them on. Each has a
+price in stability of all worlds, in loyalty, or in output, and the faction in
+power **in the capital** forbids some (human). Percentages multiply, with
+each other and with those of technologies (decision, human): +20% and −15%
+make ×1.02. Points add up. All numbers: tune.
+
+| Policy | From | Effect | Stability | Loyalty | Forbidden by |
+|--------|------|--------|-----------|---------|--------------|
+| Safety regulation | any dangerous technology | chance of accidents and machine uprisings, and the bonuses of the dangerous technologies, automated factories and labs ×0.5 | | | |
+| Pronatalism | start | births ×1.5; working share ×0.95 | | | |
+| Artificial wombs | artificial wombs | births never below half the base rate | −5 | | moralists |
+| Predictive policing | predictive policing | policing ×2 | | −5 | populists |
+| Five-year plans | computational planning | industry ×1.25; indulgence output ×0.8 | | | populists |
+| Federation | federal charter | | −5 in the capital | +10 | militarists |
+| Heritage programs | cultural preservation | decadence rises half as fast | −5 | | |
+| Citizens' assemblies | citizens' assemblies | workers change jobs at ×0.75 | +5 | +5 | militarists |
+| Total surveillance | total surveillance | policing ×2; coup chance ×0.5 | −5 | −5 | populists |
+| Basic income | universal basic income | indulgences needed ×1.2; working share ×0.95 | +10 | | militarists |
+| Frontier myth | frontier mythology | births ×1.5 in colonies under 100 million people | | −5 | |
+| Social credit | social credit | | +10 | −10 | populists |
+| Chartered companies | chartered companies | industry ×1.25 outside the capital | | −10 | |
+| Liquid democracy | liquid democracy | loyalty lost to another faction in power ×0.5 | −5 | | militarists |
+| Cognitive liberty | neural privacy law | rules out total surveillance and social credit | +5 | +5 | militarists |
+| Longevity treatments | longevity treatments | deaths ×0.7; births ×0.85 | | | |
+| Alien symbionts | alien symbiosis | births and life support output ×1.25 on worlds with alien life | −5 | | moralists |
+| Ageless citizens | negligible senescence | deaths ×0.25; births ×0.5 | | | moralists |
+| Standing navy | space warfare doctrine | firepower of ships ×1.25; industry ×0.95 | | | |
+| Deterrence | deterrence doctrine | aliens declare war 75% less often while the player's ships have 1 000 firepower; relations settle 5 lower | | | |
+| Total mobilization | total mobilization, only in a war | ships and habitats built twice as fast; industry ×1.25; indulgence output ×0.5; ends with the last war | −15 | | |
+| Secure communications | quantum cryptography | coup chance ×0.5 | | −5 | |
+| Private data commons | homomorphic encryption | research ×1.1 | −5 | | |
+| Transparent ledgers | zero-knowledge auditing | | −5 | +10 | |
+| Uploaded minds | whole-brain emulation | deaths ×0.75; working share ×1.1 | −5 | | moralists |
+| AI ministers | algorithmic administration | industry and research ×1.1 | −10 | | moralists |
+
+- A forbidden policy cannot be turned on. When a coup in the capital brings
+  a faction that forbids it, it switches off, with an event.
+- Turning on cognitive liberty switches off total surveillance and social
+  credit, and turning on either of those switches off cognitive liberty
+  (decision, human).
+- Longevity treatments and ageless citizens can run together, and both count
+  (decision, human).
+- New here, because their old effects were about the old factions: the effects
+  of citizens' assemblies, liquid democracy, transparent ledgers and AI
+  ministers.
+
+### Technologies that change politics
+
+[tech-list.md](../tech-list.md) and the game keep the old texts until M15.6.
+
+| Technology | Effect | |
+|------------|--------|-|
+| Planetary administration | the distance part of loyalty ×0.5 | new |
+| Mass media analytics | +5 stability on every world | new |
+| Digital government | coups, denied demands and force are forgotten twice as fast; workers change jobs 25% faster | first half new |
+| Memetic engineering | the natives part of loyalty ×0.5 | new |
+| Distributed command | a blockade costs 10 stability instead of 20 | second half gone |
+| Multiplexed entanglement | riots, accidents, disasters and uprisings never destroy a relay | new |
+| Restorative justice | riots destroy nothing, and stability rises twice as fast | |
+| Interstellar law | declaring war costs 15 relation instead of 30, and peace is accepted at −70 instead of −40 | |
+| Narrative warfare | relations settle 15 points higher | |
+| Xenosociology | a new contact starts 20 points above where the relation settles, and the species' traits show at once | |
+| Century planning | decadence never passes 0.5; a colony above it falls to it by 0.2 a year (decision, human) | |
+
+Interstellar law and narrative warfare also apply to polities that left
+(decision, human).
+
+### Other deeds with a political price
+
+| Deed | Price |
+|------|-------|
+| Bombarding a world with people | 0.1 loyalty a day on every world but the capital; none on a world that machines hold |
+| Scuttling a ship with people aboard | 1 stability per 10 people on every world, from 2 to 20, once |
+| Protecting a biosphere | +1 stability on every world for each, at most +3 |
+| Exploiting a biosphere | −1 stability on every world for each, at most −3; none with gene drives |
+| Sterilizing a biosphere, or terraforming over it | 10 stability on every world, once |
 
 ## Catastrophes and decay
 
 Long-term threats the sketch names, each a slow-building mechanic, not a
 random strike from nowhere:
 
-- **Demographic collapse**: birth rates fall with decadence; a population that shrinks for decades loses output and
-  stability. Countered by policy, immigration, artificial wombs (tech).
+- **Demographic collapse**: birth rates fall with decadence; a population that
+  shrinks for decades loses output and stability. Countered by policy, immigration, artificial wombs (tech).
 - **Decadence**: good living raises private consumption and lowers
   willingness to work and fight; see
   [economy.md](economy.md#decadence).
@@ -156,49 +359,11 @@ and supervolcanoes exist, and planetary defenses can intercept impacts;
 technologies can be forgotten (see
 [technology.md](technology.md#knowledge-decay)).
 
-Rules, made concrete in `internal/sim/catastrophe.go`, `demography.go` and
-`policy.go` (tune in play-testing). Rolls are monthly per player colony,
+Rules, built in `internal/sim/catastrophe.go` and `demography.go` (tune in
+play-testing). Rolls are monthly per player colony,
 with yearly chances divided by 12 and multiplied by the disasters
 difficulty (rare 0.5, normal 1, frequent 2).
 
-- **Policies** are empire-wide toggles on the politics screen. Each has a
-  consequence instead of a cost:
-  - Safety regulation (once a dangerous technology is known): halves the
-    risk of accidents and uprisings, and the bonuses of the dangerous
-    technologies, automated factories and automated research labs;
-    industrialists' satisfaction target -10.
-  - Pronatalism: births x1.5; the working share x0.95.
-  - Artificial wombs (after the technology): births never fall below half
-    the base rate; the clergy's satisfaction target -15.
-  - The policies of the Society technologies: see
-    [below](#society-technologies-and-policies).
-  - Longevity treatments (after the technology): deaths x0.7, births
-    x0.85.
-  - Alien symbionts (after alien symbiosis): births and life support
-    output x1.25 in colonies on worlds with alien life; the clergy's target -15.
-  - Ageless citizens (after negligible senescence): deaths x0.25, births
-    x0.5; labor's target +10, the clergy's -20. It can run together with
-    longevity treatments, and both count (decision, human).
-  - Standing navy (after space warfare doctrine): firepower of ships x1.25;
-    the military's satisfaction target +10; industry output x0.95.
-  - Deterrence (after deterrence doctrine): alien polities declare war 75%
-    less often while the player's armed ships, wherever they are, have at
-    least 1 000 firepower in all, counting technology and the standing navy;
-    relations with aliens settle 5 points lower.
-  - Total mobilization (after the technology, only during a war): ships and
-    habitats are built twice as fast, industry x1.25; stability -15 in every
-    colony, and indulgence output x0.5. It switches off when the last war ends.
-  - Secure communications (quantum cryptography): coup chance halved;
-    scientists -5.
-  - Private data commons (homomorphic encryption): research +10%;
-    industrialists -10.
-  - Transparent ledgers (zero-knowledge auditing): a corrupt leader costs no
-    stability or satisfaction, but still pleases industrialists (+5;
-    decision, human); industrialists -5.
-  - Uploaded minds (whole-brain emulation): deaths x0.75, the working share
-    x1.1; the clergy -20.
-  - AI ministers (algorithmic administration): leader traits, corruption
-    included, have no effect; scientists +10, labor -10.
 - **Machine uprisings**: every automated research lab and every automated
   factory (human) has a chance of 0.2% a year to start a
   [machine uprising](#machine-uprisings) at its colony. Strong AI doubles
@@ -259,9 +424,9 @@ accidents meanwhile.
 - **The player's means**: ships with troops there join the fight by
   themselves. Ships there with the bombardment order kill 10 machines and
   100 civilians a day per point of firepower, destroy a facility with a
-  chance of 1% per 1 000 points, and cost the loyalty that bombing aliens
-  costs. An order on F4 closes the job the machines come from, research or
-  industry: the machines get no reinforcements, the player none of the
+  chance of 1% per 1 000 points, and cost the loyalty that every bombardment
+  of people costs. An order on F4 closes the job the machines come from,
+  research or industry: the machines get no reinforcements, the player none of the
   output.
 - **The end**: when the machines are gone, the colony goes on with what is
   left, without the lab or factory that rose up. When the garrison and
@@ -279,148 +444,54 @@ accidents meanwhile.
 
 ## Loss condition
 
-The player steers exactly **one polity**. Anything that leaves it (a
-seceded colony, a rebel faction that takes a colony, a colony conquered by
-aliens) becomes or joins a separate polity under computer control, using the
-same AI as alien polities. The player can deal with it only from outside:
-diplomacy, trade, war, or winning it back.
+The player steers exactly **one polity**. Anything that leaves it (a world that
+demanded or declared independence, one that lost contact, a colony conquered by
+aliens) becomes or joins a separate polity under computer control. The player can
+deal with it only from outside: diplomacy, war, or winning it back.
 
 The game ends when **the player's polity has no population left**: every
-colony has died out, been destroyed, seceded or been conquered.
+colony has died out, been destroyed, left or been conquered.
 
-Losing a government does not end the game: the player steers the next one.
+A coup does not end the game: the player steers the next government.
 
 On loss, show a summary: years survived, peak population, systems reached,
 technologies found, the cause of the end.
 
-## Open questions
+## What goes away
 
-- Can the player move their steering into another polity (an alien one,
-  or a seceded colony)? Proposed: no, at least not at first.
-- With unemployment gone (all workers have a job), labor has one demand less.
+Decided (human): the six interest groups with size, power, satisfaction and
+loyalty; the selectorate and the winning coalition; government forms; leaders,
+traits and candidates; elections, successions, reshuffles and revolutions;
+propaganda, suppression, reforms and fatigue; the loss of output from
+disloyal groups; secession from low stability.
 
+Alien polities have a faction in power instead of a government form (see
+[life.md](life.md#as-implemented-m9)).
 
 ## Decisions
 
-- Leaders: named, with 2 or 3 traits, no full character simulation
-  (decided for M6).
-- M11: actions cost no points; repeats have diminishing returns; the
-  actions are propaganda, suppress, reform and replacing the leader from
-  candidates; loyalty drives support, coups, stability and job
-  output; automation always follows the player's policies.
+Human, for this rework:
 
-## As implemented (M6, reworked in M11)
+- Nothing of the old politics that human_design/politics.md does not name stays.
+- The limits on a world are those of its own faction in power, not the
+  capital's.
+- Policies stay. They cost stability or loyalty, and the capital's faction
+  forbids some.
 
-Code: `internal/sim/politics.go`, `stability.go`, `actions.go`,
-`regime.go`, `secession.go`, `politicsauto.go`. The politics step runs
-monthly. M6 had influence points, cabal influence and a government that
-could ignore orders; M11 removed them (a misreading of the sketch).
+## Assumptions to confirm
 
-- **Factions:** labor, industrialists, military, scientists, clergy and
-  colonists. Size is a fixed share of the capital's residents; colonists
-  are the residents of other colonies. Power is size times a per-form
-  multiplier, normalized. The winning coalition is the most powerful
-  factions until they hold more than half the power.
-- **Demands:** labor wants needs met at home, colonists want needs met in
-  the colonies, industrialists a fifth or more of all workers in industry,
-  the military fortifications at every colony of a million people and
-  focus on military research, scientists a fifth or more of all workers in
-  research, the clergy no focus on biology. Satisfaction closes 20% of the
-  gap to its target each month. Leader traits (hawk, dove, technophile,
-  traditionalist, populist, elitist, reformer, corrupt) shift targets.
-- **Loyalty:** each faction's loyalty closes 10% of the gap to its
-  satisfaction each month. The government's support is the coalition's
-  power-weighted loyalty. Below loyalty 50 a faction's job loses output,
-  down to half at 0: industry (industrialists), research (scientists), the
-  strength of defense lasers and garrisons (military, until distributed
-  command is known).
-- **Stability:** half of the size-weighted faction satisfaction, half of
-  living conditions (the mean of the shares met of life support and
-  indulgences, each at most 100%), up to +10 from a surplus of indulgences
-  (at 50% surplus), +5 from fortifications,
-  -0.2 per point of size-weighted loyalty below 50, -5 away from the
-  capital, -5 under a corrupt leader; policies and technologies change it
-  (see below). It closes 30% of the gap each
-  month. Stages: strikes below 50, riots below 35 (a random facility
-  is destroyed with a chance of 5% a month), insurgency below 20, secession below 10. Output drops to
-  90%, 75%, 50% and 30%, life support to 97%, 95%, 90% and 85%.
-- **Actions** (free): please (+15 satisfaction; every other faction -2
-  loyalty), smear (-15 satisfaction, -5 loyalty), suppress (half power for
-  a year, -20 satisfaction and loyalty), reform (+25 progress, four in a
-  row change the form; factions with a smaller power multiplier under the
-  target form -5 loyalty), replace the leader (one of 3 candidates; each
-  coalition faction -10 loyalty). Each action adds 1 fatigue to its
-  target faction (reform and leader changes to the government); at
-  fatigue F the effect is divided by 1 + F and the loyalty losses are
-  multiplied by 1 + F. Fatigue falls by 1/12 a month.
-- **Scuttling a ship** with people aboard costs labor and the military
-  1 loyalty per 10 people (2 to 20); see
-  [ships.md](ships.md#towing).
-- **Automation** (one action a month): with a colony below 40 stability,
-  it pleases the least satisfied faction of at least 5% power; otherwise
-  it courts the least loyal coalition faction below 40 loyalty. It skips
-  factions with fatigue 0.5 or more.
-- **Regime change:** republics and technocracies vote every 4 years, with
-  a two-term limit; monarchs die at random; other forms replace leaders
-  below 25 support. Military coups happen when the military's loyalty is
-  below 35: monthly chance (35 - loyalty) / 100 x power x 2, raised by up
-  to double while a reform runs. Mean stability below 25 for 3 months
-  brings a revolution toward the most aggrieved faction's form. After a
-  coup or revolution the faction that won has loyalty at least 70.
-- **Secession:** a colony other than the capital in the secession stage
-  for 3 months becomes a passive computer polity. The game is lost when
-  the player has no population; the end screen shows years, peak
-  population, technologies and systems.
+- The capital's system always counts as linked, even if the home world loses
+  its relay. Otherwise one riot there would break up the whole polity.
+- A lost system secedes at the next monthly step, not in the same hour.
+- Denying a demand costs loyalty only on that world.
+- Low stability no longer makes a world leave; it brings coups. Only low
+  loyalty and lost contact do.
+- Which policies each faction forbids, and the four new policy effects.
+- The speed at which workers change jobs under each faction.
+- Polities that left in anger can only be won back by force.
 
-## Society technologies and policies
+## Open questions
 
-Code: `internal/sim/society.go` (numbers and small rules) and `policy.go`
-(the `Policies` table: the technologies that make a policy available, its
-satisfaction changes, its modifiers and the policies it excludes). The
-list is in [tech-list.md](../tech-list.md#society).
-
-Policies, off until the player turns them on. Politics automation never
-changes them. Percentages multiply, with each other and with those of
-technologies (decision, human): +20% and -15% make x1.02. Points, such as
-stability and satisfaction, add up; satisfaction numbers shift the
-factions' targets.
-
-| Policy | Effect | Satisfaction |
-|--------|--------|--------------|
-| Predictive policing | fortifications give 10 stability instead of 5 | labor -5 |
-| Five-year plans | industry +25%; indulgence output x0.8 | |
-| Federation | +5 stability in colonies other than the capital | colonists +10, military -10 |
-| Heritage programs | decadence rises half as fast | clergy +5, scientists -5 |
-| Citizens' assemblies | | labor +10, colonists +10, industrialists -10, military -5 |
-| Total surveillance | stability from policing x2; coup chance x0.5 | labor -10, scientists -10 |
-| Basic income | indulgences needed +20%; working share x0.95 | labor +15 |
-| Frontier myth | births x1.5 in colonies under 100 million people | industrialists -5 |
-| Social credit | +10 stability in every colony | labor -5, scientists -10, clergy -5 |
-| Chartered companies | industry +25% outside the capital | colonists -15 |
-| Liquid democracy | a reform push makes twice the progress | military -10; in a republic every faction +5 |
-| Cognitive liberty | rules out total surveillance and social credit | scientists +15, labor +5 |
-
-Technologies that work without a policy:
-
-- Planetary administration: colonies with a relay have no penalty for
-  their distance from the capital.
-- Mass media analytics: propaganda moves satisfaction by 22.5 instead of 15.
-- Memetic engineering: pleasing a faction costs the others no loyalty.
-- Digital government: fatigue falls by 1/6 a month instead of 1/12, and
-  workers change jobs 25% faster.
-- Restorative justice: riots destroy nothing, and a colony below its
-  stability target closes 60% of the gap each month. Falls keep their pace.
-- Interstellar law: declaring war costs 15 relation instead of 30, and
-  peace is accepted at -70 instead of -40.
-- Narrative warfare: relations settle 15 points higher.
-- Xenosociology: a new contact starts 20 points above where the relation
-  settles, and the species' traits show as soon as the player finds it.
-- Century planning: decadence never passes 0.5.
-
-Decisions (human):
-
-- Turning on cognitive liberty switches off total surveillance and social
-  credit, and turning on either of those switches off cognitive liberty.
-- A colony past half decadence when century planning arrives falls to half
-  by 0.2 a year.
-- Interstellar law and narrative warfare also apply to seceded colonies.
+- Can the player move their steering into another polity (an alien one,
+  or one that left)? Proposed: no, at least not at first.
+- Do rebels build fleets? Waits for the combat rework.

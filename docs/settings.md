@@ -39,14 +39,14 @@ document in the same change that adds it to the code.
 | `start.species` | enum | `human` | `human` | planned | Player species. Only humans at first. |
 | `start.home` | enum | `earthlike` | `earthlike`, `marginal`, `harsh` | done | Quality of the home world. `earthlike`: 0.7 to 1.5 M⊕, 0.7 to 1.5 atm N₂-O₂, oceans on 50 to 80% of the surface, habitability 85 or more. `marginal`: 0.5 to 2.5 M⊕, near an edge of the habitable zone, thin (0.5 to 0.65 atm) or thick (1.8 to 2.3 atm) air, oceans on 20 to 50%, habitability 65 to 85. `harsh`: high gravity (1.5 to 2.5 M⊕, which strains health) or strong seasons, oceans on 5 to 20%, habitability 55 to 75. All three are breathable. Habitability: [design/terraforming.md](design/terraforming.md#habitability). Code: `forceHome` in `internal/gen/planets.go`. |
 | `start.system` | enum | `generated` | `generated`, `sol` | done | `sol` places the real Solar System as the home system. Earth is the home world; the Sun, the planets, Ceres, Pluto, the major moons and both belts carry their real names and rounded real values. |
-| `start.government` | enum | `republic` | see [design/politics.md](design/politics.md) | done | Starting form of the visible government. |
+| `start.faction` | enum | `populists` | `populists`, `militarists`, `moralists` | planned (M15) | Faction in power on the home world at the start, see [design/politics.md](design/politics.md#factions). Replaces `start.government` (form of government, default `republic`), which the game still has. |
 | `start.empire_name` | string | `Terran Union` | 1 to 40 characters | done | Display name. Changeable during the game (from M6). |
 
 ### Difficulty
 
 | Key | Type | Default | Range | Status | Description |
 |-----|------|---------|-------|--------|-------------|
-| `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | done | How fast unrest grows from bad conditions. Scales every negative stability part: x0.5 (low), x1, x1.5 (high). |
+| `difficulty.unrest` | enum | `normal` | `low`, `normal`, `high` | done | How fast unrest grows from bad conditions. Scales every negative part of stability, and from M15 of loyalty: x0.5 (low), x1, x1.5 (high). |
 | `difficulty.disasters` | enum | `normal` | `rare`, `normal`, `frequent` | done | Frequency of accidents and natural disasters: chances x0.5, x1 or x2. Set on the new game screen and stored in the save. See [design/politics.md](design/politics.md#catastrophes-and-decay). |
 | `difficulty.aliens` | enum | `normal` | `passive`, `normal`, `aggressive` | done | Behavior of alien civilizations. `passive`: aliens never declare war and build fleets at half rate in a war; `aggressive`: twice the chance to declare war and 1.5 times the fleets. |
 | `difficulty.tech_luck` | enum | `normal` | `all`, `kind`, `normal`, `harsh` | done | Base chance that a breakthrough unlocks a non-core tech instead of missing it for good: `harsh` 35%, `normal` 50%, `kind` 65%, `all` 100% (nothing is missed). At least half of all techs unlock at every setting. See [design/technology.md](design/technology.md). |

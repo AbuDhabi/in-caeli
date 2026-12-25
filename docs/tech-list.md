@@ -8,7 +8,10 @@ game begins. All others can be missed. The rules are in
 The names and their order are unchanged. The effects are those of the
 redesign ([roadmap M14](roadmap.md#m14-redesign)). Percentages multiply.
 
-A test compares this list with the game.
+A test compares this list with the game. So the satisfaction of interest groups
+(labor, clergy and so on) and the other effects on politics stay here until
+roadmap M15.6 replaces them by the tables in
+[design/politics.md](design/politics.md#policies).
 
 ## Physics
 

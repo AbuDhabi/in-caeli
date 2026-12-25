@@ -18,7 +18,11 @@ Status: specification. Nothing below is built yet unless it says so or the
    Every frequent action has a key. The mouse does everything else.
 4. **Nothing important is hidden.** Every number the simulation uses for a
    decision the player cares about can be inspected in a tooltip that shows
-   how it was computed ("Stability 54 = faction satisfaction 28 + living conditions 31 - war 5").
+   how it was computed ("Research 72 a day = 2 × √(1 296 000 workers / 1 000) × richness 1").
+   Exception (human): stability, loyalty and decadence show as words, never as
+   numbers. Their tooltips list the causes by weight, marked ++, +, − or −−,
+   see [politics.md](design/politics.md#what-the-player-sees). Not built yet for
+   stability and loyalty (M15).
    As implemented: tooltips are terse references, not tutorials. Every
    button, automation mode, policy, setting on the new game screen and
    table column whose meaning is not obvious has one: mode buttons say what
@@ -104,12 +108,12 @@ the details panel overlays the main view instead.
 |-----|--------|---------|
 | F1 | System map | Orbits, bodies, ships and stations of one star system; enemy fleets are red diamonds below their body |
 | F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
-| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact. The jobs' columns are headed by their icons. A habitat shows no habitability. Click a row to select the colony's body; double click opens the colony on F4. Built. |
+| F3 | Colonies | Table of all colonies: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, stability, contact; from M15 also faction in power and loyalty, all in words. The jobs' columns are headed by their icons. A habitat shows no habitability. Click a row to select the colony's body; double click opens the colony on F4. Built. |
 | F4 | Economy | One colony: its jobs, society, facilities and projects. See [Economy screen](#economy-screen-f4). |
 | F5 | Research | One column per field: the field's label with a focus switch, and its progress bar, above its technologies in line order: a filled slot with its icon for each known one (tooltip: field, sub-area, core or start, effect), an empty slot for each one not known, missed or not reached yet; the column header gives known of all; each column scrolls. The focus switch is on for at most one field; its tooltip says that focus doubles this field, halves the others and loses a quarter of all points. The top shows research points a day, the mode of the focus automation and, in Advised mode, a button that accepts its proposal. Built. |
-| F6 | Politics | Government (coalition loyalty, coup risk, reform), leader candidates, reforms, factions with loyalty and please, smear and suppress buttons, under them the policy toggles (those whose technology is known, total mobilization only during a war; the list scrolls with the mouse wheel), colony stability. Every button has a terse tooltip: its effects in numbers, the factions it angers (trait shifts for candidates, losers of power for reforms, satisfaction shifts and excluded policies for policies), and the current fatigue |
+| F6 | Politics | Demands, policies and worlds, see [Politics screen](#politics-screen-f6). |
 | F7 | Fleets | Ships, orders and ship classes. See [Fleets screen](#fleets-screen-f7). |
-| F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits. M10: "Declare war" and "Offer peace" buttons for each contacted polity, and the losses of a war. A world that machines took is listed without a peace button until it is retaken. |
+| F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits; from M15 also polities that left the player, with their worlds and why they left. M10: "Declare war" and "Offer peace" buttons for each contacted polity, and the losses of a war. A world that machines took is listed without a peace button until it is retaken. |
 | F9 | Automation | All automation settings in one place. The first column has every empire-wide area (research focus, politics, ship design, survey, resettlement, defense, comet towing) with its mode, which a click cycles, and buttons to accept pending proposals. The second has a row per colony with its workers mode and construction mode, the proposals of each under it, and "Set" buttons above that give all colonies one mode. "Body" selects the colony's body and "Economy" also opens F4 on it. Policies stay on the screen named in each row. Built. |
 | F10 | Event log | Full searchable history of events. Built: a table of every event (date, level, text with "(auto)" for automation), newest first, sortable by column, filtered by any text in the filter box, scrolled with the mouse wheel. Clicking an event about a colony selects the colony's body; double click opens it on F4. |
 
@@ -189,9 +193,25 @@ with the whole of it; that holds for every screen with buttons and lines.
 
 | Column | Contents |
 |--------|----------|
-| 1 Jobs and society | Allocation mode, and in Advised mode a button that accepts the proposed targets. Two lines per job: name, workers and the result, then the target with a slider and - and + buttons (1% each) and the actual share. The result is for life support and indulgences the share of the need met (red below 100%), for industry and research points a day. Moving one slider shows how the other targets would change in proportion, and letting go sets them; "lock" on a job keeps its target. Automation ignores locks. The tooltip shows how the need or output is computed. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability; "Resettlement: none/source/destination". |
+| 1 Jobs and society | Allocation mode, and in Advised mode a button that accepts the proposed targets. Two lines per job: name, workers and the result, then the target with a slider and - and + buttons (1% each) and the actual share. The result is for life support and indulgences the share of the need met (red below 100%), for industry and research points a day. Moving one slider shows how the other targets would change in proportion, and letting go sets them; "lock" on a job keeps its target. Automation ignores locks. The tooltip shows how the need or output is computed. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability, and from M15 loyalty and the faction in power, whose limits show as marks on the sliders and say why a target cannot go further; "Resettlement: none/source/destination". |
 | 2 Facilities and terraforming | One row per facility that is known or built: its icon, name and state (built, in the queue with progress, or a build button with price and time at the present output). Dangerous ones carry a warning mark. A built one can be torn down after a confirmation. A facility that cannot work here says why, in full in its tooltip. Under them, with an atmospheric processor or magnetic field generator: for pressure, oxygen and greenhouse strength the present value, the target with - and +, automatic or manual, the change a year and the years left; water with the comets still needed; the field on or off; and the habitability now and at the targets. |
 | 3 Projects | Construction mode and proposal. The queue: name, points done of all, time left; buttons to move up, down and remove. "Build ships and habitats" lists the classes and habitats that can be built here, with price and time. A habitat made from a belt's rock is marked free and goes on next to the others. The time left counts the projects before it; one that waits for a shipyard or the end of a blockade says so. During a machine uprising this column starts with the share the machines hold and the button that closes the job they come from. |
+
+### Politics screen (F6)
+
+Specification for [roadmap M15](roadmap.md#m15-politics-rework); not built yet.
+The rules are in [design/politics.md](design/politics.md). Three columns, each
+scrolling by itself. Until M15 the screen shows the old politics:
+government, leaders, reforms, six interest groups and policies.
+
+| Column | Contents |
+|--------|----------|
+| 1 Government | The capital and its faction in power; what it limits and which policies it forbids, in words. **Waiting for an answer**: each demand for independence with "Grant" and "Deny", each polity that wants to rejoin with "Accept" and "Refuse", and the time left. The mode of the politics automation, with its proposals in Advised mode. |
+| 2 Policies | The toggles: those whose technology is known, total mobilization only in a war. A forbidden one is off, dimmed, and says who forbids it. The tooltip gives effects in numbers, but the price in stability and loyalty with marks. |
+| 3 Worlds | A sortable table: name, faction in power, stability, loyalty, contact. Tooltips on stability and loyalty list the causes; the one on the faction gives its limits and which faction would be the likeliest to try a coup. Click selects the body, double click opens F4. |
+
+A demand for independence, a declaration, a coup, lost contact and a polity that
+wants to rejoin are events that pause the game like other important ones.
 
 ### Fleets screen (F7)
 
@@ -293,7 +313,7 @@ The sketch asks for "plenty of options to automate almost anything". The UI
 model:
 
 - Each management area (colony allocation and construction, research focus,
-  surveying, budget, policing, and so on) has a **mode**:
+  surveying, politics, and so on) has a **mode**:
   - **Manual**: nothing happens without player orders.
   - **Advised**: the game proposes actions; the player confirms them.
   - **Automatic**: the game acts under a **policy** the player sets.
