@@ -433,6 +433,7 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 	if k, ok := g.drag.(jobKey); ok && k.colony == c.ID {
 		target = w.TargetWith(c, k.job, g.dragTo) // what letting go would set
 	}
+	obeyed := w.Obeyed(c)
 	for j := range sim.NumJobs {
 		tip := jobTip(w, c, j)
 		result, clr := "", color.Color(nil)
@@ -467,6 +468,10 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 		}
 		lo, hi := w.JobLimits(c, target, j)
 		tip = allocationTip
+		if v := obeyed[j]; !w.Adrift(c) && math.Abs(v-c.Target[j]) >= 0.005 {
+			tip = "Short of full stability, the people obey only in part and settle at " + formatShare(v) + ".\n" + tip
+		}
+		restTip := tip
 		if lo > 0 || hi < 1 {
 			tip = fmt.Sprintf("The %v allow %s to %s, between the marks.\n", c.Faction, formatShare(lo), formatShare(hi)) + tip
 		}
@@ -476,7 +481,7 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 			l.add(item{r: minus, text: "-", cmd: set(c.Target[j] - sliderStep), tip: "Target -1%"},
 				item{r: plus, text: "+", cmd: set(c.Target[j] + sliderStep), tip: "Target +1%"})
 		}
-		l.add(sl, item{r: rest, text: formatShare(target[j]) + ", now " + formatShare(c.Share[j]), dim: true, tip: allocationTip})
+		l.add(sl, item{r: rest, text: formatShare(target[j]) + ", now " + formatShare(c.Share[j]), dim: true, tip: restTip})
 	}
 }
 
@@ -491,7 +496,7 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 	s.jobRows(l, c)
 	l.line("In power: "+c.Faction.String(), factionTipOf(w, c), nil)
 	l.line(fmt.Sprintf("%.1f%% of the workers change jobs a month", 100*w.LaborSpeed(c)),
-		"Faster with stability, under militarists and with some technologies; slowest under populists.", nil)
+		"Faster with stability, under militarists and with some technologies; slowest under populists. For a need that is not covered they always move as fast as at full stability.", nil)
 	a, b := c.IndustryWeight, c.ResearchWeight
 	set := func(industry, research float64) sim.Command {
 		return sim.SetJobWeights{Colony: c.ID, Industry: max(0, industry), Research: max(0, research)}
@@ -925,7 +930,7 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 
 // Tooltips of the economy screen.
 const (
-	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month.\nAutomatic: life support first, then indulgences, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
+	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month; the less stable the world, the slower, and the more they keep to what they need of life support and indulgences instead.\nAutomatic: life support first, then indulgences, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
 	lockTip         = "Locked, this target stays when another one changes. Automation ignores locks."
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."

@@ -119,7 +119,8 @@ Changes the air toward three targets the player sets:
   each by hand.
 - With automatic allocation, a fifth of the workers that the needs leave over
   become surplus while there is work (see
-  [economy.md](economy.md#allocation-automation)).
+  [economy.md](economy.md#allocation-automation)). An unstable world gives
+  less, as its people obey only in part (see [economy.md](economy.md#allocation)).
 - Construction automation builds a processor only where the targets would
   raise habitability, and never on a world with native life.
 - Oxygen needs at least 0.1 atm, greenhouse strength any air at all, and a

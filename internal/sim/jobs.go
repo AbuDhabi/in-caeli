@@ -39,7 +39,9 @@ const (
 	elevatorRichness = 0.75 // the same at a world with a space elevator
 
 	targetMargin = 1.02 // life support the automatic target gives, against the need
-	laborSpeed   = 0.01 // share of the workers who change jobs in a month at stability 50
+
+	laborSlow = 0.001 // share of the workers who change jobs in a month at stability 0
+	laborFast = 0.015 // the same at stability 100, or to cover a need
 
 	surplusBirths  = 0.5 // share of the life support surplus added to births
 	surplusMax     = 0.1 // most births it adds
@@ -261,13 +263,44 @@ func (w *World) startJobs(c *Colony) {
 }
 
 // LaborSpeed returns the share of colony c's workers that can change jobs in
-// a month.
-func (w *World) LaborSpeed(c *Colony) float64 {
-	return laborSpeed * (0.5 + c.Stability/100) * laborFactor[c.Faction] * w.Modifier(ModLabor)
+// a month to follow the targets.
+func (w *World) LaborSpeed(c *Colony) float64 { return w.laborSpeed(c, c.Stability) }
+
+func (w *World) laborSpeed(c *Colony, stability float64) float64 {
+	return (laborSlow + (laborFast-laborSlow)*stability/100) * laborFactor[c.Faction] * w.Modifier(ModLabor)
+}
+
+// needs returns the shares of colony c's workers that its people want
+// themselves: life support, with that of a magnetic field, and indulgences as
+// far as they need them, and the rest as the targets split it.
+func (w *World) needs(c *Colony) (n [NumJobs]float64) {
+	n[JobLifeSupport] = min(1, w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c))
+	if i := w.JobNeed(c, JobIndulgences); !math.IsInf(i, 1) {
+		n[JobIndulgences] = min(1-n[JobLifeSupport], i)
+	}
+	left := 1 - n[JobLifeSupport] - n[JobIndulgences]
+	n[JobIndustry] = left
+	if free := c.Target[JobIndustry] + c.Target[JobResearch]; free > 0 {
+		n[JobIndustry] = left * c.Target[JobIndustry] / free
+		n[JobResearch] = left * c.Target[JobResearch] / free
+	}
+	return n
+}
+
+// Obeyed returns the shares that colony c's workers move toward: the targets
+// at stability 100, what the people need at 0, and between them in proportion
+// (human).
+func (w *World) Obeyed(c *Colony) [NumJobs]float64 {
+	t := w.needs(c)
+	for j := range NumJobs {
+		t[j] += c.Stability / 100 * (c.Target[j] - t[j])
+	}
+	return t
 }
 
 // moveWorkers runs monthly: automation sets the targets, the faction in power
-// keeps them within its limits, and workers change jobs toward them.
+// keeps them within its limits, and workers change jobs toward them as far as
+// they obey.
 func (w *World) moveWorkers(c *Colony) {
 	if w.Adrift(c) {
 		c.Share = allLife
@@ -278,16 +311,35 @@ func (w *World) moveWorkers(c *Colony) {
 	} else {
 		c.Target = w.limited(c, c.Target) // the needs move
 	}
-	gap := 0.0 // share of the workers in the wrong job
+	goal, needs := w.Obeyed(c), w.needs(c)
+	// Those who leave a job go first to a need that is not covered. The people
+	// see to that themselves, so it does not slow down with unrest.
+	var gap, short float64 // shares of the workers in the wrong job, and those of them a need lacks
+	var lack [NumJobs]float64
 	for j := range NumJobs {
-		gap += math.Abs(c.Target[j]-c.Share[j]) / 2
+		gap += math.Abs(goal[j]-c.Share[j]) / 2
+		if j == JobLifeSupport || j == JobIndulgences {
+			lack[j] = max(0, min(goal[j], needs[j])-c.Share[j])
+			short += lack[j]
+		}
 	}
 	if gap == 0 {
 		return
 	}
-	k := min(1, w.LaborSpeed(c)/gap)
+	fast, slow := 1.0, 1.0 // how much of each part is done this month
+	if short > 0 {
+		fast = min(1, w.laborSpeed(c, 100)/short)
+	}
+	if gap > short {
+		slow = min(1, w.LaborSpeed(c)/(gap-short))
+	}
 	for j := range NumJobs {
-		c.Share[j] += k * (c.Target[j] - c.Share[j])
+		d := goal[j] - c.Share[j]
+		toNeeds := lack[j]
+		if d < 0 {
+			toNeeds = d * short / gap // leaves to cover a need
+		}
+		c.Share[j] += fast*toNeeds + slow*(d-toNeeds)
 	}
 }
 

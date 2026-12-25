@@ -194,11 +194,11 @@ func TestLaborSpeed(t *testing.T) {
 		stability float64
 		want      float64
 	}{
-		{Moralists, 50, 0.01},
-		{Moralists, 0, 0.005},
+		{Moralists, 50, 0.008},
+		{Moralists, 0, 0.001},
 		{Moralists, 100, 0.015},
-		{Militarists, 50, 0.0125},
-		{Populists, 50, 0.0075},
+		{Militarists, 50, 0.01},
+		{Populists, 50, 0.006},
 		{Populists, 100, 0.01125},
 	} {
 		w := testWorld()
@@ -218,11 +218,11 @@ func TestLaborSpeed(t *testing.T) {
 
 func TestMoveWorkers(t *testing.T) {
 	w, c := bareColony(1e6)
-	c.Allocation = Manual
+	c.Allocation, c.Stability = Manual, 100
 	c.Share = [NumJobs]float64{0.4, 0.1, 0.5, 0}
 	c.Target = [NumJobs]float64{0.4, 0.1, 0.3, 0.2}
 	w.moveWorkers(c)
-	if want := 0.0075; math.Abs(c.Share[JobResearch]-want) > 1e-9 || math.Abs(c.Share[JobIndustry]-0.4925) > 1e-9 {
+	if want := 0.01125; math.Abs(c.Share[JobResearch]-want) > 1e-9 || math.Abs(c.Share[JobIndustry]-0.48875) > 1e-9 {
 		t.Errorf("after a month %v, want research %g", c.Share, want)
 	}
 	for range 39 {
@@ -233,6 +233,50 @@ func TestMoveWorkers(t *testing.T) {
 			t.Errorf("after 40 months %v, want %v", c.Share, c.Target)
 			break
 		}
+	}
+}
+
+// TestObeyed checks that the workers follow the targets as far as the world is
+// stable, and else see to what they need (human).
+func TestObeyed(t *testing.T) {
+	for _, tt := range []struct{ stability, targets float64 }{{100, 1}, {75, 0.75}, {50, 0.5}, {0, 0}} {
+		w, c := bareColony(1e6)
+		c.Allocation, c.Faction = Manual, Militarists
+		life, fun := w.JobNeed(c, JobLifeSupport), w.JobNeed(c, JobIndulgences)
+		c.Target = [NumJobs]float64{life / 2, 0, (1 - life/2) * 3 / 4, (1 - life/2) / 4}
+		c.Stability = tt.stability
+		got := w.Obeyed(c)
+		if !near(got[JobLifeSupport], life*(1-tt.targets/2)) || !near(got[JobIndulgences], fun*(1-tt.targets)) ||
+			!near(got[JobIndustry], 3*got[JobResearch]) || !sums(got) {
+			t.Errorf("stability %g: %v with needs %g and %g, targets %v", tt.stability, got, life, fun, c.Target)
+		}
+		for range 2000 {
+			w.moveWorkers(c)
+		}
+		for j := range NumJobs {
+			if math.Abs(c.Share[j]-got[j]) > 1e-9 {
+				t.Errorf("stability %g: ends at %v, want %v", tt.stability, c.Share, got)
+				break
+			}
+		}
+	}
+}
+
+// TestNeedsFirst checks that in anarchy workers still leave for a need that is
+// not covered at full speed, while other jobs hardly change.
+func TestNeedsFirst(t *testing.T) {
+	w, c := bareColony(1e6)
+	c.Allocation, c.Faction, c.Stability = Manual, Moralists, 0
+	life, fun := w.JobNeed(c, JobLifeSupport), w.JobNeed(c, JobIndulgences)
+	left := 1 - life - fun
+	c.Target = [NumJobs]float64{life, fun, 0, left}
+	c.Share = [NumJobs]float64{life - 0.05, fun, left + 0.05, 0}
+	w.moveWorkers(c)
+	if got := c.Share[JobLifeSupport] - (life - 0.05); !near(got, laborFast) {
+		t.Errorf("life support gains %g a month, want %g", got, laborFast)
+	}
+	if got := c.Share[JobResearch]; !near(got, laborSlow) || !sums(c.Share) {
+		t.Errorf("research gains %g a month, want %g; shares %v", got, laborSlow, c.Share)
 	}
 }
 

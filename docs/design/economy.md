@@ -84,10 +84,24 @@ technologies change the share (see [politics.md](politics.md)).
 
 - Each colony has a **target** share for each of the four jobs, which add up
   to 100%, and an **actual** share. All workers have a job.
-- Each month the actual shares move toward the targets. At most this share
-  of all workers changes jobs in a month:
+- **Obedience** (human): the people follow the targets as far as the world is
+  [stable](politics.md#stability). The shares that the workers move toward are
 
-  `1% × (0.5 + stability / 100) × faction in power × technologies`
+  `stability / 100 × target + (1 − stability / 100) × what the people need`
+
+  They need life support, with that of a magnetic field, and indulgences,
+  each as far as it covers the need; the rest goes to industry and research
+  in the ratio of the targets, or to industry if both are 0. So at
+  stability 100 the targets are reached in full. At 75 a quarter of every
+  shortage or surplus of life support and indulgences in the targets does not
+  happen, the surplus for terraforming included. At 0 the player only chooses
+  between industry and research. The faction's limits count for the targets,
+  not for what the people take: under militarists an unstable world has more
+  than half of its indulgences.
+- Each month the actual shares move toward that. At most this share of all
+  workers changes jobs in a month:
+
+  `(0.1% + 1.4% × stability / 100) × faction in power × technologies`
 
   | Faction in power | Factor |
   |------------------|--------|
@@ -95,9 +109,11 @@ technologies change the share (see [politics.md](politics.md)).
   | Moralists | 1 |
   | Populists | 0.75 |
 
-  The change is spread over the jobs in proportion to how far each is from
-  its target. Turning a third of a stable populist world's workers from industry
-  to research thus takes two and a half to three years.
+  The change is spread over the jobs in proportion to how far each has to go.
+  Workers leave for a need that is not covered as fast as at stability 100,
+  whatever the stability: the people see to that themselves, and else a world
+  short of food could never recover. Turning a third of a stable populist world's workers from industry
+  to research thus takes about three years.
 - A new colony starts at the automatic target, with the stability its
   conditions lead to.
 - The **faction in power** on a world limits its targets, in every mode:
@@ -305,21 +321,23 @@ The prosperity count is gone; decadence alone lowers fertility.
 
 ### The home world over centuries
 
-Measured over 12 automatic games of 900 years in which nobody founds colonies:
+Measured over 24 automatic games of 900 years in which nobody founds colonies
+(in one of them aliens took the home world):
 
 | Year | Median people | Lowest and highest game |
 |------|---------------|-------------------------|
 | 1 | 8.0 billion | |
-| 150 | 6.1 billion | 4 and 10 billion |
-| 300 | 5.1 billion | 2 and 13 billion |
-| 600 | 7.6 billion | 1 and 22 billion |
-| 900 | 7.4 billion | 0.6 and 17 billion |
+| 150 | 5.9 billion | 4 and 8 billion |
+| 300 | 4.4 billion | 3 and 10 billion |
+| 600 | 3.4 billion | 1 and 21 billion |
+| 900 | 3.9 billion | 0.6 and 21 billion |
 
 Under populists the home world is completely decadent after about 90 years and
 then shrinks. This is meant to be the long-term threat (decision, human). The
 ways out are colonies, medicine, century planning, policies, and a coup:
-militarists hold indulgences at half the need, which takes 0.01 off decadence
-a year, as fast as it rises under the others.
+militarists hold indulgences at half the need. The people obey that only in
+part and settle at about two thirds, which takes 0.004 off decadence a year;
+under the others it rises by 0.01.
 
 A colony founded with 10 000 people grows to some ten or hundred thousand in
 two centuries by births alone. A few passenger ships on resettlement make it

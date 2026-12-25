@@ -52,12 +52,12 @@ next technology in its line comes up:
   65%, all 100%. It rises by 25 points for each miss beyond the non-core
   technologies unlocked so far, so that at least half unlock. Unchanged.
 - Threshold: `270 000 × 1.165^k` points, with `k` the breakthroughs made in
-  the field so far. Measured over 12 automatic games, this ends all lines
-  after 470 years on average, 240 to 744 depending on luck and on who holds
+  the field so far. Measured over 24 automatic games, this ends all lines
+  after 556 years on average, 267 to 888 depending on luck and on who holds
   power, and the warp drive comes after about 10 years.
   In those games nobody founds colonies, and the home world shrinks for
   centuries (see [economy.md](economy.md#the-home-world-over-centuries)). With 25
-  colonies the lines end after about 430 years, 249 to 575 in six games.
+  colonies the lines end after about 320 years, 170 to 445 in five games.
 - A miss is logged as a dead end without a name. Unchanged.
 
 ## Known at the start

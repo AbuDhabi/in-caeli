@@ -788,7 +788,9 @@ Rules for this milestone:
   [technology.md](design/technology.md#breakthroughs).
   Changed: missing indulgences and life support lower decadence five times
   slower; coups against a stable government succeed more often; the Mason has
-  stores for 20 years. Decided (human): the Mason stays at 2 points a day, and
+  stores for 20 years. Added later (human): the people obey the job targets
+  only as far as the world is stable, see
+  [economy.md](design/economy.md#allocation). Decided (human): the Mason stays at 2 points a day, and
   the decline of the home world stays.
   Done when: the results are written into the design documents and a human
   has played a game.

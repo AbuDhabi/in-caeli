@@ -80,12 +80,15 @@ elites. The target is the sum of (tune):
 
 - `difficulty.unrest` multiplies the negative parts.
 - Stability closes 30% of the gap to its target each month.
+- **Obedience** (human): stability sets how far the workers follow the targets
+  of the allocation, and how fast. The rest see to their own needs of life
+  support and indulgences. See [economy.md](economy.md#allocation).
 - During riots or worse a random facility is destroyed with a chance of 5% a
   month. If it is the relay that links the system, the world is
   [cut off](#relays-and-lost-contact).
 - Decadence is not a part: it is independent of stability (human). Neither is
-  the faction in power, but the militarists' limit on indulgences costs 20
-  points of living conditions.
+  the faction in power, but the militarists' limit on indulgences costs up to 20
+  points of living conditions, less where the people do not obey it.
 
 ## Loyalty
 
@@ -176,8 +179,9 @@ the **targets** of that world's allocation, in every allocation mode:
   the usual pace. A habitat in open space or in tow has no targets and no limits.
 - A target the player sets stops at the limit.
 - Automatic allocation works within the limits. Under militarists it sets
-  indulgences to half the need: decadence falls by 0.01 a year on the
-  home world, and the people are orderly instead of placid.
+  indulgences to half the need. On the home world the people settle at about
+  two thirds, decadence falls by 0.004 a year, and they are orderly instead of
+  placid.
 - Workers change jobs at a speed that depends on the faction: militarists
   1.25, moralists 1, populists 0.75.
 - The capital's faction also decides which [policies](#policies) are allowed
@@ -255,23 +259,22 @@ Polities that demanded or declared independence do not ask.
 
 ## Measured
 
-12 automatic games of 900 years without colonies, and 6 games of 600 years with
+24 automatic games of 900 years without colonies, and 6 games of 600 years with
 a scripted player who founds up to 25 colonies in several systems, at most a few
 dozen light-years away. The scripted player got helium-3 for free, turned on
 no policies, and denied every demand:
 
-- **Capital:** 2 successful coups in 900 years. Populists, who start, hold
-  power 64% of the time, militarists 18% and moralists 17%.
+- **Capital:** 1.6 successful coups in 900 years. Populists, who start, hold
+  power 57% of the time, militarists 10% and moralists 32%.
 - **Colonies:** a coup is attempted on each world about once a century, and 1
   in 4 succeeds.
-- **Stability** stays at 65 or more in the capital, and at 50 or more in the
+- **Stability** stays at 70 or more in the capital, and at 50 or more in the
   colonies in nearly every month. Strikes and worse need a war, a blockade, an
   uprising, a coup or policies with a price.
-- **Loyalty** of colonies in other systems after 600 years is about 42 without
-  warships, and 65 to 68 with 200 firepower in each system. In the third game
-  with warships they took the industry, and only 10 colonies were founded.
-- **Independence:** without warships the first demand came after 162, 572 and
-  582 years. By year 600, 10, 1 and none of the colonies had left. With warships nobody
+- **Loyalty** of colonies in other systems after 600 years is 50 to 62 without
+  warships, and 67 to 79 with 200 firepower in each system.
+- **Independence:** without warships 3, 1 and none of the colonies had left at
+  the end (one of these games was stopped after 500 years). With warships nobody
   demanded anything.
 - No relay was lost for good, so no world left by losing contact.
 
