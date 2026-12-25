@@ -809,8 +809,8 @@ forbids some; stability and loyalty show as words only.
 
 Rules for this milestone:
 
-- Work on one branch, merged when M15.7 is done. Between M15.1 and M15.4 no
-  world leaves the player, so the game is too easy.
+- Work on one branch, merged when M15.7 is done. Between M15.1 and M15.5 no
+  world rebels, so the game is too easy.
 - Delete what a task replaces in the same task, tests included.
 - Every task removes "not built yet" and "until M15" from the documents where
   it builds the part.
@@ -840,7 +840,7 @@ Rules for this milestone:
   Done when: tests cover the chance at stability 85, 50 and 0, the weights of
   the pretenders, success and failure, the new limits after a coup, and the
   loyalty of a colony before and after a coup in the capital.
-- [ ] **M15.4 Contact by system and secession.** One relay links a system for
+- [x] **M15.4 Contact by system and secession.** One relay links a system for
   everything in it; pieces of the network; secession of colonies cut off at the
   monthly step, one polity per piece, unknown to the player until contact is
   back; polities with several worlds under automation; the construction

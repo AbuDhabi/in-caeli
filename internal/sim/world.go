@@ -100,6 +100,9 @@ func (w *World) Tick() {
 		w.checkLoss()
 	}
 	w.updateContact()
+	if w.Time.IsMonthStart() {
+		w.secessionStep()
+	}
 }
 
 // BodyPosition returns the position of body id at time t in the system

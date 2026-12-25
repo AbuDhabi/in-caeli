@@ -162,7 +162,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
 	add(c.Passengers > 0, "Passengers %d, between colonies only.", c.Passengers)
 	add(c.Cryo, "They sleep and use no supplies.")
-	add(c.Relay, "Contact with the capital, also through other relays.")
+	add(c.Relay, "Keeps its system in contact with the capital, also through other relays.")
 	add(c.Sail, "Halves the propellant for leaving or reaching a body with a propulsion laser of ours.")
 	add(c.WarpSpeed > 0, "Warp %g ly/day.", c.WarpSpeed)
 	add(c.WarpFuel > 0, "Warp fuel %g t.", c.WarpFuel)

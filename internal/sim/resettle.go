@@ -112,8 +112,8 @@ func (w *World) resettlement(accepted bool) {
 		if s.Task.Kind == TaskResettle {
 			if (Settle{Ship: s.ID, Colony: s.Task.Colony}).apply(w) == nil {
 				s.Task = Task{}
-			} else if w.Colonies[s.Task.Colony].Body != s.Body {
-				s.Task = Task{} // the habitat was towed away: find another place tomorrow
+			} else if c := &w.Colonies[s.Task.Colony]; c.Body != s.Body || c.Owner != 0 {
+				s.Task = Task{} // towed away or no longer ours: find another place tomorrow
 			}
 			continue
 		}
@@ -130,7 +130,7 @@ func (w *World) resettlement(accepted bool) {
 			target = w.nearestDestination(s, load)
 		case w.wantsSettlers(load):
 			// Empty and away from a source: fly to the nearest source.
-			if src := w.nearestSource(s, load); src != nil {
+			if src := w.nearestSource(s, load); src != nil && !w.keepsLink(s, src.Body) {
 				if a.Mode == Advised {
 					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: src.Body})
 				} else if (MoveShip{Ship: s.ID, Target: src.Body}).apply(w) == nil {
@@ -141,6 +141,9 @@ func (w *World) resettlement(accepted bool) {
 		}
 		if target == nil {
 			w.returnToContact(s, a)
+			continue
+		}
+		if w.keepsLink(s, target.Body) {
 			continue
 		}
 		if a.Mode == Advised {

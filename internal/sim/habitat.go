@@ -109,12 +109,12 @@ func (w *World) SurfaceColony(b BodyID) *Colony {
 	return w.biggest(b, func(c *Colony) bool { return c.Type == Surface })
 }
 
-// OwnColonies returns the player's colonies at body b, the one on the
-// surface first.
+// OwnColonies returns the player's colonies at body b, as far as they know
+// (see Colony.Ours), the one on the surface first.
 func (w *World) OwnColonies(b BodyID) []*Colony {
 	var own []*Colony
 	for c := range w.ColoniesAt(b) {
-		if c.Owner == 0 {
+		if c.Ours() {
 			own = append(own, c)
 		}
 	}

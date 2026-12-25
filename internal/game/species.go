@@ -61,8 +61,8 @@ func (s *speciesScreen) items() []item {
 		if pol.Contact == sim.NoContact || y > area.Y+area.H-rowH {
 			continue
 		}
-		if pol.Level == sim.MachineLevel && !pol.War {
-			continue // we took their world back
+		if len(pol.Systems) == 0 {
+			continue // we took their last world back
 		}
 		known++
 		for _, l := range polityLines(w, pol) {

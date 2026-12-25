@@ -241,8 +241,8 @@ Each colony has a mode. **Automatic** (default) queues one facility at a
 time when nothing else is queued, the first of this list that the colony
 lacks and can build:
 
-1. entanglement relay, outside the capital's system; from M15.4 only if no other
-   colony of the player's in the system has one
+1. entanglement relay, outside the capital's system, only if no other
+   colony of the player's in that system has one or is building it
 2. atmospheric processor, if its automatic targets would raise the world's
    habitability and it has no native life
 3. shipyard, fuel refinery

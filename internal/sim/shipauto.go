@@ -87,7 +87,7 @@ func (w *World) surveyAutomation() {
 			w.send(s, target, a, "to survey")
 			continue
 		}
-		if s.Stats.WarpSpeed > 0 {
+		if s.Stats.WarpSpeed > 0 && len(w.CutOff(s)) == 0 {
 			if s.Stats.WarpFuel-s.WarpFuel >= 1 {
 				if to, ok := w.fuelStop(s, base, true); ok {
 					w.send(s, to, a, "to take on helium-3 at")
@@ -140,8 +140,11 @@ func (w *World) restock(s *Ship, base *Colony, a *ShipAutomation) {
 }
 
 // send proposes or sends ship s to body target; why says what for,
-// such as "to survey".
+// such as "to survey". A ship that has to keep its system in contact stays.
 func (w *World) send(s *Ship, target BodyID, a *ShipAutomation, why string) {
+	if w.keepsLink(s, target) {
+		return
+	}
 	if a.Mode == Advised {
 		a.propose(s, ShipProposal{Ship: s.ID, Target: target})
 		return

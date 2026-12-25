@@ -20,7 +20,8 @@ two differ, and the [sketch](../sketch.md):
 [Factions](#factions),
 [Catastrophes and decay](#catastrophes-and-decay) and
 [Loss condition](#loss-condition). The old politics, described in this file in
-git at `0783de8`, is gone. Until M15.4 no world leaves the player; until M15.6
+git at `0783de8`, is gone. [Lost contact](#relays-and-lost-contact) makes
+worlds secede, but they do not ask to come back yet. Until M15.6
 policies have only their effects on output, births, deaths, the chance of
 coups, and stability from policing and social credit, and bombardment, scuttling and biospheres have no
 political price.
@@ -238,12 +239,13 @@ relay or a ship's.
 - If it has no link at the next monthly step, its colonies with people
   **secede** (human). All that can still reach each other, in one system or
   through relays, form one polity together. It is independent, not at war.
-  The month's grace keeps a passing gap in a chain of ships from breaking up
-  the state.
-- The player learns nothing of it: the colonies stay on the lists as out of
-  contact, with their last known state, until one of the player's relays in
-  contact reaches the system again. Then the event log says since when they
-  have governed themselves.
+  So a gap in a chain of ships that closes before the month ends does not break
+  up the state.
+- A colony with a machine uprising does not secede before that is over.
+- The player hears of the lost contact, but learns nothing of the secession:
+  the colonies stay on the lists as out of contact, with their last known
+  state, until one of the player's relays in contact reaches the system again.
+  Then the event log says since when they have governed themselves.
 - Colonies without people cannot secede. They stay the player's, out of
   contact, and their construction automation builds a relay.
 

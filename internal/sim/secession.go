@@ -8,19 +8,89 @@ import (
 // PolityID identifies a polity. 0 is the player's.
 type PolityID int32
 
-// secede moves colony c to a new computer polity.
-// TODO(M15.4): no world leaves the player until then.
-func (w *World) secede(c *Colony) {
-	id := PolityID(len(w.Polities) + 1)
-	name := c.Name + " Free State"
-	w.Polities = append(w.Polities, Polity{ID: id, Name: name, Level: -1, HomeSystem: w.SystemOf(c.Body), Home: c.Body,
-		Systems: []SystemID{w.SystemOf(c.Body)}, Faction: c.Faction, Stability: c.Stability,
-		Contact: Contacted, Attitude: Wary})
-	c.Owner, c.TowedBy = id, 0
-	c.Queue = nil
-	c.Construction, c.Allocation = Automatic, Automatic // computer control
-	w.Seceded++
-	w.event(EventSecession, c.ID, false, "%s has seceded and declared itself the %s", c.Name, name)
+// secede moves colonies cs to a new computer polity, named after the most
+// populous. The player learns of it only once there is contact.
+func (w *World) secede(cs ...*Colony) *Polity {
+	p := Polity{ID: PolityID(len(w.Polities) + 1), Level: -1}
+	for _, c := range cs {
+		c.Owner, c.TowedBy = p.ID, 0
+		c.Queue, c.Proposals = nil, nil
+		c.Construction, c.Allocation = Automatic, Automatic // computer control
+	}
+	main := w.regroup(&p)
+	p.Name, p.Faction, p.Stability = main.Name+" Free State", main.Faction, main.Stability
+	if main.Silent == nil {
+		w.reveal(&p)
+	}
+	w.Polities = append(w.Polities, p)
+	w.Seceded += len(cs)
+	w.event(EventSecession, main.ID, false, "%s has seceded and declared itself the %s", main.Name, p.Name)
+	for _, c := range cs {
+		if c != main {
+			w.event(EventSecession, c.ID, false, "%s has seceded and joined the %s", c.Name, p.Name)
+		}
+	}
+	return &w.Polities[len(w.Polities)-1]
+}
+
+// regroup updates where p, a polity that runs colonies, sits after it gained
+// or lost some, and returns its main world, the most populous: nil if it has
+// none left.
+func (w *World) regroup(p *Polity) *Colony {
+	var main *Colony
+	p.Systems = nil
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c.Owner != p.ID {
+			continue
+		}
+		if main == nil || c.Population() > main.Population() {
+			main = c
+		}
+		if sys := w.SystemOf(c.Body); !slices.Contains(p.Systems, sys) {
+			p.Systems = append(p.Systems, sys)
+		}
+	}
+	if main != nil {
+		p.Home, p.HomeSystem = main.Body, w.SystemOf(main.Body)
+	}
+	return main
+}
+
+// reveal makes p known to the player if it arose out of contact.
+func (w *World) reveal(p *Polity) {
+	switch {
+	case p == nil || p.Contact != NoContact || p.Level >= 4:
+	case p.Level == MachineLevel:
+		p.Contact = Contacted
+		w.startWar(p)
+	default:
+		p.Contact, p.Relation = Contacted, w.baseRelation(p)
+		p.Attitude = attitudeFor(p.Relation)
+	}
+}
+
+// secessionStep runs monthly, after updateContact: the player's colonies with
+// people that have no contact secede. All that can still reach each other, in one
+// system or through relays on ships, form one polity.
+func (w *World) secessionStep() {
+	lost := func(c *Colony) bool {
+		return c.Owner == 0 && c.Silent != nil && c.Silent.Since < w.Time && c.Population() > 0 && c.Uprising == nil
+	}
+	for i := range w.Colonies {
+		if !lost(&w.Colonies[i]) {
+			continue
+		}
+		n := &network{systems: map[SystemID]bool{w.SystemOf(w.Colonies[i].Body): true}}
+		w.spread(n, nil)
+		var piece []*Colony
+		for j := range w.Colonies {
+			if c := &w.Colonies[j]; lost(c) && n.systems[w.SystemOf(c.Body)] {
+				piece = append(piece, c)
+			}
+		}
+		w.secede(piece...)
+	}
 }
 
 // Summary is the end-of-game summary.
@@ -30,6 +100,18 @@ type Summary struct {
 	Technologies   int
 	Systems        int
 	Cause          string
+}
+
+// KnownPopulation returns the population of the player's colonies as far as
+// they know.
+func (w *World) KnownPopulation() int64 {
+	n := int64(0)
+	for i := range w.Colonies {
+		if c, _ := w.KnownColony(&w.Colonies[i]); c.Owner == 0 {
+			n += c.Population()
+		}
+	}
+	return n
 }
 
 // PlayerPopulation returns the population of the player's colonies.

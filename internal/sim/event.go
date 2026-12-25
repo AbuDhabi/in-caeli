@@ -110,16 +110,28 @@ func (w *World) Pauses(k EventKind) bool {
 	return k.Severity() == Urgent
 }
 
-// event records an event and requests a pause if its kind pauses. News of a
-// colony out of contact waits until contact is back.
+// event records an event. News of a colony out of contact waits until contact
+// is back. The player does not hear of the daily life of other polities'
+// colonies.
 func (w *World) event(k EventKind, c ColonyID, auto bool, format string, args ...any) {
 	e := Event{Time: w.Time, Kind: k, Colony: c, Auto: auto, Text: fmt.Sprintf(format, args...)}
-	if c >= 0 && int(c) < len(w.Colonies) && w.Colonies[c].Silent != nil && w.Colonies[c].Owner == 0 {
-		w.Colonies[c].Silent.News = append(w.Colonies[c].Silent.News, e)
-		return
+	if c >= 0 && int(c) < len(w.Colonies) {
+		col := &w.Colonies[c]
+		if col.Owner != 0 && (k == EventConstructionDone || k == EventAutoBuild || k == EventLifeSupport || k == EventPopulationMilestone) {
+			return
+		}
+		if col.Silent != nil {
+			col.Silent.News = append(col.Silent.News, e)
+			return
+		}
 	}
+	w.log(e)
+}
+
+// log puts e in the event log and requests a pause if its kind pauses.
+func (w *World) log(e Event) {
 	w.Events = append(w.Events, e)
-	if w.Pauses(k) {
+	if w.Pauses(e.Kind) {
 		w.PauseRequested = true
 	}
 }

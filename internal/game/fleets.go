@@ -235,7 +235,7 @@ func warpWarning(w *sim.World, sh *sim.Ship, sys sim.SystemID) (mark, tip string
 	if !w.KnownGiant(sys) {
 		mark, tip = ", no known giant", "\nWarning: we know of no gas or ice giant there to refuel at. The ship may not get back."
 	}
-	if !w.ContactAt(sh, sys, sim.NoBody) {
+	if !w.ContactAt(sh, sys) {
 		mark += ", no contact"
 		tip += silentTargetTip
 	}
@@ -298,10 +298,6 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 		if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
 			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
 		}
-		if !w.ContactAt(known, b.System, b.ID) {
-			mark += " (no contact)"
-			tip = strings.TrimPrefix(tip+silentTargetTip, "\n")
-		}
 		send(b.Name+mark, tip, moveTo(b.ID))
 	}
 	return from
@@ -359,7 +355,7 @@ func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
 
 // Tooltips of the fleets screen.
 const (
-	shipSilentTip   = "Outside the capital's system a ship needs a relay module in range of the capital, a colony's relay or another ship in contact, or a colony's relay at its body. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
+	shipSilentTip   = "Outside the capital's system a ship needs a relay in its system, a colony's or another ship's, or a relay module of its own. Ships' relays need the capital, a colony's relay or another ship's relay in range. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."

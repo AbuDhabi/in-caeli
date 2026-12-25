@@ -80,7 +80,7 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	}
 	item(g.world.Time.String(), "")
 	item(speed, "Space pauses; 1 to 4 set the speed")
-	item("Population "+formatPeople(g.world.PlayerPopulation()), "People in all your colonies")
+	item("Population "+formatPeople(g.world.KnownPopulation()), "People in all your colonies; of those out of contact, the last known number")
 
 	// Nav bar.
 	p.Panel(dst, f.nav)
@@ -214,7 +214,7 @@ func (g *Game) ownColonies() []sim.ColonyID {
 		if slices.Contains(own, sim.ColonyID(i)) {
 			continue
 		}
-		if g.world.Colonies[i].Owner == 0 {
+		if g.world.Colonies[i].Ours() {
 			for _, c := range g.world.OwnColonies(g.world.Colonies[i].Body) {
 				own = append(own, c.ID)
 			}
