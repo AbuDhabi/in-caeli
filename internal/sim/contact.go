@@ -125,17 +125,18 @@ func (w *World) spread(n *network, gone func(*Ship) bool) {
 }
 
 // contactNetwork returns the piece with the capital, which is all that is in
-// contact, without the ships gone names (nil: with all).
-func (w *World) contactNetwork(gone func(*Ship) bool) *network {
+// contact, without the ships gone names (nil: with all) and without the relay
+// of colony torn (-1: with all).
+func (w *World) contactNetwork(gone func(*Ship) bool, torn ColonyID) *network {
 	n := &network{systems: map[SystemID]bool{}}
 	add := func(b BodyID) {
 		p := w.bodyPlace(b, w.Time)
 		n.hubs, n.systems[p.System] = append(n.hubs, p), true
 	}
-	if capital := w.capital(); capital != nil {
+	if capital := w.Capital(); capital != nil {
 		add(capital.Body)
 		for i := range w.Colonies {
-			if c := &w.Colonies[i]; c.Owner == 0 && c.Has(Relay) {
+			if c := &w.Colonies[i]; c.Owner == 0 && c.Has(Relay) && c.ID != torn {
 				add(c.Body) // reaches the capital from anywhere
 			}
 		}
@@ -147,10 +148,10 @@ func (w *World) contactNetwork(gone func(*Ship) bool) *network {
 // updateContact finds out which ships and colonies are in contact. It runs
 // at the end of every tick.
 func (w *World) updateContact() {
-	if w.capital() == nil {
+	if w.Capital() == nil {
 		return
 	}
-	n := w.contactNetwork(nil)
+	n := w.contactNetwork(nil, -1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		switch linked := n.systems[w.SystemOf(c.Body)]; {
@@ -191,7 +192,7 @@ func (w *World) updateContact() {
 // ContactAt reports whether ship s would be in contact in system sys, with
 // the other relays there are now.
 func (w *World) ContactAt(s *Ship, sys SystemID) bool {
-	n := w.contactNetwork(func(o *Ship) bool { return o.ID == s.ID })
+	n := w.contactNetwork(func(o *Ship) bool { return o.ID == s.ID }, -1)
 	if n.systems[sys] {
 		return true
 	}
@@ -205,24 +206,64 @@ func (w *World) ContactAt(s *Ship, sys SystemID) bool {
 }
 
 // CutOff returns the player's colonies with people that lose contact when
-// ship s leaves its system. Ships already on their way out do not help.
-func (w *World) CutOff(s *Ship) []*Colony {
-	if !s.Stats.Relay || s.Silent != nil {
+// ships ss leave their systems. Ships already on their way out do not help.
+func (w *World) CutOff(ss ...*Ship) []*Colony {
+	links := slices.ContainsFunc(ss, func(s *Ship) bool { return s.Stats.Relay && s.Silent == nil })
+	if !links {
 		return nil
 	}
-	leaving := func(o *Ship) bool {
-		return o.Trip != nil && w.SystemOf(o.Trip.Target) != w.ShipPlace(o, w.Time).System
+	others := func(o *Ship) bool {
+		return !slices.Contains(ss, o) && o.Trip != nil && w.SystemOf(o.Trip.Target) != w.ShipPlace(o, w.Time).System
 	}
-	with := w.contactNetwork(func(o *Ship) bool { return o.ID != s.ID && leaving(o) })
-	without := w.contactNetwork(func(o *Ship) bool { return o.ID == s.ID || leaving(o) })
-	var cut []*Colony
+	return w.cut(w.contactNetwork(others, -1),
+		w.contactNetwork(func(o *Ship) bool { return slices.Contains(ss, o) || others(o) }, -1))
+}
+
+// cut returns the player's colonies with people that are in contact with
+// network before, but not with network after.
+func (w *World) cut(before, after *network) []*Colony {
+	var cs []*Colony
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if sys := w.SystemOf(c.Body); c.Owner == 0 && c.Population() > 0 && with.systems[sys] && !without.systems[sys] {
-			cut = append(cut, c)
+		if sys := w.SystemOf(c.Body); c.Owner == 0 && c.Population() > 0 && before.systems[sys] && !after.systems[sys] {
+			cs = append(cs, c)
 		}
 	}
-	return cut
+	return cs
+}
+
+// CutOffBy returns the player's colonies with people that lose contact if cmds
+// are carried out: when relays are torn down, or ships that carry them are
+// destroyed or leave their system.
+func (w *World) CutOffBy(cmds ...Command) []*Colony {
+	var ships []*Ship
+	gone := func(id ShipID, to SystemID) {
+		s := w.Ship(id)
+		if s == nil || to >= 0 && (s.Trip != nil || to == w.ShipPlace(s, w.Time).System) {
+			return
+		}
+		ships = append(ships, s)
+		if t := w.Towed(s); t != nil && to >= 0 {
+			ships = append(ships, t)
+		}
+	}
+	for _, cmd := range cmds {
+		switch c := cmd.(type) {
+		case TearDown:
+			if c.Type == Relay {
+				return w.cut(w.contactNetwork(nil, -1), w.contactNetwork(nil, c.Colony))
+			}
+		case ScuttleShip:
+			gone(c.Ship, -1)
+		case ScrapShip:
+			gone(c.Ship, -1)
+		case MoveShip:
+			gone(c.Ship, w.SystemOf(c.Target))
+		case SendToSystem:
+			gone(c.Ship, c.System)
+		}
+	}
+	return w.CutOff(ships...)
 }
 
 // keepsLink reports whether automation must not send s to body target,

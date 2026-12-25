@@ -36,6 +36,9 @@ func (g *Game) column(w float64, rows int) []ui.Rect {
 	return rs
 }
 
+// titleChars is how many characters of a menu's title fit on a line.
+const titleChars = 42
+
 // menuItem is one button of a menu.
 type menuItem struct {
 	label string
@@ -50,12 +53,16 @@ type menu struct {
 	back  func() // Escape; nil ignores Escape
 }
 
-func (m *menu) rows() []ui.Rect { return m.g.column(320*m.g.scale, len(m.items)+1) }
+func (m *menu) rows() []ui.Rect { return m.g.column(320*m.g.scale, len(m.items)+len(m.lines())) }
+
+// lines returns the title wrapped to the menu's width.
+func (m *menu) lines() []string { return wrap(m.title, titleChars) }
 
 func (m *menu) Update() error {
 	rs := m.rows()
+	n := len(m.lines())
 	for i, it := range m.items {
-		if m.g.in.Clicked(rs[i+1]) {
+		if m.g.in.Clicked(rs[n+i]) {
 			it.do()
 			return nil
 		}
@@ -74,10 +81,14 @@ func (m *menu) Draw(dst *ebiten.Image) {
 		m.g.drawHalo(dst, panel)
 	}
 	p.Panel(dst, panel)
-	_, h := p.Measure(m.title)
-	p.Label(dst, m.title, rs[0].X, rs[0].Y+(rs[0].H-h)/2, ui.ColorAccent)
+	lines := m.lines()
+	for i, s := range lines {
+		_, h := p.Measure(s)
+		p.Label(dst, s, rs[i].X, rs[i].Y+(rs[i].H-h)/2, ui.ColorAccent)
+	}
 	for i, it := range m.items {
-		p.Button(dst, rs[i+1], it.label, rs[i+1].Contains(in.X, in.Y), false)
+		r := rs[len(lines)+i]
+		p.Button(dst, r, it.label, r.Contains(in.X, in.Y), false)
 	}
 }
 
@@ -207,7 +218,7 @@ func (s *newGame) options() []option {
 		{"Galaxy age: " + o.Era.Age.String(), cycle(&o.Era.Age, sim.NumGalaxyAges), "Young: more massive stars, fewer white dwarfs. Old: the reverse."},
 		{"Tech luck: " + luckNames[st.Luck], cycle(&st.Luck, sim.TechLuck(len(luckNames))), "Chance that a breakthrough unlocks a non-core tech instead of missing it for good: harsh 35%, normal 50%, kind 65%, all 100% (every tech unlocks). Misses raise the chance; at least half of all techs unlock."},
 		{"Metallicity: " + o.Era.Metal.String(), cycle(&o.Era.Metal, sim.NumMetallicities), "Heavy elements: more and larger planets, and more giants, when high."},
-		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties), "Scales every negative part of stability and loyalty: x0.5, x1 or x1.5."},
+		{"Unrest: " + sim.UnrestNames[st.Unrest], cycle(&st.Unrest, sim.NumDifficulties), "How hard everything hits that hurts stability and loyalty: half, full, or one and a half times."},
 		{"Alien life: " + o.Abundance.String(), cycle(&o.Abundance, sim.NumAbundances), "Chance that a suitable body has life."},
 		{"Aliens: " + sim.AlienNames[st.Aliens], cycle(&st.Aliens, sim.NumDifficulties), "Passive: never declare war. Aggressive: twice the chance of war and 1.5 times the fleets."},
 		{"Alien civilizations: " + strconv.Itoa(o.Civilizations), func() {

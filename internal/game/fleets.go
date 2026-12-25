@@ -134,9 +134,19 @@ func (s *fleetsScreen) shipsColumn(l *rowList) int {
 func (s *fleetsScreen) allButton(l *rowList, text, tip string, mk func(*sim.Ship) sim.Command) {
 	g := s.g
 	l.add(item{r: l.next(), text: text, tip: tip, do: func() {
-		if msg := orderAll(g.world, g.selectedShips(), mk); msg != "" {
-			g.notify(msg)
+		var cmds []sim.Command
+		for _, id := range g.selectedShips() {
+			if sh := g.world.Ship(id); sh != nil {
+				if cmd := mk(sh); cmd != nil {
+					cmds = append(cmds, cmd)
+				}
+			}
 		}
+		g.guard(func() {
+			if msg := orderAll(g.world, g.selectedShips(), mk); msg != "" {
+				g.notify(msg)
+			}
+		}, cmds...)
 	}})
 }
 
@@ -181,9 +191,10 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	}
 	id, name, people := sh.ID, sh.Name, sh.People()
 	l.add(item{r: l.next(), text: "Scuttle", tip: scuttleTip, do: func() {
-		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", name, people), func() {
+		cmd := sim.ScuttleShip{Ship: id}
+		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", name, people)+cutWarning(w, cmd), func() {
 			g.overlay = nil
-			g.order(sim.ScuttleShip{Ship: id})
+			g.apply(cmd)
 		})
 	}})
 	from := len(l.its)
@@ -368,7 +379,7 @@ const (
 )
 
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
-	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; the loyalty of every world of ours but the capital −0.1 if there are people.\n" +
+	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; if there are people, every world of ours but the capital becomes a little less loyal.\n" +
 	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, destroys a facility with a chance of 1% a day per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
 
 const towHabitatTip = "Couples this habitat of %s t to the ship. Then send the ship to another body in this system; it lets go there. The ship's drive moves the whole mass, so the trip can take years.\nUnder way everybody in the habitat works in life support: it makes no indulgences, industry or research, and no ship can reach it."
@@ -542,4 +553,4 @@ func (s *fleetsScreen) Draw(dst *ebiten.Image) {
 	s.g.drawItems(dst, its)
 }
 
-const scuttleTip = "Destroys the ship and everyone aboard. Nothing salvaged. Every world loses 1 stability per 10 people aboard, from 2 to 20."
+const scuttleTip = "Destroys the ship and everyone aboard. Nothing salvaged. With people aboard, every world becomes less stable, the more the worse."

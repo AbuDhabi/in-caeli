@@ -331,10 +331,10 @@ capital is the player's; the others are out of contact.
 **Losing a relay:** riots, bombardment, accidents, disasters and uprisings can
 destroy a colony's relay; it can be torn down; a ship with the only relay can
 leave or be lost. Tearing down the last relay of a system with people, or
-sending away the ship that carries it, asks for confirmation and names the
-colonies it cuts off (not built yet, M15.7). Ships on automation do not leave
-such a system, nor one whose relay carries the link of another system with
-people.
+sending away, scrapping or scuttling the ships that carry it, asks for
+confirmation and names the colonies it cuts off. Ships on automation do not
+leave such a system, nor one whose relay carries the link of another system
+with people.
 
 If the capital falls and the government moves, contact is counted from the
 new capital: the player's most populous colony.

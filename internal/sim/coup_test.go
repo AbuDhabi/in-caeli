@@ -170,3 +170,17 @@ func TestCoupInCapital(t *testing.T) {
 		t.Errorf("the capital is ruled by %v", w.Ruling())
 	}
 }
+
+func TestLikelyCoup(t *testing.T) {
+	w, c := bareColony(1e6)
+	if got := w.LikelyCoup(c); got != Militarists {
+		t.Errorf("content: %v", got)
+	}
+	if c.Decadence = 1; w.LikelyCoup(c) != Moralists {
+		t.Errorf("decadent: %v", w.LikelyCoup(c))
+	}
+	c.Faction = Moralists
+	if w.LikelyCoup(c) == Moralists {
+		t.Error("those in power attempt a coup")
+	}
+}

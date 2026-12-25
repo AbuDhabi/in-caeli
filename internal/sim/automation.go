@@ -74,7 +74,7 @@ func (w *World) chooseBuild(c *Colony) (FacilityType, bool) {
 // one is enough, and the player's capital needs none.
 func (w *World) lacksRelay(c *Colony) bool {
 	sys := w.SystemOf(c.Body)
-	if capital := w.capital(); c.Owner == 0 && capital != nil && w.SystemOf(capital.Body) == sys {
+	if capital := w.Capital(); c.Owner == 0 && capital != nil && w.SystemOf(capital.Body) == sys {
 		return false
 	}
 	return !slices.ContainsFunc(w.Colonies, func(o Colony) bool {

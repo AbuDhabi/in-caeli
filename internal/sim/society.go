@@ -63,7 +63,7 @@ func (w *World) policing(c *Colony) float64 {
 // charterFactor returns the chartered companies' multiplier for colony c's
 // industry.
 func (w *World) charterFactor(c *Colony) float64 {
-	if c.Owner == 0 && w.policyOn(PolicyCharteredCompanies) && c.ID != w.capital().ID {
+	if c.Owner == 0 && w.policyOn(PolicyCharteredCompanies) && c.ID != w.Capital().ID {
 		return charterOutput
 	}
 	return 1

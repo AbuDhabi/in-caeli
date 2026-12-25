@@ -146,10 +146,10 @@ func (w *World) FoundHomeColony() ColonyID {
 // Housing returns how many people colony c houses.
 func (w *World) Housing(c *Colony) float64 { return c.capacity(w) }
 
-// capital returns the colony the government sits in: the home world or, if
+// Capital returns the colony the government sits in: the home world or, if
 // that has fallen or died out, the player's most populous colony. It is nil if the player
 // has no colony.
-func (w *World) capital() *Colony {
+func (w *World) Capital() *Colony {
 	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 && c.Population() > 0 {
 		return c
 	}

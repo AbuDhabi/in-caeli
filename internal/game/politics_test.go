@@ -15,9 +15,9 @@ func TestPolicyTip(t *testing.T) {
 		id   sim.PolicyID
 		want string
 	}{
-		{sim.PolicyWombs, "Fertility at least 0.5.\nStability −5.\nForbidden by moralists in power in the capital."},
+		{sim.PolicyWombs, "Fertility at least 0.5.\nStability −.\nForbidden by moralists in power in the capital."},
 		{sim.PolicyPronatalism, "Births ×1.5. Working share ×0.95."},
-		{sim.PolicyCognitiveLiberty, "Stability +5, loyalty +5.\nForbidden by militarists in power in the capital.\nTurning it on switches off total surveillance and social credit."},
+		{sim.PolicyCognitiveLiberty, "Stability +, loyalty +.\nForbidden by militarists in power in the capital.\nTurning it on switches off total surveillance and social credit."},
 	} {
 		if got := policyTip(tt.id); got != tt.want {
 			t.Errorf("%v: tip %q, want %q", tt.id, got, tt.want)
@@ -42,7 +42,7 @@ func TestPolicyList(t *testing.T) {
 	s := &politicsScreen{g: g}
 	seen, banned := map[sim.PolicyID]bool{}, map[sim.PolicyID]bool{}
 	for row := range int(sim.NumPolicies) {
-		s.scroll = float64(row)
+		s.scroll[1] = float64(row)
 		its, _ := s.items()
 		for _, it := range its {
 			for id := range sim.NumPolicies {

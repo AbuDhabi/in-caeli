@@ -13,15 +13,8 @@ two differ, and the [sketch](../sketch.md):
   inside the game. Loyalty and control point at the government.
 - No victory condition. The player loses when they have no people left.
 
-**Status:** specification of the politics rework,
-[roadmap M15](../roadmap.md#m15-politics-rework). Built so far:
-[Stability](#stability), [Loyalty](#loyalty) with
-[Independence](#independence), [Factions](#factions), [Coups](#coups),
-[Relays and lost contact](#relays-and-lost-contact),
-[Automation of politics](#automation-of-politics),
-[Policies](#policies), [Catastrophes and decay](#catastrophes-and-decay) and
-[Loss condition](#loss-condition). The screens are not finished yet (M15.7). The
-old politics, described in this file in git at `0783de8`, is gone.
+**Status:** built, [roadmap M15](../roadmap.md#m15-politics-rework).
+The old politics, described in this file in git at `0783de8`, is gone.
 
 Numbers marked "tune" are first guesses. "World" means one colony: a surface
 colony or a habitat.
@@ -44,12 +37,11 @@ player's most populous colony is the capital.
 ## What the player sees
 
 Stability, loyalty and decadence are numbers from 0 to 100 (decadence 0 to 1)
-inside the game only (until M15.7 the screens show stability and loyalty as
-numbers).
-The player sees a word (human) and, in the tooltip, the
+inside the game only. The player sees a word (human) and, in the tooltip, the
 causes in order of weight with marks instead of numbers: `++` and `+` for what
-helps, `−` and `−−` for what hurts (double from 10 points up). Events use the
-words too.
+helps, `−` and `−−` for what hurts (double from 10 points up). Living conditions
+help in full, and what is missing hurts as "unmet needs". Events use the words
+too.
 
 | Stability | Word | Output | Life support output |
 |-----------|------|--------|---------------------|

@@ -23,7 +23,7 @@ func enact(t *testing.T, w *World, p PolicyID) {
 		w.learn(techs[0])
 	}
 	for f := NumFactions; w.PolicyBanned(p) && f > 0; f-- {
-		w.capital().Faction = f - 1
+		w.Capital().Faction = f - 1
 	}
 	if err := w.Apply(SetPolicy{Policy: p, On: true}); err != nil {
 		t.Fatal(err)

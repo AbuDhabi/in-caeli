@@ -27,16 +27,20 @@ func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad(
 func (s *coloniesScreen) tableData() ui.Table {
 	w := s.g.world
 	t := ui.Table{Columns: []string{"Colony", "Kind", "People", "Limit", "Hab.", "Rich."},
-		Widths: []float64{2.4, 2, 1.1, 1.1, 0.8, 0.8},
+		Widths: []float64{116, 62, 46, 44, 34, 42}, // px in the default window
 		Tips: []string{"Click selects its body; double click opens it on F4.", "", "", "How many people it houses.",
 			"Habitability of the world, 0 to 100. Habitats have none: life support does everything.", "What industry and research here multiply with; a habitat gets half of its body's."}}
 	for j := range sim.NumJobs {
-		t.Columns, t.Widths = append(t.Columns, jobIcon(j)), append(t.Widths, 0.8)
+		t.Columns, t.Widths = append(t.Columns, jobIcon(j)), append(t.Widths, 33)
 		t.Tips = append(t.Tips, "Share of the workers in "+j.String()+".")
 	}
-	t.Columns = append(t.Columns, "Ind./d", "Res./d", "Stab.", "Contact")
-	t.Widths = append(t.Widths, 1, 1, 0.8, 1.4)
-	t.Tips = append(t.Tips, "Industry points a day.", "Research points a day.", "Stability, 0 to 100; F6 shows its parts.", "Without contact: how old the row is.")
+	n := len(t.Columns)
+	t.Columns = append(t.Columns, "Ind./d", "Res./d", "In power", "Stability", "Loyalty", "Contact")
+	t.Widths = append(t.Widths, 42, 46, 68, 70, 64, 60)
+	t.Tips = append(t.Tips, "Industry points a day.", "Research points a day.", "The faction in power there.", stabilityTip, loyaltyTip, "Without contact: how old the row is.")
+	known := func(row int) *sim.Colony { c, _ := w.KnownColony(&w.Colonies[row]); return c }
+	t.CellTip = func(row, col int) string { return worldTip(w, known(row), col-n-2) }
+	t.SortBy = map[int][]float64{}
 	for i := range w.Colonies {
 		c, age := w.KnownColony(&w.Colonies[i])
 		contact := "yes"
@@ -45,7 +49,7 @@ func (s *coloniesScreen) tableData() ui.Table {
 		} else if age > 0 {
 			contact = "no, " + formatAge(age)
 		}
-		row := []string{c.Name, c.Type.String(), ui.Compact(float64(c.Population())), ui.Compact(w.Housing(c)),
+		row := []string{c.Name, strings.TrimSuffix(c.Type.String(), " colony"), ui.Compact(float64(c.Population())), ui.Compact(w.Housing(c)),
 			"", colonyRichness(w, c)}
 		if c.Type == sim.Surface {
 			row[4] = strconv.Itoa(w.Bodies[c.Body].Habitability)
@@ -53,9 +57,29 @@ func (s *coloniesScreen) tableData() ui.Table {
 		for _, v := range c.Share {
 			row = append(row, fmt.Sprintf("%.0f%%", 100*v))
 		}
-		t.Rows = append(t.Rows, append(row, ui.Compact(w.IndustryPoints(c)), ui.Compact(w.ResearchPoints(c)), fmt.Sprintf("%.0f", c.Stability), contact))
+		t.Rows = append(t.Rows, append(row, ui.Compact(w.IndustryPoints(c)), ui.Compact(w.ResearchPoints(c))))
+		t.Rows[i] = append(append(t.Rows[i], worldWords(c)...), contact)
+		t.SortBy[n+3] = append(t.SortBy[n+3], c.Stability)
+		t.SortBy[n+4] = append(t.SortBy[n+4], c.Loyalty)
 	}
 	return t
+}
+
+// worldWords returns the faction in power, stability and loyalty of colony c as
+// table cells, empty if it is not ours or has no people.
+func worldWords(c *sim.Colony) []string {
+	if c.Owner != 0 || c.Population() == 0 {
+		return []string{"", "", ""}
+	}
+	return []string{c.Faction.String(), sim.StabilityWord(c.Stability), sim.LoyaltyWord(c.Loyalty)}
+}
+
+// worldTip returns the tooltip of cell i of worldWords.
+func worldTip(w *sim.World, c *sim.Colony, i int) string {
+	if i < 0 || i > 2 || c.Owner != 0 || c.Population() == 0 {
+		return ""
+	}
+	return []func(*sim.World, *sim.Colony) string{factionTipOf, stabilityTipOf, loyaltyTipOf}[i](w, c)
 }
 
 // colonyRichness returns the richness colony c works with, or before an
@@ -108,6 +132,7 @@ type item struct {
 	v      float64
 	slide  func(float64) sim.Command // what letting go of the slider does, or nil if it is fixed
 	key    any                       // which slider it is, for Game.drag
+	lo, hi float64                   // the limits of what it can be set to, marked if inside 0 to 1
 }
 
 // sliderStep is how finely sliders and their - and + buttons set a share.
@@ -223,12 +248,44 @@ func (g *Game) updateItems(its []item) {
 	}
 }
 
-// order applies cmd and shows why if it is refused: some refusals depend on
-// the trip or the state.
+// order carries out cmd, after a confirmation if it cuts colonies off.
 func (g *Game) order(cmd sim.Command) {
+	g.guard(func() { g.apply(cmd) }, cmd)
+}
+
+// guard runs do, which carries out cmds, after a confirmation if they cut
+// colonies off.
+func (g *Game) guard(do func(), cmds ...sim.Command) {
+	warning := cutWarning(g.world, cmds...)
+	if warning == "" {
+		do()
+		return
+	}
+	g.confirm("Go on?"+warning, func() {
+		g.overlay = nil
+		do()
+	})
+}
+
+// apply carries out cmd; a refusal becomes a notice.
+func (g *Game) apply(cmd sim.Command) {
 	if err := g.world.Apply(cmd); err != nil {
 		g.notify(err.Error())
 	}
+}
+
+// cutWarning names the colonies that lose contact if cmds are carried out, or
+// returns "".
+func cutWarning(w *sim.World, cmds ...sim.Command) string {
+	cut := w.CutOffBy(cmds...)
+	if len(cut) == 0 {
+		return ""
+	}
+	names := make([]string, len(cut))
+	for i, c := range cut {
+		names[i] = c.Name
+	}
+	return " This gives up the last relay for " + strings.Join(names, ", ") + ". Without contact worlds with people leave the polity at the next month."
 }
 
 // scrollRows fits rows (laid out top down from the first item, rowH
@@ -283,6 +340,7 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 			continue
 		}
 		if it.slider {
+			g.p.SliderMarks(dst, it.r, it.lo, it.hi, 0, 1)
 			g.p.Slider(dst, it.r, it.v, 0, 1, it.slide != nil && (it.r.Contains(g.in.X, g.in.Y) || g.drag == it.key))
 		} else if it.box != nil {
 			g.p.TextBox(dst, it.r, it.text, "", g.editing(it.box))
@@ -326,7 +384,7 @@ func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 // jobTips says what each job does.
 var jobTips = [sim.NumJobs]string{
 	sim.JobLifeSupport: "Air, water, food and shelter. The need is small on habitable worlds; on hostile ones richness lowers it. Below 100% people die; a surplus raises births by up to 10%.",
-	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. Below 100% stability falls; a surplus raises stability and decadence.",
+	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. If the need is not met, stability falls; a surplus raises stability and decadence.",
 	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. Unused points are lost.",
 	sim.JobResearch:    "Research points for the whole empire. They grow with the square root of the workers and with richness.",
 }
@@ -407,7 +465,12 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 		set := func(v float64) sim.Command {
 			return sim.SetJobTarget{Colony: c.ID, Job: j, Share: min(max(v, 0), 1)}
 		}
-		sl := item{r: slider, slider: true, v: target[j], key: jobKey{c.ID, j}, tip: allocationTip}
+		lo, hi := w.JobLimits(c, target, j)
+		tip = allocationTip
+		if lo > 0 || hi < 1 {
+			tip = fmt.Sprintf("The %v allow %s to %s, between the marks.\n", c.Faction, formatShare(lo), formatShare(hi)) + tip
+		}
+		sl := item{r: slider, slider: true, v: target[j], key: jobKey{c.ID, j}, tip: tip, lo: lo, hi: hi}
 		if !c.Locked[j] && !w.Adrift(c) {
 			sl.slide = set
 			l.add(item{r: minus, text: "-", cmd: set(c.Target[j] - sliderStep), tip: "Target -1%"},
@@ -426,7 +489,7 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 		l.button("Accept "+proposedJobs(w, c), "Proposed targets, in the order below.", sim.AcceptAllocation{Colony: c.ID})
 	}
 	s.jobRows(l, c)
-	l.line("In power: "+c.Faction.String(), "Limits the targets: "+sim.FactionLimits(c.Faction)+".", nil)
+	l.line("In power: "+c.Faction.String(), factionTipOf(w, c), nil)
 	l.line(fmt.Sprintf("%.1f%% of the workers change jobs a month", 100*w.LaborSpeed(c)),
 		"Faster with stability, under militarists and with some technologies; slowest under populists.", nil)
 	a, b := c.IndustryWeight, c.ResearchWeight
@@ -450,8 +513,8 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 	people := float64(c.Population())
 	l.line(fmt.Sprintf("Born %.1f%%, die %.1f%%: %+.1f%% a year", 100*births, 100*deaths, 100*(births-deaths)),
 		fmt.Sprintf("%s born and %s dead a year. Births fall as a colony fills up and stop at its limit.", formatNumber(births*people), formatNumber(deaths*people)), clr)
-	l.line(fmt.Sprintf("Stability: %.0f", c.Stability), "See F6 for its parts.", nil)
-	l.line(fmt.Sprintf("Loyalty: %.0f, %s", c.Loyalty, sim.LoyaltyWord(c.Loyalty)), "Of the government here to the capital. See F6 for its parts.", nil)
+	l.line("Stability: "+sim.StabilityWord(c.Stability), stabilityTipOf(w, c), nil)
+	l.line("Loyalty: "+sim.LoyaltyWord(c.Loyalty), loyaltyTipOf(w, c), nil)
 	if w.Time < c.VolcanoUntil {
 		l.line("Volcanic winter until "+c.VolcanoUntil.String(), "Life support takes 10% more of the workers.", colorHardship)
 	}
@@ -550,9 +613,10 @@ func (s *economyScreen) facilitiesColumn(l *rowList, c *sim.Colony) {
 		if c.Has(f) {
 			it.r, right = right.SplitLeft(right.W - 3.7*r.H)
 			l.add(item{r: right, text: tearDown, tip: "Removes it at once. Nothing is refunded.", do: func() {
-				g.confirm(fmt.Sprintf("Tear down the %v at %s? Nothing is refunded.", f, c.Name), func() {
+				cmd := sim.TearDown{Colony: c.ID, Type: f}
+				g.confirm(fmt.Sprintf("Tear down the %v at %s? Nothing is refunded.", f, c.Name)+cutWarning(w, cmd), func() {
 					g.overlay = nil
-					g.order(sim.TearDown{Colony: c.ID, Type: f})
+					g.apply(cmd)
 				})
 			}})
 		}
@@ -867,7 +931,7 @@ const (
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In standard habitats: ×1.65 for lack of gravity. In all others: none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system, one per system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
-	migrationTip    = "People leave sources for destinations that have room, life support and stability: up to 0.5% a month between colonies at the same body, without ships, and by passenger liner to others."
+	migrationTip    = "People leave sources for destinations that have room, life support and order. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
 	queueTip        = "Built in order with the colony's industry points; what one project leaves goes to the next. Ships and habitats (from F7) wait without a shipyard and during a blockade."
 )
@@ -880,7 +944,7 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Relay:            "Keeps everything in its system in contact at any distance; one per system is enough. Ships with a relay module connect to it from within their range. A world with people that loses contact leaves the polity at the next month.",
 	sim.Shipyard:         "Lets the colony build ships and habitats (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
 	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
-	sim.Fortifications:   "Garrison ×2 and +5 stability from policing. A coup succeeds less often.",
+	sim.Fortifications:   "Garrison ×2. Policing makes the world more stable, and a coup succeeds less often.",
 	sim.Processor:        "Changes the air of the world toward the targets on F4, with the life support workers the colony does not need.",
 	sim.FieldGenerator:   "Shields the world from radiation. Takes life support workers, 5% of all before technology; without them to spare there is no field.",
 	sim.PropulsionLaser:  "Pushes ships with a laser sail: they use half the propellant to leave or reach this body.",

@@ -274,3 +274,48 @@ func TestShipsKeepLink(t *testing.T) {
 		}
 	}
 }
+
+// TestCutOffBy checks which orders give up the last relay of a system with
+// people.
+func TestCutOffBy(t *testing.T) {
+	w := farSystems(2, 20)
+	a, b := relayShip(w, 1), relayShip(w, 1) // the two relays of system 1
+	w.Colonies[2].Facilities[Relay] = true
+	w.updateContact()
+	home, other := w.Home, w.Ship(a).Body
+	for _, tt := range []struct {
+		name string
+		cmds []Command
+		want string // the colony cut off
+	}{
+		{"one of two ships", []Command{MoveShip{Ship: a, Target: home}}, ""},
+		{"both ships", []Command{MoveShip{Ship: a, Target: home}, SendToSystem{Ship: b, System: 0}}, "A"},
+		{"both, inside the system", []Command{MoveShip{Ship: a, Target: other}, MoveShip{Ship: b, Target: other}}, ""},
+		{"one leaves, one is scrapped", []Command{MoveShip{Ship: a, Target: home}, ScrapShip{Ship: b}}, "A"},
+		{"scuttled", []Command{ScuttleShip{Ship: a}, ScuttleShip{Ship: b}}, "A"},
+		{"torn down", []Command{TearDown{Colony: 2, Type: Relay}}, "B"},
+		{"another facility", []Command{TearDown{Colony: 2, Type: Shipyard}}, ""},
+		{"no such ship", []Command{ScuttleShip{Ship: 99}}, ""},
+	} {
+		got := ""
+		for _, c := range w.CutOffBy(tt.cmds...) {
+			got += c.Name
+		}
+		if got != tt.want {
+			t.Errorf("%s: cuts off %q, want %q", tt.name, got, tt.want)
+		}
+	}
+	if !w.Colonies[2].Has(Relay) {
+		t.Error("asking tore down the relay")
+	}
+
+	// A tug takes the ship it tows, and its relay, along.
+	w = farSystems(1, 20)
+	a, b = relayShip(w, 1), relayShip(w, 1)
+	tug := w.Ship(b)
+	tug.Stats.Relay, tug.Towing, w.Ship(a).TowedBy = false, a, b
+	w.updateContact()
+	if len(w.CutOffBy(MoveShip{Ship: b, Target: w.Home})) != 1 {
+		t.Error("towing the last relay away cuts nobody off")
+	}
+}

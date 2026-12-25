@@ -93,6 +93,7 @@ type Polity struct {
 
 	Left        Time // when this human polity left the player's
 	LostContact bool // it left by losing contact, so it may offer to return
+	Rebelled    bool // it declared independence
 	ReturnUntil Time // its offer to return must be answered by then; 0 without one
 	NextReturn  Time // no offer before
 

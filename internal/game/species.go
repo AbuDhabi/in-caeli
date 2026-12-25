@@ -95,9 +95,9 @@ func (s *speciesScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) 
 var bioPolicyTips = [sim.NumBioPolicies]string{
 	sim.BioNone:      "No policy.",
 	sim.BioStudy:     "Needs xenobiology and a colony there. 20 research points a day per biosphere level; studied after 12 months.",
-	sim.BioProtect:   "Leaves the life alone. Stability +1 on every world for each protected biosphere, at most +3.",
-	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Stability −1 on every world for each exploited biosphere, at most −3. Gene drives double the gain and end the loss of stability.",
-	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Every world loses 10 stability.",
+	sim.BioProtect:   "Leaves the life alone. Every world is a little more stable for each of the first three protected biospheres.",
+	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Every world is a little less stable for each of the first three exploited biospheres. Gene drives double the gain and end that price.",
+	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Every world becomes much less stable for a while.",
 }
 
 // polityLines describes what the player knows about a polity.
@@ -110,7 +110,14 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 		return []string{fmt.Sprintf("%s: they rose and killed the people of %s. They make no peace; only landed troops end this war.", p.Name, w.Bodies[p.Home].Name)}
 	}
 	if p.Level < 4 {
-		return []string{fmt.Sprintf("%s: seceded human state, ruled by %v, %v toward us.%s", p.Name, p.Faction, p.Attitude, war)}
+		lines := []string{
+			fmt.Sprintf("%s: a human state that %s. Ruled by %v, %v toward us.", p.Name, whyLeft(p), p.Faction, p.Attitude),
+			"  Worlds: " + strings.Join(worldsOf(w, p), ", "),
+		}
+		if p.War {
+			lines = append(lines, " "+war)
+		}
+		return lines
 	}
 	head := fmt.Sprintf("%s (%s): %s, home %s", p.Name, p.Species.Name, sim.LevelName(p.Level), w.Systems[p.HomeSystem].Name)
 	if p.Contact == sim.Found {
@@ -125,6 +132,31 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 		"  " + p.Species.Description,
 		"  " + traitText(p),
 	}
+}
+
+// whyLeft says when and why p left the player's polity.
+func whyLeft(p *sim.Polity) string {
+	year := fmt.Sprintf("year %d", p.Left.Date().Year)
+	switch {
+	case p.Rebelled:
+		return "declared independence in " + year
+	case p.LostContact:
+		return "left when contact was lost, in " + year
+	case p.Left > 0:
+		return "was granted independence in " + year
+	}
+	return "seceded"
+}
+
+// worldsOf returns the names of p's worlds.
+func worldsOf(w *sim.World, p *sim.Polity) []string {
+	var names []string
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Owner == p.ID {
+			names = append(names, c.Name)
+		}
+	}
+	return names
 }
 
 // traitText describes the psychology of p's species.

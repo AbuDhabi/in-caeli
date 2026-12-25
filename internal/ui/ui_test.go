@@ -158,10 +158,10 @@ func TestFit(t *testing.T) {
 }
 
 func TestTableTip(t *testing.T) {
-	p := &Painter{Scale: 1}
+	p := fontPainter(t)
 	r := Rect{W: 300, H: 300}
 	tb := &Table{Columns: []string{"A", "B"}, Rows: [][]string{{"x", "2"}, {"y", "1"}},
-		Tips: []string{"", "column B"}, RowTips: []string{"row x", "row y"}}
+		Tips: []string{"", "column B"}, CellTip: func(row, _ int) string { return []string{"row x", "row y"}[row] }}
 	_, header, body := p.tableLayout(r)
 	rowY := func(i int) float64 { return body.Y + (float64(i)+0.5)*p.RowHeight() }
 	tests := []struct {

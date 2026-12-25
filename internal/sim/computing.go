@@ -25,7 +25,7 @@ func (w *World) quantumNet() float64 {
 		return 0
 	}
 	n := 0
-	capital := w.capital()
+	capital := w.Capital()
 	for i := range w.Colonies {
 		if c := &w.Colonies[i]; c.Owner == 0 && c != capital && c.Silent == nil {
 			n++

@@ -43,7 +43,7 @@ func LoyaltyWord(l float64) string {
 // LoyaltyBreakdown returns the parts of colony c's loyalty target. They sum
 // to the target before it is clamped to 0 to 100.
 func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
-	capital := w.capital()
+	capital := w.Capital()
 	if capital == nil || capital.ID == c.ID {
 		return []Cause{{"seat of the government", 100}}
 	}
@@ -117,7 +117,7 @@ func (w *World) LoyaltyTarget(c *Colony) float64 { return target(w.LoyaltyBreakd
 // toward its target. The capital's, and that of a colony without people, is
 // always there.
 func (w *World) loyaltyStep() {
-	capital := w.capital()
+	capital := w.Capital()
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != 0 {

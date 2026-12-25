@@ -35,6 +35,17 @@ func stageFor(s float64) UnrestStage {
 	return st
 }
 
+// StabilityWord returns stability s in a word.
+func StabilityWord(s float64) string {
+	switch {
+	case s >= 75:
+		return "placid"
+	case s >= unrestLevels[Strikes]:
+		return "orderly"
+	}
+	return stageFor(s).String()
+}
+
 // Cause is one line of a stability or loyalty breakdown.
 type Cause struct {
 	Name  string
@@ -55,7 +66,7 @@ const (
 // They sum to the target before it is clamped to 0 to 100.
 func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	parts := []Cause{
-		{"living conditions", livingWeight * w.living(c)},
+		{"living conditions", livingWeight},
 		{"policing", w.policing(c)},
 	}
 	if s := fullSurplus(w.Met(c, JobIndulgences)); s > 0 {
@@ -87,7 +98,7 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if exploited > 0 && !w.Research.Known[TechGeneDrives] {
 		parts = append(parts, Cause{"exploited biospheres", -float64(min(exploited, biosphereMax))})
 	}
-	capital := w.capital()
+	capital := w.Capital()
 	for p := range NumPolicies {
 		v := Policies[p].Stability
 		if capital != nil && c.ID == capital.ID {
@@ -98,6 +109,9 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 		}
 	}
 	w.scaleUnrest(parts)
+	if short := 1 - w.living(c); short > 0 { // difficulty does not scale it
+		parts = append(parts, Cause{"unmet needs", -livingWeight * short})
+	}
 	return parts
 }
 
@@ -142,7 +156,7 @@ func (w *World) stabilityStep() {
 		old := c.Unrest
 		c.Unrest = stageFor(c.Stability)
 		if c.Unrest > old {
-			w.event(EventUnrest, c.ID, false, "%s: %v (stability %.0f)", c.Name, c.Unrest, c.Stability)
+			w.event(EventUnrest, c.ID, false, "%s: %v", c.Name, c.Unrest)
 		}
 		if c.Unrest >= Riots && !restorative {
 			w.riotDamage(c)

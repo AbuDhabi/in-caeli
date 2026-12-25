@@ -135,7 +135,7 @@ func TestNewColonyFaction(t *testing.T) {
 	w.Colonies[1].Faction = Militarists
 	w.Colonies[0].Owner = 1
 	w.addHabitat(StandardHabitat, 2, "test")
-	if got := w.Colonies[2].Faction; w.capital().ID != 1 || got != Militarists {
-		t.Errorf("capital %d, the habitat is ruled by %v", w.capital().ID, got)
+	if got := w.Colonies[2].Faction; w.Capital().ID != 1 || got != Militarists {
+		t.Errorf("capital %d, the habitat is ruled by %v", w.Capital().ID, got)
 	}
 }

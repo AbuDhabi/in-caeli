@@ -110,3 +110,24 @@ func TestUnrestSparesLifeSupport(t *testing.T) {
 		}
 	}
 }
+
+func TestStabilityWord(t *testing.T) {
+	for _, tt := range []struct {
+		s    float64
+		want string
+	}{{100, "placid"}, {75, "placid"}, {74, "orderly"}, {50, "orderly"}, {49, "strikes"}, {34, "riots"}, {19, "insurgency"}, {9, "anarchy"}} {
+		if got := StabilityWord(tt.s); got != tt.want {
+			t.Errorf("%g: %s, want %s", tt.s, got, tt.want)
+		}
+	}
+}
+
+// The political events that need the player's attention pause the game.
+func TestPoliticalEventsPause(t *testing.T) {
+	w := &World{}
+	for _, k := range []EventKind{EventSecession, EventRegimeChange, EventContact, EventWar} {
+		if !w.Pauses(k) {
+			t.Errorf("%s does not pause", k.Key())
+		}
+	}
+}

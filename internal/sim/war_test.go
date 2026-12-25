@@ -130,7 +130,7 @@ func TestInvasion(t *testing.T) {
 	if c.Owner != p.ID || c.Population() >= pop {
 		t.Errorf("overwhelming invasion: owner %d, population %d of %d", c.Owner, c.Population(), pop)
 	}
-	if w.capital() != nil {
+	if w.Capital() != nil {
 		t.Error("a captured home world is still the capital")
 	}
 

@@ -29,7 +29,7 @@ var laborFactor = [NumFactions]float64{Populists: 0.75, Militarists: 1.25, Moral
 // SetStartFaction puts f in power on the home world of a new game
 // (start.faction).
 func (w *World) SetStartFaction(f Faction) {
-	c := w.capital()
+	c := w.Capital()
 	c.Faction = f
 	c.Target = w.AutoTarget(c)
 	c.Share = c.Target
@@ -37,7 +37,7 @@ func (w *World) SetStartFaction(f Faction) {
 
 // Ruling returns the faction in power in the capital.
 func (w *World) Ruling() Faction {
-	if c := w.capital(); c != nil {
+	if c := w.Capital(); c != nil {
 		return c.Faction
 	}
 	return Populists

@@ -17,11 +17,14 @@ type Table struct {
 	Widths  []float64 // relative column widths; nil for equal widths
 	Rows    [][]string
 	Tips    []string // tooltip of each column header, or nil; "" for none
-	RowTips []string // tooltip of each row, or nil; "" for none
+
+	CellTip func(row, col int) string // tooltip of a cell, or nil; "" for none
+	SortBy  map[int][]float64         // what to sort a column by in place of its text, by row
 }
 
 // Tip returns the tooltip under (x, y) of t drawn in r as v shows it: a
-// column header's, else a row's, else "".
+// column header's, else a cell's, else "". That of a cut text
+// starts with the whole of it.
 func (p *Painter) Tip(r Rect, t *Table, v *TableView, x, y float64) string {
 	_, header, _ := p.tableLayout(r)
 	if header.Contains(x, y) {
@@ -41,13 +44,24 @@ func (p *Painter) Tip(r Rect, t *Table, v *TableView, x, y float64) string {
 			if name := p.IconAt(t.Rows[idx[i]][j], c.X+p.Pad(), c.Y+2*p.Scale, x, y); name != "" {
 				return name
 			}
-		}
-		if idx[i] < len(t.RowTips) {
-			return t.RowTips[idx[i]]
+			if !c.Contains(x, y) {
+				continue
+			}
+			tip := ""
+			if t.CellTip != nil {
+				tip = t.CellTip(idx[i], j)
+			}
+			if text := t.Rows[idx[i]][j]; p.fitCell(text, c) != text && !strings.HasPrefix(tip, text) {
+				tip = strings.TrimSuffix(text+"\n"+tip, "\n")
+			}
+			return tip
 		}
 	}
 	return ""
 }
+
+// fitCell returns text cut to the width of cell c.
+func (p *Painter) fitCell(text string, c Rect) string { return p.Fit(text, c.W-p.Pad()) }
 
 // plainRows returns rows with icons replaced by their names, for filtering.
 func (p *Painter) plainRows(rows [][]string) [][]string {
@@ -226,7 +240,16 @@ func (p *Painter) Shown(r Rect, t *Table, v *TableView) ([]int, []Rect) {
 		idx = slices.DeleteFunc(idx, func(i int) bool { return len(FilterRows(plain[i:i+1], q)) == 0 })
 	}
 	if v.SortCol < len(t.Columns) {
-		slices.SortStableFunc(idx, func(a, b int) int { return compareRows(t.Rows[a], t.Rows[b], v.SortCol, v.Desc) })
+		by := t.SortBy[v.SortCol]
+		slices.SortStableFunc(idx, func(a, b int) int {
+			switch {
+			case by != nil && v.Desc:
+				return cmp.Compare(by[b], by[a])
+			case by != nil:
+				return cmp.Compare(by[a], by[b])
+			}
+			return compareRows(t.Rows[a], t.Rows[b], v.SortCol, v.Desc)
+		})
 	}
 	shown := VList(body, len(idx), p.RowHeight())
 	idx = idx[ScrollStart(v.Scroll, len(idx), len(shown)):]
@@ -262,7 +285,7 @@ func (p *Painter) Table(dst *ebiten.Image, r Rect, t Table, v *TableView) {
 			if j > 0 {
 				clr = ColorDim
 			}
-			p.Label(dst, t.Rows[idx[i]][j], c.X+p.Pad(), c.Y+2*p.Scale, clr)
+			p.Label(dst, p.fitCell(t.Rows[idx[i]][j], c), c.X+p.Pad(), c.Y+2*p.Scale, clr)
 		}
 	}
 }

@@ -17,7 +17,7 @@ func TestUnrestDifficulty(t *testing.T) {
 		w.Unrest = tt.d
 		for i, p := range w.StabilityBreakdown(c) {
 			want := normal[i].Value
-			if want < 0 {
+			if want < 0 && p.Name != "unmet needs" { // living conditions do not depend on it
 				want *= tt.factor
 			}
 			if math.Abs(p.Value-want) > 1e-9 {

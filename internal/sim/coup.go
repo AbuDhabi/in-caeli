@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // Coups change the faction in power on a world. See
 // docs/design/politics.md#coups.
 
@@ -60,6 +62,13 @@ func (w *World) coupWeights(c *Colony) [NumFactions]float64 {
 	return weights
 }
 
+// LikelyCoup returns the faction that is the most likely to attempt a coup at
+// colony c.
+func (w *World) LikelyCoup(c *Colony) Faction {
+	weights := w.coupWeights(c)
+	return Faction(slices.Index(weights[:], slices.Max(weights[:])))
+}
+
 // pretender draws the faction that attempts a coup at colony c.
 func (w *World) pretender(c *Colony) Faction {
 	weights := w.coupWeights(c)
@@ -85,7 +94,7 @@ func (w *World) pretender(c *Colony) Faction {
 func (w *World) coup(c *Colony, f Faction, succeeds bool) {
 	c.NextCoup = w.Time + coupPause
 	place := c.Name
-	if c == w.capital() {
+	if c == w.Capital() {
 		place += ", the capital"
 	}
 	if !succeeds {

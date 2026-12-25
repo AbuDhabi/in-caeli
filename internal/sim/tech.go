@@ -450,7 +450,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Rules for governing settlements beyond the home world. Worlds lose half as much loyalty to their distance from the capital."},
 	{ID: TechMediaAnalytics, Name: "mass media analytics", Field: Society, SubArea: "propaganda",
 		Effects: []Effect{action("calmer worlds")},
-		Text:    "Public opinion can be measured, and shaped, in real time. Every world is 5 points more stable."},
+		Text:    "Public opinion can be measured, and shaped, in real time. Every world is somewhat more stable."},
 	{ID: TechPredictivePolicing, Name: "predictive policing", Field: Society, SubArea: "policing",
 		Effects: []Effect{policy("predictive policing")},
 		Text:    "Unrest can be forecast before it starts. Under a new policy fortifications police twice as well, but the colonies resent it. Populists forbid it."},

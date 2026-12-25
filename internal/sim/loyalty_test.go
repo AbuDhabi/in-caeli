@@ -180,8 +180,8 @@ func TestCapitalFalls(t *testing.T) {
 		hab := &w.Colonies[2]
 		before := w.LoyaltyTarget(hab)
 		fall(home)
-		if w.capital() != mars {
-			t.Fatalf("%s: the capital is colony %d", name, w.capital().ID)
+		if w.Capital() != mars {
+			t.Fatalf("%s: the capital is colony %d", name, w.Capital().ID)
 		}
 		// Same faction, same body, no decadence, 1% of the people.
 		if got, want := w.LoyaltyTarget(hab), 90-4.0-10; !near(got, want) || got <= before {

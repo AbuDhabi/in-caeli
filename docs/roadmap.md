@@ -861,7 +861,7 @@ Rules for this milestone:
   Done when: a test compares the policy table with politics.md, tests cover
   each changed technology and a policy switched off by a coup in the capital,
   and no interest group is left in code or documents.
-- [ ] **M15.7 Screens.** F6 as specified, words and causes on F3, F4 and F6, the
+- [x] **M15.7 Screens.** F6 as specified, words and causes on F3, F4 and F6, the
   limits on the sliders of F4, polities that left on F8, confirmations before
   a relay is given up, events that pause.
   Done when: layout tests pass, a test shows that no screen text or event
