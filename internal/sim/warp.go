@@ -106,14 +106,8 @@ func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64, depart T
 	used := 0.0
 	t := depart
 	if !p.Warp {
-		// Fly straight toward the destination until outside the warp limit.
-		lim := w.WarpLimit(p.System)
-		pu := p.X*ux + p.Y*uy
-		k := max(0, -pu+math.Sqrt(max(0, pu*pu-(p.X*p.X+p.Y*p.Y)+lim*lim)))
-		dur, u, cruise := profile(k, a, dv/2)
-		f.Out = Trip{Target: NoBody, Frame: NoBody, FromX: p.X, FromY: p.Y, ToX: p.X + k*ux, ToY: p.Y + k*uy,
-			Depart: t, Arrive: t + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}
-		t, used = f.Out.Arrive, u
+		f.Out, used = w.leaveSystem(p, ux, uy, a, dv, t)
+		t = f.Out.Arrive
 	} else {
 		f.Out = Trip{Target: NoBody, Frame: NoBody, Depart: t, Arrive: t}
 	}
@@ -127,6 +121,17 @@ func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64, depart T
 	f.In = in
 	return Trip{Target: target, Depart: depart, Arrive: in.Arrive, Accel: a, Cruise: max(f.Out.Cruise, in.Cruise),
 		FTL: &f}, used + u, nil
+}
+
+// leaveSystem plans the flight from p straight toward (ux, uy) until outside
+// the warp limit, and returns the delta-v (m/s) it uses.
+func (w *World) leaveSystem(p Place, ux, uy, a, dv float64, depart Time) (Trip, float64) {
+	lim := w.WarpLimit(p.System)
+	pu := p.X*ux + p.Y*uy
+	k := max(0, -pu+math.Sqrt(max(0, pu*pu-(p.X*p.X+p.Y*p.Y)+lim*lim)))
+	dur, used, cruise := profile(k, a, dv/2)
+	return Trip{Target: NoBody, Frame: NoBody, FromX: p.X, FromY: p.Y, ToX: p.X + k*ux, ToY: p.Y + k*uy,
+		Depart: depart, Arrive: depart + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}, used
 }
 
 // unusedWarpFuel returns the warp fuel the current trip of s has paid for

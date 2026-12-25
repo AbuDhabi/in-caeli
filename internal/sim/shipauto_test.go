@@ -275,6 +275,28 @@ func TestSurveyFTLRefused(t *testing.T) {
 		t.Fatalf("uncrewed ship sent on a warp over a year: trip %v, generated %v", s.Trip, w.Systems[1].Generated)
 	}
 
+	// Near that limit the way out of the system counts too. The early check
+	// skips no system that a full plan would accept.
+	early := 0
+	for days := 340.0; days <= 366; days++ {
+		w, s = ftlWorld(t, Automatic)
+		s.Crew, s.Stats.Automated = 0, true
+		s.Stats.WarpSpeed = w.SystemDistance(0, 1) / days
+		_, ok := w.nearestFTLTarget(s, nil, w.surveyBase(s, false), map[ftlKey]bool{})
+		if days < 365 && !w.Systems[1].Generated {
+			early++
+		}
+		if err := w.EnsureSystem(1); err != nil {
+			t.Fatal(err)
+		}
+		if want := w.canSurveyFTL(s, w.Systems[1].FirstBody+1, w.surveyBase(s, false)); ok != want {
+			t.Errorf("%g days of warp: found %v, a full plan says %v", days, ok, want)
+		}
+	}
+	if early == 0 {
+		t.Error("the way to the warp limit was not checked before generating the system")
+	}
+
 	// Direct checks: a full ship can survey and get back; a ship with
 	// enough warp fuel for one leg cannot.
 	w, s = ftlWorld(t, Automatic)

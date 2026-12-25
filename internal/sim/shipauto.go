@@ -416,6 +416,8 @@ func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony,
 	spare.WarpFuel -= w.heliumReserve(s, base)
 	s = &spare
 	here := w.SystemOf(s.Body)
+	p := w.ShipPlace(s, w.Time)
+	a, dv := w.drive(s)
 	var ids []SystemID
 	for i := range w.Systems {
 		if w.Systems[i].Detected && w.Systems[i].ID != here {
@@ -437,10 +439,15 @@ func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony,
 			continue
 		}
 		// Without crew, the outbound leg may not exceed maxUncrewedSurvey,
-		// and the warp alone takes this long. Checked here so far systems
-		// are skipped without planning a trip to each of their bodies.
-		if s.Crew == 0 && Time(math.Ceil(d/s.Stats.WarpSpeed*float64(Day))) > maxUncrewedSurvey {
-			continue
+		// and flying to the warp limit and the warp itself take this long.
+		// Checked here so that systems out of reach are skipped without
+		// planning a trip to each of their bodies.
+		if s.Crew == 0 && d > 0 {
+			x, y := w.GalaxyPosition(id)
+			out, _ := w.leaveSystem(p, (x-p.GX)/d, (y-p.GY)/d, a, dv, w.Time)
+			if out.Arrive-w.Time+Time(math.Ceil(d/s.Stats.WarpSpeed*float64(Day))) > maxUncrewedSurvey {
+				continue
+			}
 		}
 		if !w.Systems[id].Generated {
 			if err := w.EnsureSystem(id); err != nil {
