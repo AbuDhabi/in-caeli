@@ -33,6 +33,7 @@ type Ship struct {
 	Manual     bool        // automation gives it no new jobs
 	Bombard    bool        // it bombards enemy colonies it orbits
 	Queue      []BuildItem // ships and habitats its construction modules build, in this order
+	Fleet      int         // number of the player's fleet it is in, or 0
 
 	AutomationLost int // automation modules destroyed and not yet replaced
 

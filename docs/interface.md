@@ -219,14 +219,17 @@ each scrolling by itself:
 1. **Ships**: a scrolling list with name (it starts with the first word of
    the class, and the tooltip has all of it), place, job, "(manual)" and "(no
    contact, <age>)". Ctrl+click adds or removes a ship, Shift+click selects a
-   range.
+   range. [Fleets](design/ships.md#fleets) come first, each as one row with its
+   number, size and place, and a button that shows or hides its ships. A click
+   on the row selects them all; Ctrl+click adds or removes them.
 2. **Orders** of the selected ship: automatic or manual; scrap at the nearest
    shipyard; scuttle (with a confirmation); found a colony here; load and
    settle people, with the numbers; tow and release a ship, habitat,
    asteroid or comet; bombard on or off; copy itself. A ship without contact shows why
    its orders are off. With several ships selected: scrap all, all automatic,
    all manual, and load and settle people for all of them that orbit the
-   colony, with the totals.
+   colony, with the totals; form a new fleet or add them to a selected one.
+   Ships in a fleet can leave it, and a whole fleet can be disbanded.
 3. **Destinations**: for a colony ship first "Go and colonize", the worlds
    it can found a colony on as soon as it arrives: in its system, in the one
    it is flying to and, with a warp drive, in the one selected on the galaxy

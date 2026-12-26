@@ -129,6 +129,11 @@ func (tr *Trip) position(t Time) (x, y float64) {
 // at T takes exactly T. Fixed-point iteration diverges when the target is
 // faster than the ship, so it brackets the root and bisects instead.
 func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
+	return w.planTrip(s, target, nil)
+}
+
+// planTrip is PlanTrip for a ship that goes no faster than with, unless nil.
+func (w *World) planTrip(s *Ship, target BodyID, with *pace) (Trip, float64, error) {
 	if target < 0 || int(target) >= len(w.Bodies) {
 		return Trip{}, 0, fmt.Errorf("no body %d", target)
 	}
@@ -142,6 +147,12 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 		return Trip{}, 0, fmt.Errorf("%s has no propellant", s.Name)
 	}
 	a, dv := w.drive(s)
+	if with != nil {
+		a, dv = min(a, with.accel), min(dv, with.deltaV)
+		slow := *s
+		slow.Stats.WarpSpeed = min(s.Stats.WarpSpeed, with.warp)
+		s = &slow
+	}
 	rock := s.Asteroid != 0
 	t0 := w.Time
 	p := w.ShipPlace(s, t0)
@@ -330,6 +341,8 @@ func (w *World) sailLaserAt(b BodyID) bool {
 type MoveShip struct {
 	Ship   ShipID
 	Target BodyID
+
+	pace *pace // of the fleet it travels with, or nil
 }
 
 func (c MoveShip) apply(w *World) error {
@@ -340,7 +353,7 @@ func (c MoveShip) apply(w *World) error {
 	if !s.Flown() {
 		return fmt.Errorf("%s has no crew or automation left to fly it", s.Name)
 	}
-	tr, dv, err := w.PlanTrip(s, c.Target)
+	tr, dv, err := w.planTrip(s, c.Target, c.pace)
 	if err != nil {
 		return err
 	}

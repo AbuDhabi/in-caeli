@@ -342,6 +342,25 @@ Unchanged, except for where warp fuel comes from:
 - Ships in warp cannot be fired on or intercepted.
 - Trips go to a body; "send to system" aims at the primary star.
 
+## Fleets
+
+Ships can be grouped into numbered fleets (human). A ship is in one fleet or
+in none, wherever it is. Fleets are a convenience for giving orders, with two
+rules:
+
+- **All or none**: an order to a whole fleet is refused if any of its ships
+  cannot carry it out. A ship that has done it already (it is at the target,
+  or its berths are full or empty as ordered) does not stand in the way.
+- **Together**: if all ships of a fleet are at the same place, in orbit or
+  under way, they accelerate, coast and warp like the slowest of them and
+  arrive together. Each pays for that trip with its own propellant, and its
+  supplies must last for it. Ships of a fleet that is spread out fly each at
+  their own pace.
+
+A ship in tow goes along with a tug of its fleet. Orders to some of a fleet's
+ships are orders to single ships, and automation, too, sends each automatic
+ship on its own. A fleet without ships is gone, and its number is free again.
+
 ## Contact
 
 There is no light lag (human). A ship or colony is either **in contact**, seen

@@ -74,11 +74,15 @@ var layoutSizes = []struct {
 func TestScreenLayouts(t *testing.T) {
 	for _, sz := range layoutSizes {
 		g := testGame(t, sz.w, sz.h, sz.scale)
+		for i := range 6 {
+			g.world.Ships[i].Fleet = 1 + i/4 // fleets of 4 and 2 ships, the second listed
+		}
+		g.screens[navFleets].(*fleetsScreen).open = map[int]bool{2: true}
 		for screen, name := range map[int]string{navEconomy: "F4", navPolitics: "F6", navFleets: "F7", navAutomation: "F9"} {
 			g.current = screen
 			g.relayout()
 			for _, scrolled := range []float64{0, 3, 1000} {
-				for _, ships := range [][]sim.ShipID{nil, {1}, {2}, {3}, {4}, {1, 2, 3}} {
+				for _, ships := range [][]sim.ShipID{nil, {1}, {2}, {3}, {4}, {1, 2, 3}, {1, 2, 3, 4}, {1, 2, 3, 4, 5, 6, 7}} {
 					var its []item
 					g.setShips(ships)
 					switch s := g.screens[screen].(type) {

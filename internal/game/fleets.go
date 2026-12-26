@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,7 +16,8 @@ import (
 // ships and habitats and sets ship automation.
 type fleetsScreen struct {
 	g      *Game
-	scroll [4]float64 // rows scrolled in each column's list
+	scroll [4]float64   // rows scrolled in each column's list
+	open   map[int]bool // the fleets whose ships are listed, by number
 
 	draft   *sim.ShipClass // the class being designed; nil when the designer is closed
 	naming  bool           // typing the draft's name
@@ -125,12 +127,116 @@ func (s *fleetsScreen) shipsColumn(l *rowList) int {
 	g, w := s.g, s.g.world
 	l.head(fmt.Sprintf("Ships (%d)", len(w.Ships)), "Click selects a ship; Ctrl+click adds or removes one, Shift+click selects a range.")
 	from, sel := len(l.its), g.selectedShips()
-	for i := range w.Ships {
-		sh, age := w.KnownShip(&w.Ships[i])
-		id := sh.ID
-		l.add(item{r: l.next(), text: shipLine(w, sh, age), tip: sh.Class, on: slices.Contains(sel, id), do: func() { g.clickShip(id) }})
+	fleet, whole := 0, wholeFleets(w, sel)
+	for _, id := range shipOrder(w) {
+		ship := w.Ship(id)
+		if ship.Fleet != fleet {
+			if fleet = ship.Fleet; fleet != 0 {
+				s.fleetRow(l, fleet, slices.Contains(whole, fleet))
+			}
+		}
+		if fleet != 0 && !s.open[fleet] {
+			continue
+		}
+		sh, age := w.KnownShip(ship)
+		r := l.next()
+		if fleet != 0 {
+			_, r = r.SplitLeft(r.H)
+		}
+		l.add(item{r: r, text: shipLine(w, sh, age), tip: sh.Class, on: slices.Contains(sel, id), do: func() { g.clickShip(id) }})
 	}
 	return from
+}
+
+// fleetRow adds the row of fleet n, which selects its ships, with a button
+// that lists or hides them. on marks it as selected.
+func (s *fleetsScreen) fleetRow(l *rowList, n int, on bool) {
+	g := s.g
+	r := l.next()
+	name, button := r.SplitLeft(r.W - 2.8*r.H)
+	verb := "show"
+	if s.open[n] {
+		verb = "hide"
+	}
+	l.add(item{r: name, text: fleetLine(g.world, n), tip: fleetTip(g.world, n), on: on, do: func() { g.clickFleet(n) }},
+		item{r: button, text: verb, do: func() {
+			if s.open == nil {
+				s.open = map[int]bool{}
+			}
+			s.open[n] = !s.open[n]
+		}})
+}
+
+// fleetLine is fleet n's text in the list: its number, size, and where its
+// ships are or fly to if that is the same place for all.
+func fleetLine(w *sim.World, n int) string {
+	ids := w.FleetShips(n)
+	text := fmt.Sprintf("Fleet %d (%d)", n, len(ids))
+	to, flying, silent := sim.NoBody, 0, 0
+	for i, id := range ids {
+		sh, age := w.KnownShip(w.Ship(id))
+		if i == 0 {
+			to = sh.TripTarget()
+		} else if sh.TripTarget() != to {
+			to = sim.NoBody
+		}
+		if sh.Trip != nil {
+			flying++
+		}
+		if age > 0 {
+			silent++
+		}
+	}
+	switch {
+	case to == sim.NoBody || flying > 0 && flying < len(ids):
+		text += ", apart"
+	case flying > 0:
+		text += " → " + w.Bodies[to].Name
+	default:
+		text += " at " + w.Bodies[to].Name
+	}
+	if silent > 0 {
+		text += fmt.Sprintf(" (%d no contact)", silent)
+	}
+	return text
+}
+
+// fleetTip lists the ships of fleet n.
+func fleetTip(w *sim.World, n int) string {
+	var names []string
+	for _, id := range w.FleetShips(n) {
+		names = append(names, w.Ship(id).Name)
+	}
+	return strings.Join(names, ", ") + ".\n" + fleetOrderTip
+}
+
+// shipOrder returns the ships in the order of the list: fleet by fleet, then
+// those in none.
+func shipOrder(w *sim.World) []sim.ShipID {
+	ids := make([]sim.ShipID, len(w.Ships))
+	for i := range w.Ships {
+		ids[i] = w.Ships[i].ID
+	}
+	slices.SortStableFunc(ids, func(a, b sim.ShipID) int {
+		return cmp.Compare(uint(w.Ship(a).Fleet-1), uint(w.Ship(b).Fleet-1)) // 0 wraps to the end
+	})
+	return ids
+}
+
+// wholeFleets returns the fleets all of whose ships are in sel.
+func wholeFleets(w *sim.World, sel []sim.ShipID) []int {
+	count := map[int]int{}
+	for i := range w.Ships {
+		count[w.Ships[i].Fleet]++
+	}
+	var fleets []int
+	for _, id := range sel {
+		n := w.Ship(id).Fleet
+		if count[n]--; n != 0 && count[n] == 0 {
+			fleets = append(fleets, n)
+		}
+	}
+	return fleets
 }
 
 // allButton adds a button that gives each selected ship the command of mk.
@@ -167,6 +273,7 @@ func (s *fleetsScreen) orderButton(l *rowList, text, tip string, mk func(*sim.Sh
 // the selected ships, for each colony of ours that some of them orbit.
 func (s *fleetsScreen) peopleRows(l *rowList) {
 	w := s.g.world
+	fleets := wholeFleets(w, s.g.selectedShips())
 	var bodies []sim.BodyID
 	aboard, room := map[sim.BodyID]int64{}, map[sim.BodyID]int64{}
 	for _, id := range s.g.selectedShips() {
@@ -179,12 +286,20 @@ func (s *fleetsScreen) peopleRows(l *rowList) {
 		}
 	}
 	for _, b := range bodies {
-		here := func(o *sim.Ship) bool { return o.Trip == nil && o.Silent == nil && o.Body == b }
+		// skip leaves ships out that have nothing to do. A fleet leaves out only
+		// those that have done it already: the others must be able to.
+		skip := func(o *sim.Ship, done bool) bool {
+			here := o.Trip == nil && o.Silent == nil && o.Body == b
+			if slices.Contains(fleets, o.Fleet) {
+				return here && done && o.Stats.PeopleCapacity() > 0
+			}
+			return !here || done
+		}
 		for _, c := range w.OwnColonies(b) {
 			id := c.ID
 			if n := aboard[b]; n > 0 {
 				s.orderButton(l, fmt.Sprintf("Settle %s people at %s", formatPeople(n), c.Name), "Moves the people into this colony. The ship stays.", func(o *sim.Ship) sim.Command {
-					if !here(o) || o.Colonists == 0 {
+					if skip(o, o.Colonists == 0) {
 						return nil
 					}
 					return sim.Settle{Ship: o.ID, Colony: id}
@@ -192,7 +307,7 @@ func (s *fleetsScreen) peopleRows(l *rowList) {
 			}
 			if n := room[b]; n > 0 {
 				s.orderButton(l, fmt.Sprintf("Load %s people from %s", formatPeople(n), c.Name), "Fills the free berths, if this colony has twice as many people.", func(o *sim.Ship) sim.Command {
-					if !here(o) || o.Stats.PeopleCapacity() <= o.Colonists {
+					if skip(o, o.Stats.PeopleCapacity() <= o.Colonists) {
 						return nil
 					}
 					return sim.LoadColonists{Ship: o.ID, Colony: id}
@@ -202,13 +317,45 @@ func (s *fleetsScreen) peopleRows(l *rowList) {
 	}
 }
 
+// fleetButtons adds the buttons that put the selected ships sel into a fleet
+// or take them out.
+func (s *fleetsScreen) fleetButtons(l *rowList, sel []sim.ShipID) {
+	w := s.g.world
+	fleets := wholeFleets(w, sel)
+	rest := len(sel) // ships that are not in a wholly selected fleet
+	inFleet := false
+	for _, id := range sel {
+		n := w.Ship(id).Fleet
+		inFleet = inFleet || n != 0
+		if slices.Contains(fleets, n) {
+			rest--
+		}
+	}
+	if len(sel) > 1 && (rest > 0 || len(fleets) > 1) {
+		l.button("Form a new fleet", fleetOrderTip, sim.SetFleet{Ships: sel, Fleet: w.FreeFleet()})
+		for _, n := range fleets {
+			l.button(fmt.Sprintf("Add to Fleet %d", n), "", sim.SetFleet{Ships: sel, Fleet: n})
+		}
+	}
+	if len(fleets) == 1 && rest == 0 {
+		l.button(fmt.Sprintf("Disband Fleet %d", fleets[0]), "The ships stay as they are.", sim.SetFleet{Ships: sel})
+	} else if inFleet {
+		l.button("Leave the fleet", "", sim.SetFleet{Ships: sel})
+	}
+}
+
 func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	g, w := s.g, s.g.world
 	if sel := g.selectedShips(); len(sel) > 1 {
-		l.head(fmt.Sprintf("Orders: %d ships", len(sel)), "")
+		head := fmt.Sprintf("Orders: %d ships", len(sel))
+		if n := w.Ship(sel[0]).Fleet; len(sel) == len(w.FleetShips(n)) && slices.Contains(wholeFleets(w, sel), n) {
+			head = fmt.Sprintf("Orders: Fleet %d, %d ships", n, len(sel))
+		}
+		l.head(head, "")
 		s.allButton(l, "All automatic", "Automation may give them jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID} })
 		s.allButton(l, "All manual", "Automation gives them no new jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: true} })
 		s.allButton(l, "Scrap all at the nearest shipyard", scrapTip, func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
+		s.fleetButtons(l, sel)
 		from := len(l.its)
 		s.peopleRows(l)
 		return from
@@ -219,6 +366,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		return len(l.its)
 	}
 	l.head("Orders: "+sh.Name, "")
+	s.fleetButtons(l, []sim.ShipID{sh.ID})
 	if sh.Silent != nil {
 		l.line("No contact for "+formatAge(w.Time-sh.Silent.Since)+": no orders", shipSilentTip, colorHardship)
 		return len(l.its)
@@ -457,6 +605,7 @@ func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
 
 // Tooltips of the fleets screen.
 const (
+	fleetOrderTip   = "With all its ships selected, a fleet carries out an order only if every ship can. If they are all at the same place they travel together, as fast as the slowest."
 	shipSilentTip   = "Outside the capital's system a ship needs a relay in its system, a colony's or another ship's, or a relay module of its own. Ships' relays need the capital, a colony's relay or another ship's relay in range. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
@@ -516,14 +665,28 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 	return strings.Join(lines, " ")
 }
 
-// orderAll applies mk's command to each ship in ids and returns a notice
-// about the refusals, or "".
+// orderAll applies mk's command to each ship in ids, except that a fleet whose
+// ships are all in ids carries out its commands together or not at all. It
+// returns a notice about the refusals, or "".
 func orderAll(w *sim.World, ids []sim.ShipID, mk func(*sim.Ship) sim.Command) string {
+	var refused []string
+	fleets := wholeFleets(w, ids)
+	for _, n := range fleets {
+		order := sim.FleetOrder{Fleet: n}
+		for _, id := range w.FleetShips(n) {
+			if cmd := mk(w.Ship(id)); cmd != nil {
+				order.Orders = append(order.Orders, cmd)
+			}
+		}
+		if err := w.Apply(order); err != nil {
+			refused = append(refused, fmt.Sprintf("Fleet %d refused: %v", n, err))
+		}
+	}
 	var first error
 	failed, tried := 0, 0
 	for _, id := range ids {
 		sh := w.Ship(id)
-		if sh == nil {
+		if sh == nil || slices.Contains(fleets, sh.Fleet) {
 			continue
 		}
 		cmd := mk(sh)
@@ -538,10 +701,10 @@ func orderAll(w *sim.World, ids []sim.ShipID, mk func(*sim.Ship) sim.Command) st
 			}
 		}
 	}
-	if failed == 0 {
-		return ""
+	if failed > 0 {
+		refused = append(refused, fmt.Sprintf("%d of %d ships refused: %v", failed, tried, first))
 	}
-	return fmt.Sprintf("%d of %d ships refused: %v", failed, tried, first)
+	return strings.Join(refused, "; ")
 }
 
 // selectedShips returns the selected ships that still exist, in the
@@ -562,12 +725,26 @@ func (g *Game) selectedShips() []sim.ShipID {
 
 // clickShip selects ship id as the click's modifiers say.
 func (g *Game) clickShip(id sim.ShipID) {
-	order := make([]sim.ShipID, len(g.world.Ships))
-	for i := range g.world.Ships {
-		order[i] = g.world.Ships[i].ID
-	}
+	order := shipOrder(g.world)
 	ctrl, shift := ebiten.IsKeyPressed(ebiten.KeyControl), ebiten.IsKeyPressed(ebiten.KeyShift)
 	g.setShips(pickShips(order, g.selectedShips(), g.ship, id, ctrl, shift))
+	g.selected = sim.NoBody
+}
+
+// clickFleet selects the ships of fleet n; Ctrl or Shift adds them to the
+// selection, or takes them out if all are in it.
+func (g *Game) clickFleet(n int) {
+	var sel []sim.ShipID
+	ids := g.world.FleetShips(n)
+	if ebiten.IsKeyPressed(ebiten.KeyControl) || ebiten.IsKeyPressed(ebiten.KeyShift) {
+		sel = g.selectedShips()
+		if slices.Contains(wholeFleets(g.world, sel), n) {
+			g.setShips(slices.DeleteFunc(sel, func(id sim.ShipID) bool { return slices.Contains(ids, id) }))
+			return
+		}
+		sel = slices.DeleteFunc(sel, func(id sim.ShipID) bool { return slices.Contains(ids, id) })
+	}
+	g.setShips(append(sel, ids...))
 	g.selected = sim.NoBody
 }
 
