@@ -153,6 +153,55 @@ func (s *fleetsScreen) allButton(l *rowList, text, tip string, mk func(*sim.Ship
 	}})
 }
 
+// orderButton adds a button that gives the selected ship, or each of them if
+// there are several, the command of mk.
+func (s *fleetsScreen) orderButton(l *rowList, text, tip string, mk func(*sim.Ship) sim.Command) {
+	if sel := s.g.selectedShips(); len(sel) == 1 {
+		l.button(text, tip, mk(s.g.world.Ship(sel[0])))
+		return
+	}
+	s.allButton(l, text, tip, mk)
+}
+
+// peopleRows adds the buttons that settle or load people, with the totals of
+// the selected ships, for each colony of ours that some of them orbit.
+func (s *fleetsScreen) peopleRows(l *rowList) {
+	w := s.g.world
+	var bodies []sim.BodyID
+	aboard, room := map[sim.BodyID]int64{}, map[sim.BodyID]int64{}
+	for _, id := range s.g.selectedShips() {
+		if sh := w.Ship(id); sh.Trip == nil && sh.Silent == nil {
+			if !slices.Contains(bodies, sh.Body) {
+				bodies = append(bodies, sh.Body)
+			}
+			aboard[sh.Body] += sh.Colonists
+			room[sh.Body] += max(0, sh.Stats.PeopleCapacity()-sh.Colonists)
+		}
+	}
+	for _, b := range bodies {
+		here := func(o *sim.Ship) bool { return o.Trip == nil && o.Silent == nil && o.Body == b }
+		for _, c := range w.OwnColonies(b) {
+			id := c.ID
+			if n := aboard[b]; n > 0 {
+				s.orderButton(l, fmt.Sprintf("Settle %s people at %s", formatPeople(n), c.Name), "Moves the people into this colony. The ship stays.", func(o *sim.Ship) sim.Command {
+					if !here(o) || o.Colonists == 0 {
+						return nil
+					}
+					return sim.Settle{Ship: o.ID, Colony: id}
+				})
+			}
+			if n := room[b]; n > 0 {
+				s.orderButton(l, fmt.Sprintf("Load %s people from %s", formatPeople(n), c.Name), "Fills the free berths, if this colony has twice as many people.", func(o *sim.Ship) sim.Command {
+					if !here(o) || o.Stats.PeopleCapacity() <= o.Colonists {
+						return nil
+					}
+					return sim.LoadColonists{Ship: o.ID, Colony: id}
+				})
+			}
+		}
+	}
+}
+
 func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	g, w := s.g, s.g.world
 	if sel := g.selectedShips(); len(sel) > 1 {
@@ -160,7 +209,9 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		s.allButton(l, "All automatic", "Automation may give them jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID} })
 		s.allButton(l, "All manual", "Automation gives them no new jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: true} })
 		s.allButton(l, "Scrap all at the nearest shipyard", scrapTip, func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
-		return len(l.its)
+		from := len(l.its)
+		s.peopleRows(l)
+		return from
 	}
 	sh := w.Ship(g.ship)
 	if sh == nil {
@@ -207,14 +258,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	if w.SurfaceColony(sh.Body) == nil && w.Bodies[sh.Body].Kind.IsSolid() && sh.Stats.Colonists > 0 { // only colony modules found colonies
 		l.button("Found colony here", foundColonyTip, sim.FoundColony{Ship: sh.ID})
 	}
-	for _, c := range w.OwnColonies(sh.Body) {
-		if sh.Colonists > 0 {
-			l.button(fmt.Sprintf("Settle %s people at %s", formatPeople(sh.Colonists), c.Name), "Moves the people into this colony. The ship stays.", sim.Settle{Ship: sh.ID, Colony: c.ID})
-		}
-		if room := sh.Stats.PeopleCapacity() - sh.Colonists; room > 0 {
-			l.button(fmt.Sprintf("Load %s people from %s", formatPeople(room), c.Name), "Fills the free berths, if this colony has twice as many people.", sim.LoadColonists{Ship: sh.ID, Colony: c.ID})
-		}
-	}
+	s.peopleRows(l)
 	if w.CanCapture(sh) == nil {
 		l.button("Capture an asteroid", captureTip, sim.CaptureAsteroid{Ship: sh.ID})
 	}
@@ -271,13 +315,6 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 	// the last one picked.
 	known, age := w.KnownShip(sh)
 	here := w.ShipPlace(known, w.Time-age).System
-	send := func(text, tip string, mk func(*sim.Ship) sim.Command) {
-		if many {
-			s.allButton(l, text, tip, mk)
-		} else {
-			l.button(text, tip, mk(sh))
-		}
-	}
 	moveTo := func(b sim.BodyID) func(*sim.Ship) sim.Command {
 		return func(o *sim.Ship) sim.Command {
 			if many && o.Trip == nil && o.Body == b {
@@ -296,12 +333,12 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 	if known.Stats.WarpSpeed > 0 || many {
 		if star := g.star; star >= 0 && star != here {
 			mark, tip := warpWarning(w, known, star)
-			send(w.Systems[star].Name+mark, "Warps to the system selected on F2."+tip, func(o *sim.Ship) sim.Command {
+			s.orderButton(l, w.Systems[star].Name+mark, "Warps to the system selected on F2."+tip, func(o *sim.Ship) sim.Command {
 				return sim.SendToSystem{Ship: o.ID, System: star}
 			})
 		}
 		if here != w.HomeSystem() {
-			send("Home: "+w.Bodies[w.Home].Name, "", moveTo(w.Home))
+			s.orderButton(l, "Home: "+w.Bodies[w.Home].Name, "", moveTo(w.Home))
 		}
 	}
 	from := len(l.its)
@@ -314,7 +351,7 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 		if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
 			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
 		}
-		send(b.Name+mark, tip, moveTo(b.ID))
+		s.orderButton(l, b.Name+mark, tip, moveTo(b.ID))
 	}
 	if colonize > 0 {
 		return colonize // a long list: all under its heading scrolls

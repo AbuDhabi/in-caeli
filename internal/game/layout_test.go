@@ -152,6 +152,55 @@ func TestColonizeButtons(t *testing.T) {
 	}
 }
 
+// Several ships load and settle people together: those that can, in orbit and
+// in contact.
+func TestGroupLoadsPeople(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	w := g.world
+	home := w.Colonies[0].Name
+	var ids []sim.ShipID
+	for i := range 5 {
+		sh := &w.Ships[i]
+		sh.Stats.Colonists, sh.Stats.Passengers, sh.Colonists = 0, 10000, 0
+		ids = append(ids, sh.ID)
+	}
+	w.Ships[1].Colonists = 4000
+	w.Ships[2].Trip = &sim.Trip{Target: w.Home}
+	w.Ships[3].Stats.Passengers = 0
+	w.Ships[4].Silent = &sim.Silence[sim.Ship]{}
+	g.setShips(ids)
+	press := func(text string) {
+		t.Helper()
+		l := g.rowsIn(g.frame.main)
+		g.screens[navFleets].(*fleetsScreen).ordersColumn(l)
+		i := slices.IndexFunc(l.its, func(it item) bool { return it.text == text })
+		if i < 0 {
+			t.Fatalf("no button %q", text)
+		}
+		l.its[i].do()
+	}
+	aboard := func() (n [5]int64) {
+		for i := range n {
+			n[i] = w.Ships[i].Colonists
+		}
+		return n
+	}
+	press("Load " + formatPeople(16000) + " people from " + home)
+	if n := aboard(); n != [5]int64{10000, 10000, 0, 0, 0} {
+		t.Errorf("loaded %v", n)
+	}
+	if g.notice != "" {
+		t.Errorf("notice %q", g.notice)
+	}
+	w.Ships[2].Colonists = 7000
+	press("Settle " + formatPeople(20000) + " people at " + home)
+	if n := aboard(); n != [5]int64{0, 0, 7000, 0, 0} {
+		t.Errorf("left aboard after settling %v", n)
+	}
+}
+
 // In the default window the texts that matter fit without a cut.
 func TestLabelsFit(t *testing.T) {
 	g := testGame(t, 1280, 720, 1)

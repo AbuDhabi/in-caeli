@@ -225,7 +225,8 @@ each scrolling by itself:
    settle people, with the numbers; tow and release a ship, habitat,
    asteroid or comet; bombard on or off; copy itself. A ship without contact shows why
    its orders are off. With several ships selected: scrap all, all automatic,
-   all manual.
+   all manual, and load and settle people for all of them that orbit the
+   colony, with the totals.
 3. **Destinations**: for a colony ship first "Go and colonize", the worlds
    it can found a colony on as soon as it arrives: in its system, in the one
    it is flying to and, with a warp drive, in the one selected on the galaxy
