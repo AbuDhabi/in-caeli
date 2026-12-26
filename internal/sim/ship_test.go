@@ -173,7 +173,7 @@ func TestTroopBayStore(t *testing.T) {
 	cl := fitted(w, Part{CompThermalRocket, 1}, Part{CompTank, 1}, Part{CompAutomation, 1}, Part{CompReactor, 1}, Part{CompTroopBay, 1})
 	w.launch(&w.Colonies[0], &cl, cl.Stats())
 	s := &w.Ships[0]
-	s.Body = 2
+	s.Body, s.Marines = 2, 1000
 	reports := func() (n int) {
 		for _, e := range w.Events {
 			if e.Kind == EventOutOfSupplies {
@@ -185,14 +185,14 @@ func TestTroopBayStore(t *testing.T) {
 	for range 359 {
 		w.supplyShips()
 	}
-	if s.Crew != 0 || s.Troops != 1000 || reports() != 0 {
-		t.Fatalf("after 359 days %d crew, %g soldiers, %d reports", s.Crew, s.Troops, reports())
+	if s.Crew != 0 || s.Marines != 1000 || reports() != 0 {
+		t.Fatalf("after 359 days %d crew, %g soldiers, %d reports", s.Crew, s.Marines, reports())
 	}
-	if w.supplyShips(); s.Troops != 1000 || reports() != 1 {
-		t.Errorf("after 360 days %g soldiers, %d reports", s.Troops, reports())
+	if w.supplyShips(); s.Marines != 1000 || reports() != 1 {
+		t.Errorf("after 360 days %g soldiers, %d reports", s.Marines, reports())
 	}
-	if w.supplyShips(); s.Troops >= 1000 || reports() != 1 {
-		t.Errorf("after 361 days %g soldiers, %d reports", s.Troops, reports())
+	if w.supplyShips(); s.Marines >= 1000 || reports() != 1 {
+		t.Errorf("after 361 days %g soldiers, %d reports", s.Marines, reports())
 	}
 }
 
@@ -206,14 +206,14 @@ func TestTroopsEat(t *testing.T) {
 		cl := fitted(w, Part{CompThermalRocket, 1}, Part{CompTank, 1}, Part{CompQuarters, 1}, Part{CompSupplies, 1}, Part{CompReactor, 1}, Part{tt.bay, 1})
 		w.launch(&w.Colonies[0], &cl, cl.Stats())
 		s := &w.Ships[0]
-		s.Body = 2
+		s.Body, s.Marines = 2, 1000
 		before := s.Supplies
 		if w.supplyShips(); before-s.Supplies != tt.eats+float64(s.Crew) {
 			t.Errorf("%s: used %g person-days with %d crew", ShipComponents[tt.bay].Name, before-s.Supplies, s.Crew)
 		}
 		s.Supplies = 0
-		if w.supplyShips(); !near(s.Troops, 1000-tt.eats*crewLossPerDay) {
-			t.Errorf("%s: %g soldiers left", ShipComponents[tt.bay].Name, s.Troops)
+		if w.supplyShips(); !near(s.Marines, 1000-tt.eats*crewLossPerDay) {
+			t.Errorf("%s: %g soldiers left", ShipComponents[tt.bay].Name, s.Marines)
 		}
 	}
 }

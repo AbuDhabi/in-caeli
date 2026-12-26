@@ -44,9 +44,7 @@ func (w *World) ShipOutput(s *Ship) float64 { return w.ShipPower(s) * s.Staff() 
 
 // hit takes damage off s. The share of its hull points that goes also takes that
 // share of its crew and working automation modules (human).
-//
-// ponytail: colonists, passengers and soldiers come to no harm until the ship
-// is destroyed; the combat rework may change that.
+// Colonists, passengers and soldiers come to no harm until the ship is lost.
 func (w *World) hit(s *Ship, damage float64) {
 	if s.HP -= damage; s.HP <= 0 {
 		return

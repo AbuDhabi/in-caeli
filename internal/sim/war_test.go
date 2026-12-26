@@ -40,8 +40,8 @@ func TestWarshipStats(t *testing.T) {
 		t.Error("built a Legion without its technologies")
 	}
 	s := warship(w, legion)
-	if s.Troops != 2000 || s.HP != s.Stats.HP {
-		t.Errorf("launched Legion: %g troops, %g HP", s.Troops, s.HP)
+	if s.Soldiers() != 0 || s.HP != s.Stats.HP {
+		t.Errorf("launched Legion: %g soldiers, %g HP", s.Soldiers(), s.HP)
 	}
 }
 
@@ -74,7 +74,7 @@ func TestFleetsBuildAndAttack(t *testing.T) {
 		t.Fatalf("%d fleets", len(w.Fleets))
 	}
 	f := w.Fleets[0]
-	if f.Target != w.Home || f.System != 0 || f.Troops != fleetTroops {
+	if f.Target != w.Home || f.System != 0 || f.Marines != fleetMarines {
 		t.Errorf("fleet not sent to the home colony: %+v", f)
 	}
 	if want := w.Time + 25*Day; f.Arrive != want {
@@ -106,27 +106,13 @@ func TestBattle(t *testing.T) {
 			t.Errorf("%d Sentinels: fleets %d, ships %d", tc.ships, len(w.Fleets), len(w.Ships))
 		}
 	}
-	// Five ships with Lanchester losses: each hour one ship loses half its hull
-	// and with it half its crew, so they fire at 5, 4.5 and 4 times 30 x 1.1²,
-	// 490 of the fleet's 500 HP in 3 hours. It lives a fourth: 400 damage.
-	w, p := warWorld()
-	for range 5 {
-		warship(w, sentinel)
-	}
-	w.Fleets = []Fleet{{Polity: 1, Attack: fleetSize, HP: fleetSize * fleetHPPerPoint, Body: w.Home, Target: NoBody}}
-	for range 10 {
-		w.combatStep()
-	}
-	if len(w.Ships) != 3 || p.Lost != 500 || p.Inflicted != 400 {
-		t.Errorf("ships %d, lost %g, inflicted %g", len(w.Ships), p.Lost, p.Inflicted)
-	}
 }
 
 func TestInvasion(t *testing.T) {
 	w, p := warWorld()
 	c := &w.Colonies[0]
 	pop := c.Population()
-	w.Fleets = []Fleet{{Polity: 1, Attack: fleetSize, HP: 1, Troops: 1e9, Body: w.Home, Target: NoBody}}
+	w.Fleets = []Fleet{{Polity: 1, Attack: fleetSize, HP: 1, Marines: 1e9, Body: w.Home, Target: NoBody}}
 	w.groundStep()
 	if c.Owner != p.ID || c.Population() >= pop {
 		t.Errorf("overwhelming invasion: owner %d, population %d of %d", c.Owner, c.Population(), pop)
@@ -138,7 +124,7 @@ func TestInvasion(t *testing.T) {
 	// An armed ship in orbit stops the landing.
 	w, _ = warWorld()
 	warship(w, sentinel)
-	w.Fleets = []Fleet{{Polity: 1, Attack: 1, HP: 1e9, Troops: 1e9, Body: w.Home, Target: NoBody}}
+	w.Fleets = []Fleet{{Polity: 1, Attack: 1, HP: 1e9, Marines: 1e9, Body: w.Home, Target: NoBody}}
 	w.groundStep()
 	if w.Colonies[0].Owner != 0 {
 		t.Error("landed past a warship")
@@ -154,7 +140,7 @@ func TestInvasionLowersDecadence(t *testing.T) {
 	w, _ := warWorld()
 	c := &w.Colonies[0]
 	c.Decadence = 1
-	f := Fleet{Polity: 1, Attack: 1, HP: 1, Troops: 1, Body: w.Home, Target: NoBody}
+	f := Fleet{Polity: 1, Attack: 1, HP: 1, Marines: 1, Body: w.Home, Target: NoBody}
 	w.Fleets = []Fleet{f, f}
 	w.groundStep()
 	if want := 1 - decadenceBattle; c.Owner != 0 || math.Abs(c.Decadence-want) > 1e-9*want {
@@ -169,7 +155,7 @@ func TestPlayerInvasion(t *testing.T) {
 	w.secede(&w.Colonies[1])
 	rebels := w.polity(w.Colonies[1].Owner)
 	s := warship(w, legion)
-	s.Body = 2
+	s.Body, s.Marines = 2, 2000
 	w.groundStep()
 	if w.Colonies[1].Owner == 0 {
 		t.Fatal("invaded at peace")
@@ -179,8 +165,8 @@ func TestPlayerInvasion(t *testing.T) {
 		w.groundStep()
 	}
 	// 2000 soldiers against a militia of 1000.
-	if w.Colonies[1].Owner != 0 || s.Troops <= 0 {
-		t.Errorf("owner %d, troops left %g", w.Colonies[1].Owner, s.Troops)
+	if w.Colonies[1].Owner != 0 || s.Marines <= 0 {
+		t.Errorf("owner %d, troops left %g", w.Colonies[1].Owner, s.Marines)
 	}
 }
 

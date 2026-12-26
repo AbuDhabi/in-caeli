@@ -39,6 +39,63 @@ func TestShipsInBox(t *testing.T) {
 
 // A fleet is one row until it is opened; a click selects all its ships, and
 // they carry out an order together or not at all.
+// The rows for soldiers load, land and count them.
+func TestTroopRows(t *testing.T) {
+	for _, tt := range []struct {
+		soldiers float64
+		army     bool
+		want     string
+	}{{0, true, "none"}, {1e6, true, "1 army"}, {1.4e6, true, "2 armies (1.40 million left)"}, {1000, false, "1 battalion"}, {12000, false, "12 battalions"}} {
+		if got := formatForce(tt.soldiers, tt.army); got != tt.want {
+			t.Errorf("%g soldiers: %q, want %q", tt.soldiers, got, tt.want)
+		}
+	}
+	g := testGame(t, 1920, 1080, 1)
+	w := g.world
+	home := &w.Colonies[0]
+	home.Uprising = nil
+	home.Marines, home.Army = 3000, 1e6
+	s := &fleetsScreen{g: g}
+	press := func(start string) {
+		t.Helper()
+		l := g.rowsIn(g.frame.main) // the whole column, not only what fits
+		s.ordersColumn(l)
+		its := l.its
+		i := slices.IndexFunc(its, func(it item) bool { return strings.HasPrefix(it.text, start) })
+		switch {
+		case i < 0:
+			t.Fatalf("no %q", start)
+		case its[i].do != nil:
+			its[i].do()
+		default:
+			g.apply(its[i].cmd)
+		}
+	}
+	var legions, goliaths []sim.ShipID
+	for i := range w.Ships {
+		switch w.Ships[i].Stats.Troops {
+		case 2000:
+			legions = append(legions, w.Ships[i].ID)
+		case 1e6:
+			goliaths = append(goliaths, w.Ships[i].ID)
+		}
+	}
+	g.setShips(legions[:2])
+	press("Load marines from ")
+	if a, b := w.Ship(legions[0]).Marines, w.Ship(legions[1]).Marines; a != 2000 || b != 1000 || home.Marines != 0 {
+		t.Errorf("%g and %g marines aboard, %g left", a, b, home.Marines)
+	}
+	press("Land ")
+	if home.Marines != 3000 {
+		t.Errorf("%g marines landed", home.Marines)
+	}
+	g.setShips(goliaths[:1])
+	press("Load an army from ")
+	if w.Ship(goliaths[0]).Army != 1e6 || home.Army != 0 {
+		t.Errorf("army of %g aboard", w.Ship(goliaths[0]).Army)
+	}
+}
+
 func TestFleets(t *testing.T) {
 	g := testGame(t, 1280, 720, 1)
 	g.current = navFleets

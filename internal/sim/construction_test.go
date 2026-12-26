@@ -121,7 +121,7 @@ func TestBuild(t *testing.T) {
 // that only what works on a whole world is priced by its area.
 func TestFacilityPrices(t *testing.T) {
 	want := map[FacilityType]float64{Relay: 3000, Shipyard: 50000, Refinery: 20000, Fortifications: 30000, Processor: 200000,
-		FieldGenerator: 1000000, PropulsionLaser: 100000, AutomatedMine: 50000, AutomatedLab: 100000, AutomatedFactory: 100000, DefenseLaser: 60000}
+		FieldGenerator: 1000000, PropulsionLaser: 100000, AutomatedMine: 50000, AutomatedLab: 100000, AutomatedFactory: 100000, DefenseLaser: 60000, Munitions: 30000}
 	w, c := bareColony(1e9)
 	for _, r := range []float64{1, 0.5} {
 		w.Bodies[0].Radius = r * EarthRadius
@@ -208,7 +208,7 @@ func TestAutomationOrder(t *testing.T) {
 		}
 		return built
 	}
-	rest := []FacilityType{Shipyard, Refinery, AutomatedMine, Fortifications, DefenseLaser}
+	rest := []FacilityType{Shipyard, Refinery, AutomatedMine, Fortifications, DefenseLaser, Munitions}
 	world := func() *World {
 		w := marsColony(t)
 		for id := range w.Research.Known {

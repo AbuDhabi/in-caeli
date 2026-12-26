@@ -305,7 +305,7 @@ func (c ScuttleShip) apply(w *World) error {
 
 // People returns how many people are aboard: crew, colonists or passengers, and
 // troops.
-func (s *Ship) People() int64 { return int64(s.Crew) + s.Colonists + int64(s.Troops) }
+func (s *Ship) People() int64 { return int64(s.Crew) + s.Colonists + int64(s.Soldiers()) }
 
 // scrapArrived scraps ships on a scrap task that reached their shipyard.
 // It runs every tick after moveShips.

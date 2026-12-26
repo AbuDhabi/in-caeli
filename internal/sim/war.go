@@ -15,7 +15,10 @@ const (
 	fleetPerBillion  = 10    // firepower points a polity at war adds to its reserve per billion people per month
 	fleetSize        = 100   // firepower points in one new fleet
 	fleetHPPerPoint  = 5     // fleet hit points per firepower point
-	fleetTroops      = 20000 // soldiers an interstellar fleet carries
+	fleetMarines     = 20000 // marines an interstellar fleet carries
+	invasionShare    = 0.25  // share of the new fleets of a large interstellar polity that bring armies
+	invasionPeople   = 2e9   // people of the polity behind each army they bring
+	invasionArmies   = 5     // the most armies in one fleet
 	fleetSpeed       = 0.2   // ly/day for alien fleets
 	maxFleets        = 10    // a polity stops building fleets at this many
 	raidRange        = 40    // ly from their territory that interstellar fleets attack
@@ -23,15 +26,17 @@ const (
 
 // Fleet is an alien polity's force: abstract, like the polity itself.
 type Fleet struct {
-	Polity PolityID
-	Name   string
-	Attack float64 // firepower points before the technology factor
-	HP     float64 // points left
-	Troops float64 // soldiers
-	System SystemID
-	Body   BodyID // where it is, or NoBody while travelling or in an ungenerated system
-	Target BodyID // where it is going, or NoBody
-	Arrive Time   // when it reaches Target
+	Polity  PolityID
+	Name    string
+	Attack  float64 // firepower points before the technology factor
+	HP      float64 // points left
+	Marines float64 `json:"Troops"` // soldiers of marine battalions; under its old name in saves
+	Army    float64 // soldiers of armies
+	Fired   int     // hours its missiles have fired since it was last at home
+	System  SystemID
+	Body    BodyID // where it is, or NoBody while travelling or in an ungenerated system
+	Target  BodyID // where it is going, or NoBody
+	Arrive  Time   // when it reaches Target
 }
 
 // polity returns the polity with id, or nil.
@@ -160,7 +165,11 @@ func (w *World) warStep() {
 			f := Fleet{Polity: p.ID, Name: fmt.Sprintf("%s fleet", p.Species.Name), Attack: fleetSize,
 				HP: fleetSize * fleetHPPerPoint, System: p.HomeSystem, Body: p.Home, Target: NoBody}
 			if p.Level == 7 {
-				f.Troops = fleetTroops
+				f.Marines = fleetMarines
+				if armies := math.Floor(float64(p.Population) / invasionPeople); armies >= 1 && r.Float64() < invasionShare {
+					f.Name = fmt.Sprintf("%s invasion fleet", p.Species.Name)
+					f.Army = min(armies, invasionArmies) * ArmySize
+				}
 			}
 			w.Fleets = append(w.Fleets, f)
 		}
@@ -175,6 +184,9 @@ func (w *World) sendFleets() {
 	for i := range w.Fleets {
 		f := &w.Fleets[i]
 		p := w.polity(f.Polity)
+		if f.Target == NoBody && f.System == p.HomeSystem {
+			f.Fired = 0
+		}
 		if p.Level < 7 || f.Target != NoBody || (f.Body != NoBody && p.War && w.ownAt(f.Body, nil) != nil) {
 			continue
 		}

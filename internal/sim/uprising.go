@@ -14,10 +14,10 @@ const (
 
 	uprisingRisk     = 0.002 // a year, for each automated lab and factory
 	uprisingTechRisk = 2     // multiplier with the technology that makes them cleverer
-	garrisonShare    = 0.1   // share of the garrison that the strongest opening has at least
+	garrisonShare    = 0.1   // share of the militia that the strongest opening has at least
 
 	uprisingRate   = 0.005 // strength lost per enemy strength per day
-	recruitRate    = 0.002 // share of the full garrison that joins it per day
+	recruitRate    = 0.002 // share of the full militia that joins it per day
 	machineBuild   = 0.05  // share of the strongest opening that what they hold adds per day
 	uprisingDeaths = 0.004 // share of the people killed per day in what the machines hold
 	uprisingWreck  = 0.005 // chance of each facility to be destroyed per day where both sides hold half
@@ -71,7 +71,7 @@ func (u *Uprising) Job() Job { return u.source().Job }
 // machines know our weapons, so they fight with our technology factor
 // (decision, human).
 func (w *World) strongest(c *Colony, s *uprisingSource) float64 {
-	return w.PlayerFactor() * max(s.Machines*w.Workers(c)*c.Share[s.Job]/1e6, garrisonShare*w.fullGarrison(c))
+	return w.PlayerFactor() * max(s.Machines*w.Workers(c)*c.Share[s.Job]/1e6, garrisonShare*w.fullMilitia(c))
 }
 
 // startUprising has the machines of s rise at c. x, from 0 to 1, is how
@@ -92,7 +92,7 @@ func (w *World) uprisingTroops(c *Colony) []*Ship {
 	var ships []*Ship
 	if !w.hostileAt(c.Body) {
 		for i := range w.Ships {
-			if s := &w.Ships[i]; s.Troops > 0 && s.Trip == nil && s.Body == c.Body {
+			if s := &w.Ships[i]; s.Soldiers() > 0 && s.Trip == nil && s.Body == c.Body {
 				ships = append(ships, s)
 			}
 		}
@@ -104,7 +104,7 @@ func (w *World) uprisingTroops(c *Colony) []*Ship {
 func (w *World) UprisingDefense(c *Colony) float64 {
 	sum := w.garrison(c) * w.defenderFactor(c)
 	for _, s := range w.uprisingTroops(c) {
-		sum += s.Troops * w.troopFactor()
+		sum += landing(c, s.Army, s.Marines) * w.troopFactor()
 	}
 	return sum
 }
@@ -119,14 +119,14 @@ func (w *World) uprisingStep(c *Colony) bool {
 	}
 	u.Days++
 	c.battle()
-	c.GarrisonLoss = max(0, c.GarrisonLoss-recruitRate*w.fullGarrison(c))
-	soldiers, ours := w.garrison(c), w.UprisingDefense(c)
+	c.GarrisonLoss = max(0, c.GarrisonLoss-recruitRate*w.fullMilitia(c))
+	soldiers, ours := w.militia(c), w.UprisingDefense(c)
 	ships := w.uprisingTroops(c)
 
 	// Losses fall on the garrison and the landed troops by numbers.
-	number := soldiers
+	number := soldiers + c.Army + c.Marines
 	for _, s := range ships {
-		number += s.Troops
+		number += s.Soldiers()
 	}
 	hit := 1.0 // share of our people in the fight who fall
 	if number > 0 {
@@ -134,8 +134,9 @@ func (w *World) uprisingStep(c *Colony) bool {
 	}
 	c.GarrisonLoss += hit * soldiers
 	c.takePeople(int64(math.Round(hit * soldiers)))
+	c.Army, c.Marines = fallen(c.Army, hit), fallen(c.Marines, hit)
 	for _, s := range ships {
-		s.Troops *= 1 - hit
+		s.loseSoldiers(hit)
 	}
 
 	if !u.Shutdown {
@@ -173,7 +174,7 @@ func (w *World) machinesWin(c *Colony) {
 	u := c.Uprising
 	c.kill(c.Population())
 	c.Uprising, c.Queue, c.Proposals = nil, nil, nil
-	c.GarrisonLoss = 0
+	c.GarrisonLoss, c.Army, c.Marines = 0, 0, 0
 	if c.FacilityCount() == 0 {
 		w.event(EventDisaster, c.ID, false, "%s: after %d days of war nothing is left, neither people nor machines", c.Name, u.Days)
 		return

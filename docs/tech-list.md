@@ -155,28 +155,28 @@ it is in power in the capital. See
 
 ## Military
 
-1. Kinetic interceptors (start): kinetic interceptor module (firepower 10).
+1. Kinetic interceptors (start): kinetic interceptor module (missile, firepower 10).
 2. Space warfare doctrine (start): troop bay module; standing navy policy (+25% ship firepower; −5% industry).
 3. Composite armor: composite armor module (100 hit points).
 4. Coilguns: coilgun module (firepower 25).
 5. High-energy lasers: laser battery module (firepower 30).
-6. Whipple shielding: Whipple shield module (intercepts 5 damage an hour).
-7. Boarding doctrine: +50% strength of landing troops.
-8. Electronic warfare: ECM suite module (each −10% damage from enemy fleets at that body, up to −50%).
-9. Close-in laser defense: point defense laser module (intercepts 8 damage an hour).
+6. Whipple shielding: Whipple shield module (stops 5 damage of missiles an hour).
+7. Boarding doctrine: +50% strength of soldiers who land or board.
+8. Electronic warfare: ECM suite module (each makes 10% of the shots and missiles of enemy fleets at that body miss, up to 50%).
+9. Close-in laser defense: point defense laser module (stops 8 damage of missiles an hour).
 10. Orbital minefields: an enemy fleet that arrives at a colony with fortifications takes 250 damage.
-11. Nuclear shaped charges: nuclear shaped charge module (firepower 40).
+11. Nuclear shaped charges: nuclear shaped charge module (missile, firepower 40).
 12. Railguns: railgun module (firepower 45).
 13. Reactive armor: reactive armor module (150 hit points).
 14. Droplet radiators: heat-sink armor module (175 hit points).
 15. Distributed command: a blockade costs 10 stability instead of 20.
-16. Kinetic bombardment: orbital bombardment (armed ships wear down the garrison of an enemy colony they orbit; kills civilians too).
+16. Kinetic bombardment: orbital bombardment (armed ships wear down the defenders of an enemy colony they orbit; kills civilians too).
 17. Ground-based laser batteries: defense laser facility (firepower 500, 5,000 hit points).
 18. Particle beams: particle beam module (firepower 60).
 19. Boron nitride armor: boron nitride armor module (200 hit points).
 20. Deterrence doctrine: deterrence policy (aliens declare war 75% less often while your ships have at least 1,000 firepower; relations settle 5 points lower).
-21. Bomb-pumped X-ray lasers: X-ray laser missile module (firepower 70).
+21. Bomb-pumped X-ray lasers: X-ray laser missile module (missile, firepower 70).
 22. Orbital fortresses: defense lasers have 3 times the firepower and hit points, and intercept impactors with 95% instead of 50%.
-23. Plasma magnetospheres: magnetic shield module (intercepts 15 damage an hour).
-24. Relativistic kinetic weapons: relativistic kill vehicle module (firepower 120).
+23. Plasma magnetospheres: magnetic shield module (stops 15 damage of missiles an hour).
+24. Relativistic kinetic weapons: relativistic kill vehicle module (missile, firepower 120).
 25. Total mobilization: total mobilization policy (only during a war: ships are built twice as fast, +25% industry; stability −15, half the indulgences).

@@ -25,7 +25,8 @@ type Ship struct {
 	WarpFuel   float64 // t of helium-3
 	Colonists  int64
 	HP         float64     // points; the ship is destroyed at 0
-	Troops     float64     // soldiers on board
+	Marines    float64     `json:"Troops"` // soldiers of marine battalions aboard; under its old name in saves
+	Army       float64     // soldiers of armies aboard
 	Towing     ShipID      // ship this one tows, or 0
 	TowedBy    ShipID      // ship towing this one, or 0
 	Asteroid   BodyKind    // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
@@ -35,7 +36,8 @@ type Ship struct {
 	Queue      []BuildItem // ships and habitats its construction modules build, in this order
 	Fleet      int         // number of the player's fleet it is in, or 0
 
-	AutomationLost int // automation modules destroyed and not yet replaced
+	AutomationLost int             // automation modules destroyed and not yet replaced
+	Fired          [numWeapons]int // salvos of each missile weapon used up since it was last restocked
 
 	Silent *Silence[Ship] // out of contact since then, or nil in contact; set every tick
 }
@@ -54,9 +56,9 @@ func (w *World) launch(c *Colony, cl *ShipClass, s ClassStats) { w.launchAt(c.Bo
 
 // launchAt adds a new ship of class cl, made by builder at body b. Its crew
 // comes from colony c; without one it has nobody aboard. An automated ship
-// has no crew, but takes the colonists and troops it can carry like any other
-// (decision, human). It starts with full supplies and with the fuels that
-// our colonies at b have.
+// has no crew, but takes the colonists it can carry like any other (decision,
+// human). It starts with full supplies and magazines and with the fuels that
+// our colonies at b have, but without soldiers: those are mobilized first.
 func (w *World) launchAt(b BodyID, c *Colony, cl *ShipClass, s ClassStats, builder string) {
 	w.NextShip++
 	sh := Ship{ID: w.NextShip, Name: shipName(cl.Name, w.NextShip), Class: cl.Name, Stats: s, Body: b, HP: s.HP}
@@ -65,7 +67,6 @@ func (w *World) launchAt(b BodyID, c *Colony, cl *ShipClass, s ClassStats, build
 		id = c.ID
 		sh.Crew = int(c.takePeople(int64(s.Crew)))
 		sh.Colonists = c.takePeople(s.Colonists)
-		sh.Troops = float64(c.takePeople(int64(s.Troops)))
 	}
 	sh.resupply()
 	w.service(&sh)
@@ -83,6 +84,7 @@ func shipName(class string, id ShipID) string {
 // not blockaded, replaces missing crew if one there has twice as many people,
 // and fills its tanks if one there has a fuel refinery: with propellant, and at
 // a gas or ice giant also with helium-3, which comes from nowhere else (human).
+// One with a munitions factory fills its magazines (human).
 func (w *World) service(s *Ship) {
 	if w.ownAt(s.Body, func(c *Colony) bool { return !c.Blockaded }) == nil {
 		return
@@ -93,6 +95,9 @@ func (w *World) service(s *Ship) {
 		}
 	}
 	s.resupply()
+	if w.ownAt(s.Body, (*Colony).rearms) != nil {
+		s.Fired = [numWeapons]int{}
+	}
 	if w.ownAt(s.Body, (*Colony).refuels) != nil {
 		s.Propellant = s.Stats.Propellant
 		if w.Bodies[s.Body].Kind.IsGiant() {
@@ -111,6 +116,9 @@ func (s *Ship) resupply() {
 
 // refuels reports whether ships can fill their tanks at colony c now.
 func (c *Colony) refuels() bool { return !c.Blockaded && c.Has(Refinery) }
+
+// rearms reports whether ships can fill their magazines at colony c now.
+func (c *Colony) rearms() bool { return !c.Blockaded && c.Has(Munitions) }
 
 // takePeople removes up to n people from c's population and returns how
 // many it took.
@@ -279,7 +287,7 @@ func (w *World) supplyShips() {
 			s.Colonists -= max(1, int64(float64(n)*crewLossPerDay))
 		}
 		if n := s.awakeTroops(); n > 0 {
-			s.Troops = max(0, s.Troops-max(1, n*crewLossPerDay))
+			s.loseSoldiers(max(1, n*crewLossPerDay) / s.Soldiers())
 		}
 	}
 }

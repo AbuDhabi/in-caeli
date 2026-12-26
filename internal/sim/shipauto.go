@@ -538,7 +538,8 @@ func (AcceptSurveyProposals) apply(w *World) error {
 
 // defenseAutomation runs daily: each idle armed ship not already in a
 // fight goes to the nearest player colony in its system that has enemy
-// fleets in orbit.
+// fleets in orbit. One without such a colony, or without missiles for its only
+// weapons, restocks if it has to.
 func (w *World) defenseAutomation() {
 	a := &w.DefenseAuto
 	a.Proposals = a.Proposals[:0]
@@ -554,7 +555,7 @@ func (w *World) defenseAutomation() {
 		target, best := NoBody, math.Inf(1)
 		for j := range w.Colonies {
 			c := &w.Colonies[j]
-			if c.Owner != 0 || !c.Blockaded || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
+			if !s.CanFire() || c.Owner != 0 || !c.Blockaded || w.SystemOf(c.Body) != w.SystemOf(s.Body) {
 				continue
 			}
 			x, y := w.BodyPosition(c.Body, w.Time)
@@ -563,8 +564,8 @@ func (w *World) defenseAutomation() {
 			}
 		}
 		if target == NoBody {
-			if !s.Bombard {
-				w.returnToContact(s, a)
+			if !s.Bombard && !w.returnToContact(s, a) {
+				w.restockMissiles(s, a)
 			}
 			continue
 		}

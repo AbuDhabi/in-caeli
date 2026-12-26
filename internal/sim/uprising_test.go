@@ -135,7 +135,7 @@ func TestMachinesWin(t *testing.T) {
 	}
 
 	// Troops take the world back.
-	w.Ships = []Ship{{ID: 1, Body: c.Body, Troops: 1e9, HP: 1}}
+	w.Ships = []Ship{{ID: 1, Body: c.Body, Marines: 1e9, HP: 1}}
 	for range 60 {
 		w.groundStep()
 	}
@@ -182,9 +182,9 @@ func TestUprisingTools(t *testing.T) {
 		t.Errorf("shutdown: %g machines, %g without", got, base)
 	}
 
-	got, w, _ := run(func(w *World, c *Colony) { w.Ships = []Ship{{ID: 1, Body: c.Body, Troops: 1e5, HP: 1}} })
-	if got >= base || w.Ships[0].Troops >= 1e5 {
-		t.Errorf("troops: %g machines, %g without; %g troops left", got, base, w.Ships[0].Troops)
+	got, w, _ := run(func(w *World, c *Colony) { w.Ships = []Ship{{ID: 1, Body: c.Body, Marines: 1e5, HP: 1}} })
+	if got >= base || w.Ships[0].Marines >= 1e5 {
+		t.Errorf("troops: %g machines, %g without; %g troops left", got, base, w.Ships[0].Marines)
 	}
 
 	got, w, c := run(func(w *World, c *Colony) {
@@ -213,7 +213,7 @@ func TestUprisingFromWorkers(t *testing.T) {
 			t.Errorf("%v: strongest opening %g, want %g", s.Facility, got, want)
 		}
 		c.Share = [NumJobs]float64{} // nobody there: a tenth of the garrison
-		if got, want := w.strongest(c, s), w.PlayerFactor()*w.fullGarrison(c)/10; !near(got, want) {
+		if got, want := w.strongest(c, s), w.PlayerFactor()*w.fullMilitia(c)/10; !near(got, want) {
 			t.Errorf("%v without workers: strongest opening %g, want %g", s.Facility, got, want)
 		}
 	}

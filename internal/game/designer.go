@@ -68,7 +68,7 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 
 	// Column 2: modules.
 	setCol(1)
-	its = append(its, item{r: row(), text: "Modules", tip: "Hold Shift to add or remove 10 at a time."})
+	its = append(its, item{r: row(), text: "Modules", tip: "Hold Shift to add or remove 10 at a time, Ctrl for 100."})
 	from := len(its)
 	for t := range sim.NumComponents {
 		if !w.ComponentAvailable(t) {
@@ -166,11 +166,12 @@ func componentTip(c *sim.Component) string {
 	add(c.Sail, "Halves the propellant for leaving or reaching a body with a propulsion laser of ours.")
 	add(c.WarpSpeed > 0, "Warp %g ly/day.", c.WarpSpeed)
 	add(c.WarpFuel > 0, "Warp fuel %g t.", c.WarpFuel)
-	add(c.Attack > 0, "Firepower %g.", c.Attack)
+	add(c.Attack > 0, "Firepower %g, range %s km.", c.Attack, formatNumber(c.Range/1000))
+	add(c.Salvos > 0, "Missiles for %d hours of fire, restocked at a munitions factory. Better sublight drives make them hit more often.", c.Salvos)
 	add(c.HP > 0, "Hull %g points.", c.HP)
-	add(c.Intercept > 0, "Intercepts %g damage an hour at the body it orbits; all together at most half of it.", c.Intercept)
-	add(c.Jamming > 0, "Cuts the damage enemy fleets deal at the body it orbits by %g%%; each further suite cuts what is left, down to half.", 100*c.Jamming)
-	add(c.Troops > 0, "Troops %g.", c.Troops)
+	add(c.Intercept > 0, "Stops %g damage of missiles an hour at the body it orbits; all together at most 80%% of them. No help against projectiles and beams.", c.Intercept)
+	add(c.Jamming > 0, "Makes %g%% of the enemy's shots and missiles miss at the body it orbits; each further suite takes its share of what is left, down to half.", 100*c.Jamming)
+	add(c.Troops > 0, "Room for %g soldiers: a marine battalion, or a part of an army if there are 1,000 such bays.", c.Troops)
 	add(c.Tow, "Tows another ship, or an asteroid or comet out of its belt.")
 	add(c.Build > 0, "Builds ships and habitats at the body it orbits or in its belt, with %g industry points a day and a queue of its own (F7). Repairs ships there by 10%% a day.", c.Build)
 	add(c.Repair > 0, "Repairs %g%% of the ship's hull points a day, anywhere; more of them do not add up.", 100*c.Repair)
@@ -182,8 +183,12 @@ func componentTip(c *sim.Component) string {
 	return strings.Join(ls, "\n")
 }
 
-// moduleStep is how many modules a click on - or + changes: 10 with Shift.
+// moduleStep is how many modules a click on - or + changes: 10 with Shift, 100
+// with Ctrl.
 func moduleStep() int {
+	if ebiten.IsKeyPressed(ebiten.KeyControl) {
+		return 100
+	}
 	if ebiten.IsKeyPressed(ebiten.KeyShift) {
 		return 10
 	}
@@ -243,13 +248,14 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	add(st.Passengers > 0, "Passengers  %d", st.Passengers)
 	add(st.Survey > 0, "Survey      %g points a day", st.Survey)
 	add(st.Attack > 0, "Firepower   %.0f", st.Attack)
+	add(st.Attack > 0, "Reach       %s km", formatNumber(st.Reach()/1000))
 	add(st.HP > 0, "Hull        %.0f points", st.HP)
-	add(st.Intercept > 0, "Interception %g damage an hour", st.Intercept)
-	add(st.Jamming > 0, "Jamming     %.0f%% of enemy damage", 100*min(st.Jamming, 0.5))
+	add(st.Intercept > 0, "Interception %g missile damage an hour", st.Intercept)
+	add(st.Jamming > 0, "Jamming     %.0f%% of enemy fire", 100*min(st.Jamming, 0.5))
 	add(st.Build > 0, "Builds      %g points a day", st.Build)
 	add(st.Repair > 0, "Self-repair %g%% a day", 100*st.Repair)
 	add(st.Replicate > 0, "Copies itself with %g points a day", st.Replicate)
-	add(st.Troops > 0, "Troops      %.0f", st.Troops)
+	add(st.Troops > 0, "Soldiers    %.0f", st.Troops)
 	add(st.Scoop > 0, "Scoops      %g t/day of each fuel at a giant", st.Scoop)
 	if use, nuclear, solar := w.Power(&base); use+nuclear+solar > 0 {
 		ls = append(ls, fmt.Sprintf("Power       %.0f of %.0f kW", use/1e3, (nuclear+solar)/1e3))

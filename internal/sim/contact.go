@@ -362,6 +362,10 @@ func (c FoundColony) target(*World) (ColonyID, ShipID)         { return -1, c.Sh
 func (c Colonize) target(*World) (ColonyID, ShipID)            { return -1, c.Ship }
 func (c Settle) target(*World) (ColonyID, ShipID)              { return -1, c.Ship }
 func (c LoadColonists) target(*World) (ColonyID, ShipID)       { return -1, c.Ship }
+func (c Mobilize) target(*World) (ColonyID, ShipID)            { return c.Colony, 0 }
+func (c Demobilize) target(*World) (ColonyID, ShipID)          { return c.Colony, 0 }
+func (c LoadTroops) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }
+func (c LandTroops) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }
 func (c TowShip) target(*World) (ColonyID, ShipID)             { return -1, c.Tug }
 func (c TowHabitat) target(*World) (ColonyID, ShipID)          { return c.Colony, c.Tug }
 func (c ReleaseTow) target(*World) (ColonyID, ShipID)          { return -1, c.Tug }

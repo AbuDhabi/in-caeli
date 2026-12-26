@@ -22,6 +22,7 @@ const (
 	AutomatedLab
 	AutomatedFactory
 	DefenseLaser
+	Munitions
 
 	NumFacilityTypes
 )
@@ -51,6 +52,7 @@ var Facilities = [NumFacilityTypes]FacilityInfo{
 	AutomatedLab:     {Name: "automated research lab", Points: 1e5},
 	AutomatedFactory: {Name: "automated factory", Points: 1e5},
 	DefenseLaser:     {Name: "defense laser", Points: 6e4},
+	Munitions:        {Name: "munitions factory", Points: 3e4},
 }
 
 func (f FacilityType) String() string { return Facilities[f].Name }

@@ -2,18 +2,17 @@ package sim
 
 import (
 	"fmt"
-	"math"
 )
 
 // Effects of Military technologies beyond ship weapons and armor. See
-// docs/design/ships.md#military-technologies.
+// docs/design/ships.md#conflict.
 const (
 	troopTraining = 0.5 // strength added to landing troops by the boarding doctrine
-	jammingMax    = 0.5 // most of an enemy fleet's damage that ECM suites stop
-	interceptMax  = 0.5 // most of an enemy fleet's damage that ships' defenses intercept
+	jammingMax    = 0.5 // most of the shots and missiles that ECM suites make miss
+	interceptMax  = 0.8 // most of the missiles that a side's defenses intercept
 	mineDamage    = 250 // damage points orbital minefields deal to a fleet that arrives
 
-	bombardSoldiers  = 10  // garrison soldiers killed per firepower point per day
+	bombardSoldiers  = 10  // garrison strength killed per firepower point per day
 	bombardCivilians = 100 // other people killed per firepower point per day
 	bombardRelation  = 1   // relation lost with the victims per day
 	bombardOthers    = 0.2 // relation lost with every other polity met per day
@@ -28,6 +27,8 @@ const (
 
 	laserAttack   = 500  // firepower points of a defense laser
 	laserHP       = 5000 // its hit points
+	laserRange    = 2e8  // m
+	laserShots    = 10   // shots its firepower is split into, which hit or miss each
 	laserRegain   = 0.1  // share of them regained per day without an enemy in orbit
 	fortressLaser = 3    // multiplier of both with orbital fortresses
 )
@@ -82,18 +83,18 @@ func (w *World) ShipFirepower(s *Ship) float64 {
 	return s.Stats.Attack * w.PlayerFactor() * w.navyFactor()
 }
 
-// intercepted returns how much of d damage an hour the defenses of ships
-// stop: a fixed number of points, at most a share of interceptMax.
-func (w *World) intercepted(ships []*Ship, d float64) float64 {
+// interception returns how many damage points of missiles an hour the defenses
+// of ships stop.
+func (w *World) interception(ships []*Ship) float64 {
 	stop := 0.0
 	for _, s := range ships {
 		stop += s.Stats.Intercept * w.ShipOutput(s)
 	}
-	return min(stop, interceptMax*d)
+	return stop
 }
 
-// jamming returns the share of enemy fleets' damage that the ECM suites of
-// ships stop. Each suite stops its share of what the others let through.
+// jamming returns the share of enemy shots and missiles that the ECM suites of
+// ships make miss. Each suite takes its share of what the others let through.
 func (w *World) jamming(ships []*Ship) float64 {
 	through := 1.0
 	for _, s := range ships {
@@ -174,8 +175,7 @@ func (w *World) bombard(c *Colony) bool {
 		w.event(EventCombat, c.ID, false, "Our ships bombard %s", c.Name)
 	}
 	soldiers := min(w.garrison(c), bombardSoldiers*fire)
-	c.GarrisonLoss += soldiers
-	c.takePeople(int64(math.Round(soldiers)))
+	w.loseGarrison(c, soldiers)
 	people := c.Population() > 0
 	c.kill(int64(bombardCivilians * fire))
 	if c.Machines > 0 {

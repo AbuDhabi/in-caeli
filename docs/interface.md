@@ -193,7 +193,7 @@ with the whole of it; that holds for every screen with buttons and lines, and fo
 
 | Column | Contents |
 |--------|----------|
-| 1 Jobs and society | Allocation mode, and in Advised mode a button that accepts the proposed targets. Two lines per job: name, workers and the result, then the target with a slider and - and + buttons (1% each) and the actual share. The result is for life support and indulgences the share of the need met (red below 100%), for industry and research points a day. Moving one slider shows how the other targets would change in proportion, and letting go sets them; "lock" on a job keeps its target. Automation ignores locks. The tooltip shows how the need or output is computed; that of the target also says at which share the people settle, if they do not obey it in full. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability and loyalty in words, with their causes as tooltips; the faction in power, whose tooltip names its limits, which are also marked on the sliders; "Resettlement: none/source/destination". |
+| 1 Jobs and society | Allocation mode, and in Advised mode a button that accepts the proposed targets. Two lines per job: name, workers and the result, then the target with a slider and - and + buttons (1% each) and the actual share. The result is for life support and indulgences the share of the need met (red below 100%), for industry and research points a day. Moving one slider shows how the other targets would change in proportion, and letting go sets them; "lock" on a job keeps its target. Automation ignores locks. The tooltip shows how the need or output is computed; that of the target also says at which share the people settle, if they do not obey it in full. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability and loyalty in words, with their causes as tooltips; the faction in power, whose tooltip names its limits, which are also marked on the sliders; the militia, and the armies and marines with - and + to demobilize and mobilize one; "Resettlement: none/source/destination". |
 | 2 Facilities and terraforming | One row per facility that is known or built: its icon, name and state (built, in the queue with progress, or a build button with price and time at the present output). Dangerous ones carry a warning mark. A built one can be torn down after a confirmation. A facility that cannot work here says why, in full in its tooltip. Under them, with an atmospheric processor or magnetic field generator: for pressure, oxygen and greenhouse strength the present value, the target with - and +, automatic or manual, the change a year and the years left; water with the comets still needed; the field on or off; and the habitability now and at the targets. |
 | 3 Projects | Construction mode and proposal. Infrastructure: on a habitable world its level and what it adds to output, on another for how many people it is, red when it is full; the tooltip has its decay and what the industry can build a year. The queue: name, points done of all, time left; buttons to move up, down and remove. "Build ships and habitats" lists the classes and habitats that can be built here, with price and time. A habitat made from a belt's rock is marked free and goes on next to the others. The time left counts the projects before it; one that waits for a shipyard or the end of a blockade says so. During a machine uprising this column starts with the share the machines hold and the button that closes the job they come from. |
 
@@ -224,11 +224,11 @@ each scrolling by itself:
    on the row selects them all; Ctrl+click adds or removes them.
 2. **Orders** of the selected ship: automatic or manual; scrap at the nearest
    shipyard; scuttle (with a confirmation); found a colony here; load and
-   settle people, with the numbers; tow and release a ship, habitat,
+   settle people, with the numbers; land soldiers and load marines or an army; tow and release a ship, habitat,
    asteroid or comet; bombard on or off; copy itself. A ship without contact shows why
    its orders are off. With several ships selected: scrap all, all automatic,
-   all manual, and load and settle people for all of them that orbit the
-   colony, with the totals; form a new fleet or add them to a selected one.
+   all manual, and load and settle people and soldiers for all of them that orbit
+   the colony, with the totals; form a new fleet or add them to a selected one.
    Ships in a fleet can leave it, and a whole fleet can be disbanded.
 3. **Destinations**: first "Pick on system map" and, with a warp drive, "Pick
    on galaxy map"; see [Picking a destination](#picking-a-destination). For a
@@ -247,7 +247,8 @@ each scrolling by itself:
    designer in place of the columns.
 
 Ship details show propellant and helium-3, supplies in days, crew, people
-aboard, power share, hull, firepower, interception and contact. A ship
+aboard, soldiers, power share, hull, firepower with its range, missiles left,
+interception, jamming and contact. A ship
 short of [crew or automation](design/ships.md#losing-crew-or-automation) shows
 how much is left and the strength it works at. One that drifts for want of them
 shows when it is lost; the ship list says that it drifts too. Automation

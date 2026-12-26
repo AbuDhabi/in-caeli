@@ -150,5 +150,6 @@ func Load(src io.Reader) (*World, error) {
 		return nil, fmt.Errorf("load rng: %w", err)
 	}
 	w.rng = rand.New(w.rngSrc)
+	w.arm()
 	return w, nil
 }

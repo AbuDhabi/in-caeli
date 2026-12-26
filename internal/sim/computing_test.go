@@ -85,6 +85,7 @@ func TestResearchBonuses(t *testing.T) {
 }
 
 func TestCodebreaking(t *testing.T) {
+	var dealt []float64 // with the same rolls
 	for _, known := range []bool{false, true} {
 		w := solarWorld()
 		w.Systems = []System{{Name: "Sol"}}
@@ -105,14 +106,13 @@ func TestCodebreaking(t *testing.T) {
 		w.Fleets[0].Body, w.Fleets[0].Target = 1, NoBody
 		only(&w.Colonies[0], DefenseLaser)
 		w.Colonies[0].Decadence = 0
-		w.battle(1)
-		want := laserAttack * w.PlayerFactor()
-		if known {
-			want *= 1.2
-		}
-		if got := 1e6 - w.Fleets[0].HP; math.Abs(got-want) > 1e-6 {
-			t.Errorf("codebreaking %v: %g damage, want %g", known, got, want)
-		}
+		w.rng = nil
+		w.Battles = []Battle{{Body: 1}}
+		w.battle(1, nil, nil)
+		dealt = append(dealt, (1e6-w.Fleets[0].HP)/w.PlayerFactor())
+	}
+	if dealt[0] == 0 || math.Abs(dealt[1]/dealt[0]-1.2) > 1e-6 {
+		t.Errorf("%g damage, with codebreaking %g", dealt[0], dealt[1])
 	}
 }
 

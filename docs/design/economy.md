@@ -277,14 +277,15 @@ buildings give a plain effect instead.
 | Entanglement relay | 3 000 | start | instant communication at any distance, see [ships.md](ships.md#contact) |
 | Shipyard | 50 000 | start | builds and repairs ships, builds habitats |
 | Fuel refinery | 20 000 | start | propellant for ships; at a habitat in orbit of a gas or ice giant also helium-3 |
-| Fortifications | 30 000 | start | garrison fights with twice the strength; +5 stability from policing; coups succeed less often |
+| Fortifications | 30 000 | start | those who defend the colony on the ground fight with twice the strength; +5 stability from policing; coups succeed less often |
 | Atmospheric processor | 200 000 × area | atmospheric processors | changes the air, see [terraforming.md](terraforming.md#facilities) |
 | Magnetic field generator | 1 000 000 × area | room-temperature superconductors | shields a world from radiation, see [terraforming.md](terraforming.md#facilities) |
 | Propulsion laser | 100 000 | laser sails | cheaper trips for ships with a laser sail, see [ships.md](ships.md#laser-sails) |
 | Automated mine | 50 000 | automated mining | industry +25% |
 | Automated research lab | 100 000 | robot scientists | research +25%; can start a machine uprising |
 | Automated factory | 100 000 | industrial robotics | industry +25%; can start a machine uprising |
-| Defense laser | 60 000 | ground-based laser batteries | fights enemy ships in orbit, see [ships.md](ships.md#conflict) |
+| Defense laser | 60 000 | ground-based laser batteries | fights enemy ships, see [ships.md](ships.md#battles) |
+| Munitions factory | 30 000 | start | restocks the missiles of ships in orbit, see [ships.md](ships.md#battles) |
 
 - `area` is the world's surface over Earth's. The two terraforming
   facilities work only at surface colonies; the others also in habitats. A

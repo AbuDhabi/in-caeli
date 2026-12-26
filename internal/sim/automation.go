@@ -61,6 +61,7 @@ func (w *World) chooseBuild(c *Colony) (FacilityType, bool) {
 		{AutomatedMine, true},
 		{Fortifications, true},
 		{DefenseLaser, true},
+		{Munitions, true},
 		{FieldGenerator, w.radiationHurts(b)},
 	} {
 		if x.wants && w.FacilityAvailable(x.t) && w.SuitsSite(c, x.t) == nil && w.BuildDays(c, x.t) <= maxAutoBuild {

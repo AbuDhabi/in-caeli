@@ -3,9 +3,8 @@
 How spacecraft and orbital habitats are designed and built, how they move,
 and how conflict works. Follows the human-written
 [human_design/ships.md](../human_design/ships.md); where the two disagree,
-that document wins and this one gets fixed. Combat waits for its own rework
-([human_design/combat.md](../human_design/combat.md)); here it only gets
-what the new modules and facilities need.
+that document wins and this one gets fixed. Armed forces and battles follow
+[human_design/combat.md](../human_design/combat.md) in the same way.
 
 **Status: specification of the redesign (roadmap
 [M14](../roadmap.md#m14-redesign)).** Built: the modules, ship design, power,
@@ -75,7 +74,7 @@ industry points (see [economy.md](economy.md#projects)).
 | Cryo colony | cryogenic suspension | 6 350 | 20 | 1 000 | 125 000 | the same, asleep |
 | Passenger | start | 6 000 | 20 | 500 | 40 000 | 10 000 passengers |
 | Cryo passenger | cryogenic suspension | 2 350 | 10 | 500 | 50 000 | the same, asleep |
-| Troop bay | start | 200 | 1 | 50 | 2 000 | 1 000 soldiers |
+| Troop bay | start | 200 | 1 | 50 | 2 000 | 1 000 soldiers: a marine battalion, or a part of an [army](#armed-forces) |
 | Cryo troop bay | cryogenic suspension | 30 | 1 | 50 | 3 000 | the same, asleep |
 
 Colony and passenger modules contain 3 650 t of supplies, two years for
@@ -96,16 +95,20 @@ need none (human).
 
 Each better than the one before it (human).
 
-| Weapon | From | Mass (t) | Crew | Power (kW) | Points | Firepower |
-|--------|------|----------|------|------------|--------|-----------|
-| Kinetic interceptor | start | 10 | 2 | 20 | 2 500 | 10 |
-| Coilgun | coilguns | 20 | 3 | 500 | 4 000 | 25 |
-| Laser battery | high-energy lasers | 15 | 2 | 1 000 | 5 000 | 30 |
-| Nuclear shaped charge | nuclear shaped charges | 10 | 2 | 10 | 6 000 | 40 |
-| Railgun | railguns | 25 | 3 | 2 000 | 7 000 | 45 |
-| Particle beam | particle beams | 30 | 3 | 5 000 | 9 000 | 60 |
-| X-ray laser missile | bomb-pumped X-ray lasers | 12 | 2 | 10 | 11 000 | 70 |
-| Relativistic kill vehicle | relativistic kinetic weapons | 30 | 2 | 20 | 18 000 | 120 |
+| Weapon | From | Mass (t) | Crew | Power (kW) | Points | Firepower | Kind | Range (km) |
+|--------|------|----------|------|------------|--------|-----------|------|------------|
+| Kinetic interceptor | start | 10 | 2 | 20 | 2 500 | 10 | missile | 100 000 |
+| Coilgun | coilguns | 20 | 3 | 500 | 4 000 | 25 | projectile | 50 000 |
+| Laser battery | high-energy lasers | 15 | 2 | 1 000 | 5 000 | 30 | beam | 100 000 |
+| Nuclear shaped charge | nuclear shaped charges | 10 | 2 | 10 | 6 000 | 40 | missile | 200 000 |
+| Railgun | railguns | 25 | 3 | 2 000 | 7 000 | 45 | projectile | 80 000 |
+| Particle beam | particle beams | 30 | 3 | 5 000 | 9 000 | 60 | beam | 150 000 |
+| X-ray laser missile | bomb-pumped X-ray lasers | 12 | 2 | 10 | 11 000 | 70 | missile | 400 000 |
+| Relativistic kill vehicle | relativistic kinetic weapons | 30 | 2 | 20 | 18 000 | 120 | missile | 1 000 000 |
+
+A missile module holds missiles for 20 hours of fire; the others never run out
+(human). The four missile weapons are the ones that need almost no power
+(human). See [Battles](#battles).
 
 | Defense | From | Mass (t) | Crew | Power (kW) | Points | Does |
 |---------|------|----------|------|------------|--------|------|
@@ -113,10 +116,10 @@ Each better than the one before it (human).
 | Reactive armor | reactive armor | 25 | | | 2 500 | 150 hit points |
 | Heat-sink armor | droplet radiators | 20 | | 50 | 3 000 | 175 hit points |
 | Boron nitride armor | boron nitride armor | 20 | | | 4 000 | 200 hit points |
-| Whipple shield | Whipple shielding | 5 | | | 750 | intercepts 5 damage an hour |
-| Point defense laser | close-in laser defense | 8 | 1 | 500 | 2 500 | intercepts 8 damage an hour |
-| Magnetic shield | plasma magnetospheres | 10 | 1 | 2 000 | 5 000 | intercepts 15 damage an hour |
-| ECM suite | electronic warfare | 5 | 1 | 500 | 3 000 | jams 10% of the enemy's damage |
+| Whipple shield | Whipple shielding | 5 | | | 750 | stops 5 damage of missiles an hour |
+| Point defense laser | close-in laser defense | 8 | 1 | 500 | 2 500 | stops 8 damage of missiles an hour |
+| Magnetic shield | plasma magnetospheres | 10 | 1 | 2 000 | 5 000 | stops 15 damage of missiles an hour |
+| ECM suite | electronic warfare | 5 | 1 | 500 | 3 000 | makes 10% of the enemy's shots and missiles miss |
 
 ### Power
 
@@ -137,8 +140,10 @@ Drives power themselves.
 | Wayfarer warp scout | survey, fusion drive, warp drive, relay, scoops | 266 t | 56 800 | 212 km/s |
 | Exodus warp colony ship | colony, 8 fusion drives, warp drive, relay, scoops | 12 700 t | 296 500 | 78 km/s |
 
-Also a Sentinel frigate, a Lancer warp gunship, a Legion warp troop ship and
-a Drover tug. A class shows once all of its technologies are known. The home
+Also a Sentinel frigate, a Lancer warp gunship, a Legion warp troop ship for
+2 000 marines, a Drover tug, and the Goliath army transport: 1 000 troop bays,
+288 000 t, 4.1 million points, nine years of all of the home world's starting
+industry. A class shows once all of its technologies are known. The home
 world needs about 10 days of all its starting industry for a Pathfinder and
 six months for an Ark.
 
@@ -149,7 +154,8 @@ name it, see the derived numbers and why it cannot be saved. Changes:
 
 - Hulls and automation modules are filled in by the designer to the number
   the design needs, unless the player sets them by hand.
-- - and + change a count by 10 with Shift held, for tanks.
+- - and + change a count by 10 with Shift held and by 100 with Ctrl, for tanks
+  and troop bays.
 - Setting hulls or automation to 0 hands them back to the designer.
 - Costs show as industry points and as the build time at the chosen colony.
 - Suggestions swap each module for the best known one of its line. Lines:
@@ -178,12 +184,13 @@ Ships and habitats are built in two places (human):
    habitat in 20 years. The Mason carries stores for 20 years; for longer work
    it needs a colony at the same body or an automation module.
 
-- A finished ship takes its crew, and colony ships and troop bays their
-  people, from the colony. One built by a construction ship takes them from
+- A finished ship takes its crew, and a colony ship its colonists, from the
+  colony. Troop bays start empty: soldiers are [mobilized](#armed-forces)
+  first. A ship built by a construction ship takes them from
   the most populous player colony at the same body; without one, only
   automated ships can be built, and they come without colonists.
-- New ships start with full supplies, and with the fuels their place of
-  construction supplies (see [Fuel](#fuel)).
+- New ships start with full supplies and missiles, and with the fuels their
+  place of construction supplies (see [Fuel](#fuel)).
 - A shipyard or a construction ship also repairs damaged ships at the same
   body, 10% of their hit points a day, for free, and replaces lost
   [automation modules](#losing-crew-or-automation).
@@ -270,7 +277,7 @@ Automation modules are to an automated ship what the crew is to any other
 - **Combat** takes both. A hit that takes 20% of the hull points also kills 20%
   of the crew that is left, or destroys 20% of the automation modules that still
   work, rounded up or down at random (human). Colonists, passengers and soldiers
-  come to no harm until the ship is destroyed (until the combat rework). A crew
+  come to no harm until the ship is destroyed or [boarded](#boarding). A crew
   can also [starve](#supplies); modules do not wear out.
 - **Part of them gone**: surveying, construction and repairs, self-copying, fuel
   scoops, weapons and defenses work at the share of crew or automation that is
@@ -504,37 +511,134 @@ it passes over a colony that it would starve on the way to or be stuck at.
 
 ## Conflict
 
-Rules not listed here are unchanged from milestone M10 and its later
-additions: hourly Lanchester fights where hostile forces share an orbit,
-abstract alien fleets, declared wars and peace, the technology factor of
-+10% per military technology, daily invasion fights, blockades, bombardment,
-codebreaking. Changes until the combat rework:
+Wars are declared and end as [politics.md](politics.md) says. Where the ships or
+defense lasers of the player and fleets at war with them are at the same body,
+there is a [battle](#battles). Troops land where nothing stops them, see
+[Ground combat](#ground-combat). Every military technology adds 10% to the
+firepower and the strength of soldiers of the player; alien polities have a
+factor for their technology in its place.
 
-- **Defense modules.** Armor adds hit points. Interception takes a fixed
-  number of points off the damage the side takes each hour, at most half of
-  it. Jamming then takes a percentage off, suites multiplying, at most half.
-- **Defense laser** (facility): 500 firepower and 5 000 hit points. It is hit
-  before the ships. At 0 hit points it is silent, not lost, and regains 10%
-  a day without an enemy in orbit. No troops land while it has hit points.
-  Only the player's colonies use theirs.
-- **Garrison**: 0.1% of the colony's people, twice as strong with
-  fortifications (human). It regains 10% of its size a day without a fight.
-- Decadence lowers the strength of the defense laser and the garrison by up to
-  half.
+### Armed forces
+
+There are militia, armies and marines (human). All are people of a colony.
+
+| | Size | Strength each | Works | Moves |
+|---|------|---------------|-------|-------|
+| Militia | 0.1% of the people | 1 | yes, as everyone | no |
+| Army | 1 million | 5 | no | on one ship with 1 000 troop bays |
+| Marine battalion | 1 000 | 5, or 10 aboard ships and in small habitats | no | in one troop bay |
+
+- **Militia** (human) are there without an order, and fight when enemies land or
+  machines rise up. They get back 10% of their full strength a day without a
+  fight.
+- **Armies and marines** are mobilized out of a colony's people and demobilized
+  back into them, one unit at a time and at once (human). They cost no industry.
+  They do no job, need no life support or indulgences while stationed at a
+  colony (human), and do not count against its population limit.
+- At most a tenth of a colony's people can be soldiers, so an army needs 10
+  million people and a battalion 10 000. Nobody is mobilized during a blockade or
+  an uprising.
+- A unit with losses stays as it is. The next one that is mobilized fills it up
+  first, and the next one sent home is that one.
+- Armies fit into worlds, O'Neill and McKendree cylinders. The other habitats
+  are too small to hold or storm with an army: they take marines, like ships do
+  (human: "most habitats").
+- Ships load soldiers at a colony of ours and land them at one, by order. An
+  army goes aboard only as a whole: the ship needs 1 000 free troop bays. In
+  normal troop bays they live on the bay's [supplies](#supplies).
+- Armies and marines at a colony that secedes go with it.
+
+### Battles
+
+A battle opens at the longest range of any weapon there that can fire. Its
+distance then shrinks by 100 000 km every hour, down to 0 (human: both sides
+close in). Ships that come later join at the distance it has. Every hour each
+weapon in range fires once, and hits or misses:
+
+- **Projectiles and beams** (human): a chance of 90% at distance 0, falling
+  evenly to 45% at the edge of the range, times (1 − jamming). Interception does
+  not help against them.
+- **Missiles** (human): `1 / (1 + flight time / 1 hour)`, times (1 − jamming),
+  times the share that is not intercepted. A missile flies with the owner's best
+  sublight drive, bonuses included, at 10 times the acceleration of the bare
+  drive and up to twice its exhaust velocity. So from 100 000 km 39% hit with
+  thermal rockets and 72% with fusion drives.
+- **Jamming**: each ECM suite takes its share of what the others let through, at
+  most half in all.
+- **Interception**: the points of all ships of a side together stop that much
+  missile damage an hour, at most 80% of it.
+- A hit does the module's firepower in damage, times the ship's
+  [power](#power) and [crew](#losing-crew-or-automation) shares and the
+  technologies and policies for firepower.
+- **Missiles run out** after 20 hours of fire. A colony with a **munitions
+  factory** that is not blockaded restocks ships in its orbit for free (human).
+  A ship with nothing left to fire stops no landing.
+- **Defense laser** (facility): a beam with 500 firepower, 200 000 km range and
+  5 000 hit points. It is hit before the ships. At 0 hit points it is silent, not
+  lost, and regains 10% a day without an enemy in orbit. Only the player's
+  colonies use theirs. Decadence lowers its strength by up to half.
+- **Several colonies at a body** share its orbit: all their defense lasers fire
+  and shield everyone there, and a blockade holds for all.
+
+**Alien fleets** stay abstract: 100 firepower, 500 hit points. Half of the
+firepower is missiles, for 20 hours; they restock at home. Fleets of
+interstellar polities reach 100 000 km, with missiles 300 000 km on fusion
+drives, make 10% of our fire miss and stop 20 damage of missiles an hour. Those
+of spacefaring ones reach half as far, on thermal rockets, without defenses.
+
+### Boarding
+
+Marines board enemy ships (human) once the distance is 0, without an order, but
+only if they are stronger than those who defend the ship.
+
+- A ship is crippled, and can be boarded, at a quarter of its hit points or less.
+- Our marines take the last warship of a crippled fleet from its crew of 100 and
+  up to a battalion of its marines. While they can, our guns do not finish it
+  off. The square law gives the losses: strength A against B leaves
+  `√(A² − B²)`.
+- The captured warship joins our navy (human), badly damaged, without missiles
+  and with some of the marines as its crew. It is as good as a Lancer, or a
+  Sentinel if its builders have no warp drive, whatever we can build ourselves.
+- Alien marines board our crippled ships in the same way. Crew counts 1, marines
+  10 and an army's soldiers 5. A ship they take is lost with everyone aboard.
+
+### Ground combat
+
+- **Landing**: enemy troops land at a colony of ours once no defense laser there
+  fires and no armed ship of ours is in orbit; ours land at an enemy colony when no
+  enemy fleet is there. All troops of a side at a body land together, every day,
+  at the most populous enemy colony.
+- **Defenders**: militia, armies and marines there, twice as strong with
+  **fortifications** (human). Decadence lowers their strength by up to half.
+- **A day**: each side loses a tenth of the other's strength. The attackers lose
+  that many soldiers; the defenders lose the same share of each kind, militia
+  out of the people. Without defenders left, the colony is taken. It keeps its
+  facilities for the new owner.
+- So a world of 8 billion with 8 million militia falls to four armies, or to
+  eight if it is fortified, at equal technology.
+- **Alien landings**: a fleet of an interstellar polity carries 20 marine
+  battalions, enough for small colonies. A quarter of the fleets of polities with
+  2 billion people or more are invasion fleets, which also bring an army per
+  2 billion, five at most (human: large polities do).
+- **Bombardment** kills 10 points of the defenders' strength and 100 civilians a
+  day per point of firepower. It uses no missiles.
+- **Machine uprisings**: all defenders and the soldiers on ships in orbit fight
+  the machines, see [politics.md](politics.md#machine-uprisings).
+
+### Other effects of warships and facilities
+
 - **Garrison of ships:** armed ships in a system raise the loyalty of its worlds
   (human), see [politics.md](politics.md#loyalty).
 - Orbital minefields and orbital fortresses are technologies without a
   building, see [tech-list.md](../tech-list.md#military).
-- A conquered colony keeps its facilities for the new owner.
-- **Several colonies at a body** share its orbit: all their defense lasers fire
-  and shield everyone there, and a blockade holds for all. Troops land on, and
-  ships bombard, the most populous enemy colony first.
 
 ## Automation of ships
 
 Survey, resettlement, defense, comet towing, ship class design. Logistics,
 freighters and helium-3 skimming rounds are gone. Each ship is automatic or
-manual, as before.
+manual, as before. Defense automation sends idle armed ships to blockaded
+colonies in their system, and to a munitions factory there once half of their
+missiles are gone. It mobilizes nobody and moves no soldiers.
 
 ## What goes away
 
@@ -552,12 +656,17 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
   technology; no technology on the list names them.
 - The masses of habitats: 1 to 3 t per person for built ones, 10 t for those
   made from rock.
-- Interception is a fixed amount and jamming a percentage, so that they
-  differ from armor and from each other.
+- Ranges, hit chances and the 20 hours of missiles; all missile weapons hold the
+  same.
+- Militia, armies and marines fight at 1 to 5 to 5 (10 in space) per person, and
+  a tenth of the people is the most that can be soldiers.
+- Mobilizing takes no time and no industry.
 - Warp fuel does not depend on the size of the ship (as now).
 
 ## Open questions
 
 - Should a construction ship be able to help a colony build facilities? Now
   it cannot; the human text only names ships and habitats.
+- Should a colony that has seceded, or an alien colony, mobilize armies? Now only
+  the player does.
 - Can people board or refuel at friendly alien colonies? Not for now.

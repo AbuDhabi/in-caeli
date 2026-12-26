@@ -64,7 +64,9 @@ type Colony struct {
 
 	Blockaded    bool    // an enemy fleet is in orbit; set daily
 	LaserDamage  float64 // points of damage the defense laser has taken
-	GarrisonLoss float64 // soldiers lost since the garrison last recovered
+	GarrisonLoss float64 // strength the militia lost since it last recovered
+	Army         float64 // soldiers of the armies stationed here; not among Pops
+	Marines      float64 // soldiers of the marine battalions stationed here; not among Pops
 
 	Uprising *Uprising // machines at war with the people here, or nil
 	Machines float64   // strength of the machines that hold the colony and killed its people; 0 if none do

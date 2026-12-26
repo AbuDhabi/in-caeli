@@ -42,6 +42,7 @@ task, in order, unless a task says it can run in parallel.
 | M13 Polish | Art, audio, balance, tutorial hints | enjoy it |
 | M14 Redesign | Jobs instead of goods, yes-or-no facilities, orbital habitats, new modules, climate | run colonies by allocating people |
 | M15 Politics rework | Loyalty, three factions, coups, contact by system, independence | hold an empire together |
+| M16 Combat rework | Militia, armies and marines, range, missiles and munitions, boarding | raise armies and fight at a distance |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -871,3 +872,25 @@ Rules for this milestone:
   a relay is given up, events that pause.
   Done when: layout tests pass, a test shows that no screen text or event
   contains a number for stability or loyalty, and a human confirms the screens.
+
+## M16 Combat rework
+
+Goal: the armed forces and battles of
+[human_design/combat.md](human_design/combat.md), as specified in
+[design/ships.md](design/ships.md#conflict).
+
+- [x] **M16.1 Armed forces.** Militia, armies and marine battalions: mobilize,
+  demobilize, carry, land and storm; which habitats take armies; losses of each
+  kind; the Goliath army transport; alien invasion fleets.
+  Done when: tests cover each limit on mobilizing and carrying, units with
+  losses, several ships that land together, and which polities bring armies.
+- [x] **M16.2 Battles.** Range, distance, hits and misses, missiles that fly with
+  the best drive known, interception against missiles only, the munitions
+  factory and its place in construction and defense automation, boarding.
+  Old saves arm their ships from their classes.
+  Done when: tests cover the hit chances, jamming and interception, a battle
+  that closes in, missiles that run out and are restocked, and boarding by both
+  sides.
+- [ ] **M16.3 Screens and balance.** The forces on F4, soldiers on F7, ranges,
+  missiles and the distance of a battle in the details; built and tested, waits
+  for a human to look at them and to fight a war.

@@ -16,7 +16,7 @@ func TestOutrage(t *testing.T) {
 	w, home, mars := societyWorld()
 	home.Stability, mars.Stability = 80, 3
 	s := w.Ship(shipAtMars(w, 0))
-	s.Crew, s.Colonists, s.Troops = 10, 20, 70
+	s.Crew, s.Colonists, s.Marines = 10, 20, 70
 	if err := applyNow(w, ScuttleShip{Ship: s.ID}); err != nil || home.Stability != 70 || mars.Stability != 0 {
 		t.Errorf("scuttled 100 people: %v, stability %g and %g, want 70 and 0", err, home.Stability, mars.Stability)
 	}

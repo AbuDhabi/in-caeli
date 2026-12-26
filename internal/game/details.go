@@ -93,10 +93,16 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	}
 	for i := range w.Fleets {
 		if f := &w.Fleets[i]; f.Body == id {
-			line("Enemy       %s: %.0f hull, %.0f troops", f.Name, f.HP, f.Troops)
+			line("Enemy       %s: %.0f hull", f.Name, f.HP)
+			if f.Army+f.Marines > 0 {
+				line("  %s", forcesText(f.Army, f.Marines))
+			}
 		} else if f.Target == id && w.Codebreaking() {
 			line("Inbound     %s, arrives %v", f.Name, f.Arrive)
 		}
+	}
+	if b := w.BattleAt(id); b != nil {
+		line("Battle      at %s km", formatNumber(b.Distance/1000))
 	}
 	lifeLines(w, id, line)
 	richnessLines(w, id, line)
@@ -122,6 +128,9 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		}
 		line("Population  %s", formatPeople(c.Population()))
 		line("Facilities  %d", c.FacilityCount())
+		if c.Army+c.Marines > 0 {
+			line("Garrison    %s", forcesText(c.Army, c.Marines))
+		}
 		if c.Uprising != nil {
 			line("Uprising    machines hold %.0f%%", 100*c.Uprising.Held)
 		}
@@ -135,7 +144,9 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		}
 		line("Colony      of %s", w.Polities[c.Owner-1].Name)
 		if c.Machines > 0 {
-			line("Garrison    machines, as strong as %s soldiers", formatNumber(w.Garrison(c)))
+			line("Garrison    machines, as strong as %s militia", formatNumber(w.Garrison(c)))
+		} else {
+			line("Garrison    as strong as %s militia", formatNumber(w.Garrison(c)))
 		}
 	}
 }
@@ -240,18 +251,36 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Hull        %.0f of %.0f points", s.HP, st.HP)
 	}
 	if st.Attack > 0 {
-		line("Firepower   %.0f", w.ShipFirepower(s))
+		line("Firepower   %.0f, up to %s km", w.ShipFirepower(s), formatNumber(st.Reach()/1000))
+		if left, full := s.Missiles(); full > 0 {
+			line("Missiles    %d of %d", left, full)
+		}
 	}
 	if st.Intercept > 0 {
-		line("Interception %g damage an hour", st.Intercept)
+		line("Interception %g missile damage an hour", st.Intercept)
 	}
 	if st.Jamming > 0 {
-		line("Jamming     %.0f%% of enemy damage", 100*min(st.Jamming, 0.5))
+		line("Jamming     %.0f%% of enemy fire", 100*min(st.Jamming, 0.5))
 	}
 	if st.Troops > 0 {
-		line("Troops      %.0f", s.Troops)
+		line("Soldiers    %s of %s", formatNumber(s.Soldiers()), formatNumber(st.Troops))
+		if s.Soldiers() > 0 {
+			line("  %s", forcesText(s.Army, s.Marines))
+		}
 	}
 	return sb.String()
+}
+
+// forcesText lists soldiers as armies and marine battalions.
+func forcesText(army, marines float64) string {
+	var parts []string
+	if army > 0 {
+		parts = append(parts, formatForce(army, true))
+	}
+	if marines > 0 {
+		parts = append(parts, formatForce(marines, false)+" of marines")
+	}
+	return strings.Join(parts, ", ")
 }
 
 // formatAge formats how old the last report of a ship or colony is.

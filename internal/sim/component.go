@@ -67,6 +67,8 @@ const (
 	CompECM
 
 	NumComponents
+
+	numWeapons = CompKillVehicle - CompInterceptors + 1
 )
 
 // Component is a module of a ship. See docs/design/ships.md#modules.
@@ -94,9 +96,11 @@ type Component struct {
 	WarpFuel        float64 // t of helium-3 it holds
 	Scoop           float64 // t/day each of propellant and of helium-3 it takes from a giant
 	Attack          float64 // firepower points; see docs/design/ships.md#conflict
+	Range           float64 // m a weapon reaches
+	Salvos          int     // hours a missile weapon can fire before it needs a munitions factory; 0 for weapons that never run out
 	HP              float64 // damage it absorbs, points
-	Intercept       float64 // damage points an hour it stops
-	Jamming         float64 // share of enemy fleets' damage it stops at the body it orbits
+	Intercept       float64 // damage points of missiles an hour it stops
+	Jamming         float64 // share of enemy shots and missiles it makes miss at the body it orbits
 	Tow             bool    // can take another ship in tow
 	Reactor         float64 // W a nuclear reactor makes anywhere
 	Solar           float64 // W a solar reactor makes in Earth's starlight (1 AU from the Sun)
@@ -156,14 +160,14 @@ var ShipComponents = [NumComponents]Component{
 	CompTug:          {Name: "tug", Tech: TechAsteroidCapture, Mass: 5 * tonne, Crew: 1, Points: 1500, Tow: true},
 	CompVonNeumann:   {Name: "von Neumann", Tech: TechSelfReplicators, Mass: 50 * tonne, Power: 200 * kilowatt, Points: 25000, Replicate: 5},
 
-	CompInterceptors: {Name: "kinetic interceptor", Tech: TechKineticInterceptors, Mass: 10 * tonne, Crew: 2, Power: 20 * kilowatt, Points: 2500, Attack: 10},
-	CompCoilgun:      {Name: "coilgun", Tech: TechCoilguns, Mass: 20 * tonne, Crew: 3, Power: 500 * kilowatt, Points: 4000, Attack: 25},
-	CompLaser:        {Name: "laser battery", Tech: TechLasers, Mass: 15 * tonne, Crew: 2, Power: 1000 * kilowatt, Points: 5000, Attack: 30},
-	CompShapedCharge: {Name: "nuclear shaped charge", Tech: TechShapedCharges, Mass: 10 * tonne, Crew: 2, Power: 10 * kilowatt, Points: 6000, Attack: 40},
-	CompRailgun:      {Name: "railgun", Tech: TechRailguns, Mass: 25 * tonne, Crew: 3, Power: 2000 * kilowatt, Points: 7000, Attack: 45},
-	CompParticleBeam: {Name: "particle beam", Tech: TechParticleBeams, Mass: 30 * tonne, Crew: 3, Power: 5000 * kilowatt, Points: 9000, Attack: 60},
-	CompXRayLaser:    {Name: "X-ray laser missile", Tech: TechXRayLasers, Mass: 12 * tonne, Crew: 2, Power: 10 * kilowatt, Points: 11000, Attack: 70},
-	CompKillVehicle:  {Name: "relativistic kill vehicle", Tech: TechRelativisticWeapons, Mass: 30 * tonne, Crew: 2, Power: 20 * kilowatt, Points: 18000, Attack: 120},
+	CompInterceptors: {Name: "kinetic interceptor", Tech: TechKineticInterceptors, Mass: 10 * tonne, Crew: 2, Power: 20 * kilowatt, Points: 2500, Attack: 10, Range: 1e8, Salvos: missileSalvos},
+	CompCoilgun:      {Name: "coilgun", Tech: TechCoilguns, Mass: 20 * tonne, Crew: 3, Power: 500 * kilowatt, Points: 4000, Attack: 25, Range: 5e7},
+	CompLaser:        {Name: "laser battery", Tech: TechLasers, Mass: 15 * tonne, Crew: 2, Power: 1000 * kilowatt, Points: 5000, Attack: 30, Range: 1e8},
+	CompShapedCharge: {Name: "nuclear shaped charge", Tech: TechShapedCharges, Mass: 10 * tonne, Crew: 2, Power: 10 * kilowatt, Points: 6000, Attack: 40, Range: 2e8, Salvos: missileSalvos},
+	CompRailgun:      {Name: "railgun", Tech: TechRailguns, Mass: 25 * tonne, Crew: 3, Power: 2000 * kilowatt, Points: 7000, Attack: 45, Range: 8e7},
+	CompParticleBeam: {Name: "particle beam", Tech: TechParticleBeams, Mass: 30 * tonne, Crew: 3, Power: 5000 * kilowatt, Points: 9000, Attack: 60, Range: 1.5e8},
+	CompXRayLaser:    {Name: "X-ray laser missile", Tech: TechXRayLasers, Mass: 12 * tonne, Crew: 2, Power: 10 * kilowatt, Points: 11000, Attack: 70, Range: 4e8, Salvos: missileSalvos},
+	CompKillVehicle:  {Name: "relativistic kill vehicle", Tech: TechRelativisticWeapons, Mass: 30 * tonne, Crew: 2, Power: 20 * kilowatt, Points: 18000, Attack: 120, Range: 1e9, Salvos: missileSalvos},
 
 	CompArmor:             {Name: "composite armor", Tech: TechCompositeArmor, Mass: 20 * tonne, Points: 1500, HP: 100},
 	CompReactiveArmor:     {Name: "reactive armor", Tech: TechReactiveArmor, Mass: 25 * tonne, Points: 2500, HP: 150},
@@ -206,12 +210,13 @@ type ClassStats struct {
 	TroopsAsleep    float64 // of the soldiers it can carry, those who use no supplies
 	Relay           bool
 	Sail            bool
-	WarpSpeed       float64 // ly/day; 0 without a warp drive
-	WarpFuel        float64 // t of helium-3 capacity
-	Attack          float64 // firepower points
-	HP              float64 // damage it absorbs, points
-	Intercept       float64 // damage points an hour it stops
-	Jamming         float64 // share of enemy fleets' damage it stops
+	WarpSpeed       float64         // ly/day; 0 without a warp drive
+	WarpFuel        float64         // t of helium-3 capacity
+	Attack          float64         // firepower points
+	Weapons         [numWeapons]int // modules of each weapon, from CompInterceptors on
+	HP              float64         // damage it absorbs, points
+	Intercept       float64         // damage points of missiles an hour it stops
+	Jamming         float64         // share of enemy shots and missiles it makes miss
 	Tow             bool
 	Scoop           float64 // t/day each of propellant and of helium-3 at a giant
 	PowerUse        float64 // W; see World.Power for what technologies change
@@ -252,6 +257,9 @@ func (c *ShipClass) Stats() ClassStats {
 		s.WarpSpeed = max(s.WarpSpeed, comp.WarpSpeed)
 		s.WarpFuel += comp.WarpFuel * n
 		s.Attack += comp.Attack * n
+		if comp.Attack > 0 {
+			s.Weapons[p.Component-CompInterceptors] += p.Count
+		}
 		s.HP += comp.HP * n
 		s.Intercept += comp.Intercept * n
 		s.Jamming = 1 - (1-s.Jamming)*math.Pow(1-comp.Jamming, n)
@@ -442,5 +450,7 @@ func StartingClasses() []ShipClass {
 			{CompConstruction, 1}, {CompQuarters, 11}, {CompSupplies, 529}, {CompReactor, 3}}},
 		{Name: "Drover tug", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 1}, {CompTank, 5},
 			{CompTug, 1}, {CompQuarters, 1}, {CompSupplies, 9}, {CompSolarReactor, 1}}},
+		{Name: "Goliath army transport", Parts: []Part{{CompHull, 1984}, {CompThermalRocket, 150}, {CompTank, 2200},
+			{CompTroopBay, 1000}, {CompQuarters, 68}, {CompSupplies, 100}, {CompReactor, 54}}},
 	}
 }

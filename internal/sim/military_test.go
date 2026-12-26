@@ -82,16 +82,19 @@ func TestDefenseLaser(t *testing.T) {
 	f := testFleet(w.Home)
 	f.Attack, f.HP = 1000, 1e12
 	w.Fleets = []Fleet{f}
-	for range 5 {
-		if w.laserFire(c) == 0 {
-			t.Fatal("silent before it lost its 5 000 hit points")
+	hours := 0
+	for ; w.laserFire(c) > 0 && hours < 50; hours++ {
+		if s.HP != s.Stats.HP {
+			t.Fatal("the ship was hit before the laser fell silent")
 		}
 		w.combatStep()
 	}
-	if w.laserFire(c) != 0 || !c.Has(DefenseLaser) || s.HP != s.Stats.HP {
-		t.Fatalf("after 5 000 damage: firepower %g, ship HP %g", w.laserFire(c), s.HP)
+	if hours < 5 || hours == 50 || !c.Has(DefenseLaser) {
+		t.Fatalf("5 000 hit points lasted %d hours of 1000 fire", hours)
 	}
-	w.combatStep()
+	for range 5 {
+		w.combatStep()
+	}
 	if len(w.Ships) != 0 {
 		t.Error("the ship outlived the laser under 1000 fire")
 	}
@@ -115,7 +118,7 @@ func TestDefensesStopLandings(t *testing.T) {
 		c := &w.Colonies[0]
 		only(c, tc.facility)
 		f := testFleet(w.Home)
-		f.Troops = 1e9
+		f.Marines = 1e9
 		w.Fleets = []Fleet{f}
 		w.groundStep()
 		if got := c.Owner == p.ID; got != tc.lands {
@@ -154,38 +157,17 @@ func TestMinefields(t *testing.T) {
 	}
 }
 
-func TestJamming(t *testing.T) {
-	for _, tc := range []struct {
-		suites int
-		want   float64 // damage of an hour of 100 fire
-	}{{0, 100}, {2, 81}, {6, 53.1441}, {7, 50}, {9, 50}} {
-		w, p := warWorld()
-		only(&w.Colonies[0])
-		cl := ShipClass{Name: "Jammer", Parts: []Part{{CompHull, 4}, {CompReactor, 5}, {CompECM, tc.suites}}}
-		w.launch(&w.Colonies[0], &cl, cl.Stats())
-		w.Fleets = []Fleet{testFleet(w.Home)}
-		w.combatStep()
-		if got := w.Ships[0].Stats.HP - w.Ships[0].HP; !near(got, tc.want) || !near(p.Inflicted, tc.want) {
-			t.Errorf("%d suites: damage %g, counted as %g, want %g", tc.suites, got, p.Inflicted, tc.want)
-		}
-	}
-}
-
-// Interception takes a fixed number of points off, at most half, and jamming
-// a share of the rest.
-func TestInterception(t *testing.T) {
+func TestDefenses(t *testing.T) {
 	for _, tc := range []struct {
 		shields, suites int
-		want            float64 // damage of an hour of 100 fire
-	}{{4, 0, 80}, {4, 1, 72}, {10, 0, 50}, {30, 0, 50}, {30, 9, 25}} {
+		jam, stop       float64
+	}{{0, 0, 0, 0}, {0, 2, 0.19, 0}, {0, 6, 0.468559, 0}, {0, 9, 0.5, 0}, {4, 1, 0.1, 20}} {
 		w, _ := warWorld()
-		only(&w.Colonies[0])
 		cl := ShipClass{Name: "Shield", Parts: []Part{{CompHull, 4}, {CompReactor, 5}, {CompWhipple, tc.shields}, {CompECM, tc.suites}}}
 		w.launch(&w.Colonies[0], &cl, cl.Stats())
-		w.Fleets = []Fleet{testFleet(w.Home)}
-		w.combatStep()
-		if got := w.Ships[0].Stats.HP - w.Ships[0].HP; !near(got, tc.want) {
-			t.Errorf("%d shields, %d suites: damage %g, want %g", tc.shields, tc.suites, got, tc.want)
+		ships := []*Ship{&w.Ships[0]}
+		if jam, stop := w.jamming(ships), w.interception(ships); math.Abs(jam-tc.jam) > 1e-9 || stop != tc.stop {
+			t.Errorf("%d shields, %d suites: jam %g, stop %g points", tc.shields, tc.suites, jam, stop)
 		}
 	}
 }
@@ -196,7 +178,7 @@ func TestTroopTraining(t *testing.T) {
 		c := enemyMars(w)
 		w.learn(id)
 		s := warship(w, legion)
-		s.Body = 2
+		s.Body, s.Marines = 2, 2000
 		w.groundStep()
 		return c.GarrisonLoss
 	}
@@ -292,16 +274,10 @@ func TestStandingNavy(t *testing.T) {
 	if got := w.Modifier(ModIndustry); !near(got, industry*0.95) {
 		t.Errorf("industry %g, was %g", got, industry)
 	}
-	// In battle too: one hour of fire on a fleet.
-	w, _ = warWorld()
-	only(&w.Colonies[0])
-	w.Policies[PolicyNavy] = true
-	s = warship(w, sentinel)
-	fire = w.ShipFirepower(s)
-	w.Fleets = []Fleet{testFleet(w.Home)}
-	w.combatStep()
-	if got := 500 - w.Fleets[0].HP; !near(got, fire) {
-		t.Errorf("dealt %g in an hour, want %g", got, fire)
+	// In battle too.
+	guns := w.fireShip(s, 0, w.navyFactor())
+	if len(guns) != 1 || !near(guns[0].power, 12.5) {
+		t.Errorf("interceptors fire %+v, want 12.5 points each", guns)
 	}
 }
 

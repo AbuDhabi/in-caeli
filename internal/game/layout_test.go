@@ -31,6 +31,7 @@ func testGame(t *testing.T, w, h, scale float64) *Game {
 	c.Allocation, c.Construction = sim.Advised, sim.Advised
 	c.Proposals = []sim.BuildItem{{Type: sim.AutomatedLab}}
 	c.Queue = []sim.BuildItem{{Type: sim.Refinery}, {Ship: true}, {Habitat: sim.StandardHabitat}}
+	c.Army, c.Marines = 1.4e6, 2500
 	c.Uprising = &sim.Uprising{Source: sim.AutomatedLab, Machines: 1e6, Held: 0.2}
 	wd.Colonies[0] = c
 	for i := range 2 {

@@ -150,7 +150,7 @@ than the capital, and without a machine uprising. Chances are per month
   limits of its own faction in power, and automatic construction, with their
   own policy.
 - Like now, such polities build no fleets. Their garrisons and defenses
-  resist. Whether rebels fight back in space waits for the combat rework.
+  resist, with the armies and marines that were stationed there.
 - Relations drift as before (see [life.md](life.md#as-implemented-m9)); peace
   can be offered.
 - A world retaken by troops gets the capital's faction in power and the
@@ -431,15 +431,15 @@ accidents meanwhile.
 - **Opening**: its strength is a random number x, the square of an even
   roll from 0 to 1, so weak ones are common. It kills 30% x of the people
   and destroys each facility with a chance of 30% x. The machines start with
-  x times 2 400 soldiers' worth per million research workers (labs) or 3 500
+  x times 2 400 militia's worth per million research workers (labs) or 3 500
   per million industry workers (factories), at least x times a tenth of the
-  garrison. That is multiplied by the player's technology factor
+  militia. That is multiplied by the player's technology factor
   ([ships.md](ships.md#conflict)): the machines know our weapons, so
   military technology does not decide the war (decision, human).
-- **Fighting**, daily: the garrison (see
-  [ships.md](ships.md#conflict)) and the troops of the player's ships
-  there, times their technology factors, against the machines. Each side
-  loses 0.5% of the other's strength a day. The garrison regains 0.2% of its
+- **Fighting**, daily: the militia, armies and marines there (see
+  [ships.md](ships.md#armed-forces)) and the soldiers on the player's ships
+  in orbit, times their technology factors, against the machines. Each side
+  loses 0.5% of the other's strength a day. The militia regains 0.2% of its
   full size from recruits; the machines gain 5% of their strongest opening
   times the share of the colony they hold, which is their part of both
   sides' strength.
@@ -448,7 +448,7 @@ accidents meanwhile.
   hold half. Both rise with time: doubled after 90 days, tripled after 180. What the
   machines hold makes nothing for the player. The colony loses 20 stability,
   does not secede, and its construction automation stops.
-- **The player's means**: ships with troops there join the fight by
+- **The player's means**: ships with soldiers there join the fight by
   themselves. Ships there with the bombardment order kill 10 machines and
   100 civilians a day per point of firepower, destroy a facility with a
   chance of 1% per 1 000 points, and cost the loyalty that every bombardment
@@ -521,4 +521,4 @@ Human, for this rework:
 
 - Can the player move their steering into another polity (an alien one,
   or one that left)? Proposed: no, at least not at first.
-- Do rebels build fleets? Waits for the combat rework.
+- Do rebels build fleets? The combat design does not say; for now they do not.

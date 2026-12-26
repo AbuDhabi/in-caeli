@@ -526,7 +526,42 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 	if w.Time < c.FlareUntil {
 		l.line("Stellar flare damage until "+c.FlareUntil.String(), "Industry and research are halved.", colorHardship)
 	}
+	forceRows(l, w, c)
 	l.button("Resettlement: "+c.Migration.String(), migrationTip, sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)})
+}
+
+// forceRows adds the armed forces of colony c, with buttons that mobilize and
+// demobilize armies and marines.
+func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
+	l.line("Militia: "+formatPeople(int64(w.Militia(c))), militiaTip, nil)
+	add := func(name, tip string, soldiers float64, army bool) {
+		l.add(stepper(l.next(), name+": "+formatForce(soldiers, army), tip, sim.Demobilize{Colony: c.ID, Army: army}, sim.Mobilize{Colony: c.ID, Army: army})...)
+	}
+	if c.Type.TakesArmies() || c.Army > 0 {
+		add("Armies", armyTip, c.Army, true)
+	}
+	add("Marines", marineTip, c.Marines, false)
+}
+
+// formatForce formats soldiers as a number of armies or marine battalions, and
+// their people if some units have losses.
+func formatForce(soldiers float64, army bool) string {
+	size, name := float64(sim.MarineSize), "battalions"
+	if army {
+		size, name = sim.ArmySize, "armies"
+	}
+	n := math.Ceil(soldiers / size)
+	switch {
+	case n == 0:
+		return "none"
+	case n == 1:
+		name = map[bool]string{true: "army", false: "battalion"}[army]
+	}
+	text := formatNumber(n) + " " + name
+	if soldiers < n*size {
+		text += " (" + formatPeople(int64(soldiers)) + " left)"
+	}
+	return text
 }
 
 // proposedJobs lists the targets automation proposes for colony c.
@@ -560,9 +595,9 @@ func strainText(w *sim.World, c *sim.Colony) (text, tip string, clr color.Color)
 func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
 	u := c.Uprising
 	return fmt.Sprintf("Uprising: machines hold %.0f%%", 100*u.Held),
-		fmt.Sprintf("%s, day %d. Strength: machines %s, ours %s (garrison and landed troops, with technology).\n"+
+		fmt.Sprintf("%s, day %d. Strength: machines %s, ours %s (militia, armies and marines here and on ships in orbit, with technology).\n"+
 			"What the machines hold makes nothing for us, and people die there. The longer it lasts, the more is destroyed.\n"+
-			"Ships with troops here join the fight. Armed ships here ordered to bombard kill machines, but civilians too.",
+			"Ships with soldiers here join the fight. Armed ships here ordered to bombard kill machines, but civilians too.",
 			title(u.Source.String()), u.Days, formatNumber(u.Machines), formatNumber(w.UprisingDefense(c)))
 }
 
@@ -956,7 +991,10 @@ const (
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In standard habitats: ×1.65 for lack of gravity. In all others: none."
-	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system, one per system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
+	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system, one per system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, munitions factory, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
+	militiaTip      = "0.1% of the people, who work as usual and fight when enemies land or machines rise. It regains 10% a day without a fight. Fortifications double the strength of all who defend the colony; decadence takes up to half."
+	armyTip         = "An army is 1 million people, each as strong as 5 militia. They leave the workers, but need no life support. It takes 1,000 troop bays on one ship to move one.\n+ mobilizes one, or first fills up one with losses; - sends one home. At most a tenth of the people can be soldiers, and nobody is mobilized under attack."
+	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ mobilizes a battalion, or first fills up one with losses; - sends one home."
 	migrationTip    = "People leave sources for destinations that have room, life support and order. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
 	spaceTip        = "Nobody can live in the open here, so the colony holds only as many people as it has infrastructure for. Full, it has no births and takes no one in.\nIndustry points that the projects leave over build more, up to what the world can hold. What the people use does not decay. The limit ends once habitability is above 0."
@@ -972,14 +1010,15 @@ var facilityRoles = [sim.NumFacilityTypes]string{
 	sim.Relay:            "Keeps everything in its system in contact at any distance; one per system is enough. Ships with a relay module connect to it from within their range. A world with people that loses contact leaves the polity at the next month.",
 	sim.Shipyard:         "Lets the colony build ships and habitats (F7). Repairs ships in orbit by 10% a day, and scraps ships for half their points.",
 	sim.Refinery:         "Fills the propellant tanks of ships in orbit for free, and at a gas or ice giant also their helium-3 tanks.",
-	sim.Fortifications:   "Garrison ×2. Policing makes the world more stable, and a coup succeeds less often.",
+	sim.Fortifications:   "The militia, armies and marines here fight with twice the strength. Policing makes the world more stable, and a coup succeeds less often.",
 	sim.Processor:        "Changes the air of the world toward the targets on F4, with the life support workers the colony does not need.",
 	sim.FieldGenerator:   "Shields the world from radiation. Takes life support workers, 5% of all before technology; without them to spare there is no field.",
 	sim.PropulsionLaser:  "Pushes ships with a laser sail: they use half the propellant to leave or reach this body.",
 	sim.AutomatedMine:    "Industry +25%.",
 	sim.AutomatedLab:     "Research +25%. Dangerous: its machines may rise up.",
 	sim.AutomatedFactory: "Industry +25%. Dangerous: its machines may rise up.",
-	sim.DefenseLaser:     "Fights alien fleets at this body with firepower 500 and 5,000 hit points, and is hit before the ships. No enemy troops land while it fires. Shot down it falls silent, and regains 10% a day once the enemy is gone. Stops half of all impactors.",
+	sim.DefenseLaser:     "Fights alien fleets within 200,000 km of this body with firepower 500 and 5,000 hit points, and is hit before the ships. No enemy troops land while it fires. Shot down it falls silent, and regains 10% a day once the enemy is gone. Stops half of all impactors.",
+	sim.Munitions:        "Restocks the missiles of ships in orbit for free.",
 }
 
 // formatBuildTime formats a build time in days as months or years.

@@ -204,7 +204,7 @@ func TestOneSource(t *testing.T) {
 	}
 	for f := range NumFacilityTypes {
 		n := len(sources(UnlockFacility, func(e Effect) bool { return e.Facility == f }))
-		if start := f == Shipyard || f == Refinery || f == Fortifications; start != (n == 0) || n > 1 {
+		if start := f == Shipyard || f == Refinery || f == Fortifications || f == Munitions; start != (n == 0) || n > 1 {
 			t.Errorf("%v: unlocked by %d technologies", f, n)
 		}
 	}

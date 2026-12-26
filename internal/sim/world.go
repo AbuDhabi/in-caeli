@@ -26,6 +26,7 @@ type World struct {
 
 	Polities       []Polity // computer polities; ID is index+1
 	Fleets         []Fleet  // alien fleets
+	Battles        []Battle // going on now
 	DefenseAuto    ShipAutomation
 	TowingAuto     ShipAutomation // tugs fetching comets
 	Resettlement   ShipAutomation

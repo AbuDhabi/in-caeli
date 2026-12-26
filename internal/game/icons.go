@@ -167,5 +167,10 @@ func drawFacilityIcon(g glyph, f sim.FacilityType) {
 		g.circle(iconGrey, 0.4, 0.74, 0.2)
 		g.poly(iconGrey, 0.1, 0.78, 0.7, 0.78, 0.7, 0.92, 0.1, 0.92)
 		g.line(iconRed, 0.45, 0.66, 0.88, 0.1, 0.08)
+	case sim.Munitions: // three missiles in a row
+		for _, x := range []float32{0.12, 0.4, 0.68} {
+			g.poly(iconRed, x+0.1, 0.1, x+0.2, 0.34, x, 0.34)
+			g.poly(iconGrey, x, 0.38, x+0.2, 0.38, x+0.2, 0.9, x, 0.9)
+		}
 	}
 }

@@ -321,6 +321,56 @@ func (s *fleetsScreen) peopleRows(l *rowList) {
 	}
 }
 
+// troopRows adds the buttons that land or load soldiers for each colony of ours
+// that some of the selected ships with troop bays orbit.
+func (s *fleetsScreen) troopRows(l *rowList) {
+	w := s.g.world
+	var bodies []sim.BodyID
+	aboard, room, army := map[sim.BodyID]float64{}, map[sim.BodyID]float64{}, map[sim.BodyID]bool{}
+	for _, id := range s.g.selectedShips() {
+		if sh := w.Ship(id); sh.Trip == nil && sh.Silent == nil && sh.Stats.Troops > 0 {
+			if !slices.Contains(bodies, sh.Body) {
+				bodies = append(bodies, sh.Body)
+			}
+			free := sh.Stats.Troops - sh.Soldiers()
+			aboard[sh.Body] += sh.Soldiers()
+			room[sh.Body] += free
+			army[sh.Body] = army[sh.Body] || free >= sim.ArmySize
+		}
+	}
+	for _, b := range bodies {
+		at := func(o *sim.Ship) bool { return o.Trip == nil && o.Silent == nil && o.Body == b && o.Stats.Troops > 0 }
+		for _, c := range w.OwnColonies(b) {
+			id := c.ID
+			if n := aboard[b]; n > 0 {
+				s.orderButton(l, fmt.Sprintf("Land %s soldiers at %s", formatPeople(int64(n)), c.Name), "Stations them there to defend it.", func(o *sim.Ship) sim.Command {
+					if !at(o) || o.Soldiers() == 0 {
+						return nil
+					}
+					return sim.LandTroops{Ship: o.ID, Colony: id}
+				})
+			}
+			load := func(text, tip string, army bool, need float64) {
+				s.orderButton(l, text, tip, func(o *sim.Ship) sim.Command {
+					if !at(o) || o.Stats.Troops-o.Soldiers() < need {
+						return nil
+					}
+					return sim.LoadTroops{Ship: o.ID, Colony: id, Army: army}
+				})
+			}
+			if c.Marines > 0 && room[b] >= sim.MarineSize {
+				load("Load marines from "+c.Name, "As many as fit of "+formatForce(c.Marines, false)+" there. F4 mobilizes more.", false, sim.MarineSize)
+			}
+			if c.Army > 0 && army[b] {
+				load("Load an army from "+c.Name, "Whole armies, as many as fit of "+formatForce(c.Army, true)+" there. F4 mobilizes more.", true, sim.ArmySize)
+			}
+			if c.Marines+c.Army == 0 && room[b] > 0 {
+				l.line("No soldiers at "+c.Name+"; F4 mobilizes them", "", nil)
+			}
+		}
+	}
+}
+
 // fleetButtons adds the buttons that put the selected ships sel into a fleet
 // or take them out.
 func (s *fleetsScreen) fleetButtons(l *rowList, sel []sim.ShipID) {
@@ -362,6 +412,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		s.fleetButtons(l, sel)
 		from := len(l.its)
 		s.peopleRows(l)
+		s.troopRows(l)
 		return from
 	}
 	sh := w.Ship(g.ship)
@@ -411,6 +462,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		l.button("Found colony here", foundColonyTip, sim.FoundColony{Ship: sh.ID})
 	}
 	s.peopleRows(l)
+	s.troopRows(l)
 	if w.CanCapture(sh) == nil {
 		l.button("Capture an asteroid", captureTip, sim.CaptureAsteroid{Ship: sh.ID})
 	}
@@ -621,13 +673,13 @@ const (
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
-	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system.\n" + autoModesTip
+	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system, and to a munitions factory there once half of their missiles are gone.\n" + autoModesTip
 	towingAutoTip   = "Idle ships with a tug module bring comets or asteroids, whichever gives more water for the time, to your worlds in their system that have an atmospheric processor and less than 40% water.\n" + autoModesTip
 	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
 	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project at the front of the queue."
 )
 
-const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 soldiers of the garrison and 100 civilians a day.\n" +
+const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 militia, or as much of the armies and marines there, and 100 civilians a day.\n" +
 	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; if there are people, every world of ours but the capital becomes a little less loyal.\n" +
 	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, destroys a facility with a chance of 1% a day per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
 
@@ -654,10 +706,13 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 			formatNumber(use/1e3), formatNumber(nuclear/1e3), formatNumber(solar/1e3)))
 	}
 	if st.Attack > 0 {
-		lines = append(lines, fmt.Sprintf("Firepower %.0f.", st.Attack))
+		lines = append(lines, fmt.Sprintf("Firepower %.0f, up to %s km.", st.Attack, formatNumber(st.Reach()/1000)))
 	}
 	if n := st.PeopleCapacity(); n > 0 {
 		lines = append(lines, fmt.Sprintf("Carries %s people.", formatNumber(float64(n))))
+	}
+	if st.Troops > 0 {
+		lines = append(lines, fmt.Sprintf("Room for %s soldiers.", formatNumber(st.Troops)))
 	}
 	if st.Scoop > 0 {
 		lines = append(lines, "Refuels at giants.")
