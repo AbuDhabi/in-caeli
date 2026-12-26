@@ -17,9 +17,11 @@ decision by the human; everything else is a proposal that they can overrule.
 ## Overview
 
 - A colony is a number of people. A share of them works. Workers are split
-  over four **jobs**: life support, indulgences, industry and research.
+  over five **jobs**: life support, indulgences, industry, research and
+  patronage.
 - Life support and indulgences cover needs that grow with the population.
   Industry and research give points that build things and find technologies.
+  Patronage keeps the government of the world loyal.
 - What a worker makes depends on the place (**richness**, habitability) and
   on technology.
 - **Facilities** are yes or no per colony (human). There are no counts, no
@@ -126,7 +128,7 @@ technologies change the share (see [politics.md](politics.md)).
 
 ### Allocation
 
-- Each colony has a **target** share for each of the four jobs, which add up
+- Each colony has a **target** share for each of the five jobs, which add up
   to 100%, and an **actual** share. All workers have a job.
 - **Obedience** (human): the people follow the targets as far as the world is
   [stable](politics.md#stability). The shares that the workers move toward are
@@ -134,12 +136,12 @@ technologies change the share (see [politics.md](politics.md)).
   `stability / 100 × target + (1 − stability / 100) × what the people need`
 
   They need life support, with that of a magnetic field, and indulgences,
-  each as far as it covers the need; the rest goes to industry and research
-  in the ratio of the targets, or to industry if both are 0. So at
+  each as far as it covers the need; the rest goes to industry, research and
+  patronage in the ratio of the targets, or to industry if all are 0. So at
   stability 100 the targets are reached in full. At 75 a quarter of every
   shortage or surplus of life support and indulgences in the targets does not
   happen, the surplus for terraforming included. At 0 the player only chooses
-  between industry and research. The faction's limits count for the targets,
+  between industry, research and patronage. The faction's limits count for the targets,
   not for what the people take: under militarists an unstable world has more
   than half of its indulgences.
 - Each month the actual shares move toward that. At most this share of all
@@ -174,7 +176,8 @@ Each colony has a mode (see [interface.md](../interface.md#automation)):
   plus a 2% margin, indulgences to exactly their need, and the rest split
   between industry and research by the policy weights (default 1 to 1). With
   a running atmospheric processor, 20% of the rest goes to life support as
-  surplus first.
+  surplus first. Then [patronage](#patronage) gets what keeps the loyalty target
+  at 40, at most half of what is left, and never in the capital.
 - **Advised** proposes the same targets.
 - **Manual** leaves the targets to the player.
 
@@ -248,6 +251,18 @@ industry, at base technology and without infrastructure:
 | Mars-like, 1 million | 7.2 |
 | Mars-like, 100 000 | 2.3 |
 | Icy, 1 million | 1.9 |
+
+## Patronage
+
+Wealth handed to those who govern a world, who stay loyal to the capital for it
+(human). It does nothing else, so it competes with the productive jobs.
+
+- `loyalty = 60 × √(share of the workers × richness × output under unrest)`, a
+  part of the world's [loyalty](politics.md#loyalty). At richness 1, 1% of the
+  workers give 6 points, 10% give 19 and 25% give 30.
+- It counts for the world whose workers do it. In the capital, which is always
+  loyal, it does nothing.
+- Neither infrastructure nor any technology adds to it.
 
 ## Projects
 
@@ -432,6 +447,8 @@ that belong to them.
 - People move without ships between a world and its habitats.
 - The magnetic field generator comes from room-temperature superconductors;
   the human text names no technology for it.
+- Patronage goes to the government of the same world, not from the capital to the
+  others.
 - Orbital habitats have no infrastructure: the human text speaks of worlds.
 - When a world turns uninhabitable with more people than infrastructure, they
   do not die or leave; there are only no births and no newcomers.

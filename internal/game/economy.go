@@ -27,16 +27,16 @@ func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad(
 func (s *coloniesScreen) tableData() ui.Table {
 	w := s.g.world
 	t := ui.Table{Columns: []string{"Colony", "Kind", "People", "Limit", "Hab.", "Rich."},
-		Widths: []float64{116, 62, 46, 44, 34, 42}, // px in the default window
+		Widths: []float64{96, 60, 44, 42, 34, 42}, // px in the default window
 		Tips: []string{"Click selects its body; double click opens it on F4.", "", "", "How many people it houses.",
 			"Habitability of the world, 0 to 100. Habitats have none: life support does everything.", "What industry and research here multiply with; a habitat gets half of its body's."}}
 	for j := range sim.NumJobs {
-		t.Columns, t.Widths = append(t.Columns, jobIcon(j)), append(t.Widths, 33)
+		t.Columns, t.Widths = append(t.Columns, jobIcon(j)), append(t.Widths, 32)
 		t.Tips = append(t.Tips, "Share of the workers in "+j.String()+".")
 	}
 	n := len(t.Columns)
 	t.Columns = append(t.Columns, "Ind./d", "Res./d", "In power", "Stability", "Loyalty", "Contact")
-	t.Widths = append(t.Widths, 42, 46, 68, 70, 64, 60)
+	t.Widths = append(t.Widths, 42, 46, 69, 70, 64, 57)
 	t.Tips = append(t.Tips, "Industry points a day.", "Research points a day.", "The faction in power there.", stabilityTip, loyaltyTip, "Without contact: how old the row is.")
 	known := func(row int) *sim.Colony { c, _ := w.KnownColony(&w.Colonies[row]); return c }
 	t.CellTip = func(row, col int) string { return worldTip(w, known(row), col-n-2) }
@@ -364,6 +364,12 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 	tip := jobTips[j]
 	switch n := w.JobNeed(c, j); {
+	case j == sim.JobPatronage && c == w.Capital():
+		tip += "\nHere it does nothing: this is the capital."
+	case j == sim.JobPatronage:
+		if v := w.Patronage(c); v > 0 {
+			tip += "\nHere: loyalty " + mark(v) + "."
+		}
 	case j == sim.JobIndustry || j == sim.JobResearch:
 		points := w.IndustryPoints(c)
 		if j == sim.JobResearch {
@@ -387,6 +393,7 @@ var jobTips = [sim.NumJobs]string{
 	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. If the need is not met, stability falls; a surplus raises stability and decadence.",
 	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. What the projects leave builds infrastructure, except in habitats, where it is lost.",
 	sim.JobResearch:    "Research points for the whole empire. They grow with the square root of the workers and with richness.",
+	sim.JobPatronage:   "Wealth for those who govern this world, who stay loyal to the capital for it. It grows with the square root of the share of the workers and of richness, and does nothing else.",
 }
 
 // formatShare formats a share of the workers with one decimal.
@@ -442,6 +449,11 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 			result = formatPoints(w.IndustryPoints(c)) + "/d"
 		case sim.JobResearch:
 			result = formatPoints(w.ResearchPoints(c)) + "/d"
+		case sim.JobPatronage:
+			result = "no loyalty"
+			if v := w.Patronage(c); v > 0 && c != w.Capital() {
+				result = "loyalty " + mark(v)
+			}
 		default:
 			result = formatMet(w, c, j) + " met"
 			if w.Met(c, j) < 1 {
@@ -538,6 +550,9 @@ func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
 		text := name + ": " + formatNumber(units(soldiers, army))
 		if soldiers > 0 {
 			tip = title(formatForce(soldiers, army)) + ".\n" + tip
+			if v := c.Offworld(army); v > 0 {
+				tip = fmt.Sprintf("Trained elsewhere: %.0f%%. They never join rebels here.\n", 100*v) + tip
+			}
 		}
 		if n := c.InTraining(army); n > 0 {
 			text += ", " + ui.Compact(n) + " in training"
@@ -635,10 +650,22 @@ func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
 		fmt.Sprintf("%s, day %d. Strength: machines %s, ours %s (militia, armies and marines here and on ships in orbit, with technology).\n"+
 			"What the machines hold makes nothing for us, and people die there. The longer it lasts, the more is destroyed.\n"+
 			"Ships with soldiers here join the fight. Armed ships here ordered to bombard kill machines, but civilians too.",
-			title(u.Source.String()), u.Days, formatNumber(u.Machines), formatNumber(w.UprisingDefense(c)))
+			title(u.Source.String()), u.Days, formatNumber(u.Machines), formatNumber(w.GroundDefense(c)))
+}
+
+// civilWarText returns the line and the tooltip about the civil war at c.
+func civilWarText(w *sim.World, c *sim.Colony) (text, tip string) {
+	cw := c.CivilWar
+	return fmt.Sprintf("Civil war: rebels hold %.0f%%", 100*cw.Held),
+		fmt.Sprintf("%s against the %v in power, day %d. Strength: rebels %s, ours %s (militia, armies and marines here and on ships in orbit).\n"+
+			"The stronger side gains ground. What the rebels hold makes no industry and research for us. If they win, this world is an independent state at war with us.\n"+
+			"Soldiers trained elsewhere are always on our side: land them here, or bring them into orbit.",
+			title(cw.Faction.String()), c.Faction, cw.Days, formatNumber(w.RebelStrength(c)), formatNumber(w.GroundDefense(c)))
 }
 
 const shutdownTip = "Closed, the job makes nothing, and the machines get no reinforcements from it."
+
+const switchTip = "The rebels become the government of this world, with what they hold now, and the government becomes the rebels. Soldiers trained here change sides with them; those trained elsewhere stay ours. Costs much loyalty and some stability on every world."
 
 const tearDown = "Tear down"
 
@@ -787,7 +814,7 @@ func formatAir(t sim.AirTarget, v float64) string {
 	return fmt.Sprintf("×%.3g", v)
 }
 
-// projectsColumn lays out colony c's uprising, construction mode, project
+// projectsColumn lays out colony c's uprising or civil war, construction mode, project
 // queue, and the ships and habitats it can build.
 func (s *economyScreen) projectsColumn(l *rowList, c *sim.Colony) {
 	g, w := s.g, s.g.world
@@ -799,6 +826,15 @@ func (s *economyScreen) projectsColumn(l *rowList, c *sim.Colony) {
 			shut = "Reopen"
 		}
 		l.button(fmt.Sprintf("%s %v", shut, u.Job()), shutdownTip, sim.SetShutdown{Colony: c.ID, On: !u.Shutdown})
+	}
+	if cw := c.CivilWar; cw != nil {
+		text, tip := civilWarText(w, c)
+		l.line(text, tip, colorHardship)
+		l.add(item{r: l.next(), text: "Side with the " + cw.Faction.String(), tip: switchTip, do: func() {
+			g.confirm(fmt.Sprintf("Side with the %v at %s? Every world loses much loyalty and some stability.", cw.Faction, c.Name), func() {
+				g.apply(sim.SwitchSides{Colony: c.ID})
+			})
+		}})
 	}
 	l.button("Construction: "+c.Construction.String(), constructionTip, sim.SetConstructionMode{Colony: c.ID, Mode: (c.Construction + 1) % 3})
 	for i, q := range c.Proposals {
@@ -1023,13 +1059,13 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 
 // Tooltips of the economy screen.
 const (
-	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month; the less stable the world, the slower, and the more they keep to what they need of life support and indulgences instead.\nAutomatic: life support first, then indulgences, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
+	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month; the less stable the world, the slower, and the more they keep to what they need of life support and indulgences instead.\nAutomatic: life support first, then indulgences, then patronage where loyalty would fall too low, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
 	lockTip         = "Locked, this target stays when another one changes. Automation ignores locks."
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In standard habitats: ×1.65 for lack of gravity. In all others: none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system, one per system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, munitions factory, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
-	militiaTip      = "0.1% of the people, who work as usual and fight when enemies land or machines rise. It regains 10% a day without a fight. Fortifications double the strength of all who defend the colony; decadence takes up to half."
+	militiaTip      = "0.1% of the people, who work as usual and fight when enemies land, or machines or rebels rise. It regains 10% a day without a fight. Fortifications double the strength of all who defend the colony; decadence takes up to half."
 	reserveTip      = " Soldiers sent home are reservists, who train six times as fast; a tenth of them is lost a year. At most a tenth of the people can be soldiers or in training."
 	armyTip         = "An army is 1 million people, each as strong as 5 militia. They leave the workers, but need no life support. It takes 1,000 troop bays on one ship to move one.\n+ trains one for a year, however many train at the same time, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
 	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ trains one for two years, however many train at the same time, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip

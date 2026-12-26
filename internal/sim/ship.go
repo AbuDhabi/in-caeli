@@ -12,29 +12,30 @@ type ShipID int32
 
 // Ship is a spacecraft.
 type Ship struct {
-	ID         ShipID
-	Name       string
-	Class      string     // class name when built
-	Stats      ClassStats // fixed when built
-	Body       BodyID     // body it orbits, or NoBody while travelling
-	Trip       *Trip      // current trip, or nil
-	Task       Task       // automated job
-	Crew       int
-	Supplies   float64 // person-days
-	Propellant float64 // kg
-	WarpFuel   float64 // t of helium-3
-	Colonists  int64
-	HP         float64     // points; the ship is destroyed at 0
-	Marines    float64     `json:"Troops"` // soldiers of marine battalions aboard; under its old name in saves
-	Army       float64     // soldiers of armies aboard
-	Towing     ShipID      // ship this one tows, or 0
-	TowedBy    ShipID      // ship towing this one, or 0
-	Asteroid   BodyKind    // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
-	Cloned     float64     // industry points done on a copy of itself
-	Manual     bool        // automation gives it no new jobs
-	Bombard    bool        // it bombards enemy colonies it orbits
-	Queue      []BuildItem // ships and habitats its construction modules build, in this order
-	Fleet      int         // number of the player's fleet it is in, or 0
+	ID                    ShipID
+	Name                  string
+	Class                 string     // class name when built
+	Stats                 ClassStats // fixed when built
+	Body                  BodyID     // body it orbits, or NoBody while travelling
+	Trip                  *Trip      // current trip, or nil
+	Task                  Task       // automated job
+	Crew                  int
+	Supplies              float64 // person-days
+	Propellant            float64 // kg
+	WarpFuel              float64 // t of helium-3
+	Colonists             int64
+	HP                    float64     // points; the ship is destroyed at 0
+	Marines               float64     `json:"Troops"` // soldiers of marine battalions aboard; under its old name in saves
+	Army                  float64     // soldiers of armies aboard
+	ArmyFrom, MarinesFrom []Origin    // the shares of them trained elsewhere than on the home world
+	Towing                ShipID      // ship this one tows, or 0
+	TowedBy               ShipID      // ship towing this one, or 0
+	Asteroid              BodyKind    // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
+	Cloned                float64     // industry points done on a copy of itself
+	Manual                bool        // automation gives it no new jobs
+	Bombard               bool        // it bombards enemy colonies it orbits
+	Queue                 []BuildItem // ships and habitats its construction modules build, in this order
+	Fleet                 int         // number of the player's fleet it is in, or 0
 
 	AutomationLost int             // automation modules destroyed and not yet replaced
 	Fired          [numWeapons]int // salvos of each missile weapon used up since it was last restocked

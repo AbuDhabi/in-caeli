@@ -26,7 +26,7 @@ func (w *World) automate(c *Colony) {
 	if c.Silent != nil && c.Owner == 0 {
 		c.Construction = Automatic // nobody can give orders: it builds a relay itself
 	}
-	if c.Construction == Manual || c.Uprising != nil {
+	if c.Construction == Manual || c.Uprising != nil || c.CivilWar != nil {
 		return
 	}
 	c.Proposals = c.Proposals[:0]

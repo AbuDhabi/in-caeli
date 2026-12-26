@@ -23,13 +23,13 @@ colony or a habitat.
 
 | Measure | Of | Moves with | When it is low |
 |---------|----|-----------|----------------|
-| [Stability](#stability) | the people of a world | living conditions, war, policing | strikes, riots, insurgency, coups |
-| [Loyalty](#loyalty) | the government of a world, toward the capital | strength, decadence, distance, navy, natives, faction | demands for independence, rebellion |
+| [Stability](#stability) | the people of a world | living conditions, war, policing | strikes, riots, insurgency, coups, civil wars |
+| [Loyalty](#loyalty) | the government of a world, toward the capital | strength, decadence, distance, navy, natives, faction, patronage | demands for independence, rebellion |
 | [Faction in power](#factions) | the government of a world | coups | limits what the player may allocate |
 
 The player has no direct political actions (human). They work through the
-allocation of people, ships, fortifications, policies, and the answer to a
-demand for independence.
+allocation of people, ships, soldiers, fortifications, policies, the answer to a
+demand for independence, and the side they take in a civil war.
 
 The **capital** is the home world. If it is lost or its people die out, the
 player's most populous colony is the capital.
@@ -75,6 +75,7 @@ elites. The target is the sum of (tune):
 | Each war, at most two | −5 |
 | Blockade | −20 |
 | Machine uprising | −20 |
+| Civil war | −20 |
 | Coup, fading to 0 over two years | −20 |
 | Policies and technologies | see [below](#policies) |
 
@@ -93,8 +94,8 @@ elites. The target is the sum of (tune):
 ## Loyalty
 
 How loyal the government of a world is to the capital's. The capital is
-completely loyal to itself: always 100. Elsewhere the target is 90 plus
-(tune):
+completely loyal to itself: always 100. Elsewhere the target is 60 plus
+(tune), so that most worlds need patronage or warships to stay in line (human):
 
 | Part | Points |
 |------|--------|
@@ -104,6 +105,7 @@ completely loyal to itself: always 100. Elsewhere the target is 90 plus
 | Distance, same system | −2 |
 | Distance, other system | −5 − 0.3 per light-year, at most −20 |
 | Navy: the player's armed ships in the system | +20 × firepower / 200, at most +20 |
+| [Patronage](economy.md#patronage) | +60 × √(share of the workers × richness) |
 | Natives | −10 × share of people born there |
 | Another faction in power than in the capital | −20 |
 | Denied demand, or retaken by force; fades to 0 over ten years | −20 |
@@ -121,14 +123,14 @@ completely loyal to itself: always 100. Elsewhere the target is 90 plus
 
 Example: a colony on Mars with 100 million people, fully native, under a
 completely decadent capital of 8 billion while it has no decadence itself:
-90 − 4 − 20 − 2 − 10 = 54, loyal. With another faction in power 34, wavering.
-The same colony 40 light-years away: 39, and 19 with another faction, which is
-resentful. A garrison of 200 firepower lifts that to 39.
+60 − 4 − 20 − 2 − 10 = 24, resentful. With 10% of its workers in patronage 43,
+wavering. With another faction in power 4, rebellious. The same colony 40
+light-years away: 9, and with a garrison of 200 firepower 29.
 
 ### Independence
 
 Checked monthly for every world of the player's with people, in contact, other
-than the capital, and without a machine uprising. Chances are per month
+than the capital, and without a machine uprising or civil war. Chances are per month
 (tune).
 
 - **Demand:** a resentful world demands independence with a chance of 2%, at
@@ -191,8 +193,8 @@ the **targets** of that world's allocation, in every allocation mode:
 
 ## Coups
 
-Checked monthly for every world with people and without a machine uprising,
-also the capital (tune).
+Checked monthly for every world with people and without a machine uprising or
+civil war, also the capital (tune).
 
 - **Chance:** 1% a year, plus 0.6% for each point of stability below 50, so
   up to 31%. Policies lower it. None within ten years of the last attempt
@@ -220,7 +222,62 @@ also the capital (tune).
   faction forbids.
 
 There are no elections and revolutions any more; a very unstable world has
-coups instead.
+coups and civil wars instead.
+
+## Civil wars
+
+A faction that is not in power rises against the government of a world (human).
+Code: `internal/sim/civilwar.go`. All numbers: tune.
+
+- **Chance** (human: decadence moderately, stability strongly), checked monthly for
+  every world of the player's in contact with 10 000 people or more, also the
+  capital. A year:
+
+  `(0.3% × decadence + 10% × low²) × (1 + civil wars on other worlds, at most 2) × difficulty.unrest`
+
+  with `low = 1 − stability / 50`, at least 0. That is 0.3% on a completely
+  decadent placid world, 2.5% at stability 25 and 10% at 0. None within ten
+  years of the last one there, and none during a machine uprising.
+- **Who:** drawn like the faction of a [coup](#coups).
+- **Rebels at the start** (human: decadence strongly, stability moderately) hold
+  `10% + 35% × decadence + 20% × low` of the world, times a random 0.75 to 1.25,
+  at most 80%.
+- **Soldiers** (human): of the armies and marines that were trained on the
+  world and are stationed there, the same share joins them, in whole units,
+  rounded down; a unit with losses stays with the government. Those trained
+  elsewhere, those in training, and those aboard ships stay with the player. Each
+  side has the militia of the people it holds. See
+  [ships.md](ships.md#armed-forces).
+- **Fighting**, daily: each side loses 0.2% of the other's strength, and the
+  militias regain 0.2% of their full size. The stronger side takes
+  `0.2% × (difference / sum of the strengths)` of the world. Both have the same
+  technology and hold fortifications. Soldiers on the player's ships in orbit
+  fight for the government.
+- **Damage**: up to 0.02% of the people a day die, and each facility is
+  destroyed with a chance of up to 0.05%, most when both sides hold half. What the
+  rebels hold makes no industry and research; each side feeds its own people.
+  The world loses 20 stability, and decadence falls as in every ground combat.
+  There are no coups and no demands, construction automation stops, and a world
+  out of contact does not secede before it is over.
+- **If the rebels lose**, everything is as before (human), and the soldiers who
+  joined them return to their units.
+- **If they win**, the world is a new polity at war with the player (human), with
+  the rebels' faction in power and their soldiers. The soldiers of the government
+  who are left go home there. If that was the capital, the most populous other
+  world becomes the capital; if there is none, the game is lost.
+- **Changing sides** (human): until it is over the player can side with the
+  rebels, on F4, as often as they like. The rebels become the government and
+  the government the rebels. Each keeps what it holds and the soldiers trained
+  there; those from elsewhere stay with the player. It costs every world 25
+  loyalty and 5 stability at once. In the capital it also changes the ruling
+  faction. Automation never does it.
+
+Measured: 16 passive games of 600 years with the home world alone had 16 civil
+wars, and the rebels won 3. On a world of a billion people without soldiers a
+war takes 130 to 420 days and kills 2 to 7% of the people. The rebels win about
+none of those at stability 30 and decadence 0.5, half at 10 and 0.7, and nearly
+all in a completely decadent anarchy, where one army from elsewhere stops them
+in two months.
 
 ## Relays and lost contact
 
@@ -235,7 +292,8 @@ relay or a ship's.
   through relays, form one polity together. It is independent, not at war.
   So a gap in a chain of ships that closes before the month ends does not break
   up the state.
-- A colony with a machine uprising does not secede before that is over.
+- A colony with a machine uprising or a civil war does not secede before that
+  is over.
 - The player hears of the lost contact, but learns nothing of the secession:
   the colonies stay on the lists as out of contact, with their last known
   state, until one of the player's relays in contact reaches the system again.
@@ -271,11 +329,12 @@ no policies, and denied every demand:
 - **Stability** stays at 70 or more in the capital, and at 50 or more in the
   colonies in nearly every month. Strikes and worse need a war, a blockade, an
   uprising, a coup or policies with a price.
-- **Loyalty** of colonies in other systems after 600 years is 50 to 62 without
-  warships, and 67 to 79 with 200 firepower in each system.
-- **Independence:** without warships 3, 1 and none of the colonies had left at
-  the end (one of these games was stopped after 500 years). With warships nobody
-  demanded anything.
+- **Loyalty** in these games settled 30 points higher than now, and there was no
+  patronage. That was too loyal (human), so the start of the sum went from 90 to
+  60. Two runs of 60 years from a real game with seven colonies, all on automatic
+  allocation, had no demand for independence: worlds with the capital's faction
+  paid 0 to 2% of their workers in patronage and settled at 40 to 47; those with
+  another faction paid up to 26%, and the largest, Venus, still settled at 34.
 - No relay was lost for good, so no world left by losing contact.
 
 ## Automation of politics
@@ -283,7 +342,7 @@ no policies, and denied every demand:
 One mode for the whole polity (see [interface.md](../interface.md#automation)):
 Automatic denies demands for independence and accepts polities that want to
 come back; Advised, the default, proposes the same; Manual leaves it to the
-player. It never changes policies or allocation.
+player. It never changes policies or allocation, nor sides in a civil war.
 
 ## Policies
 
@@ -472,8 +531,8 @@ accidents meanwhile.
 ## Loss condition
 
 The player steers exactly **one polity**. Anything that leaves it (a world that
-demanded or declared independence, one that lost contact, a colony conquered by
-aliens) becomes or joins a separate polity under computer control. The player can
+demanded or declared independence, one where rebels won a civil war, one that
+lost contact, a colony conquered by aliens) becomes or joins a separate polity under computer control. The player can
 deal with it only from outside: diplomacy, war, or winning it back.
 
 The game ends when **the player's polity has no population left**: every
@@ -511,8 +570,12 @@ Human, for this rework:
   its relay. Otherwise one riot there would break up the whole polity.
 - A lost system secedes at the next monthly step, not in the same hour.
 - Denying a demand costs loyalty only on that world.
-- Low stability no longer makes a world leave; it brings coups. Only low
+- Low stability makes a world leave only through a civil war. Otherwise low
   loyalty and lost contact do.
+- Changing sides in a civil war can be done more than once, at the full price each
+  time.
+- Both sides of a civil war have the use of fortifications.
+- Independent and alien worlds have no civil wars.
 - Which policies each faction forbids, and the four new policy effects.
 - The speed at which workers change jobs under each faction.
 - Polities that left in anger can only be won back by force.

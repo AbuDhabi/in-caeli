@@ -228,8 +228,12 @@ func TestInfrastructure(t *testing.T) {
 		}
 		c.Infrastructure = tt.level * most
 		for j := range NumJobs {
-			if got := w.output(c, j); !near(got, tt.gain*bare[j]) {
-				t.Errorf("habitability %d, level %g: %v ×%g, want ×%g", tt.habitability, tt.level, j, got/bare[j], tt.gain)
+			gain := tt.gain
+			if j == JobPatronage {
+				gain = 1
+			}
+			if got := w.output(c, j); !near(got, gain*bare[j]) {
+				t.Errorf("habitability %d, level %g: %v ×%g, want ×%g", tt.habitability, tt.level, j, got/bare[j], gain)
 			}
 		}
 		if got := w.InfrastructureLoss(c) / most; math.Abs(got-tt.lost) > 1e-12 {

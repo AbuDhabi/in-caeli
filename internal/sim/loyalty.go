@@ -7,7 +7,7 @@ import "math"
 
 // Parts of the loyalty target, points.
 const (
-	loyaltyBase      = 90
+	loyaltyBase      = 60
 	strengthLoyalty  = 40  // lost by a world as populous as the capital
 	decadenceLoyalty = 20  // lost under a completely decadent capital by a world without decadence
 	systemLoyalty    = 2   // lost away from the capital's body, in its system
@@ -20,6 +20,10 @@ const (
 	factionLoyalty   = 20  // lost with another faction in power than in the capital
 	grudgeLoyalty    = 20  // lost at first after a denied demand or a conquest
 	grudgeTime       = 10 * Year
+	patronageLoyalty = 60 // gained with all workers in patronage at richness 1; goes with the root of their share
+
+	patronageGoal = 40  // loyalty that automatic allocation keeps up with patronage
+	patronageAuto = 0.5 // most of the workers left over from the needs that it takes for that
 )
 
 // loyaltyPull is the share of the gap to its target loyalty closes each month.
@@ -76,6 +80,7 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 			fire += s.Stats.Attack
 		}
 	}
+	add("patronage", w.Patronage(c))
 	add("navy", navyLoyalty*min(1, fire/navyFull))
 	natives := nativeLoyalty * c.Natives
 	if known[TechMemeticEngineering] {
@@ -100,6 +105,29 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 	}
 	w.scaleUnrest(parts)
 	return parts
+}
+
+// Patronage returns the loyalty that colony c's government gains from the
+// workers in patronage.
+func (w *World) Patronage(c *Colony) float64 {
+	return patronageLoyalty * math.Sqrt(c.Share[JobPatronage]*w.output(c, JobPatronage))
+}
+
+// patronageNeed returns the share of colony c's workers that lifts its loyalty
+// target to patronageGoal.
+func (w *World) patronageNeed(c *Colony) float64 {
+	if c.Owner != 0 || c == w.Capital() {
+		return 0
+	}
+	lack := patronageGoal + w.Patronage(c)
+	for _, p := range w.LoyaltyBreakdown(c) {
+		lack -= p.Value
+	}
+	out := w.output(c, JobPatronage)
+	if lack <= 0 || out <= 0 {
+		return 0
+	}
+	return min(1, lack*lack/(patronageLoyalty*patronageLoyalty)/out)
 }
 
 // forgetting returns how much faster than usual coups and grudges fade.

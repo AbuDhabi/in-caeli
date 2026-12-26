@@ -255,7 +255,7 @@ func (w *World) groundStep() {
 		}
 	}
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; w.uprisingStep(c) || w.bombard(c) {
+		if c := &w.Colonies[i]; w.uprisingStep(c) || w.civilWarStep(c) || w.bombard(c) {
 			fought[c.ID] = true
 		}
 	}
@@ -332,7 +332,7 @@ func (w *World) capture(c *Colony, owner PolityID) {
 	c.Owner, c.GarrisonLoss, c.Blockaded, c.TowedBy = owner, 0, false, 0
 	c.standDown()
 	c.Queue, c.Proposals = nil, nil
-	c.Uprising, c.Machines = nil, 0
+	c.Uprising, c.CivilWar, c.Machines = nil, nil, 0
 	if loser != nil && loser.Level < 4 && w.regroup(loser) == nil && loser.War {
 		w.endWar(loser) // that was their last world
 	}

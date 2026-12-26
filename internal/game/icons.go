@@ -115,6 +115,12 @@ func drawJobIcon(g glyph, j sim.Job) {
 	case sim.JobResearch: // a flask
 		g.poly(iconBlue, 0.4, 0.1, 0.6, 0.1, 0.6, 0.4, 0.88, 0.9, 0.12, 0.9, 0.4, 0.4)
 		g.poly(iconLight, 0.32, 0.62, 0.68, 0.62, 0.8, 0.84, 0.2, 0.84)
+	case sim.JobPatronage: // a stack of coins
+		for i := range 3 {
+			y := 0.78 - 0.22*float32(i)
+			g.line(iconOrange, 0.3, y, 0.7, y, 0.18)
+			g.line(iconLight, 0.24, y-0.09, 0.76, y-0.09, 0.05)
+		}
 	}
 }
 

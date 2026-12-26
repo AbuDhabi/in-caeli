@@ -67,10 +67,12 @@ type Colony struct {
 	GarrisonLoss               float64    // strength the militia lost since it last recovered
 	Army                       float64    // soldiers of the armies stationed here; not among Pops
 	Marines                    float64    // soldiers of the marine battalions stationed here; not among Pops
+	ArmyFrom, MarinesFrom      []Origin   // the shares of them trained elsewhere
 	Training                   []Training // people who are becoming soldiers; not among Pops
 	ArmyReserve, MarineReserve float64    // citizens who were soldiers, among Pops
 
 	Uprising *Uprising // machines at war with the people here, or nil
+	CivilWar *CivilWar // rebels at war with the government here, or nil
 	Machines float64   // strength of the machines that hold the colony and killed its people; 0 if none do
 
 	Construction  AutoMode                  // of the construction queue
@@ -86,6 +88,7 @@ type Colony struct {
 	DemandUntil   Time                      // its demand for independence must be answered by then; 0 without one
 	NextDemand    Time                      // no demand before
 	NextCoup      Time                      // no coup is attempted before; 0 if none ever was
+	NextCivilWar  Time                      // no civil war begins before
 	VolcanoUntil  Time                      // a volcanic winter raises the life support need until then
 	FlareUntil    Time                      // a stellar flare keeps industry and research down until then
 	Milestone     int64                     // last population milestone reported, people

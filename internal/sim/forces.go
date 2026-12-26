@@ -59,9 +59,10 @@ func (w *World) fort(c *Colony) float64 {
 }
 
 // fullMilitia returns the strength of the militia of colony c without losses,
+// in a civil war that of the government,
 // or of the machines that hold it.
 func (w *World) fullMilitia(c *Colony) float64 {
-	return garrisonPeople*float64(c.Population())*w.fort(c) + c.Machines
+	return garrisonPeople*(1-c.rebels())*float64(c.Population())*w.fort(c) + c.Machines
 }
 
 // militia returns what is left of fullMilitia.
@@ -101,6 +102,105 @@ func (c *Colony) units(army bool) (n *float64, size float64) {
 		return &c.Army, ArmySize
 	}
 	return &c.Marines, MarineSize
+}
+
+// Origin is the share of some soldiers who were trained at a colony. In lists
+// that go from one force to another, it is their number.
+type Origin struct {
+	Colony ColonyID
+	Share  float64
+}
+
+// force is the armies or the marines at a colony or aboard a ship, with where
+// they were trained: in a civil war, only those trained there join the rebels
+// (human).
+type force struct {
+	n    *float64  // soldiers
+	from *[]Origin // the shares trained elsewhere than at home
+	home ColonyID
+}
+
+func (c *Colony) force(army bool) force {
+	if army {
+		return force{&c.Army, &c.ArmyFrom, c.ID}
+	}
+	return force{&c.Marines, &c.MarinesFrom, c.ID}
+}
+
+// force returns the soldiers aboard s. Those of saves from before their origin
+// counted are from the home world.
+func (s *Ship) force(army bool) force {
+	if army {
+		return force{&s.Army, &s.ArmyFrom, 0}
+	}
+	return force{&s.Marines, &s.MarinesFrom, 0}
+}
+
+// people returns how many of f come from each colony, home first.
+func (f force) people() []Origin {
+	list := []Origin{{f.home, *f.n}}
+	if *f.n == 0 {
+		return list // the shares are those of soldiers who are gone
+	}
+	for _, o := range *f.from {
+		n := min(math.Round(o.Share**f.n), list[0].Share)
+		list[0].Share -= n
+		list = append(list, Origin{o.Colony, n})
+	}
+	return list
+}
+
+// set makes f consist of list, with home first.
+func (f force) set(list []Origin) {
+	*f.n = 0
+	for _, o := range list {
+		*f.n += o.Share
+	}
+	*f.from = nil
+	for _, o := range list[1:] {
+		if o.Share > 0 {
+			*f.from = append(*f.from, Origin{o.Colony, o.Share / *f.n})
+		}
+	}
+}
+
+// add puts the soldiers of list into f.
+func (f force) add(list []Origin) {
+	have := f.people()
+	for _, o := range list {
+		i := slices.IndexFunc(have, func(h Origin) bool { return h.Colony == o.Colony })
+		if i < 0 {
+			have = append(have, o)
+			continue
+		}
+		have[i].Share += o.Share
+	}
+	f.set(have)
+}
+
+// take removes n soldiers from f and returns them, those trained at home first.
+func (f force) take(n float64) []Origin {
+	have := f.people()
+	out := slices.Clone(have)
+	for i := range have {
+		out[i].Share = min(n, have[i].Share)
+		have[i].Share -= out[i].Share
+		n -= out[i].Share
+	}
+	f.set(have)
+	return out
+}
+
+func (c *Colony) soldiers(army bool) float64 { return *c.force(army).n }
+
+// Offworld returns the share of the armies, or marines, stationed at colony c
+// that were trained elsewhere. They never join rebels.
+func (c *Colony) Offworld(army bool) float64 {
+	f := c.force(army)
+	if *f.n == 0 {
+		return 0
+	}
+	return 1 - f.people()[0].Share / *f.n
 }
 
 func unitName(army bool) string {
@@ -161,7 +261,6 @@ func (c *Colony) Reservists(army bool) float64 {
 // train runs daily: training ends at colony c, and the reservists get fewer.
 func (w *World) train(c *Colony) {
 	for _, army := range []bool{true, false} {
-		have, _ := c.units(army)
 		n := 0.0
 		c.Training = slices.DeleteFunc(c.Training, func(t Training) bool {
 			if t.Army != army || t.Ready > w.Time {
@@ -170,7 +269,8 @@ func (w *World) train(c *Colony) {
 			n += t.People
 			return true
 		})
-		if *have += n; n > 0 {
+		if n > 0 {
+			c.force(army).add([]Origin{{c.ID, n}})
 			name := "marines"
 			if army {
 				name = "soldiers"
@@ -189,6 +289,7 @@ func (c *Colony) standDown() {
 	}
 	c.Training = nil
 	c.Army, c.Marines, c.ArmyReserve, c.MarineReserve = 0, 0, 0, 0
+	c.ArmyFrom, c.MarinesFrom = nil, nil
 }
 
 // comeHome makes n soldiers or trainees citizens of colony c.
@@ -287,13 +388,14 @@ func (c Demobilize) apply(w *World) error {
 		}
 	}
 	col.comeHome(n)
-	*have -= n
+	col.force(c.Army).take(n)
 	*col.reserve(c.Army) += n
 	return nil
 }
 
 // LoadTroops fills the troop bays of a ship with marines, or with as many
-// whole armies as fit, from colony Colony at the same body.
+// whole armies as fit, from colony Colony at the same body: those trained there
+// first, who could join rebels there.
 type LoadTroops struct {
 	Ship   ShipID
 	Colony ColonyID
@@ -319,13 +421,7 @@ func (c LoadTroops) apply(w *World) error {
 	case *have == 0:
 		return fmt.Errorf("%s has not got %s", col.Name, unitName(c.Army))
 	}
-	n := min(room, *have)
-	*have -= n
-	if c.Army {
-		s.Army += n
-	} else {
-		s.Marines += n
-	}
+	s.force(c.Army).add(col.force(c.Army).take(min(room, *have)))
 	return nil
 }
 
@@ -351,8 +447,8 @@ func (c LandTroops) apply(w *World) error {
 	case s.Army > 0 && !col.Type.TakesArmies():
 		return fmt.Errorf("%s has no room for an army", col.Name)
 	}
-	col.Army += s.Army
-	col.Marines += s.Marines
-	s.Army, s.Marines = 0, 0
+	for _, army := range []bool{true, false} {
+		col.force(army).add(s.force(army).take(*s.force(army).n))
+	}
 	return nil
 }

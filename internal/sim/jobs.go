@@ -5,7 +5,7 @@ import (
 	"math"
 )
 
-// Jobs: every worker of a colony does one of four. See
+// Jobs: every worker of a colony does one of five. See
 // docs/design/economy.md#workers.
 
 // Job is what a colony's workers do.
@@ -16,13 +16,26 @@ const (
 	JobIndulgences
 	JobIndustry
 	JobResearch
+	JobPatronage // keeps those who govern the world loyal, and nothing else (human)
 
 	NumJobs
 )
 
-var jobNames = [NumJobs]string{"life support", "indulgences", "industry", "research"}
+var jobNames = [NumJobs]string{"life support", "indulgences", "industry", "research", "patronage"}
 
 func (j Job) String() string { return jobNames[j] }
+
+// freeJobs are those that cover no need.
+var freeJobs = [...]Job{JobIndustry, JobResearch, JobPatronage}
+
+// freeShare returns the share of targets t that goes to freeJobs.
+func freeShare(t [NumJobs]float64) float64 {
+	sum := 0.0
+	for _, j := range freeJobs {
+		sum += t[j]
+	}
+	return sum
+}
 
 const (
 	WorkforceShare = 0.4 // share of the people who work before policies and technology
@@ -130,6 +143,12 @@ func (w *World) output(c *Colony, j Job) float64 {
 	if u != nil {
 		f *= 1 - u.Held // what the machines hold makes nothing
 	}
+	if j == JobPatronage { // wealth to give away: neither infrastructure nor technology adds to it
+		return f * w.Richness(c)
+	}
+	if j == JobIndustry || j == JobResearch {
+		f *= 1 - c.rebels() // in a civil war each side feeds its own people
+	}
 	f *= w.InfrastructureGain(c)
 	b := &w.Bodies[c.Body]
 	if j != JobLifeSupport && c.Type == Surface && (b.Kind == KindRocky || b.Kind == KindSuperEarth) && w.Research.Known[TechDeepDrilling] {
@@ -224,7 +243,8 @@ func (w *World) baseResearch(c *Colony) float64 {
 
 // AutoTarget returns how allocation automation shares out colony c's
 // workers: its needs first, life support (with that of a magnetic field)
-// before indulgences, then a share for terraforming, and the rest by the
+// before indulgences, then a share for terraforming, then patronage for a world
+// that would become resentful, and the rest by the
 // weights of industry and research, all within the limits of the faction in
 // power.
 func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
@@ -242,6 +262,8 @@ func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
 		t[JobLifeSupport] += terraformShare * left
 		left -= terraformShare * left
 	}
+	t[JobPatronage] = min(patronageAuto*left, w.patronageNeed(c))
+	left -= t[JobPatronage]
 	a := 0.5
 	if sum := c.IndustryWeight + c.ResearchWeight; sum > 0 {
 		a = c.IndustryWeight / sum
@@ -281,9 +303,10 @@ func (w *World) needs(c *Colony) (n [NumJobs]float64) {
 	}
 	left := 1 - n[JobLifeSupport] - n[JobIndulgences]
 	n[JobIndustry] = left
-	if free := c.Target[JobIndustry] + c.Target[JobResearch]; free > 0 {
-		n[JobIndustry] = left * c.Target[JobIndustry] / free
-		n[JobResearch] = left * c.Target[JobResearch] / free
+	if free := freeShare(c.Target); free > 0 {
+		for _, j := range freeJobs {
+			n[j] = left * c.Target[j] / free
+		}
 	}
 	return n
 }

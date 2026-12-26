@@ -34,6 +34,8 @@ func testGame(t *testing.T, w, h, scale float64) *Game {
 	c.Army, c.Marines, c.ArmyReserve = 1.4e6, 2500, 3e5
 	c.Training = []sim.Training{{Army: true, People: 6e5, Ordered: 1000 * sim.Year, Ready: 1001 * sim.Year}, {Reserve: true, People: 1000, Ready: sim.Year / 3}}
 	c.Uprising = &sim.Uprising{Source: sim.AutomatedLab, Machines: 1e6, Held: 0.2}
+	c.CivilWar = &sim.CivilWar{Faction: sim.Militarists, Held: 0.3}
+	c.ArmyFrom = []sim.Origin{{Colony: 1, Share: 0.5}}
 	wd.Colonies[0] = c
 	for i := range 2 {
 		o := sim.Colony{ID: sim.ColonyID(i + 1), Name: "A habitat with a rather long name", Body: c.Body, Type: sim.StandardHabitat, Pops: slices.Clone(c.Pops), Target: c.Target, Share: c.Share}

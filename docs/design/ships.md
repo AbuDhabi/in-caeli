@@ -529,8 +529,8 @@ There are militia, armies and marines (human). All are people of a colony.
 | Army | 1 million | 5 | no | on one ship with 1 000 troop bays |
 | Marine battalion | 1 000 | 5, or 10 aboard ships and in small habitats | no | in one troop bay |
 
-- **Militia** (human) are there without an order, and fight when enemies land or
-  machines rise up. They get back 10% of their full strength a day without a
+- **Militia** (human) are there without an order, and fight when enemies land, or
+  machines or rebels rise up. They get back 10% of their full strength a day without a
   fight.
 - **Armies and marines** are mobilized out of a colony's people (human), one unit
   at a time. They cost no industry, but **training** takes time (human): a year for
@@ -555,6 +555,10 @@ There are militia, armies and marines (human). All are people of a colony.
 - Ships load soldiers at a colony of ours and land them at one, by order. An
   army goes aboard only as a whole: the ship needs 1 000 free troop bays. In
   normal troop bays they live on the bay's [supplies](#supplies).
+- Soldiers count as trained at the colony that mobilized them, wherever they go
+  (human). In a [civil war](politics.md#civil-wars) only those stationed where they
+  were trained can join the rebels, so a garrison from elsewhere is a safe one. Ships
+  load those trained at the colony first, and losses fall on all alike.
 - Armies and marines at a colony that secedes go with it, with those in
   training. At one that is conquered, those in training become citizens, and
   nobody is a reservist any more.
@@ -635,6 +639,8 @@ only if they are stronger than those who defend the ship.
   day per point of firepower. It uses no missiles.
 - **Machine uprisings**: all defenders and the soldiers on ships in orbit fight
   the machines, see [politics.md](politics.md#machine-uprisings).
+- **Civil wars** split the militia and the soldiers trained there, see
+  [politics.md](politics.md#civil-wars).
 
 ### Other effects of warships and facilities
 

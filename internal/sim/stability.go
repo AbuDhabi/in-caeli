@@ -85,6 +85,9 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if c.Uprising != nil {
 		parts = append(parts, Cause{"machine uprising", -uprisingStability})
 	}
+	if c.CivilWar != nil {
+		parts = append(parts, Cause{"civil war", -civilWarStability})
+	}
 	if s := w.coupShockOf(c); s > 0 {
 		parts = append(parts, Cause{"coup", -s})
 	}

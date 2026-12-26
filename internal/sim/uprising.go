@@ -82,13 +82,13 @@ func (w *World) startUprising(c *Colony, s *uprisingSource, x float64) {
 	c.shock(dead)
 	w.wreck(c, openingWreck*x)
 	c.Uprising = u
-	u.Held = u.Machines / (u.Machines + w.UprisingDefense(c))
+	u.Held = u.Machines / (u.Machines + w.GroundDefense(c))
 	w.event(EventDisaster, c.ID, false, "%s: the machines of the %v rose and hold %.0f%% of the colony; %s dead. The garrison fights back",
 		c.Name, s.Facility, 100*u.Held, formatPeople(dead))
 }
 
-// uprisingTroops returns the player's ships whose troops fight at c.
-func (w *World) uprisingTroops(c *Colony) []*Ship {
+// troopsInOrbit returns the player's ships whose soldiers fight at c.
+func (w *World) troopsInOrbit(c *Colony) []*Ship {
 	var ships []*Ship
 	if !w.hostileAt(c.Body) {
 		for i := range w.Ships {
@@ -100,13 +100,25 @@ func (w *World) uprisingTroops(c *Colony) []*Ship {
 	return ships
 }
 
-// UprisingDefense returns the strength that fights the machines at c.
-func (w *World) UprisingDefense(c *Colony) float64 {
+// GroundDefense returns the strength that fights machines or rebels at c.
+func (w *World) GroundDefense(c *Colony) float64 {
 	sum := w.garrison(c) * w.defenderFactor(c)
-	for _, s := range w.uprisingTroops(c) {
+	for _, s := range w.troopsInOrbit(c) {
 		sum += landing(c, s.Army, s.Marines) * w.troopFactor()
 	}
 	return sum
+}
+
+// loseDefenders takes the same share of all who fight for the government at c:
+// militia, armies, marines, and the soldiers on ships in orbit.
+func (w *World) loseDefenders(c *Colony, share float64) {
+	militia := share * w.militia(c)
+	c.GarrisonLoss += militia
+	c.takePeople(int64(math.Round(militia)))
+	c.Army, c.Marines = fallen(c.Army, share), fallen(c.Marines, share)
+	for _, s := range w.troopsInOrbit(c) {
+		s.loseSoldiers(share)
+	}
 }
 
 // uprisingStep runs a day of the uprising at c, if there is one, and
@@ -120,24 +132,18 @@ func (w *World) uprisingStep(c *Colony) bool {
 	u.Days++
 	c.battle()
 	c.GarrisonLoss = max(0, c.GarrisonLoss-recruitRate*w.fullMilitia(c))
-	soldiers, ours := w.militia(c), w.UprisingDefense(c)
-	ships := w.uprisingTroops(c)
+	ours := w.GroundDefense(c)
 
 	// Losses fall on the garrison and the landed troops by numbers.
-	number := soldiers + c.Army + c.Marines
-	for _, s := range ships {
+	number := w.militia(c) + c.Army + c.Marines
+	for _, s := range w.troopsInOrbit(c) {
 		number += s.Soldiers()
 	}
 	hit := 1.0 // share of our people in the fight who fall
 	if number > 0 {
 		hit = min(1, uprisingRate*u.Machines/number)
 	}
-	c.GarrisonLoss += hit * soldiers
-	c.takePeople(int64(math.Round(hit * soldiers)))
-	c.Army, c.Marines = fallen(c.Army, hit), fallen(c.Marines, hit)
-	for _, s := range ships {
-		s.loseSoldiers(hit)
-	}
+	w.loseDefenders(c, hit)
 
 	if !u.Shutdown {
 		u.Machines += machineBuild * w.strongest(c, u.source()) * u.Held
@@ -154,7 +160,7 @@ func (w *World) uprisingStep(c *Colony) bool {
 		w.wreckOne(c, bombardWreck*fire)
 	}
 
-	switch ours = w.UprisingDefense(c); {
+	switch ours = w.GroundDefense(c); {
 	case ours < 1 || c.Population() == 0:
 		w.machinesWin(c)
 	case u.Machines <= 0:

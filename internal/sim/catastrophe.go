@@ -64,7 +64,7 @@ func (w *World) catastropheStep() {
 
 // accidents rolls for machine uprisings and antimatter accidents at c.
 func (w *World) accidents(c *Colony) {
-	if c.Uprising != nil {
+	if c.Uprising != nil || c.CivilWar != nil {
 		return // one catastrophe at a time
 	}
 	risk := 1.0

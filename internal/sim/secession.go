@@ -75,7 +75,7 @@ func (w *World) reveal(p *Polity) {
 // system or through relays on ships, form one polity.
 func (w *World) secessionStep() {
 	lost := func(c *Colony) bool {
-		return c.Owner == 0 && c.Silent != nil && c.Silent.Since < w.Time && c.Population() > 0 && c.Uprising == nil
+		return c.Owner == 0 && c.Silent != nil && c.Silent.Since < w.Time && c.Population() > 0 && c.Uprising == nil && c.CivilWar == nil
 	}
 	for i := range w.Colonies {
 		if !lost(&w.Colonies[i]) {
@@ -143,7 +143,9 @@ func (w *World) checkLoss() {
 		}
 	}
 	cause := "the last people of the polity died out"
-	if w.Seceded > 0 {
+	if !slices.ContainsFunc(w.Colonies, func(c Colony) bool { return c.Owner == 0 }) && w.Seceded > 0 {
+		cause = "the last world left the polity"
+	} else if w.Seceded > 0 {
 		cause = fmt.Sprintf("%d colonies seceded and the rest died out", w.Seceded)
 	}
 	w.Lost = &Summary{Years: float64(w.Time) / float64(Year), PeakPopulation: w.PeakPopulation,

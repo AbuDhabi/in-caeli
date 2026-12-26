@@ -267,9 +267,9 @@ func (w *World) scrap(s *Ship) {
 	if n := int64(s.Crew) + s.Colonists; n > 0 {
 		c.addPeople(n)
 	}
-	c.Marines += s.Marines
+	c.force(false).add(s.force(false).people())
 	if c.Type.TakesArmies() {
-		c.Army += s.Army
+		c.force(true).add(s.force(true).people())
 	} else {
 		c.comeHome(s.Army)
 		c.ArmyReserve += s.Army

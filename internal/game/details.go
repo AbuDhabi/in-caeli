@@ -134,6 +134,9 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		if c.Uprising != nil {
 			line("Uprising    machines hold %.0f%%", 100*c.Uprising.Held)
 		}
+		if c.CivilWar != nil {
+			line("Civil war   rebels hold %.0f%%", 100*c.CivilWar.Held)
+		}
 	}
 	for c := range w.ColoniesAt(id) {
 		if c.Ours() {

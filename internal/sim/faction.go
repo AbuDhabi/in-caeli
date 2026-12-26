@@ -70,7 +70,7 @@ func (w *World) JobLimits(c *Colony, t [NumJobs]float64, j Job) (lo, hi float64)
 
 // limited returns the targets nearest to t that the faction in power at
 // colony c allows. Workers a job has too many of go to industry; those it
-// lacks come from industry and research, then from what the other need has
+// lacks come from the jobs that cover no need, then from what the other need has
 // beyond its own.
 func (w *World) limited(c *Colony, t [NumJobs]float64) [NumJobs]float64 {
 	var lo [NumJobs]float64
@@ -88,9 +88,11 @@ func (w *World) limited(c *Colony, t [NumJobs]float64) [NumJobs]float64 {
 			continue
 		}
 		t[j] = lo[j]
-		if free := t[JobIndustry] + t[JobResearch]; free > 0 {
+		if free := freeShare(t); free > 0 {
 			keep := max(0, 1-lack/free)
-			t[JobIndustry], t[JobResearch] = t[JobIndustry]*keep, t[JobResearch]*keep
+			for _, f := range freeJobs {
+				t[f] *= keep
+			}
 			lack = max(0, lack-free)
 		}
 		t[JobLifeSupport+JobIndulgences-j] -= lack // the other need

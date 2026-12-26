@@ -97,6 +97,7 @@ func (w *World) Tick() {
 		w.designAutomation()
 		w.catastropheStep()
 		w.knowledgeDecay()
+		w.civilWarRisk()
 		w.coupStep()
 		w.stabilityStep()
 		w.loyaltyStep()

@@ -43,6 +43,7 @@ task, in order, unless a task says it can run in parallel.
 | M14 Redesign | Jobs instead of goods, yes-or-no facilities, orbital habitats, new modules, climate | run colonies by allocating people |
 | M15 Politics rework | Loyalty, three factions, coups, contact by system, independence | hold an empire together |
 | M16 Combat rework | Militia, armies and marines, range, missiles and munitions, boarding | raise armies and fight at a distance |
+| M17 Patronage and civil wars | A fifth job for loyalty, rebels on a world, changing sides | keep the worlds in one hand |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -898,3 +899,22 @@ Goal: the armed forces and battles of
 - [ ] **M16.4 Screens and balance.** The forces on F4, soldiers on F7, ranges,
   missiles and the distance of a battle in the details; built and tested, waits
   for a human to look at them and to fight a war.
+
+## M17 Patronage and civil wars
+
+Goal: the additions to [human_design/politics.md](human_design/politics.md) and
+[human_design/economy.md](human_design/economy.md), as specified in
+[design/politics.md](design/politics.md#civil-wars) and
+[design/economy.md](design/economy.md#patronage).
+
+- [x] **M17.1 Patronage.** The fifth job, its part of loyalty, automatic
+  allocation, F3 and F4.
+  Done when: tests cover the loyalty by share and richness, the capital, and what
+  automation pays.
+- [x] **M17.2 Civil wars.** Where soldiers were trained, the chance, who joins,
+  the daily fighting, both ends, changing sides.
+  Done when: tests cover each part of the chance, units that are split and
+  rounded, soldiers from elsewhere at the colony and in orbit, the capital and
+  the last world lost, and the price of changing sides.
+- [ ] **M17.3 Screens and balance.** Built and tested; waits for a human to look
+  at the screens and to live through a civil war.

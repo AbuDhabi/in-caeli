@@ -24,7 +24,7 @@ const (
 // restless reports whether colony c may demand or declare independence if it
 // is disloyal enough.
 func (w *World) restless(c *Colony) bool {
-	return c.Owner == 0 && c.Silent == nil && c.Uprising == nil && c.Population() > 0 && c != w.Capital()
+	return c.Owner == 0 && c.Silent == nil && c.Uprising == nil && c.CivilWar == nil && c.Population() > 0 && c != w.Capital()
 }
 
 // independenceStep runs monthly: disloyal worlds demand or declare
@@ -95,7 +95,12 @@ func (w *World) rebel(c *Colony) {
 			rebels = append(rebels, o)
 		}
 	}
-	p := w.secede(rebels...)
+	w.rebellion(rebels...)
+}
+
+// rebellion makes colonies cs one polity at war with the player.
+func (w *World) rebellion(cs ...*Colony) {
+	p := w.secede(cs...)
 	p.Rebelled = true
 	w.startWar(p)
 	p.Relation -= WarRelationCost

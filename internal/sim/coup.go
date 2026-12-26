@@ -22,7 +22,7 @@ const (
 
 // coupChance returns the chance of a coup attempt at colony c, a year.
 func (w *World) coupChance(c *Colony) float64 {
-	if c.Population() == 0 || c.Uprising != nil || w.Time < c.NextCoup {
+	if c.Population() == 0 || c.Uprising != nil || c.CivilWar != nil || w.Time < c.NextCoup {
 		return 0
 	}
 	p := coupRisk + coupUnrest*max(0, coupStability-c.Stability)

@@ -22,11 +22,14 @@ func (w *World) outrage(points float64) {
 
 // bombedPeople lowers the loyalty of every world but the capital after a day
 // of bombarding people.
-func (w *World) bombedPeople() {
+func (w *World) bombedPeople() { w.disloyal(bombardLoyalty) }
+
+// disloyal lowers the loyalty of every world but the capital at once.
+func (w *World) disloyal(points float64) {
 	capital := w.Capital()
 	for i := range w.Colonies {
 		if c := &w.Colonies[i]; c.Owner == 0 && c != capital && c.Population() > 0 {
-			c.Loyalty = max(0, c.Loyalty-bombardLoyalty)
+			c.Loyalty = max(0, c.Loyalty-points)
 		}
 	}
 }
