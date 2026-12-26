@@ -299,7 +299,8 @@ func (w *World) sailLaserAt(b BodyID) bool {
 	return w.ownAt(b, func(c *Colony) bool { return !c.Blockaded && c.Has(PropulsionLaser) }) != nil
 }
 
-// MoveShip sends a ship to a body.
+// MoveShip sends a ship to a body. A new course calls off colonizing or being
+// scrapped at the old target.
 type MoveShip struct {
 	Ship   ShipID
 	Target BodyID
@@ -320,6 +321,9 @@ func (c MoveShip) apply(w *World) error {
 		s.WarpFuel -= tr.FTL.Fuel
 	}
 	w.departHabitat(s)
+	if s.Task.Kind == TaskColonize || s.Task.Kind == TaskScrap {
+		s.Task = Task{}
+	}
 	s.Body, s.Trip = NoBody, &tr
 	if t := w.Towed(s); t != nil {
 		// The towed ship flies the same trip.

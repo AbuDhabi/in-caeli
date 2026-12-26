@@ -78,7 +78,7 @@ func TestScreenLayouts(t *testing.T) {
 			g.current = screen
 			g.relayout()
 			for _, scrolled := range []float64{0, 3, 1000} {
-				for _, ships := range [][]sim.ShipID{nil, {1}, {2}, {3}, {1, 2, 3}} {
+				for _, ships := range [][]sim.ShipID{nil, {1}, {2}, {3}, {4}, {1, 2, 3}} {
 					var its []item
 					g.setShips(ships)
 					switch s := g.screens[screen].(type) {
@@ -102,6 +102,53 @@ func TestScreenLayouts(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A colony ship is offered the bodies it can colonize here, and with a warp
+// drive in the visited system selected on the galaxy map.
+func TestColonizeButtons(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	w := g.world
+	home := w.HomeSystem()
+	far := (home + 1) % sim.SystemID(len(w.Systems))
+	if err := w.EnsureSystem(far); err != nil {
+		t.Fatal(err)
+	}
+	sh := &w.Ships[0]
+	sh.Stats.Colonists = 10000
+	offered := func(star sim.SystemID, warp float64) map[sim.SystemID]int {
+		g.star, sh.Stats.WarpSpeed = star, warp
+		g.setShips([]sim.ShipID{sh.ID})
+		l := g.rowsIn(g.frame.main)
+		g.screens[navFleets].(*fleetsScreen).targetsColumn(l)
+		n := map[sim.SystemID]int{}
+		for _, it := range l.its {
+			if c, ok := it.cmd.(sim.Colonize); ok {
+				if w.CanColonize(sh, c.Target) != nil {
+					t.Errorf("offers %s", w.Bodies[c.Target].Name)
+				}
+				n[w.SystemOf(c.Target)]++
+			}
+		}
+		return n
+	}
+	if n := offered(far, 0.1); n[home] == 0 || n[far] != 0 {
+		t.Errorf("unvisited system: %v", n)
+	}
+	w.Systems[far].Visited = true
+	solid := slices.ContainsFunc(w.Bodies, func(b sim.Body) bool { return b.System == far && w.CanColonize(sh, b.ID) == nil })
+	if n := offered(far, 0.1); n[home] == 0 || (n[far] > 0) != solid {
+		t.Errorf("visited system: %v, has a world to colonize: %v", n, solid)
+	}
+	if n := offered(far, 0); n[far] != 0 {
+		t.Errorf("without a warp drive: %v", n)
+	}
+	sh.Stats.Colonists = 0
+	if n := offered(-1, 0.1); len(n) != 0 {
+		t.Errorf("without a colony module: %v", n)
 	}
 }
 

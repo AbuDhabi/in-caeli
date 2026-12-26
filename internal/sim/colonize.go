@@ -23,19 +23,13 @@ func (c FoundColony) apply(w *World) error {
 	if s.Trip != nil {
 		return fmt.Errorf("%s is travelling", s.Name)
 	}
-	body := &w.Bodies[s.Body]
-	if !body.Kind.IsSolid() {
-		return fmt.Errorf("%s has no solid surface: only habitats can be built there", body.Name)
+	if err := w.CanColonize(s, s.Body); err != nil {
+		return err
 	}
 	if err := w.inhabited(s.Body); err != nil {
 		return err
 	}
-	if w.SurfaceColony(s.Body) != nil {
-		return fmt.Errorf("%s already has a colony", body.Name)
-	}
-	if s.Stats.Colonists == 0 {
-		return fmt.Errorf("%s has no colony module", s.Name)
-	}
+	body := &w.Bodies[s.Body]
 	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
 	col := Colony{
 		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: Surface,
@@ -68,6 +62,85 @@ func (c FoundColony) apply(w *World) error {
 			body.Name, formatPeople(people))
 	}
 	return nil
+}
+
+// CanColonize reports why ship s cannot found a colony on body b, or nil. It
+// tells no more than the player knows.
+func (w *World) CanColonize(s *Ship, b BodyID) error {
+	if b < 0 || int(b) >= len(w.Bodies) {
+		return fmt.Errorf("no body %d", b)
+	}
+	if s.Stats.Colonists == 0 {
+		return fmt.Errorf("%s has no colony module", s.Name)
+	}
+	if !w.Bodies[b].Kind.IsSolid() {
+		return fmt.Errorf("%s has no solid surface: only habitats can be built there", w.Bodies[b].Name)
+	}
+	if w.SurfaceColony(b) != nil {
+		return fmt.Errorf("%s already has a colony", w.Bodies[b].Name)
+	}
+	if p := w.polityOfBody(b); p != nil && p.Contact != NoContact {
+		return w.inhabited(b)
+	}
+	return nil
+}
+
+// Colonize sends a ship to body Target, where it founds a colony as soon as
+// it arrives. A ship already on its way there keeps its course. NoBody calls
+// that off: the ship flies on and waits in orbit.
+type Colonize struct {
+	Ship   ShipID
+	Target BodyID
+}
+
+func (c Colonize) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	if c.Target == NoBody {
+		if s.Task.Kind == TaskColonize {
+			s.Task = Task{}
+		}
+		return nil
+	}
+	if err := w.CanColonize(s, c.Target); err != nil {
+		return err
+	}
+	if s.TripTarget() != c.Target {
+		if err := (MoveShip{Ship: c.Ship, Target: c.Target}).apply(w); err != nil {
+			return err
+		}
+	}
+	if s.Trip == nil {
+		return FoundColony{Ship: c.Ship}.apply(w)
+	}
+	s.Task = Task{Kind: TaskColonize}
+	return nil
+}
+
+// colonizeArrived has ships that were sent to colonize a body found their
+// colony there. If one of ours was founded meanwhile, the people join it as
+// far as it has room. It runs every tick after moveShips.
+func (w *World) colonizeArrived() {
+	var ids []ShipID
+	for i := range w.Ships {
+		if s := &w.Ships[i]; s.Task.Kind == TaskColonize && s.Trip == nil {
+			ids = append(ids, s.ID)
+		}
+	}
+	for _, id := range ids {
+		s := w.Ship(id)
+		s.Task = Task{}
+		err := FoundColony{Ship: id}.apply(w)
+		if err == nil {
+			continue
+		}
+		if c := w.SurfaceColony(s.Body); c != nil && (Settle{Ship: id, Colony: c.ID}).apply(w) == nil {
+			continue
+		}
+		w.shipEvent(s, EventOrderFailed, -1, false, "%s founded no colony: %v", s.Name, err)
+	}
 }
 
 // removeShip deletes ship id.

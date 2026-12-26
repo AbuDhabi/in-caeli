@@ -178,6 +178,112 @@ func TestFoundColonyRefused(t *testing.T) {
 
 func applyNow(w *World, cmd Command) error { return cmd.apply(w) }
 
+// arrive runs w until ship id is no longer on a trip, or gone.
+func arrive(t *testing.T, w *World, id ShipID) {
+	t.Helper()
+	for n := 0; w.Ship(id) != nil && w.Ship(id).Trip != nil; n++ {
+		if n > 24*365*3 {
+			t.Fatal("no arrival in three years")
+		}
+		w.Tick()
+	}
+}
+
+// TestColonize checks that a ship sent to colonize founds the colony in the
+// hour it arrives, that a second one joins it or says why not, and that the
+// order can be given and called off under way.
+func TestColonize(t *testing.T) {
+	setup := func() (*World, *Ship) {
+		w := solarWorld()
+		w.Bodies[2].Orbit.MeanAnomaly0 = 0 // Mars near Earth
+		w.launch(&w.Colonies[0], &w.Classes[ark], w.Classes[ark].Stats())
+		return w, &w.Ships[len(w.Ships)-1]
+	}
+
+	w, s := setup()
+	id, people := s.ID, s.People()
+	if err := w.Apply(Colonize{Ship: id, Target: 2}); err != nil || s.Trip == nil || s.Trip.Target != 2 {
+		t.Fatalf("not sent: %v, trip %+v", err, s.Trip)
+	}
+	due := s.Trip.Arrive
+	arrive(t, w, id)
+	c := w.SurfaceColony(2)
+	if c == nil || c.Population() != people || w.Ship(id) != nil || w.Time-due >= Hour {
+		t.Fatalf("at %v, due %v: colony %+v", w.Time, due, c)
+	}
+	if w.Apply(Colonize{Ship: id, Target: 2}) == nil {
+		t.Error("a used up ship took an order")
+	}
+
+	// The order on the way keeps the trip and its propellant; so does calling
+	// it off, after which the ship waits in orbit.
+	w, s = setup()
+	id = s.ID
+	applyNow(w, MoveShip{Ship: id, Target: 2})
+	trip, left := s.Trip, s.Propellant
+	for _, target := range []BodyID{2, NoBody} {
+		if err := w.Apply(Colonize{Ship: id, Target: target}); err != nil || s.Trip != trip || s.Propellant != left || (s.Task.Kind == TaskColonize) != (target == 2) {
+			t.Errorf("target %d: %v, task %+v, trip changed %v", target, err, s.Task, s.Trip != trip)
+		}
+	}
+	if arrive(t, w, id); w.Ship(id) == nil || w.SurfaceColony(2) != nil {
+		t.Error("founded a colony after the order was called off")
+	}
+	// In orbit already: at once.
+	if err := w.Apply(Colonize{Ship: id, Target: 2}); err != nil || w.SurfaceColony(2) == nil {
+		t.Errorf("in orbit: %v", err)
+	}
+
+	// A new course calls it off too.
+	w, s = setup()
+	id = s.ID
+	applyNow(w, Colonize{Ship: id, Target: 2})
+	w.Tick()
+	if err := applyNow(w, MoveShip{Ship: id, Target: 1}); err != nil || s.Task.Kind != TaskNone {
+		t.Errorf("sent home: %v, task %+v", err, s.Task)
+	}
+
+	// So it is for a ship that was to be scrapped.
+	w, s = setup()
+	s.Task = Task{Kind: TaskScrap}
+	if err := applyNow(w, MoveShip{Ship: s.ID, Target: 2}); err != nil || s.Task.Kind != TaskNone {
+		t.Errorf("no longer to be scrapped: %v, task %+v", err, s.Task)
+	}
+
+	// Someone was faster: the people join if there is room, and stay aboard
+	// with a message if not.
+	for _, room := range []bool{true, false} {
+		w, s = setup()
+		id = s.ID
+		applyNow(w, Colonize{Ship: id, Target: 2})
+		applyNow(w, FoundColony{Ship: shipAtMars(w, ark)})
+		c := w.SurfaceColony(2)
+		if room {
+			c.Space = 1e6
+		}
+		arrive(t, w, id)
+		s := w.Ship(id)
+		if s == nil || s.Task.Kind != TaskNone || (s.Colonists == 0) != room {
+			t.Errorf("room %v: ship %+v", room, s)
+		}
+		if failed := w.Events[len(w.Events)-1].Kind == EventOrderFailed; failed == room {
+			t.Errorf("room %v: last event %q", room, w.Events[len(w.Events)-1].Text)
+		}
+	}
+
+	// Refused: no solid surface, a colony there, no colony module.
+	w, s = setup()
+	for _, target := range []BodyID{0, 1, 99} {
+		if w.Apply(Colonize{Ship: s.ID, Target: target}) == nil {
+			t.Errorf("colonizing body %d accepted", target)
+		}
+	}
+	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
+	if w.Apply(Colonize{Ship: w.Ships[len(w.Ships)-1].ID, Target: 2}) == nil || s.Trip != nil {
+		t.Error("a ship without a colony module took the order")
+	}
+}
+
 func TestSettleAndLoadColonists(t *testing.T) {
 	w := solarWorld()
 	id := shipAtMars(w, ark)

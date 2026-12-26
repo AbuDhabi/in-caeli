@@ -388,6 +388,15 @@ it passes over a colony that it would starve on the way to or be stuck at.
   carry, loaded or not (human). Nothing else is left.
 - An automated colony ship takes colonists aboard like any other. The player
   can unload them first; the ship then founds an empty colony (human).
+- A ship in orbit founds the colony when told to. It can also be **sent to
+  colonize** a world: it founds the colony in the hour it arrives, so its
+  people do not live on its supplies in orbit until someone notices (human).
+  It leaves only with supplies for the whole trip. The order can also be given
+  to a ship already on its way there, at no cost, and called off again; a new
+  course calls it off too.
+- If another ship of ours was faster, the people join that colony if it has
+  room for all of them. If not, or if the world turns out to be the home of a
+  civilization, the ship waits in orbit and a message says why.
 
 ## Passengers
 

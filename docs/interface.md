@@ -226,7 +226,11 @@ each scrolling by itself:
    asteroid or comet; bombard on or off; copy itself. A ship without contact shows why
    its orders are off. With several ships selected: scrap all, all automatic,
    all manual.
-3. **Destinations**: bodies of the ship's system, home, the system selected
+3. **Destinations**: for a colony ship first "Go and colonize", the worlds
+   it can found a colony on as soon as it arrives: in its system, in the one
+   it is flying to and, with a warp drive, in the one selected on the galaxy
+   map, if visited. The one it is on its way to colonize is marked, and a click
+   calls it off. Then "Send to": bodies of the ship's system, home, the system selected
    on the galaxy map; with several ships selected, "Send all to". A
    destination out of contact, or a warp trip without a known giant to
    refuel at, carries a warning.

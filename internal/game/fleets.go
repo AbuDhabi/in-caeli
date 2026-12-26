@@ -82,6 +82,8 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 		return "towing a rock"
 	case sim.TaskClone:
 		return fmt.Sprintf("copying itself, %.0f%%", 100*sh.CloneProgress())
+	case sim.TaskColonize:
+		return "to colonize"
 	}
 	switch {
 	case w.TowedHabitat(sh) != nil:
@@ -283,9 +285,11 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 			return sim.MoveShip{Ship: o.ID, Target: b}
 		}
 	}
-	head := "Send to"
+	head, colonize := "Send to", 0
 	if many {
 		head = "Send all to"
+	} else {
+		colonize = g.colonizeRows(l, known, here)
 	}
 	l.head(head, "Bodies in the ship's system. The trip is planned from its delta-v and supplies; a refusal says why.")
 	if known.Stats.WarpSpeed > 0 || many {
@@ -311,7 +315,56 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 		}
 		send(b.Name+mark, tip, moveTo(b.ID))
 	}
+	if colonize > 0 {
+		return colonize // a long list: all under its heading scrolls
+	}
 	return from
+}
+
+// colonizeRows lists the bodies that colony ship sh can be sent to colonize,
+// and returns the index of the first, or 0 if there are none.
+func (g *Game) colonizeRows(l *rowList, sh *sim.Ship, here sim.SystemID) int {
+	w := g.world
+	from := 0
+	systems := colonySystems(w, sh, here, g.star)
+	for _, b := range w.Bodies {
+		if !slices.Contains(systems, b.System) || b.ID == sh.Body || w.CanColonize(sh, b.ID) != nil {
+			continue
+		}
+		if from == 0 {
+			l.head("Go and colonize", colonizeTip)
+			from = len(l.its)
+		}
+		mark, tip := "", ""
+		if !w.Surveyed(b.ID) {
+			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
+		}
+		if b.System != here {
+			warn, more := warpWarning(w, sh, b.System)
+			mark, tip = mark+warn, strings.TrimPrefix(tip+more, "\n")
+		}
+		it := item{r: l.next(), text: b.Name + mark, tip: tip, cmd: sim.Colonize{Ship: sh.ID, Target: b.ID}}
+		if sh.Task.Kind == sim.TaskColonize && sh.TripTarget() == b.ID {
+			it.on, it.cmd = true, sim.Colonize{Ship: sh.ID, Target: sim.NoBody}
+			it.tip = "Founds a colony on arrival. Click to call it off: the ship flies on and waits in orbit."
+		}
+		l.add(it)
+	}
+	return from
+}
+
+// colonySystems returns the systems whose bodies colony ship sh can be sent to:
+// here, and if they have been visited, the one it is flying to and, with a warp
+// drive, star, the one selected on the galaxy map.
+func colonySystems(w *sim.World, sh *sim.Ship, here, star sim.SystemID) []sim.SystemID {
+	ids := []sim.SystemID{here}
+	if to := w.SystemOf(sh.TripTarget()); w.Systems[to].Visited {
+		ids = append(ids, to)
+	}
+	if sh.Stats.WarpSpeed > 0 && star >= 0 && w.Systems[star].Visited {
+		ids = append(ids, star)
+	}
+	return ids
 }
 
 func (s *fleetsScreen) buildColumn(l *rowList) int {
@@ -369,6 +422,7 @@ const (
 	shipSilentTip   = "Outside the capital's system a ship needs a relay in its system, a colony's or another ship's, or a relay module of its own. Ships' relays need the capital, a colony's relay or another ship's relay in range. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
+	colonizeTip     = "Sends the ship there, where it founds a colony as soon as it arrives. A ship already on its way there keeps its course. Uses up the ship.\nBodies in this system, and with a warp drive in the visited system selected on F2."
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
