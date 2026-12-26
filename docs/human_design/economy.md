@@ -29,6 +29,29 @@ The jobs are:
 Each of these has an output, and the output for a given amount of people can change with 
 location (eg. world richness) and unlocked technology.
 
+Certain facilities (such as the atmospheric processor) may have additional uses for life support
+over the bare necessities of survival.
+
+Industry output not allocated momentarily to construction goes towards infrastructure.
+
+## Infrastructure
+
+Infrastructure of a world is an abstraction of its critical and less-critical systems and
+facilities. Leftover industry output (not used to build things at the moment) goes into
+build up and maintenance of infrastructure. Infrastructure is on a scale of zero to the
+maximum population a planet can hold. The cost of building infrastructure is fixed per point,
+but investment has to counter a decay which is slow at low levels, but very rapid at high
+levels of infrastructure.
+
+On uninhabitable worlds (minimum habitability value), infrastructure determines how many
+people can live there at all. On these worlds, maintenance is covered (assumed under the high
+life support allocations) for infrastructure actually used, but may decrease for the extra
+living space.
+
+On habitable worlds, it gives a bonus to all outputs proportional to how complete it is (ie.
+vs the maximum value it can have), up to 25% bonus to life support, indulgences, industry and 
+research.
+
 ## Decadence
 
 Decadence is a measure of how collectively effective a population is. With low decadence, the
