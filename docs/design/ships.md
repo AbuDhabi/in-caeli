@@ -200,7 +200,8 @@ Ships and habitats are built in two places (human):
   The copy has full propellant and no helium-3. Leaving loses the unfinished
   copy.
 - **Scrapping** a ship at a shipyard gives half of its points to the item at
-  the front of that colony's queue, and its people join the colony.
+  the front of that colony's queue, and its people join the colony, soldiers as
+  soldiers.
 - Technologies that speed up ship construction raise the points spent on
   ships and habitats, not those spent on facilities.
 
@@ -531,13 +532,19 @@ There are militia, armies and marines (human). All are people of a colony.
 - **Militia** (human) are there without an order, and fight when enemies land or
   machines rise up. They get back 10% of their full strength a day without a
   fight.
-- **Armies and marines** are mobilized out of a colony's people and demobilized
-  back into them, one unit at a time and at once (human). They cost no industry.
-  They do no job, need no life support or indulgences while stationed at a
+- **Armies and marines** are mobilized out of a colony's people (human), one unit
+  at a time. They cost no industry, but **training** takes time (human): a year for
+  an army, two for marines. People in training have left their jobs, but do not
+  fight yet.
+- **Demobilizing** is instant (human). Those in training go home first, then
+  soldiers, who become **reservists**: citizens who work as usual. The next unit
+  calls them up first, and they are ready six times as fast, armies in two months
+  and marines in four (human: much shorter than raw recruits). Each colony counts
+  its own, and loses a tenth of them a year (human: slowly).
+- Soldiers do no job, need no life support or indulgences while stationed at a
   colony (human), and do not count against its population limit.
 - At most a tenth of a colony's people can be soldiers, so an army needs 10
-  million people and a battalion 10 000. Nobody is mobilized during a blockade or
-  an uprising.
+  million people and a battalion 10 000. Those in training count.
 - A unit with losses stays as it is. The next one that is mobilized fills it up
   first, and the next one sent home is that one.
 - Armies fit into worlds, O'Neill and McKendree cylinders. The other habitats
@@ -546,7 +553,9 @@ There are militia, armies and marines (human). All are people of a colony.
 - Ships load soldiers at a colony of ours and land them at one, by order. An
   army goes aboard only as a whole: the ship needs 1 000 free troop bays. In
   normal troop bays they live on the bay's [supplies](#supplies).
-- Armies and marines at a colony that secedes go with it.
+- Armies and marines at a colony that secedes go with it, with those in
+  training. At one that is conquered, those in training become citizens, and
+  nobody is a reservist any more.
 
 ### Battles
 
@@ -660,7 +669,8 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
   same.
 - Militia, armies and marines fight at 1 to 5 to 5 (10 in space) per person, and
   a tenth of the people is the most that can be soldiers.
-- Mobilizing takes no time and no industry.
+- Mobilizing costs no industry. The times of training, that reservists take a
+  sixth of them, and the tenth of them lost a year.
 - Warp fuel does not depend on the size of the ship (as now).
 
 ## Open questions

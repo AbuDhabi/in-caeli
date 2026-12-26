@@ -535,12 +535,32 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
 	l.line("Militia: "+formatPeople(int64(w.Militia(c))), militiaTip, nil)
 	add := func(name, tip string, soldiers float64, army bool) {
-		l.add(stepper(l.next(), name+": "+formatForce(soldiers, army), tip, sim.Demobilize{Colony: c.ID, Army: army}, sim.Mobilize{Colony: c.ID, Army: army})...)
+		text := name + ": " + formatNumber(units(soldiers, army))
+		if soldiers > 0 {
+			tip = title(formatForce(soldiers, army)) + ".\n" + tip
+		}
+		if n, ready := c.InTraining(army); n > 0 {
+			text += ", " + ui.Compact(n) + " in training"
+			tip = "In training: " + formatPeople(int64(n)) + ", the last ready on " + ready.String() + ".\n" + tip
+		}
+		if n := c.Reservists(army); n > 0 {
+			tip = "Reservists: " + formatPeople(int64(n)) + ".\n" + tip
+		}
+		l.add(stepper(l.next(), text, tip, sim.Demobilize{Colony: c.ID, Army: army}, sim.Mobilize{Colony: c.ID, Army: army})...)
 	}
-	if c.Type.TakesArmies() || c.Army > 0 {
+	if c.Type.TakesArmies() {
 		add("Armies", armyTip, c.Army, true)
 	}
 	add("Marines", marineTip, c.Marines, false)
+}
+
+// units returns how many armies or marine battalions soldiers make up, those with
+// losses included.
+func units(soldiers float64, army bool) float64 {
+	if army {
+		return math.Ceil(soldiers / sim.ArmySize)
+	}
+	return math.Ceil(soldiers / sim.MarineSize)
 }
 
 // formatForce formats soldiers as a number of armies or marine battalions, and
@@ -550,7 +570,7 @@ func formatForce(soldiers float64, army bool) string {
 	if army {
 		size, name = sim.ArmySize, "armies"
 	}
-	n := math.Ceil(soldiers / size)
+	n := units(soldiers, army)
 	switch {
 	case n == 0:
 		return "none"
@@ -559,7 +579,7 @@ func formatForce(soldiers float64, army bool) string {
 	}
 	text := formatNumber(n) + " " + name
 	if soldiers < n*size {
-		text += " (" + formatPeople(int64(soldiers)) + " left)"
+		text += " (" + formatPeople(int64(soldiers)) + " people)"
 	}
 	return text
 }
@@ -993,8 +1013,9 @@ const (
 	strainTip       = "Divides births and multiplies deaths. On a world: gravity away from 1 g, heat or cold, bad air, lack of water, radiation. In standard habitats: ×1.65 for lack of gravity. In all others: none."
 	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system, one per system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, munitions factory, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
 	militiaTip      = "0.1% of the people, who work as usual and fight when enemies land or machines rise. It regains 10% a day without a fight. Fortifications double the strength of all who defend the colony; decadence takes up to half."
-	armyTip         = "An army is 1 million people, each as strong as 5 militia. They leave the workers, but need no life support. It takes 1,000 troop bays on one ship to move one.\n+ mobilizes one, or first fills up one with losses; - sends one home. At most a tenth of the people can be soldiers, and nobody is mobilized under attack."
-	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ mobilizes a battalion, or first fills up one with losses; - sends one home."
+	reserveTip      = " Soldiers sent home are reservists, who train six times as fast; a tenth of them is lost a year. At most a tenth of the people can be soldiers or in training."
+	armyTip         = "An army is 1 million people, each as strong as 5 militia. They leave the workers, but need no life support. It takes 1,000 troop bays on one ship to move one.\n+ trains one for a year, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
+	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ trains one for two years, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
 	migrationTip    = "People leave sources for destinations that have room, life support and order. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
 	spaceTip        = "Nobody can live in the open here, so the colony holds only as many people as it has infrastructure for. Full, it has no births and takes no one in.\nIndustry points that the projects leave over build more, up to what the world can hold. What the people use does not decay. The limit ends once habitability is above 0."

@@ -210,13 +210,14 @@ func (w *World) defenderFactor(c *Colony) float64 {
 	return 1
 }
 
-// groundStep runs daily: it marks blockaded colonies, bombards enemy
+// groundStep runs daily: it trains soldiers, marks blockaded colonies, bombards enemy
 // colonies, lands troops on those without defending ships or a firing defense laser, and
 // lets quiet garrisons recover.
 func (w *World) groundStep() {
 	fought := map[ColonyID]bool{}
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
+		w.train(c)
 		was := c.Blockaded
 		c.Blockaded = c.Owner == 0 && !w.UnderWay(c) && w.hostileAt(c.Body)
 		if c.Blockaded && !was {
@@ -329,7 +330,7 @@ func (w *World) invade(c *Colony, ts []troops, f float64) bool {
 func (w *World) capture(c *Colony, owner PolityID) {
 	loser, ruling := w.polity(c.Owner), w.Ruling()
 	c.Owner, c.GarrisonLoss, c.Blockaded, c.TowedBy = owner, 0, false, 0
-	c.Army, c.Marines = 0, 0
+	c.standDown()
 	c.Queue, c.Proposals = nil, nil
 	c.Uprising, c.Machines = nil, 0
 	if loser != nil && loser.Level < 4 && w.regroup(loser) == nil && loser.War {

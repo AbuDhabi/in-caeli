@@ -69,11 +69,15 @@ func TestScrap(t *testing.T) {
 	home.Queue = []BuildItem{{Type: DefenseLaser}}
 	s := w.Ship(tug)
 	want, crew := scrapReturn*s.Stats.Points, s.Crew
+	s.Marines, s.Army = 1000, 1e6
 	if err := applyNow(w, ScrapShip{Ship: tug}); err != nil {
 		t.Fatal(err)
 	}
 	if w.Ship(tug) != nil || home.Queue[0].Progress != want || home.Population() != pop+int64(crew) {
 		t.Errorf("scrapped at home: %g points in the project, want %g; people %d (was %d)", home.Queue[0].Progress, want, home.Population(), pop)
+	}
+	if home.Marines != 1000 || home.Army != 1e6 {
+		t.Errorf("%g marines and an army of %g left the ship", home.Marines, home.Army)
 	}
 
 	// Away from a shipyard, the ship flies to one first.

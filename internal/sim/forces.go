@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Militia, armies and marines (human). See docs/design/ships.md#armed-forces.
@@ -10,6 +11,11 @@ const (
 	ArmySize    = 1e6 // people in an army
 	MarineSize  = 1e3 // people in a marine battalion
 	maxSoldiers = 0.1 // most of a colony's people it can have under arms
+
+	armyTraining   = Year     // of raw recruits
+	marineTraining = 2 * Year //
+	reserveSpeed   = 6        // times faster that reservists train
+	reserveLoss    = 0.1      // share of the reservists lost a year
 
 	// Strength of a soldier; that of a militiaman is 1.
 	armyStrength   = 5
@@ -104,8 +110,82 @@ func unitName(army bool) string {
 	return "a marine battalion"
 }
 
-// Mobilize makes people of a colony an army or a marine battalion (human). It
-// brings a unit with losses back to full strength first.
+// Training is a group of people of a colony who are becoming soldiers.
+type Training struct {
+	Army    bool // or marines
+	Reserve bool // they were soldiers before
+	People  float64
+	Ready   Time
+}
+
+// InTraining returns how many people of colony c are becoming soldiers of
+// armies, or marines, and when the last of them are ready.
+func (c *Colony) InTraining(army bool) (n float64, ready Time) {
+	for _, t := range c.Training {
+		if t.Army == army {
+			n, ready = n+t.People, max(ready, t.Ready)
+		}
+	}
+	return n, ready
+}
+
+// reserve returns the reservists of armies or of marines at colony c.
+func (c *Colony) reserve(army bool) *float64 {
+	if army {
+		return &c.ArmyReserve
+	}
+	return &c.MarineReserve
+}
+
+// Reservists returns how many citizens of colony c train quickly to become
+// soldiers of armies, or marines, again.
+func (c *Colony) Reservists(army bool) float64 {
+	return math.Floor(min(*c.reserve(army), float64(c.Population())))
+}
+
+// train runs daily: training ends at colony c, and the reservists get fewer.
+func (w *World) train(c *Colony) {
+	for _, army := range []bool{true, false} {
+		have, _ := c.units(army)
+		n := 0.0
+		c.Training = slices.DeleteFunc(c.Training, func(t Training) bool {
+			if t.Army != army || t.Ready > w.Time {
+				return false
+			}
+			n += t.People
+			return true
+		})
+		if *have += n; n > 0 {
+			name := "marines"
+			if army {
+				name = "soldiers"
+			}
+			w.event(EventConstructionDone, c.ID, false, "%s: %s %s finished their training", c.Name, formatPeople(int64(n)), name)
+		}
+		*c.reserve(army) *= 1 - reserveLoss/daysPerYear
+	}
+}
+
+// standDown ends the armed forces of colony c when others take it: those in
+// training go home.
+func (c *Colony) standDown() {
+	for _, t := range c.Training {
+		c.comeHome(t.People)
+	}
+	c.Training = nil
+	c.Army, c.Marines, c.ArmyReserve, c.MarineReserve = 0, 0, 0, 0
+}
+
+// comeHome makes n soldiers or trainees citizens of colony c.
+func (c *Colony) comeHome(n float64) {
+	natives := c.Natives
+	c.addPeople(int64(n))
+	c.Natives = natives // they were counted before they left
+}
+
+// Mobilize trains people of a colony as an army or a marine battalion (human),
+// reservists first. It brings a unit with losses back to full strength before
+// it makes a new one.
 type Mobilize struct {
 	Colony ColonyID
 	Army   bool
@@ -117,21 +197,45 @@ func (c Mobilize) apply(w *World) error {
 		return err
 	}
 	have, size := col.units(c.Army)
-	n := size - math.Mod(*have, size)
-	switch people := float64(col.Population()); {
+	training, _ := col.InTraining(c.Army)
+	other, _ := col.InTraining(!c.Army)
+	n := size - math.Mod(*have+training, size)
+	soldiers := col.Army + col.Marines + training + other
+	switch {
 	case c.Army && !col.Type.TakesArmies():
 		return fmt.Errorf("%s has no room for an army", col.Name)
-	case col.Blockaded || col.Uprising != nil:
-		return fmt.Errorf("%s is under attack; only its militia mobilizes now", col.Name)
-	case col.Army+col.Marines+n > maxSoldiers*(people+col.Army+col.Marines):
+	case soldiers+n > maxSoldiers*(float64(col.Population())+soldiers):
 		return fmt.Errorf("%s has too few people for %s: at most a tenth of them can be soldiers", col.Name, unitName(c.Army))
 	}
-	*have += float64(col.takePeople(int64(n)))
+	time := Time(marineTraining)
+	if c.Army {
+		time = armyTraining
+	}
+	old := min(n, col.Reservists(c.Army))
+	*col.reserve(c.Army) -= old
+	col.takePeople(int64(n))
+	col.enlist(Training{c.Army, true, old, w.Time + time/reserveSpeed})
+	col.enlist(Training{c.Army, false, n - old, w.Time + time})
 	return nil
 }
 
-// Demobilize makes the soldiers of an army or a marine battalion of a colony
-// its citizens again (human): first those of a unit with losses.
+// enlist adds t to those in training at colony c.
+func (c *Colony) enlist(t Training) {
+	if t.People == 0 {
+		return
+	}
+	for i := range c.Training {
+		if o := &c.Training[i]; o.Army == t.Army && o.Reserve == t.Reserve && o.Ready == t.Ready {
+			o.People += t.People
+			return
+		}
+	}
+	c.Training = append(c.Training, t)
+}
+
+// Demobilize sends an army or a marine battalion of a colony home at once
+// (human): those in training first, the last to be ready before the others,
+// then those of a unit with losses. Soldiers become reservists.
 type Demobilize struct {
 	Colony ColonyID
 	Army   bool
@@ -143,17 +247,35 @@ func (c Demobilize) apply(w *World) error {
 		return err
 	}
 	have, size := col.units(c.Army)
-	if *have == 0 {
+	training, _ := col.InTraining(c.Army)
+	if *have+training == 0 {
 		return fmt.Errorf("%s has not got %s", col.Name, unitName(c.Army))
 	}
-	n := math.Mod(*have, size)
+	n := math.Mod(*have+training, size)
 	if n == 0 {
 		n = size
 	}
-	natives := col.Natives
-	col.addPeople(int64(n))
-	col.Natives = natives // they were counted before they became soldiers
+	for n > 0 && training > 0 {
+		last := -1
+		for i, t := range col.Training {
+			if t.Army == c.Army && (last < 0 || t.Ready >= col.Training[last].Ready) {
+				last = i
+			}
+		}
+		t := &col.Training[last]
+		out := min(n, t.People)
+		col.comeHome(out)
+		if t.Reserve {
+			*col.reserve(c.Army) += out
+		}
+		n, training = n-out, training-out
+		if t.People -= out; t.People == 0 {
+			col.Training = slices.Delete(col.Training, last, last+1)
+		}
+	}
+	col.comeHome(n)
 	*have -= n
+	*col.reserve(c.Army) += n
 	return nil
 }
 

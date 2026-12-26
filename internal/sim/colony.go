@@ -62,11 +62,13 @@ type Colony struct {
 	Natives   float64 // share of the people who were born here, 0 to 1
 	Failing   bool    // life support covers less than the need; checked daily
 
-	Blockaded    bool    // an enemy fleet is in orbit; set daily
-	LaserDamage  float64 // points of damage the defense laser has taken
-	GarrisonLoss float64 // strength the militia lost since it last recovered
-	Army         float64 // soldiers of the armies stationed here; not among Pops
-	Marines      float64 // soldiers of the marine battalions stationed here; not among Pops
+	Blockaded                  bool       // an enemy fleet is in orbit; set daily
+	LaserDamage                float64    // points of damage the defense laser has taken
+	GarrisonLoss               float64    // strength the militia lost since it last recovered
+	Army                       float64    // soldiers of the armies stationed here; not among Pops
+	Marines                    float64    // soldiers of the marine battalions stationed here; not among Pops
+	Training                   []Training // people who are becoming soldiers; not among Pops
+	ArmyReserve, MarineReserve float64    // citizens who were soldiers, among Pops
 
 	Uprising *Uprising // machines at war with the people here, or nil
 	Machines float64   // strength of the machines that hold the colony and killed its people; 0 if none do

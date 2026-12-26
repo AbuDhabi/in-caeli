@@ -45,7 +45,7 @@ func TestTroopRows(t *testing.T) {
 		soldiers float64
 		army     bool
 		want     string
-	}{{0, true, "none"}, {1e6, true, "1 army"}, {1.4e6, true, "2 armies (1.40 million left)"}, {1000, false, "1 battalion"}, {12000, false, "12 battalions"}} {
+	}{{0, true, "none"}, {1e6, true, "1 army"}, {1.4e6, true, "2 armies (1.40 million people)"}, {1000, false, "1 battalion"}, {12000, false, "12 battalions"}} {
 		if got := formatForce(tt.soldiers, tt.army); got != tt.want {
 			t.Errorf("%g soldiers: %q, want %q", tt.soldiers, got, tt.want)
 		}

@@ -891,6 +891,10 @@ Goal: the armed forces and battles of
   Done when: tests cover the hit chances, jamming and interception, a battle
   that closes in, missiles that run out and are restocked, and boarding by both
   sides.
-- [ ] **M16.3 Screens and balance.** The forces on F4, soldiers on F7, ranges,
+- [x] **M16.3 Training.** Time to train armies and marines, reservists who train
+  faster and get fewer, those in training sent home first.
+  Done when: tests cover each time, a unit made of reservists and recruits, and
+  what a conquest and scrapping a ship do to them.
+- [ ] **M16.4 Screens and balance.** The forces on F4, soldiers on F7, ranges,
   missiles and the distance of a battle in the details; built and tested, waits
   for a human to look at them and to fight a war.

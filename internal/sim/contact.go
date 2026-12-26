@@ -166,6 +166,7 @@ func (w *World) updateContact() {
 		case !linked && c.Silent == nil && c.Owner == 0:
 			known := *c
 			known.Pops, known.Queue, known.Proposals = slices.Clone(c.Pops), slices.Clone(c.Queue), slices.Clone(c.Proposals)
+			known.Training = slices.Clone(c.Training)
 			if c.Uprising != nil {
 				u := *c.Uprising
 				known.Uprising = &u

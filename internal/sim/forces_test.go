@@ -8,55 +8,118 @@ import (
 func TestMobilize(t *testing.T) {
 	w := solarWorld()
 	c := &w.Colonies[0]
-	pop, natives := c.Population(), c.Natives
-	workers := w.Workers(c)
-	militia := w.Militia(c)
-	for range 2 {
-		if err := applyNow(w, Mobilize{Colony: 0, Army: true}); err != nil {
+	pop, natives, workers, militia := c.Population(), c.Natives, w.Workers(c), w.Militia(c)
+	order := func(cmd Command) {
+		t.Helper()
+		if err := applyNow(w, cmd); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := applyNow(w, Mobilize{Colony: 0}); err != nil {
-		t.Fatal(err)
+	after := func(d Time) { // the daily step, some time later
+		w.Time += d
+		w.train(c)
 	}
-	if c.Army != 2e6 || c.Marines != 1000 || c.Population() != pop-2001000 {
+	army, armyHome := Mobilize{Army: true}, Demobilize{Army: true}
+
+	// Recruits leave their work at once and are soldiers a year later.
+	order(army)
+	order(army)
+	order(Mobilize{})
+	if c.Army != 0 || c.Marines != 0 || c.Population() != pop-2001000 || w.Workers(c) >= workers {
 		t.Errorf("army %g, marines %g, %d people of %d", c.Army, c.Marines, c.Population(), pop)
 	}
-	if !near(militia, 1e-3*float64(pop)) || w.Workers(c) >= workers {
-		t.Errorf("militia %g, workers %g then %g", militia, workers, w.Workers(c))
+	if len(c.Training) != 2 {
+		t.Errorf("training %+v", c.Training)
+	}
+	if !near(militia, 1e-3*float64(pop)) || !near(w.Garrison(c), w.fort(c)*float64(c.Population())/1000) {
+		t.Errorf("militia %g, garrison %g: recruits fight", militia, w.Garrison(c))
+	}
+	if after(Year - Day); c.Army != 0 {
+		t.Error("an army before its time")
+	}
+	if after(Day); c.Army != 2e6 || c.Marines != 0 {
+		t.Errorf("after a year: army %g, marines %g", c.Army, c.Marines)
+	}
+	if after(Year); c.Marines != 1000 || len(c.Training) != 0 {
+		t.Errorf("after two years: marines %g, training %+v", c.Marines, c.Training)
 	}
 	if got, want := w.Garrison(c), w.fort(c)*(float64(c.Population())/1000+5*2001000); !near(got, want) {
 		t.Errorf("garrison %g, want %g", got, want)
 	}
 
-	// Units with losses fill up first, and go home first.
+	// The broken unit goes home first, at once, as reservists, who are the
+	// first to be called up and are ready much sooner.
+	c.Army, c.ArmyReserve, pop = 1.4e6, 0, c.Population()
+	if order(armyHome); c.Army != 1e6 || c.Reservists(true) != 4e5 || c.Population() != pop+4e5 {
+		t.Errorf("sent home: army %g, %g reservists", c.Army, c.Reservists(true))
+	}
+	if order(army); c.Reservists(true) != 0 || c.Population() != pop-6e5 {
+		t.Errorf("%g reservists left at home", c.Reservists(true))
+	}
+	if after(Year / 6); c.Army != 1.4e6 {
+		t.Errorf("after two months: army %g", c.Army)
+	}
+	if after(Year - Year/6); c.Army != 2e6 {
+		t.Errorf("after a year: army %g", c.Army)
+	}
+
+	// Units with losses fill up first, counting who is in training.
 	c.Army, pop = 1.4e6, c.Population()
-	if applyNow(w, Mobilize{Colony: 0, Army: true}); c.Army != 2e6 || c.Population() != pop-6e5 {
-		t.Errorf("filled up to %g", c.Army)
+	order(army)
+	if n, _ := c.InTraining(true); n != 6e5 {
+		t.Errorf("%g fill up the army", n)
 	}
-	c.Army, pop = 1.4e6, c.Population()
-	if applyNow(w, Demobilize{Colony: 0, Army: true}); c.Army != 1e6 || c.Population() != pop+4e5 {
-		t.Errorf("down to %g", c.Army)
+	order(army)
+	if n, _ := c.InTraining(true); n != 1.6e6 {
+		t.Errorf("%g in training with a new army", n)
 	}
-	if applyNow(w, Demobilize{Colony: 0, Army: true}); c.Army != 0 || c.Natives != natives {
-		t.Errorf("down to %g, natives %g", c.Army, c.Natives)
+	// Recruits are sent home before soldiers, and are no reservists.
+	order(armyHome)
+	order(armyHome)
+	if c.Army != 1e6 || len(c.Training) != 0 || c.Reservists(true) != 4e5 || c.Population() != pop+4e5 {
+		t.Errorf("army %g, training %+v, %g reservists, %d people of %d", c.Army, c.Training, c.Reservists(true), c.Population(), pop)
 	}
-	if applyNow(w, Demobilize{Colony: 0, Army: true}) == nil {
-		t.Error("demobilized an army that is not there")
+	order(armyHome)
+	if c.Army != 0 || c.Natives != natives || applyNow(w, armyHome) == nil {
+		t.Errorf("army %g, natives %g", c.Army, c.Natives)
+	}
+	// Reservists sent home from their training stay reservists.
+	order(army)
+	order(armyHome)
+	if c.Reservists(true) != 1.4e6 {
+		t.Errorf("%g reservists after a training broken off", c.Reservists(true))
+	}
+	for range 365 {
+		w.train(c)
+	}
+	if got := c.Reservists(true) / 1.4e6; math.Abs(got-0.905) > 0.002 {
+		t.Errorf("%g of the reservists left after a year", got)
 	}
 
 	for name, x := range map[string]func(){
 		"too few people": func() { c.Pops[0].Size = 9e6 },
-		"blockaded":      func() { c.Blockaded = true },
-		"uprising":       func() { c.Uprising = &Uprising{} },
 		"small habitat":  func() { c.Type = AsteroidHabitat },
 		"not ours":       func() { c.Owner = 1 },
 	} {
 		w = solarWorld()
 		c = &w.Colonies[0]
-		if x(); applyNow(w, Mobilize{Colony: 0, Army: true}) == nil || c.Army != 0 {
+		if x(); applyNow(w, army) == nil || len(c.Training) != 0 {
 			t.Errorf("%s: mobilized an army", name)
 		}
+	}
+	// Recruits count toward the tenth of the people, too.
+	w = solarWorld()
+	c = &w.Colonies[0]
+	c.Pops[0].Size = 1.5e7
+	order(army)
+	if applyNow(w, army) == nil {
+		t.Error("two armies out of 15 million people")
+	}
+	// A conqueror sends them home.
+	w.Polities = []Polity{{ID: 1, Name: "Foe"}}
+	c.ArmyReserve = 5
+	if w.capture(c, 1); len(c.Training) != 0 || c.Population() != 1.5e7 || c.ArmyReserve != 0 {
+		t.Errorf("captured: training %+v, %d people", c.Training, c.Population())
 	}
 }
 

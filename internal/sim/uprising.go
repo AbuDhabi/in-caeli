@@ -174,7 +174,8 @@ func (w *World) machinesWin(c *Colony) {
 	u := c.Uprising
 	c.kill(c.Population())
 	c.Uprising, c.Queue, c.Proposals = nil, nil, nil
-	c.GarrisonLoss, c.Army, c.Marines = 0, 0, 0
+	c.GarrisonLoss, c.Training = 0, nil
+	c.standDown()
 	if c.FacilityCount() == 0 {
 		w.event(EventDisaster, c.ID, false, "%s: after %d days of war nothing is left, neither people nor machines", c.Name, u.Days)
 		return
