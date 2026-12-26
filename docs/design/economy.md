@@ -321,7 +321,10 @@ net population sink (human).
   to 0.5% of the source's people a month. New colonies have no mark.
 - Resettlement automation uses the same marks for passenger ships. A
   destination takes people while it is under its limit, has stability 50 or
-  more and meets its life support need with the newcomers counted.
+  more and meets its life support need with the newcomers counted. Each ship
+  goes to the destination with the fewest people, counting those already on
+  their way there (human); the nearest wins a tie. It skips those it cannot
+  reach, such as other systems without a warp drive.
 
 ## Decadence
 

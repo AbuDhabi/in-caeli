@@ -125,9 +125,9 @@ func (w *World) resettlement(accepted bool) {
 		var target *Colony
 		switch {
 		case s.Colonists > 0:
-			target = w.nearestDestination(s, s.Colonists)
+			target = w.emptiestDestination(s, s.Colonists)
 		case here != nil:
-			target = w.nearestDestination(s, load)
+			target = w.emptiestDestination(s, load)
 		case w.wantsSettlers(load):
 			// Empty and away from a source: fly to the nearest source.
 			if src := w.nearestSource(s, load); src != nil && !w.keepsLink(s, src.Body) {
@@ -174,15 +174,21 @@ func (w *World) resettle(s *Ship, from, c *Colony) {
 	w.shipEvent(s, EventLogistics, c.ID, true, "%s carries %s settlers to %s", s.Name, formatPeople(s.Colonists), c.Name)
 }
 
-// nearestDestination returns the destination nearest to s that can take n
-// people and that no other liner is already bringing people to, or nil.
-func (w *World) nearestDestination(s *Ship, n int64) *Colony {
+// emptiestDestination returns the destination that n people aboard s should
+// go to: of those that can take them and that s can reach, the one with the
+// fewest people, those on their way there included (human). The nearest wins
+// a tie. It returns nil if there is none.
+func (w *World) emptiestDestination(s *Ship, n int64) *Colony {
+	full := *s
+	full.Colonists = n
 	sx, sy := w.BodyPosition(s.Body, w.Time)
 	var best *Colony
+	var fewest int64
 	bestD := math.Inf(1)
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Body == s.Body || !w.canTake(c, n+w.incoming(c.ID)) {
+		coming := w.incoming(c.ID)
+		if c.Body == s.Body || !w.canTake(c, n+coming) {
 			continue
 		}
 		d := w.SystemDistance(w.SystemOf(s.Body), w.SystemOf(c.Body)) * LightYear
@@ -190,8 +196,12 @@ func (w *World) nearestDestination(s *Ship, n int64) *Colony {
 			x, y := w.BodyPosition(c.Body, w.Time)
 			d = math.Hypot(x-sx, y-sy)
 		}
-		if d < bestD {
-			best, bestD = c, d
+		people := c.Population() + coming
+		if best != nil && (people > fewest || people == fewest && d >= bestD) {
+			continue
+		}
+		if _, _, err := w.PlanTrip(&full, c.Body); err == nil {
+			best, fewest, bestD = c, people, d
 		}
 	}
 	return best

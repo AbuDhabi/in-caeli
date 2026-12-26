@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // resettleWorld has the home world as a source and a colony on Mars as a
 // destination, and an empty
@@ -59,6 +62,34 @@ func TestResettlement(t *testing.T) {
 	w.resettlement(false)
 	if s.Trip == nil || s.Trip.Target != w.Home || s.Colonists != 0 {
 		t.Errorf("empty liner did not return to the source: trip %+v", s.Trip)
+	}
+
+	// Of two destinations the liner goes to the one with fewer people, even if
+	// it is farther, unless its supplies do not last that long.
+	for _, tt := range []struct {
+		name   string
+		people int64
+		orbit  float64 // AU
+		want   BodyID
+	}{
+		{"emptier", 100, 1.7, 3},
+		{"fuller", 5e5, 1.7, 2},
+		{"emptier but out of reach", 100, 5, 2},
+	} {
+		w, mars, s = resettleWorld()
+		w.Bodies = append(w.Bodies, w.Bodies[2])
+		b := &w.Bodies[3]
+		b.ID, b.Name, b.Orbit.A = 3, "Far", tt.orbit*AU
+		other := *mars
+		other.ID, other.Body, other.Pops = 2, 3, slices.Clone(mars.Pops)
+		other.Pops[0].Size = tt.people
+		w.Colonies = append(w.Colonies, other)
+		if !w.canTake(&w.Colonies[2], 10000) {
+			t.Fatalf("%s: cannot take settlers", tt.name)
+		}
+		if w.resettlement(false); s.Trip == nil || s.Trip.Target != tt.want || s.Colonists != 10000 {
+			t.Errorf("%s: %d aboard, trip %+v", tt.name, s.Colonists, s.Trip)
+		}
 	}
 
 	// A source and a destination are not enough: Mars has no spare life support.

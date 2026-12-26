@@ -451,8 +451,8 @@ it passes over a colony that it would starve on the way to or be stuck at.
   colony below its population limit, or its living space on a world without
   habitability.
 - **Resettlement automation**: idle passenger ships carry people from
-  colonies marked as sources to destinations that can take them (see
-  [economy.md](economy.md#moving-people)).
+  colonies marked as sources to destinations that can take them, the one
+  with the fewest people first (see [economy.md](economy.md#moving-people)).
 
 ## Towing
 
