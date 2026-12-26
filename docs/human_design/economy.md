@@ -99,6 +99,7 @@ is used to build them.
 9. Fortifications (doubles ground combat power).
 10. Defense laser (can attack enemy ships in orbit).
 11. Fuel refinery (supplies propellant for ships, and helium-3 if in a habitat around a ice or gas giant).
+12. Munitins factory (resupplies ship munitions).
 
 ## Founding
 
