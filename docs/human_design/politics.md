@@ -22,6 +22,7 @@ Factors affecting loyalty between capital and other worlds:
 - Military ships in system (naval garrison increases loyalty).
 - Native population (immigrants from homeworld more loyal than people born there).
 - Faction in power (same faction is more loyal than cross-faction).
+- Current investment in Patronage.
 
 If loyalty drops low enough, a world may seek to demand independence (which the player may grant
 or deny; in the latter case, causing further drop in loyalty), and/or to declare independence, 
@@ -58,8 +59,39 @@ Occasionally, a world government may suffer a coup d'etat. When this happens, th
 part of the same polity, but may be more or less loyal, and every coup temporarily decreases
 stability of the place it affects. Not every coup is successful - if it is, the new faction rises
 to power; if it isn't, the old faction stays in power and the pretender faction is suppressed.
+Coups are increasingly more likely as stability decreases.
 
 This may even happen to the capital, changing the ruling faction (or not).
+
+## Patronage
+
+Ruling elites typically expect to receive some level of patronage in exchange for loyalty. The
+Patronage job allocation does just this - the more you assign to it, the more loyalty you receive,
+but the allocation does nothing else, so it competes with actually productive allocations.
+
+## Civil wars
+
+High decadence (moderately) and low stability (strongly) raise the probability of a civil war 
+beginning on a world. One of the non-ruling factions rises in rebellion against the local 
+government, with their initial strength rising with high decadence (strongly) and low stability 
+(moderately). If they lose, the status quo is regained (minus casualties, and changes in
+decadence due to warfare, etc). If they win, the rebels become a newly independent polity
+at war with the central government.
+
+Armies and marines which originated (ie. were trained from) the world's population, and are
+actually stationed there at the time of the beginning of the civil war, join the rebels in 
+proportion to which the population rebels (rounded in favor of the government). Rebels and
+government forces get militia as per their controlled population in the normal ratio. Any
+forces trained off-world always remain loyal to the central government in civil wars.
+
+Before the local civil war is concluded, the player may choose to switch sides, at a cost of 
+loyalty (significant) and stability (minor) on every world. If this is chosen, the sides flip:
+the rebels become the new government (but still control exactly as much of the world as they 
+had when this occurred), while the former local government becomes the rebels. Armies and
+marines involved flip accordingly (with exception to off-world troops).
+
+An active civil war on one world is an additional factor in civil wars starting elsewhere (in 
+addition to decadence and stability).
 
 ## Relays
 

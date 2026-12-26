@@ -25,6 +25,9 @@ The jobs are:
 3. Industry: production capacity available to the government.
     - Required to build facitilies and space ships.
 4. Research: generates research points which unlock new technologies.
+5. Patronage: Transfers of wealth to government supporters keep them loyal.
+    - Directly contributes to loyalty.
+    - See also: [human_design/politics.md](human_design/politics.md)
 
 Each of these has an output, and the output for a given amount of people can change with 
 location (eg. world richness) and unlocked technology.
@@ -99,7 +102,7 @@ is used to build them.
 9. Fortifications (doubles ground combat power).
 10. Defense laser (can attack enemy ships in orbit).
 11. Fuel refinery (supplies propellant for ships, and helium-3 if in a habitat around a ice or gas giant).
-12. Munitins factory (resupplies ship munitions).
+12. Munitions factory (resupplies ship munitions).
 
 ## Founding
 
