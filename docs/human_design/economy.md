@@ -26,7 +26,8 @@ The jobs are:
     - Required to build facitilies and space ships.
 4. Research: generates research points which unlock new technologies.
 5. Patronage: Transfers of wealth to government supporters keep them loyal.
-    - Directly contributes to loyalty.
+    - Directly contributes to loyalty on non-capital worlds.
+    - Directly contributes to stability on capital world.
     - See also: [human_design/politics.md](human_design/politics.md)
 
 Each of these has an output, and the output for a given amount of people can change with 

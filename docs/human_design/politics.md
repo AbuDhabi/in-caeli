@@ -69,6 +69,9 @@ Ruling elites typically expect to receive some level of patronage in exchange fo
 Patronage job allocation does just this - the more you assign to it, the more loyalty you receive,
 but the allocation does nothing else, so it competes with actually productive allocations.
 
+The capital world is unaffected by loyalty, so there the Patronage allocation boosts stability
+without the drawback of increasing decadence like extra Indulgences allocation does.
+
 ## Civil wars
 
 High decadence (moderately) and low stability (strongly) raise the probability of a civil war 
