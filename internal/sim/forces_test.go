@@ -1,7 +1,9 @@
 package sim
 
 import (
+	"bytes"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -66,11 +68,11 @@ func TestMobilize(t *testing.T) {
 	// Units with losses fill up first, counting who is in training.
 	c.Army, pop = 1.4e6, c.Population()
 	order(army)
-	if n, _ := c.InTraining(true); n != 6e5 {
+	if n := c.InTraining(true); n != 6e5 {
 		t.Errorf("%g fill up the army", n)
 	}
 	order(army)
-	if n, _ := c.InTraining(true); n != 1.6e6 {
+	if n := c.InTraining(true); n != 1.6e6 {
 		t.Errorf("%g in training with a new army", n)
 	}
 	// Recruits are sent home before soldiers, and are no reservists.
@@ -120,6 +122,48 @@ func TestMobilize(t *testing.T) {
 	c.ArmyReserve = 5
 	if w.capture(c, 1); len(c.Training) != 0 || c.Population() != 1.5e7 || c.ArmyReserve != 0 {
 		t.Errorf("captured: training %+v, %d people", c.Training, c.Population())
+	}
+}
+
+// All units train at the same time, and each day's orders keep their dates.
+func TestTrainingOrders(t *testing.T) {
+	w := solarWorld()
+	c := &w.Colonies[0]
+	c.Pops[0].Size = 8e9
+	start := w.Time
+	mobilize := func(n int) {
+		t.Helper()
+		for range n {
+			if err := applyNow(w, Mobilize{Army: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	mobilize(30)
+	w.Time += 5 * Hour
+	mobilize(20) // the same day
+	w.Time = start + 10*Day
+	mobilize(3)
+	want := []Training{{Army: true, People: 5e7, Ordered: start, Ready: start + Year}, {Army: true, People: 3e6, Ordered: start + 10*Day, Ready: start + 10*Day + Year}}
+	if !slices.Equal(c.Training, want) {
+		t.Errorf("orders %+v, want %+v", c.Training, want)
+	}
+	w.Time = start + Year
+	if w.train(c); c.Army != 5e7 || !slices.Equal(c.Training, want[1:]) {
+		t.Errorf("after a year: army %g, orders %+v", c.Army, c.Training)
+	}
+	// Saves from before orders had a date.
+	c.Training[0].Ordered = 0
+	var b bytes.Buffer
+	if err := w.Save(&b); err != nil {
+		t.Fatal(err)
+	}
+	l, err := Load(&b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Colonies[0].Training; !slices.Equal(got, want[1:]) {
+		t.Errorf("loaded orders %+v", got)
 	}
 }
 

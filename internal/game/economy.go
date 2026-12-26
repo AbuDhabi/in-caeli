@@ -539,19 +539,36 @@ func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
 		if soldiers > 0 {
 			tip = title(formatForce(soldiers, army)) + ".\n" + tip
 		}
-		if n, ready := c.InTraining(army); n > 0 {
+		if n := c.InTraining(army); n > 0 {
 			text += ", " + ui.Compact(n) + " in training"
-			tip = "In training: " + formatPeople(int64(n)) + ", the last ready on " + ready.String() + ".\n" + tip
 		}
 		if n := c.Reservists(army); n > 0 {
 			tip = "Reservists: " + formatPeople(int64(n)) + ".\n" + tip
 		}
 		l.add(stepper(l.next(), text, tip, sim.Demobilize{Colony: c.ID, Army: army}, sim.Mobilize{Colony: c.ID, Army: army})...)
+		for _, t := range c.Training {
+			if t.Army != army {
+				continue
+			}
+			who := "recruits"
+			if t.Reserve {
+				who = "reservists"
+			}
+			from, due := formatDay(t.Ordered), formatDay(t.Ready)
+			l.line(fmt.Sprintf("%s: %s, due %s", ui.Compact(t.People), from, due),
+				fmt.Sprintf("%s %s in training.\nOrdered on %s, due on %s. All of them train at the same time.", formatPeople(int64(t.People)), who, from, due), nil)
+		}
 	}
 	if c.Type.TakesArmies() {
 		add("Armies", armyTip, c.Army, true)
 	}
 	add("Marines", marineTip, c.Marines, false)
+}
+
+// formatDay formats the date of t without the time of day.
+func formatDay(t sim.Time) string {
+	d := t.Date()
+	return fmt.Sprintf("Y%d M%02d D%02d", d.Year, d.Month, d.Day)
 }
 
 // units returns how many armies or marine battalions soldiers make up, those with
@@ -1014,8 +1031,8 @@ const (
 	constructionTip = "Manual: you queue. Advised: proposals to accept. A colony out of contact turns automatic. Automatic: when nothing else is queued, queues the first it lacks of: entanglement relay (outside the capital's system, one per system), atmospheric processor (where the world can be improved), shipyard, fuel refinery, automated mine, fortifications, defense laser, munitions factory, magnetic field generator (where radiation costs habitability). It skips what takes more than 50 years, and never builds the rest."
 	militiaTip      = "0.1% of the people, who work as usual and fight when enemies land or machines rise. It regains 10% a day without a fight. Fortifications double the strength of all who defend the colony; decadence takes up to half."
 	reserveTip      = " Soldiers sent home are reservists, who train six times as fast; a tenth of them is lost a year. At most a tenth of the people can be soldiers or in training."
-	armyTip         = "An army is 1 million people, each as strong as 5 militia. They leave the workers, but need no life support. It takes 1,000 troop bays on one ship to move one.\n+ trains one for a year, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
-	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ trains one for two years, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
+	armyTip         = "An army is 1 million people, each as strong as 5 militia. They leave the workers, but need no life support. It takes 1,000 troop bays on one ship to move one.\n+ trains one for a year, however many train at the same time, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
+	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ trains one for two years, however many train at the same time, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
 	migrationTip    = "People leave sources for destinations that have room, life support and order. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
 	spaceTip        = "Nobody can live in the open here, so the colony holds only as many people as it has infrastructure for. Full, it has no births and takes no one in.\nIndustry points that the projects leave over build more, up to what the world can hold. What the people use does not decay. The limit ends once habitability is above 0."

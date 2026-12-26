@@ -535,7 +535,9 @@ There are militia, armies and marines (human). All are people of a colony.
 - **Armies and marines** are mobilized out of a colony's people (human), one unit
   at a time. They cost no industry, but **training** takes time (human): a year for
   an army, two for marines. People in training have left their jobs, but do not
-  fight yet.
+  fight yet. All train in parallel (human): 50 armies ordered on one day are
+  ready together a year later. Each order keeps the day it was given and the day
+  it is due (human); those of one day count as one, with reservists apart.
 - **Demobilizing** is instant (human). Those in training go home first, then
   soldiers, who become **reservists**: citizens who work as usual. The next unit
   calls them up first, and they are ready six times as fast, armies in two months

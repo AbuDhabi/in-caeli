@@ -110,23 +110,38 @@ func unitName(army bool) string {
 	return "a marine battalion"
 }
 
-// Training is a group of people of a colony who are becoming soldiers.
+// Training is the people of a colony who began to become soldiers on one day.
+// All of them train at the same time, however many there are (human).
 type Training struct {
 	Army    bool // or marines
 	Reserve bool // they were soldiers before
 	People  float64
+	Ordered Time
 	Ready   Time
 }
 
+// trainingTime returns how long recruits, or reservists, train.
+func trainingTime(army, reserve bool) Time {
+	t := Time(marineTraining)
+	if army {
+		t = armyTraining
+	}
+	if reserve {
+		t /= reserveSpeed
+	}
+	return t
+}
+
 // InTraining returns how many people of colony c are becoming soldiers of
-// armies, or marines, and when the last of them are ready.
-func (c *Colony) InTraining(army bool) (n float64, ready Time) {
+// armies, or marines.
+func (c *Colony) InTraining(army bool) float64 {
+	n := 0.0
 	for _, t := range c.Training {
 		if t.Army == army {
-			n, ready = n+t.People, max(ready, t.Ready)
+			n += t.People
 		}
 	}
-	return n, ready
+	return n
 }
 
 // reserve returns the reservists of armies or of marines at colony c.
@@ -197,35 +212,33 @@ func (c Mobilize) apply(w *World) error {
 		return err
 	}
 	have, size := col.units(c.Army)
-	training, _ := col.InTraining(c.Army)
-	other, _ := col.InTraining(!c.Army)
+	training := col.InTraining(c.Army)
 	n := size - math.Mod(*have+training, size)
-	soldiers := col.Army + col.Marines + training + other
+	soldiers := col.Army + col.Marines + training + col.InTraining(!c.Army)
 	switch {
 	case c.Army && !col.Type.TakesArmies():
 		return fmt.Errorf("%s has no room for an army", col.Name)
 	case soldiers+n > maxSoldiers*(float64(col.Population())+soldiers):
 		return fmt.Errorf("%s has too few people for %s: at most a tenth of them can be soldiers", col.Name, unitName(c.Army))
 	}
-	time := Time(marineTraining)
-	if c.Army {
-		time = armyTraining
-	}
 	old := min(n, col.Reservists(c.Army))
 	*col.reserve(c.Army) -= old
 	col.takePeople(int64(n))
-	col.enlist(Training{c.Army, true, old, w.Time + time/reserveSpeed})
-	col.enlist(Training{c.Army, false, n - old, w.Time + time})
+	for _, t := range []Training{{Reserve: true, People: old}, {People: n - old}} {
+		t.Army, t.Ordered, t.Ready = c.Army, w.Time, w.Time+trainingTime(c.Army, t.Reserve)
+		col.enlist(t)
+	}
 	return nil
 }
 
-// enlist adds t to those in training at colony c.
+// enlist adds t to those in training at colony c, together with others of its
+// kind ordered on the same day.
 func (c *Colony) enlist(t Training) {
 	if t.People == 0 {
 		return
 	}
 	for i := range c.Training {
-		if o := &c.Training[i]; o.Army == t.Army && o.Reserve == t.Reserve && o.Ready == t.Ready {
+		if o := &c.Training[i]; o.Army == t.Army && o.Reserve == t.Reserve && o.Ordered/Day == t.Ordered/Day {
 			o.People += t.People
 			return
 		}
@@ -247,7 +260,7 @@ func (c Demobilize) apply(w *World) error {
 		return err
 	}
 	have, size := col.units(c.Army)
-	training, _ := col.InTraining(c.Army)
+	training := col.InTraining(c.Army)
 	if *have+training == 0 {
 		return fmt.Errorf("%s has not got %s", col.Name, unitName(c.Army))
 	}
