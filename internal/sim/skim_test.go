@@ -133,3 +133,98 @@ func TestSurveyRefuelsWithoutColony(t *testing.T) {
 		t.Errorf("left with %.0f of %.0f kg propellant", before, s.Stats.Propellant)
 	}
 }
+
+// depotWorld returns refineWorld with a refinery habitat of ours at the giant
+// and, in place of the scout, a full ship of class name at Earth without
+// helium-3. All ship automation is on.
+func depotWorld(t *testing.T, name string) (*World, *Ship) {
+	t.Helper()
+	w, s := refineWorld(t)
+	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Depot", Body: 2, Type: StandardHabitat, Pops: []Pop{{Species: "human", Size: 1e5}}})
+	w.Colonies[1].Facilities[Refinery] = true
+	for _, cl := range StartingClasses() {
+		if cl.Name == name {
+			s.Stats = cl.Stats()
+		}
+	}
+	s.Body, s.Crew, s.HP = 1, s.Stats.Crew, s.Stats.HP
+	s.Supplies, s.Propellant, s.WarpFuel = s.Stats.Supplies, s.Stats.Propellant, 0
+	for _, a := range []*ShipAutomation{&w.SurveyAuto, &w.DefenseAuto, &w.TowingAuto, &w.Resettlement} {
+		a.Mode = Automatic
+	}
+	return w, s
+}
+
+func (w *World) shipAutomations() {
+	w.surveyAutomation()
+	w.defenseAutomation()
+	w.towingAutomation()
+	w.resettlement(false)
+	w.refuelIdle()
+}
+
+// An automatic ship of any kind with nothing better to do fetches helium-3
+// from a colony in its system, and stays there once its tanks are full.
+func TestIdleShipsTopUp(t *testing.T) {
+	const scout, colony, gunship, troops = "Wayfarer warp scout", "Exodus warp colony ship", "Lancer warp gunship", "Legion warp troop ship"
+	depot := func(w *World) *Colony { return &w.Colonies[1] }
+	for _, tt := range []struct {
+		name, class string
+		change      func(w *World, s *Ship)
+		want        bool
+	}{
+		{"scout", scout, nil, true},
+		{"colony ship", colony, nil, true},
+		{"gunship", gunship, nil, true},
+		{"troop ship", troops, nil, true},
+		{"liner", colony, func(w *World, s *Ship) { s.Stats.Passengers, s.Stats.Colonists = 1000, 0 }, true},
+		{"tug", colony, func(w *World, s *Ship) { s.Stats.Tow, w.Research.Known[TechAsteroidCapture] = true, true }, true},
+		{"tug before asteroid capture", colony, func(w *World, s *Ship) { s.Stats.Tow = true }, true},
+		{"full tanks", colony, func(w *World, s *Ship) { s.WarpFuel = s.Stats.WarpFuel }, false},
+		{"no tanks", colony, func(w *World, s *Ship) { s.Stats.WarpFuel = 0 }, false},
+		{"manual", colony, func(w *World, s *Ship) { s.Manual = true }, false},
+		{"defense automation off", gunship, func(w *World, s *Ship) { w.DefenseAuto.Mode = Manual }, false},
+		{"no refinery", colony, func(w *World, s *Ship) { depot(w).Facilities[Refinery] = false }, false},
+		{"blockaded depot", colony, func(w *World, s *Ship) { depot(w).Blockaded = true }, false},
+		{"depot of others", colony, func(w *World, s *Ship) { depot(w).Owner = 1 }, false},
+		{"depot in another system", colony, func(w *World, s *Ship) { w.Bodies[2].System = 1 }, false},
+		{"no propellant", colony, func(w *World, s *Ship) { s.Propellant = 0 }, false},
+		{"few supplies", colony, func(w *World, s *Ship) { s.Supplies = float64(s.Crew) }, false},
+		{"too many mouths", colony, func(w *World, s *Ship) { s.Colonists, s.Supplies = 10000, 10000*100 }, false},
+		{"colonists asleep", colony, func(w *World, s *Ship) { s.Colonists, s.Stats.Asleep = 10000, 10000 }, true},
+		{"colonists over a new world", colony, func(w *World, s *Ship) { s.Body, s.Colonists, s.Stats.Asleep = 3, 10000, 10000 }, false},
+		{"soldiers aboard", troops, func(w *World, s *Ship) { s.Marines = 100 }, false},
+		{"building", colony, func(w *World, s *Ship) { s.Queue = []BuildItem{{Habitat: StandardHabitat}} }, false},
+		{"over a foreign colony", gunship, func(w *World, s *Ship) {
+			s.Body = 3
+			w.Colonies = append(w.Colonies, Colony{ID: 2, Body: 3, Owner: 1})
+		}, false},
+	} {
+		w, s := depotWorld(t, tt.class)
+		if tt.change != nil {
+			tt.change(w, s)
+		}
+		w.shipAutomations()
+		if got := s.Trip != nil && s.Trip.Target == 2; got != tt.want || !got && s.Trip != nil {
+			t.Errorf("%s: sent %v, want %v: %+v", tt.name, got, tt.want, s.Trip)
+		}
+	}
+
+	w, s := depotWorld(t, colony)
+	w.shipAutomations()
+	s.Trip, s.Body = nil, 2
+	w.supplyShips()
+	if w.shipAutomations(); s.Trip != nil || s.WarpFuel != s.Stats.WarpFuel {
+		t.Errorf("at the depot: %g t of helium-3, trip %+v", s.WarpFuel, s.Trip)
+	}
+
+	// Advised automation asks first.
+	w, s = depotWorld(t, gunship)
+	w.DefenseAuto.Mode = Advised
+	if w.shipAutomations(); s.Trip != nil || len(w.DefenseAuto.Proposals) != 1 {
+		t.Fatalf("advised: trip %+v, proposals %v", s.Trip, w.DefenseAuto.Proposals)
+	}
+	if err := applyNow(w, AcceptDefenseProposals{}); err != nil || s.Trip == nil || s.Trip.Target != 2 {
+		t.Errorf("accepted: %v, trip %+v", err, s.Trip)
+	}
+}

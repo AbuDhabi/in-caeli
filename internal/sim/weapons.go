@@ -253,10 +253,10 @@ func (w *World) BattleAt(b BodyID) *Battle {
 // restockMissiles sends s, which has nothing to do, to the nearest munitions
 // factory of ours in its system once half of its missiles are gone, for
 // automation a.
-func (w *World) restockMissiles(s *Ship, a *ShipAutomation) {
+func (w *World) restockMissiles(s *Ship, a *ShipAutomation) bool {
 	left, full := s.Missiles()
 	if full == 0 || 2*left > full {
-		return
+		return false
 	}
 	at, near, best := w.bodyPlace(s.Body, w.Time), NoBody, math.Inf(1)
 	for i := range w.Colonies {
@@ -268,9 +268,11 @@ func (w *World) restockMissiles(s *Ship, a *ShipAutomation) {
 			near, best = c.Body, d
 		}
 	}
-	if near != NoBody && near != s.Body {
-		w.send(s, near, a, "to restock missiles at")
+	if near == NoBody || near == s.Body {
+		return false
 	}
+	w.send(s, near, a, "to restock missiles at")
+	return true
 }
 
 // arm gives the ships of a save from before weapons had a range the modules of

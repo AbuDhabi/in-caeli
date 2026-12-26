@@ -170,11 +170,12 @@ func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 // the trip to target. A ship may set out for a colony of ours without them,
 // but automation must not starve a crew that another colony could feed.
 func (w *World) feedsTrip(s *Ship, target BodyID) bool {
-	if s.Crew == 0 || s.Body == target {
+	eat := s.Eaters()
+	if eat == 0 || s.Body == target {
 		return true
 	}
 	tr, _, err := w.PlanTrip(s, target)
-	return err == nil && float64(tr.Arrive-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
+	return err == nil && float64(tr.Arrive-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(eat)
 }
 
 // wellSupplied reports whether s can go to colony c without starving on the
@@ -219,7 +220,7 @@ func (w *World) haven(s *Ship, base *Colony, contact bool) *Colony {
 // restock sends s, which has nothing to do, back into contact, or to base if
 // it is short of what base has. A ship at its base is serviced daily.
 func (w *World) restock(s *Ship, base *Colony, a *ShipAutomation) {
-	if w.returnToContact(s, a) {
+	if w.returnToContact(s, a) || w.topUp(s, a) {
 		return
 	}
 	if base != nil && s.Body != base.Body {
@@ -539,7 +540,7 @@ func (AcceptSurveyProposals) apply(w *World) error {
 // defenseAutomation runs daily: each idle armed ship not already in a
 // fight goes to the nearest player colony in its system that has enemy
 // fleets in orbit. One without such a colony, or without missiles for its only
-// weapons, restocks if it has to.
+// weapons, restocks if it has to, also with helium-3.
 func (w *World) defenseAutomation() {
 	a := &w.DefenseAuto
 	a.Proposals = a.Proposals[:0]
@@ -564,8 +565,8 @@ func (w *World) defenseAutomation() {
 			}
 		}
 		if target == NoBody {
-			if !s.Bombard && !w.returnToContact(s, a) {
-				w.restockMissiles(s, a)
+			if !s.Bombard && !w.returnToContact(s, a) && !w.restockMissiles(s, a) {
+				w.topUp(s, a)
 			}
 			continue
 		}

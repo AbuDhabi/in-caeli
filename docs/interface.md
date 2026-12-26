@@ -346,7 +346,8 @@ model:
 - Policies are a few sliders or choices per area (for example construction:
   priorities for industry, housing, research, defense). Not scripts.
 - Automation can be set globally per area and overridden per colony, fleet
-  or ship. Built per ship: a manual ship gets no automated jobs (F7).
+  or ship. Built per ship: a manual ship gets no automated jobs (F7), and does
+  not [fetch helium-3](design/ships.md#automation-of-ships) when idle.
 - The automation screen (F9) lists all areas with their mode and policy.
 - Actions taken by automation appear in the event log with an "auto" mark,
   so the player can see what happened and why.

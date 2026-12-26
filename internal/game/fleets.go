@@ -430,7 +430,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	if sh.Manual {
 		auto = "Automatic: off"
 	}
-	l.button(auto, "Off: automation gives this ship no new jobs. It finishes its current one.", sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual})
+	l.button(auto, "On: automation may give this ship jobs, and when it is idle it fetches helium-3 from a colony in its system. Off: it gets no new jobs, but finishes its current one.", sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual})
 	if w.CanBombard(sh) == nil {
 		bombard := "Bombard: off"
 		if sh.Bombard {

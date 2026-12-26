@@ -657,6 +657,21 @@ manual, as before. Defense automation sends idle armed ships to blockaded
 colonies in their system, and to a munitions factory there once half of their
 missiles are gone. It mobilizes nobody and moves no soldiers.
 
+An automatic ship with warp fuel tanks that are not full and with nothing better
+to do goes to a colony of ours in its system that has helium-3: a habitat with a
+refinery at a gas or ice giant (human). It stays there until it gets a job.
+
+- It goes only if its propellant takes it there and its supplies, with a margin
+  of 20%, last everyone aboard who is awake. The colony must not be blockaded.
+- Ships that survey, defense, towing or resettlement automation runs follow the
+  mode of that automation. The others, such as colony and construction ships,
+  only have their own switch (automatic or manual).
+- A ship stays where it is while it builds, tows or bombards, has soldiers
+  aboard, is at someone else's colony, or fills its tanks with its own scoops.
+  One with colonists aboard leaves only from a colony of ours.
+- It does not go to a giant without such a colony to use its scoops. Only survey
+  ships do that.
+
 ## What goes away
 
 Cargo bays, freighters, facility kits, spaceports, tankers, helium-3 trade,

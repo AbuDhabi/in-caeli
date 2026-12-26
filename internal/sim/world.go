@@ -76,6 +76,7 @@ func (w *World) Tick() {
 		w.defenseAutomation()
 		w.towingAutomation()
 		w.resettlement(false)
+		w.refuelIdle()
 		w.terraformStep()
 	}
 	if w.Time.IsMonthStart() {

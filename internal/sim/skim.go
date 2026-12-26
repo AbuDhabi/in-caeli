@@ -114,3 +114,43 @@ func (w *World) fuelStop(s *Ship, base *Colony, helium, abroad bool) (BodyID, bo
 	}
 	return best, best != NoBody
 }
+
+// topUp sends s, which has nothing better to do, to the nearest colony of ours
+// in its system that has helium-3 if its warp fuel tanks are not full, for
+// automation a (human). It reports whether s should go. A ship stays that is
+// building or towing, that has soldiers aboard, that is at someone else's
+// colony, or that fills its tanks where it is.
+func (w *World) topUp(s *Ship, a *ShipAutomation) bool {
+	if s.Stats.WarpFuel-s.WarpFuel < 1 || len(s.Queue) > 0 || w.tows(s) || w.Tug(s) != nil || s.Asteroid != 0 ||
+		s.Soldiers() > 0 || w.harvest(s, true) > 0 {
+		return false
+	}
+	for c := range w.ColoniesAt(s.Body) {
+		if c.Owner != 0 {
+			return false
+		}
+	}
+	t := *s
+	t.Stats.Scoop = 0 // only colonies
+	to, ok := w.fuelStop(&t, nil, true, false)
+	if ok {
+		w.send(s, to, a, "to take on helium-3 at")
+	}
+	return ok
+}
+
+// refuelIdle runs daily: ships that no other automation runs, such as colony
+// and construction ships, top up their helium-3. People aboard may be meant for
+// the world they orbit, so a ship with colonists leaves only a colony of ours.
+func (w *World) refuelIdle() {
+	auto := ShipAutomation{Mode: Automatic}
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if s.Manual || s.Trip != nil || s.Task.Kind != TaskNone || !s.Flown() || s.isSurveyor() || s.isLiner() ||
+			s.Stats.Attack > 0 || s.Stats.Tow && w.Research.Known[TechAsteroidCapture] ||
+			s.Colonists > 0 && w.ownAt(s.Body, nil) == nil {
+			continue
+		}
+		w.topUp(s, &auto)
+	}
+}

@@ -140,7 +140,9 @@ func (w *World) resettlement(accepted bool) {
 			}
 		}
 		if target == nil {
-			w.returnToContact(s, a)
+			if !w.returnToContact(s, a) {
+				w.topUp(s, a)
+			}
 			continue
 		}
 		if w.keepsLink(s, target.Body) {
