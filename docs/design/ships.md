@@ -250,12 +250,15 @@ A habitat is built like a ship but is a colony (see
 
 - People awake aboard use one person-day of supplies a day, 0.5 kg, while
   the ship is not at a player colony. Every player colony refills supplies
-  for free.
+  for free, on arrival and then daily.
 - Out of supplies, a ship loses 5% of its crew, passengers and soldiers who
   are awake per day, at least one person.
 - Automated ships need supplies only for the people they carry.
 - A trip longer than the supplies last is refused, except that a ship may
   always head for a player colony when only its crew goes hungry on the way.
+- A ship whose supplies are gone (less than a day left) may go anywhere: its
+  people starve where they are, too (human). Only at a player colony, where
+  they are fed, does it wait until it has supplies for the trip.
 
 ## Sublight travel
 
@@ -391,9 +394,10 @@ it passes over a colony that it would starve on the way to or be stuck at.
 - A ship in orbit founds the colony when told to. It can also be **sent to
   colonize** a world: it founds the colony in the hour it arrives, so its
   people do not live on its supplies in orbit until someone notices (human).
-  It leaves only with supplies for the whole trip. The order can also be given
-  to a ship already on its way there, at no cost, and called off again; a new
-  course calls it off too.
+  It leaves only with supplies for the whole trip, or with none left at all
+  (see [Supplies](#supplies)). The order can also be given to a ship already
+  on its way there, at no cost, and called off again; a new course calls it
+  off too.
 - If another ship of ours was faster, the people join that colony if it has
   room for all of them. If not, or if the world turns out to be the home of a
   civilization, the ship waits in orbit and a message says why.

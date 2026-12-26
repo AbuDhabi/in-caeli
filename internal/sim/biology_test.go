@@ -214,7 +214,7 @@ func TestPassengersEat(t *testing.T) {
 }
 
 // Passengers may not set out on a trip their supplies do not last, even to
-// a colony.
+// a colony, unless the supplies are gone and they starve where they are.
 func TestHungryPassengersStay(t *testing.T) {
 	w := solarWorld()
 	cl := StartingClasses()[slices.IndexFunc(StartingClasses(), func(c ShipClass) bool { return strings.HasPrefix(c.Name, "Caravel") })]
@@ -228,7 +228,32 @@ func TestHungryPassengersStay(t *testing.T) {
 		t.Errorf("empty liner cannot go home: %v", err)
 	}
 	s.Colonists = 6000
+	s.Supplies = 2 * float64(s.Eaters())
 	if _, _, err := w.PlanTrip(s, 1); err == nil {
 		t.Error("6 000 passengers leave for a colony short of life support")
+	}
+	s.Supplies = 0
+	for _, b := range []BodyID{0, 1} {
+		if _, _, err := w.PlanTrip(s, b); err != nil {
+			t.Errorf("starving ship may not go to %s: %v", w.Bodies[b].Name, err)
+		}
+	}
+	if err := (MoveShip{Ship: s.ID, Target: 0}).apply(w); err != nil {
+		t.Fatal(err)
+	}
+	w.Time += Day
+	if _, _, err := w.PlanTrip(s, 1); err != nil {
+		t.Errorf("starving ship may not turn around: %v", err)
+	}
+
+	// At a colony of ours people are fed, so they wait for supplies there. A
+	// ship that arrives is restocked at once.
+	s.Body, s.Trip = 1, nil
+	if _, _, err := w.PlanTrip(s, 2); err == nil {
+		t.Error("ship without supplies leaves a colony that feeds it")
+	}
+	s.Body, s.Trip = NoBody, &Trip{Target: 1, Arrive: w.Time}
+	if w.moveShips(); s.Supplies != s.Stats.Supplies {
+		t.Errorf("%g of %g person-days on arrival", s.Supplies, s.Stats.Supplies)
 	}
 }

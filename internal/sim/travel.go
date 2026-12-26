@@ -170,11 +170,11 @@ func (w *World) PlanTrip(s *Ship, target BodyID) (Trip, float64, error) {
 	}
 	// A ship may always head for a colony of ours to restock, even if the crew
 	// goes hungry on the way, but not with hungry passengers or soldiers.
-	restock := false
-	if s.awake() == 0 && s.awakeTroops() == 0 && w.ownAt(target, nil) != nil {
-		restock = true
-	}
-	if s.Eaters() > 0 && !restock && float64(tr.Arrive-tr.Depart)/float64(Day) > s.SupplyDays() {
+	restock := s.awake() == 0 && s.awakeTroops() == 0 && w.ownAt(target, nil) != nil
+	// Once the supplies are gone people starve wherever the ship is, so it may
+	// go anywhere (human). At a colony of ours they are fed.
+	starving := s.Eaters() > 0 && s.SupplyDays() < 1 && (s.Trip != nil || w.ownAt(s.Body, nil) == nil)
+	if s.Eaters() > 0 && !restock && !starving && float64(tr.Arrive-tr.Depart)/float64(Day) > s.SupplyDays() {
 		return Trip{}, 0, fmt.Errorf("%s has supplies for %.0f days; the trip takes %.0f days",
 			s.Name, s.SupplyDays(), float64(tr.Arrive-tr.Depart)/float64(Day))
 	}
@@ -243,6 +243,7 @@ func (w *World) moveShips() {
 			s.Trip = nil
 			w.deliverAsteroid(s)
 			w.arriveHabitat(s)
+			w.service(s) // now, so that it can leave again within the day
 			w.visit(w.SystemOf(s.Body))
 			w.shipEvent(s, EventShipArrived, -1, false, "%s arrived at %s", s.Name, w.Bodies[s.Body].Name)
 		}
