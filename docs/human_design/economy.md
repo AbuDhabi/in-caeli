@@ -63,7 +63,7 @@ population reproduces quickly and desires few luxuries; indulgences allocation i
 high decadence, population reproduces slowly (which can be too slow for replacement, never mind
 growth) and requires massive allocation of indulgences. Decadence is independent of stability,
 but tends to coincide with it. Over time, decadence tends to rise, possibly kept in check by low
-world habitability, ground combat and policies.
+world habitability, ground combat, orbital bombardment and policies.
 
 ## Stability
 
