@@ -11,8 +11,8 @@ citizens.
 
 Militia form 0.1% of the population of a world or habitat, and are normal productive
 citizens. They mobilize and fight when their world is attacked by enemy forces on the
-ground (including internal conflicts such as machine uprisings). They're not very at
-fighting, but numerous. They can't be transported elsewhere except as simply
+ground (including internal conflicts such as machine uprisings). They're not very good
+at fighting, but numerous. They can't be transported elsewhere except as simply
 resettling populations.
 
 ### Armies
