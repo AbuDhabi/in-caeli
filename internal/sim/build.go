@@ -64,7 +64,7 @@ func (w *World) ShipBuildPoints(s *Ship) float64 {
 	if !s.constructs() || w.hostileAt(s.Body) {
 		return 0
 	}
-	points := s.Stats.Build * w.Modifier(ModIndustry) * w.ShipPower(s)
+	points := s.Stats.Build * w.Modifier(ModIndustry) * w.ShipOutput(s)
 	if w.Research.Known[TechSwarmRobotics] {
 		points *= swarmBuild
 	}

@@ -25,6 +25,7 @@ type Trip struct {
 	Depart, Arrive Time
 	Accel          float64 // m/s², constant (the planner ignores mass lost to burning)
 	Cruise         float64 // m/s, top speed
+	Drift          bool    // nobody can brake: it ends where the ship leaves the system; Target is then only a body of that system
 	FTL            *FTL    // set for a trip to another system; then the fields above span the whole trip
 }
 
@@ -57,7 +58,7 @@ func (tr *Trip) distanceAt(tau float64) float64 {
 	switch {
 	case tau <= accelTime:
 		return 0.5 * a * tau * tau
-	case tau >= dur-accelTime:
+	case !tr.Drift && tau >= dur-accelTime:
 		r := dur - tau
 		return d - 0.5*a*r*r
 	default:
@@ -231,10 +232,25 @@ func (w *World) sublight(s *Ship, x0, y0 float64, t0 Time, target, frame BodyID,
 }
 
 // moveShips ends trips that have arrived. A ship visits a system when it
-// drops out of warp there, before it reaches a body. It runs every tick.
+// drops out of warp there, before it reaches a body. Ships that nobody can
+// fly drift out of the system and are lost. It runs every tick.
 func (w *World) moveShips() {
+	var lost []ShipID
 	for i := range w.Ships {
 		s := &w.Ships[i]
+		if s.Trip != nil && !s.Trip.Drift && !s.Flown() && w.Tug(s) == nil && w.drift(s) {
+			lost = append(lost, s.ID)
+			if t := w.Towed(s); t != nil {
+				lost = append(lost, t.ID)
+			}
+			continue
+		}
+		if s.Trip != nil && s.Trip.Drift {
+			if w.Time >= s.Trip.Arrive {
+				lost = append(lost, s.ID)
+			}
+			continue
+		}
 		if s.Trip != nil && s.Trip.FTL != nil && w.Time >= s.Trip.FTL.Exit() {
 			w.visit(s.Trip.FTL.To)
 		}
@@ -247,6 +263,15 @@ func (w *World) moveShips() {
 			w.visit(w.SystemOf(s.Body))
 			w.shipEvent(s, EventShipArrived, -1, false, "%s arrived at %s", s.Name, w.Bodies[s.Body].Name)
 		}
+	}
+	for _, id := range lost {
+		s := w.Ship(id)
+		text := s.Name + " is lost in interstellar space"
+		if n := s.People(); n > 0 {
+			text += fmt.Sprintf(" with %d aboard", n)
+		}
+		w.event(EventShipArrived, -1, false, "%s", text)
+		w.dropShip(s)
 	}
 }
 
@@ -311,6 +336,9 @@ func (c MoveShip) apply(w *World) error {
 	s := w.Ship(c.Ship)
 	if s == nil {
 		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	if !s.Flown() {
+		return fmt.Errorf("%s has no crew or automation left to fly it", s.Name)
 	}
 	tr, dv, err := w.PlanTrip(s, c.Target)
 	if err != nil {

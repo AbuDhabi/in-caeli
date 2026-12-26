@@ -107,7 +107,7 @@ func (c Colonize) apply(w *World) error {
 	if err := w.CanColonize(s, c.Target); err != nil {
 		return err
 	}
-	if s.TripTarget() != c.Target {
+	if s.TripTarget() != c.Target || s.Trip != nil && s.Trip.Drift {
 		if err := (MoveShip{Ship: c.Ship, Target: c.Target}).apply(w); err != nil {
 			return err
 		}

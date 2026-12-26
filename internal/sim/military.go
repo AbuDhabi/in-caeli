@@ -87,7 +87,7 @@ func (w *World) ShipFirepower(s *Ship) float64 {
 func (w *World) intercepted(ships []*Ship, d float64) float64 {
 	stop := 0.0
 	for _, s := range ships {
-		stop += s.Stats.Intercept * w.ShipPower(s)
+		stop += s.Stats.Intercept * w.ShipOutput(s)
 	}
 	return min(stop, interceptMax*d)
 }
@@ -97,7 +97,7 @@ func (w *World) intercepted(ships []*Ship, d float64) float64 {
 func (w *World) jamming(ships []*Ship) float64 {
 	through := 1.0
 	for _, s := range ships {
-		through *= 1 - s.Stats.Jamming*w.ShipPower(s)
+		through *= 1 - s.Stats.Jamming*w.ShipOutput(s)
 	}
 	return min(1-through, jammingMax)
 }
@@ -203,7 +203,7 @@ func (w *World) bombardFire(c *Colony) float64 {
 	fire := 0.0
 	for i := range w.Ships {
 		if s := &w.Ships[i]; s.Bombard && s.Trip == nil && s.Body == c.Body && w.CanBombard(s) == nil {
-			fire += w.ShipFirepower(s) * w.ShipPower(s)
+			fire += w.ShipFirepower(s) * w.ShipOutput(s)
 		}
 	}
 	return fire

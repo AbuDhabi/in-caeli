@@ -241,7 +241,10 @@ each scrolling by itself:
    designer in place of the columns.
 
 Ship details show propellant and helium-3, supplies in days, crew, people
-aboard, power share, hull, firepower, interception and contact. Automation
+aboard, power share, hull, firepower, interception and contact. A ship
+short of [crew or automation](design/ships.md#losing-crew-or-automation) shows
+how much is left and the strength it works at. One that drifts for want of them
+shows when it is lost; the ship list says that it drifts too. Automation
 rows for survey, resettlement, defense and comet towing are at the bottom of
 column 1.
 

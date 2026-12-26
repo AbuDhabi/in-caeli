@@ -101,11 +101,12 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 // shipLine is ship sh's text in the list: name, place, job, and whether it is
 // manual or, for age hours, out of contact.
 func shipLine(w *sim.World, sh *sim.Ship, age sim.Time) string {
-	text := sh.Name + " at "
-	if sh.Trip != nil {
-		text = sh.Name + " → "
+	text := sh.Name + " at " + w.Bodies[sh.TripTarget()].Name
+	if sh.Trip != nil && sh.Trip.Drift {
+		text = sh.Name + " drifts out of " + w.Systems[w.SystemOf(sh.TripTarget())].Name
+	} else if sh.Trip != nil {
+		text = sh.Name + " → " + w.Bodies[sh.TripTarget()].Name
 	}
-	text += w.Bodies[sh.TripTarget()].Name
 	if job := shipJob(w, sh); job != "" {
 		text += ", " + job
 	}

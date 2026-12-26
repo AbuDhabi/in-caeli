@@ -106,8 +106,9 @@ func TestBattle(t *testing.T) {
 			t.Errorf("%d Sentinels: fleets %d, ships %d", tc.ships, len(w.Fleets), len(w.Ships))
 		}
 	}
-	// Five ships with Lanchester losses: one ship is lost to the damage
-	// while the fleet lives (500 HP / (5 x 30 x 1.1²) = 3 hours, 300 damage).
+	// Five ships with Lanchester losses: each hour one ship loses half its hull
+	// and with it half its crew, so they fire at 5, 4.5 and 4 times 30 x 1.1²,
+	// 490 of the fleet's 500 HP in 3 hours. It lives a fourth: 400 damage.
 	w, p := warWorld()
 	for range 5 {
 		warship(w, sentinel)
@@ -116,7 +117,7 @@ func TestBattle(t *testing.T) {
 	for range 10 {
 		w.combatStep()
 	}
-	if len(w.Ships) != 4 || p.Lost != 500 || p.Inflicted != 300 {
+	if len(w.Ships) != 3 || p.Lost != 500 || p.Inflicted != 400 {
 		t.Errorf("ships %d, lost %g, inflicted %g", len(w.Ships), p.Lost, p.Inflicted)
 	}
 }

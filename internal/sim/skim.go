@@ -11,7 +11,7 @@ func (w *World) harvest(s *Ship, dry bool) (tanks float64) {
 	if s.Trip != nil || !w.Bodies[s.Body].Kind.IsGiant() {
 		return 0
 	}
-	rate := s.Stats.Scoop * w.ShipPower(s)
+	rate := s.Stats.Scoop * w.ShipOutput(s)
 	fuel := min(rate, max(0, s.Stats.Propellant-s.Propellant)/tonne)
 	helium := min(rate, max(0, s.Stats.WarpFuel-s.WarpFuel))
 	if !dry {
@@ -101,7 +101,7 @@ func (w *World) fuelStop(s *Ship, base *Colony, helium, abroad bool) (BodyID, bo
 			}
 			need = max(need, helium)
 			t.Body = b.ID
-			rate := s.Stats.Scoop * w.ShipPower(&t)
+			rate := s.Stats.Scoop * w.ShipPower(&t) * s.Staff()
 			if rate <= 0 {
 				continue
 			}

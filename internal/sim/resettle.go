@@ -106,7 +106,7 @@ func (w *World) resettlement(accepted bool) {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if !s.isLiner() || s.Trip != nil || (s.Crew == 0 && !s.Stats.Automated) {
+		if !s.isLiner() || s.Trip != nil || !s.Flown() {
 			continue
 		}
 		if s.Task.Kind == TaskResettle {

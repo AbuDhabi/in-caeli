@@ -55,15 +55,17 @@ func (w *World) startSurveys() {
 }
 
 // SurveyRate returns the survey points ship s makes per day at full power,
-// with technology.
-func (w *World) SurveyRate(s *Ship) float64 { return s.Stats.Survey * w.Modifier(ModSurvey) }
+// with technology and the crew or automation it has left.
+func (w *World) SurveyRate(s *Ship) float64 {
+	return s.Stats.Survey * w.Modifier(ModSurvey) * s.Staff()
+}
 
 // surveyStep runs the daily survey step: ships with survey instruments in
 // orbit of a body that is not yet surveyed add their survey points.
 func (w *World) surveyStep() {
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if s.Trip != nil || s.Stats.Survey == 0 || int(s.Body) >= len(w.Surveys) || (s.Crew == 0 && !s.Stats.Automated) {
+		if s.Trip != nil || s.Stats.Survey == 0 || int(s.Body) >= len(w.Surveys) || !s.Flown() {
 			continue
 		}
 		sv := &w.Surveys[s.Body]

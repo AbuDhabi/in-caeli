@@ -170,6 +170,10 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("In contact")
 	}
 	switch {
+	case s.Trip != nil && s.Trip.Drift:
+		line("Drifting    out of %s", w.Systems[w.SystemOf(s.Trip.Target)].Name)
+		line("Lost        %v", s.Trip.Arrive)
+		line("Speed       %.1f km/s top", s.Trip.Cruise/1e3)
 	case s.Trip != nil:
 		line("Flying to   %s", w.Bodies[s.Trip.Target].Name)
 		line("Arrives     %v", s.Trip.Arrive)
@@ -184,12 +188,18 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Helium-3    %.0f of %.0f t", s.WarpFuel, st.WarpFuel)
 	}
 	switch {
+	case s.AutomationLost > 0:
+		left, _ := s.Automation()
+		line("Automation  %d of %d modules left", left, left+s.AutomationLost)
 	case st.Automated:
 		line("Automated, no crew")
-	case s.Crew > 0:
+	case s.Crew >= st.Crew:
 		line("Crew        %d", s.Crew)
 	default:
-		line("Crew        none (lost)")
+		line("Crew        %d of %d", s.Crew, st.Crew)
+	}
+	if staff := s.Staff(); staff < 1 {
+		line("Works at    %.0f%% of full strength", 100*staff)
 	}
 	if s.Eaters() > 0 {
 		line("Supplies    %.0f days", s.SupplyDays())

@@ -39,7 +39,7 @@ func (w *World) Codebreaking() bool { return w.Research.Known[TechCryptanalysis]
 
 // cloneRate returns how fast ship s builds its copy, industry points a day.
 func (w *World) cloneRate(s *Ship) float64 {
-	return s.Stats.Replicate * w.Modifier(ModIndustry) * w.Modifier(ModShipbuilding) * w.ShipPower(s)
+	return s.Stats.Replicate * w.Modifier(ModIndustry) * w.Modifier(ModShipbuilding) * w.ShipOutput(s)
 }
 
 // CloneDays returns how many days ship s takes to copy itself where it is.
@@ -52,6 +52,8 @@ func (w *World) CanClone(s *Ship) error {
 		return fmt.Errorf("%s has no von Neumann module", s.Name)
 	case !s.Stats.Automated:
 		return fmt.Errorf("%s needs automation modules: nobody would crew the copy", s.Name)
+	case !s.Flown():
+		return fmt.Errorf("%s has lost its automation modules", s.Name)
 	case s.Trip != nil || !w.Bodies[s.Body].Kind.IsBelt():
 		return fmt.Errorf("%s is not at an asteroid or comet belt", s.Name)
 	case s.Task.Kind == TaskClone:

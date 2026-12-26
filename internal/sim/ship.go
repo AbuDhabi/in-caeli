@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -32,6 +33,8 @@ type Ship struct {
 	Manual     bool        // automation gives it no new jobs
 	Bombard    bool        // it bombards enemy colonies it orbits
 	Queue      []BuildItem // ships and habitats its construction modules build, in this order
+
+	AutomationLost int // automation modules destroyed and not yet replaced
 
 	Silent *Silence[Ship] // out of contact since then, or nil in contact; set every tick
 }
@@ -76,12 +79,17 @@ func shipName(class string, id ShipID) string {
 }
 
 // service resupplies ship s, for free, if it is at a colony of ours that is
-// not blockaded, and fills its tanks if one there has a fuel refinery: with
-// propellant, and at a gas or ice giant also with helium-3, which comes from
-// nowhere else (human).
+// not blockaded, replaces missing crew if one there has twice as many people,
+// and fills its tanks if one there has a fuel refinery: with propellant, and at
+// a gas or ice giant also with helium-3, which comes from nowhere else (human).
 func (w *World) service(s *Ship) {
 	if w.ownAt(s.Body, func(c *Colony) bool { return !c.Blockaded }) == nil {
 		return
+	}
+	if n := int64(s.Stats.Crew - s.Crew); n > 0 {
+		if c := w.ownAt(s.Body, func(c *Colony) bool { return !c.Blockaded && c.Population() >= 2*n }); c != nil {
+			s.Crew += int(c.takePeople(n))
+		}
 	}
 	s.resupply()
 	if w.ownAt(s.Body, (*Colony).refuels) != nil {
@@ -228,9 +236,9 @@ const crewLossPerDay = 0.05
 // supplyShips runs the daily supply step: ships at a colony of ours that is
 // not blockaded are serviced; ships away from our colonies use a person-day
 // for everyone aboard who is awake, and lose people when supplies run out.
-// Shipyards and construction ships repair the ships at their body,
-// self-healing hulls repair themselves anywhere, and fuel scoops fill the
-// tanks of ships at a giant.
+// Shipyards and construction ships repair the ships at their body and replace
+// automation modules, self-healing hulls repair themselves anywhere, and fuel
+// scoops fill the tanks of ships at a giant.
 func (w *World) supplyShips() {
 	repair := w.repairs()
 	for i := range w.Ships {
@@ -238,7 +246,10 @@ func (w *World) supplyShips() {
 		w.harvest(s, false)
 		heal := s.Stats.Repair
 		if s.Trip == nil {
-			heal += repair[s.Body]
+			r := repair[s.Body]
+			heal += r
+			_, need := s.Automation()
+			s.AutomationLost = max(0, s.AutomationLost-int(math.Ceil(r*float64(need))))
 		}
 		s.HP = min(s.Stats.HP, s.HP+heal*s.Stats.HP)
 		if s.Trip == nil {
@@ -272,12 +283,12 @@ func (w *World) supplyShips() {
 
 // repairs returns the share of their hit points that ships at each body get
 // back today from a shipyard of ours that is not blockaded, or from a
-// construction ship, which works at the share of power it has.
+// construction ship, which works at its ShipOutput.
 func (w *World) repairs() map[BodyID]float64 {
 	at := map[BodyID]float64{}
 	for i := range w.Ships {
 		if s := &w.Ships[i]; s.constructs() {
-			at[s.Body] = max(at[s.Body], repairPerDay*w.ShipPower(s))
+			at[s.Body] = max(at[s.Body], repairPerDay*w.ShipOutput(s))
 		}
 	}
 	for i := range w.Colonies {
@@ -291,7 +302,7 @@ func (w *World) repairs() map[BodyID]float64 {
 // constructs reports whether s has a construction module that can work: it
 // orbits a body and someone runs it.
 func (s *Ship) constructs() bool {
-	return s.Stats.Build > 0 && s.Trip == nil && (s.Crew > 0 || s.Stats.Automated)
+	return s.Stats.Build > 0 && s.Trip == nil && s.Flown()
 }
 
 // SetShipManual takes a ship off automation (Manual true) or puts it back.

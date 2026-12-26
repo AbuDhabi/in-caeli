@@ -216,7 +216,7 @@ func (w *World) CutOff(ss ...*Ship) []*Colony {
 		return nil
 	}
 	others := func(o *Ship) bool {
-		return !slices.Contains(ss, o) && o.Trip != nil && w.SystemOf(o.Trip.Target) != w.ShipPlace(o, w.Time).System
+		return !slices.Contains(ss, o) && o.Trip != nil && (o.Trip.Drift || w.SystemOf(o.Trip.Target) != w.ShipPlace(o, w.Time).System)
 	}
 	return w.cut(w.contactNetwork(others, -1),
 		w.contactNetwork(func(o *Ship) bool { return slices.Contains(ss, o) || others(o) }, -1))

@@ -109,7 +109,7 @@ func (w *World) towingAutomation() {
 	}
 	coming := map[BodyID]float64{} // water on its way, share of the surface
 	for i := range w.Ships {
-		if s := &w.Ships[i]; s.Asteroid != 0 && s.Trip != nil {
+		if s := &w.Ships[i]; s.Asteroid != 0 && s.Trip != nil && !s.Trip.Drift {
 			coming[s.Trip.Target] += rockWater(s.Asteroid, &w.Bodies[s.Trip.Target])
 		}
 	}
@@ -143,7 +143,7 @@ func (w *World) towingAutomation() {
 func (w *World) idleTug(s *Ship) bool {
 	return s.Stats.Tow && !s.Manual && s.Trip == nil && s.Task.Kind == TaskNone && s.Asteroid == 0 &&
 		!w.tows(s) && w.Tug(s) == nil && len(s.Queue) == 0 && s.Colonists == 0 && s.Troops == 0 &&
-		(s.Crew > 0 || s.Stats.Automated)
+		s.Flown()
 }
 
 // nextRock returns the belt where tug s should fetch a rock, and the world

@@ -27,10 +27,10 @@ func (w *World) hostileAt(b BodyID) bool {
 	return false
 }
 
-// armedAt reports whether an armed player ship is in orbit of b.
+// armedAt reports whether an armed player ship that can fight is in orbit of b.
 func (w *World) armedAt(b BodyID) bool {
 	for i := range w.Ships {
-		if s := &w.Ships[i]; s.Trip == nil && s.Body == b && s.Stats.Attack > 0 {
+		if s := &w.Ships[i]; s.Trip == nil && s.Body == b && s.Stats.Attack > 0 && s.Flown() {
 			return true
 		}
 	}
@@ -106,7 +106,7 @@ func (w *World) battle(b BodyID) {
 		ours += w.laserFire(c)
 	}
 	for _, s := range ships {
-		ours += s.Stats.Attack * w.ShipPower(s) * w.navyFactor()
+		ours += s.Stats.Attack * w.ShipOutput(s) * w.navyFactor()
 	}
 	ours *= w.PlayerFactor() * combatRate
 	if w.Codebreaking() {
@@ -131,7 +131,7 @@ func (w *World) battle(b BodyID) {
 			break
 		}
 		take := min(d, s.HP)
-		s.HP -= take
+		w.hit(s, take)
 		d -= take
 		dealt += take
 		if s.HP <= 0 {

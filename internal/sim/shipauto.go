@@ -69,14 +69,16 @@ func (w *World) surveyAutomation() {
 			continue
 		}
 		if s.Trip != nil {
-			claimed[s.Trip.Target] = true
+			if !s.Trip.Drift {
+				claimed[s.Trip.Target] = true
+			}
 		} else if !w.surveyDone(s.Body) {
 			claimed[s.Body] = true
 		}
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if !s.isSurveyor() || s.Manual || s.Task.Kind == TaskHaul || s.Task.Kind == TaskClone || s.Trip != nil || !w.surveyDone(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+		if !s.isSurveyor() || s.Manual || s.Task.Kind == TaskHaul || s.Task.Kind == TaskClone || s.Trip != nil || !w.surveyDone(s.Body) || !s.Flown() {
 			continue
 		}
 		home := w.restockColony(s)
@@ -473,7 +475,7 @@ func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony,
 type ftlKey struct {
 	body, target, base             BodyID
 	stats                          ClassStats
-	crew                           int
+	crew, automationLost           int
 	supplies, propellant, warpFuel float64
 }
 
@@ -482,7 +484,7 @@ func (w *World) canSurveyFTLMemo(s *Ship, target BodyID, base *Colony, ftl map[f
 	if s.Towing != 0 || s.TowedBy != 0 || w.TowedHabitat(s) != nil {
 		return w.canSurveyFTL(s, target, base)
 	}
-	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.Supplies, s.Propellant, s.WarpFuel}
+	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.AutomationLost, s.Supplies, s.Propellant, s.WarpFuel}
 	ok, seen := ftl[k]
 	if !seen {
 		ok = w.canSurveyFTL(s, target, base)
@@ -545,7 +547,7 @@ func (w *World) defenseAutomation() {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if s.Stats.Attack == 0 || s.Manual || s.Task.Kind == TaskHaul || s.Task.Kind == TaskClone || s.Trip != nil || w.hostileAt(s.Body) || (s.Crew == 0 && !s.Stats.Automated) {
+		if s.Stats.Attack == 0 || s.Manual || s.Task.Kind == TaskHaul || s.Task.Kind == TaskClone || s.Trip != nil || w.hostileAt(s.Body) || !s.Flown() {
 			continue
 		}
 		sx, sy := w.BodyPosition(s.Body, w.Time)

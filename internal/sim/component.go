@@ -197,6 +197,7 @@ type ClassStats struct {
 	Supplies        float64 // person-days capacity
 	Crew, Berths    int
 	Automated       bool    // needs no crew: enough automation for its mass
+	Automation      int     // automation modules
 	Survey          float64 // survey points per day
 	Colonists       int64
 	Passengers      int64
@@ -265,6 +266,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Reactor += comp.Reactor * n
 		s.Solar += comp.Solar * n
 	}
+	s.Automation = c.Count(CompAutomation)
 	if s.Automated = automates >= s.DryMass; s.Automated {
 		s.Crew = 0
 	}

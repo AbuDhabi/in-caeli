@@ -185,7 +185,8 @@ Ships and habitats are built in two places (human):
 - New ships start with full supplies, and with the fuels their place of
   construction supplies (see [Fuel](#fuel)).
 - A shipyard or a construction ship also repairs damaged ships at the same
-  body, 10% of their hit points a day, for free.
+  body, 10% of their hit points a day, for free, and replaces lost
+  [automation modules](#losing-crew-or-automation).
 - **Von Neumann module** (human: at comet or asteroid fields): an automated
   ship with one copies itself in a belt, one copy per order. The module makes
   5 points a day toward the ship's price, times the industry technologies.
@@ -252,13 +253,54 @@ A habitat is built like a ship but is a colony (see
   the ship is not at a player colony. Every player colony refills supplies
   for free, on arrival and then daily.
 - Out of supplies, a ship loses 5% of its crew, passengers and soldiers who
-  are awake per day, at least one person.
+  are awake per day, at least one person. See
+  [Losing crew or automation](#losing-crew-or-automation).
 - Automated ships need supplies only for the people they carry.
 - A trip longer than the supplies last is refused, except that a ship may
   always head for a player colony when only its crew goes hungry on the way.
 - A ship whose supplies are gone (less than a day left) may go anywhere: its
   people starve where they are, too (human). Only at a player colony, where
   they are fed, does it wait until it has supplies for the trip.
+
+## Losing crew or automation
+
+Automation modules are to an automated ship what the crew is to any other
+(human):
+
+- **Combat** takes both. A hit that takes 20% of the hull points also kills 20%
+  of the crew that is left, or destroys 20% of the automation modules that still
+  work, rounded up or down at random (human). Colonists, passengers and soldiers
+  come to no harm until the ship is destroyed (until the combat rework). A crew
+  can also [starve](#supplies); modules do not wear out.
+- **Part of them gone**: surveying, construction and repairs, self-copying, fuel
+  scoops, weapons and defenses work at the share of crew or automation that is
+  left of what the ship needs, on top of the share of power (human). It flies as
+  before. Automation modules beyond the number it needs are spares.
+- **Replacements**: a shipyard or a construction ship at the same body replaces
+  automation modules while it repairs, 10% a day and at least one (human). A
+  player colony that is not blockaded replaces the crew, on arrival and then
+  daily, if it has at least twice as many people as are missing.
+- **All of them gone**: the ship can do nothing, and refuses new courses.
+
+A ship that loses the last of them under way finishes the burn it is in, and
+what happens then depends on where it is (human):
+
+- **Speeding up or coasting**: it cannot start to brake, so it does not arrive.
+  It keeps its course and speed past its target until it is beyond the
+  outermost orbit of the system, or the warp limit if that is farther out.
+  There it is lost in interstellar space with everyone still aboard. An event
+  says so at once, and names the day.
+- **Braking already**: it arrives and stays in orbit. It works again when a
+  colony or shipyard there replaces what it lost; elsewhere a tug can fetch it.
+- **Flying out to the warp limit**: it does not engage the warp drive and is
+  lost there.
+- **In warp**: it never drops out of warp and is lost at once, with a ship it
+  tows.
+
+A tug that drifts lets go of what it tows. A towed ship drifts along the same
+course until it gets a new one, if somebody can fly it. A habitat stays in open
+space (see [Towing](#towing)). An asteroid or comet goes with the ship.
+Colonists, passengers and soldiers do not fly a ship.
 
 ## Sublight travel
 

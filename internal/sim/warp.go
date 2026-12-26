@@ -127,8 +127,7 @@ func (w *World) planFTL(s *Ship, p Place, target BodyID, a, dv float64, depart T
 // the warp limit, and returns the delta-v (m/s) it uses.
 func (w *World) leaveSystem(p Place, ux, uy, a, dv float64, depart Time) (Trip, float64) {
 	lim := w.WarpLimit(p.System)
-	pu := p.X*ux + p.Y*uy
-	k := max(0, -pu+math.Sqrt(max(0, pu*pu-(p.X*p.X+p.Y*p.Y)+lim*lim)))
+	k := exitDistance(p.X, p.Y, ux, uy, lim)
 	dur, used, cruise := profile(k, a, dv/2)
 	return Trip{Target: NoBody, Frame: NoBody, FromX: p.X, FromY: p.Y, ToX: p.X + k*ux, ToY: p.Y + k*uy,
 		Depart: depart, Arrive: depart + Time(math.Ceil(dur)), Accel: a, Cruise: cruise}, used
