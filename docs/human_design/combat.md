@@ -5,7 +5,9 @@
 There are three types of armed forces: militia, armies and marines.
 
 All are mobilized from a world's population directly, and demobilized as regular 
-citizens.
+citizens. Training an army or marines takes time; militia appear instantly when needed.
+Demobilization is instant, but leaves reservists with slowly decaying numbers. 
+Training from reserves is much shorter than from raw recruits.
 
 ### Militia
 
@@ -23,14 +25,14 @@ militia, they can be transported elsewhere - though obviously troop transports n
 to be huge to do so. These soldiers do not perform jobs other than soldiering, but 
 neither do they add to the burden of life support costs (they have their own life
 support personnel). They are intended both as additional garrisons over militia and 
-as invasion forces for highly populated worlds.
+as invasion forces for highly populated worlds. 
 
 ### Marines
 
 Marines are special forces intended for combat operations in space, primarily boarding
 actions of enemy spacecraft (including most habitats) and perhaps small colonies. Like
 armies, they can be transported (in relatively small troop transports), have their own
-life support. Each marine battalion is 1k people.
+life support. Each marine battalion is 1k people. 
 
 ## Ship combat
 
