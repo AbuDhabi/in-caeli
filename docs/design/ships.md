@@ -79,7 +79,7 @@ industry points (see [economy.md](economy.md#projects)).
 | Cryo troop bay | cryogenic suspension | 30 | 1 | 50 | 3 000 | the same, asleep |
 
 Colony and passenger modules contain 3 650 t of supplies, two years for
-their people, and troop bays 180 t, one year. Cryo versions carry none and
+their people, and troop bays 180 t, one year (human). Cryo versions carry none and
 need none (human).
 
 **Work**
@@ -535,7 +535,6 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
   made from rock.
 - Interception is a fixed amount and jamming a percentage, so that they
   differ from armor and from each other.
-- Troops travel with a year of supplies in their bay.
 - Warp fuel does not depend on the size of the ship (as now).
 
 ## Open questions

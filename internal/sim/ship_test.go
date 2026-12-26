@@ -166,6 +166,36 @@ func TestConstructionShipRepairs(t *testing.T) {
 	}
 }
 
+// The store of a troop bay feeds its soldiers for 360 days. The ship reports
+// that it is empty, also when the last day uses up exactly what is left.
+func TestTroopBayStore(t *testing.T) {
+	w := solarWorld()
+	cl := fitted(w, Part{CompThermalRocket, 1}, Part{CompTank, 1}, Part{CompAutomation, 1}, Part{CompReactor, 1}, Part{CompTroopBay, 1})
+	w.launch(&w.Colonies[0], &cl, cl.Stats())
+	s := &w.Ships[0]
+	s.Body = 2
+	reports := func() (n int) {
+		for _, e := range w.Events {
+			if e.Kind == EventOutOfSupplies {
+				n++
+			}
+		}
+		return n
+	}
+	for range 359 {
+		w.supplyShips()
+	}
+	if s.Crew != 0 || s.Troops != 1000 || reports() != 0 {
+		t.Fatalf("after 359 days %d crew, %g soldiers, %d reports", s.Crew, s.Troops, reports())
+	}
+	if w.supplyShips(); s.Troops != 1000 || reports() != 1 {
+		t.Errorf("after 360 days %g soldiers, %d reports", s.Troops, reports())
+	}
+	if w.supplyShips(); s.Troops >= 1000 || reports() != 1 {
+		t.Errorf("after 361 days %g soldiers, %d reports", s.Troops, reports())
+	}
+}
+
 // Soldiers eat, except in cryo bays, and starve like everyone else.
 func TestTroopsEat(t *testing.T) {
 	for _, tt := range []struct {

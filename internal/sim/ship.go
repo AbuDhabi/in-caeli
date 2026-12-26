@@ -262,13 +262,15 @@ func (w *World) supplyShips() {
 		if eat == 0 {
 			continue
 		}
-		if s.Supplies >= eat {
-			s.Supplies -= eat
-			continue
-		}
 		if s.Supplies > 0 {
-			s.Supplies = 0
+			fed := s.Supplies >= eat
+			if s.Supplies = max(0, s.Supplies-eat); s.Supplies > 0 {
+				continue
+			}
 			w.shipEvent(s, EventOutOfSupplies, -1, false, "%s is out of supplies; the people aboard are starving", s.Name)
+			if fed {
+				continue // today still
+			}
 		}
 		s.Crew -= max(1, int(float64(s.Crew)*crewLossPerDay))
 		s.Crew = max(s.Crew, 0)
