@@ -364,12 +364,8 @@ func (g *Game) drawItems(dst *ebiten.Image, its []item) {
 func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 	tip := jobTips[j]
 	switch n := w.JobNeed(c, j); {
-	case j == sim.JobPatronage && c == w.Capital():
-		tip += "\nHere it does nothing: this is the capital."
 	case j == sim.JobPatronage:
-		if v := w.Patronage(c); v > 0 {
-			tip += "\nHere: loyalty " + mark(v) + "."
-		}
+		tip += "\nHere: " + patronageText(w, c) + "."
 	case j == sim.JobIndustry || j == sim.JobResearch:
 		points := w.IndustryPoints(c)
 		if j == sim.JobResearch {
@@ -387,13 +383,25 @@ func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 	return tip
 }
 
+// patronageText says what patronage gives colony c.
+func patronageText(w *sim.World, c *sim.Colony) string {
+	what := "loyalty"
+	if c == w.Capital() {
+		what = "stability"
+	}
+	if v := w.Patronage(c); v > 0 {
+		return what + " " + mark(v)
+	}
+	return "no " + what
+}
+
 // jobTips says what each job does.
 var jobTips = [sim.NumJobs]string{
 	sim.JobLifeSupport: "Air, water, food and shelter. The need is small on habitable worlds; on hostile ones richness lowers it. Below 100% people die; a surplus raises births by up to 10%.",
 	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. If the need is not met, stability falls; a surplus raises stability and decadence.",
 	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. What the projects leave builds infrastructure, except in habitats, where it is lost.",
 	sim.JobResearch:    "Research points for the whole empire. They grow with the square root of the workers and with richness.",
-	sim.JobPatronage:   "Wealth for those who govern this world, who stay loyal to the capital for it. It grows with the square root of the share of the workers and of richness, and does nothing else.",
+	sim.JobPatronage:   "Wealth for those who govern this world, who stay loyal to the capital for it. In the capital it raises stability instead, without the decadence that a surplus of indulgences brings. It grows with the square root of the share of the workers and of richness, and does nothing else.",
 }
 
 // formatShare formats a share of the workers with one decimal.
@@ -450,10 +458,7 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 		case sim.JobResearch:
 			result = formatPoints(w.ResearchPoints(c)) + "/d"
 		case sim.JobPatronage:
-			result = "no loyalty"
-			if v := w.Patronage(c); v > 0 && c != w.Capital() {
-				result = "loyalty " + mark(v)
-			}
+			result = patronageText(w, c)
 		default:
 			result = formatMet(w, c, j) + " met"
 			if w.Met(c, j) < 1 {
@@ -1059,7 +1064,7 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 
 // Tooltips of the economy screen.
 const (
-	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month; the less stable the world, the slower, and the more they keep to what they need of life support and indulgences instead.\nAutomatic: life support first, then indulgences, then patronage where loyalty would fall too low, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
+	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month; the less stable the world, the slower, and the more they keep to what they need of life support and indulgences instead.\nAutomatic: life support first, then indulgences, then patronage where loyalty, or the stability of the capital, would fall too low, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
 	lockTip         = "Locked, this target stays when another one changes. Automation ignores locks."
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."
 	societyTip      = "Hint of decadence. It rises slowly by itself and faster with a surplus of indulgences; it falls on harsh worlds, in want, and fastest during ground combat here. Higher: more indulgences needed, fewer births and workers, weaker defense."

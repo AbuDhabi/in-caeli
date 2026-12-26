@@ -7,22 +7,24 @@ import "math"
 
 // Parts of the loyalty target, points.
 const (
-	loyaltyBase      = 60
-	strengthLoyalty  = 40  // lost by a world as populous as the capital
-	decadenceLoyalty = 20  // lost under a completely decadent capital by a world without decadence
-	systemLoyalty    = 2   // lost away from the capital's body, in its system
-	farLoyalty       = 5   // lost in another system
-	lightYearLoyalty = 0.3 // and per light-year to it
-	farLoyaltyMax    = 20  // most lost to distance
-	navyLoyalty      = 20  // most gained from armed ships in the system
-	navyFull         = 200 // their firepower for that, before technology
-	nativeLoyalty    = 10  // lost by a world where everyone was born
-	factionLoyalty   = 20  // lost with another faction in power than in the capital
-	grudgeLoyalty    = 20  // lost at first after a denied demand or a conquest
-	grudgeTime       = 10 * Year
-	patronageLoyalty = 60 // gained with all workers in patronage at richness 1; goes with the root of their share
+	loyaltyBase        = 60
+	strengthLoyalty    = 40  // lost by a world as populous as the capital
+	decadenceLoyalty   = 20  // lost under a completely decadent capital by a world without decadence
+	systemLoyalty      = 2   // lost away from the capital's body, in its system
+	farLoyalty         = 5   // lost in another system
+	lightYearLoyalty   = 0.3 // and per light-year to it
+	farLoyaltyMax      = 20  // most lost to distance
+	navyLoyalty        = 20  // most gained from armed ships in the system
+	navyFull           = 200 // their firepower for that, before technology
+	nativeLoyalty      = 10  // lost by a world where everyone was born
+	factionLoyalty     = 20  // lost with another faction in power than in the capital
+	grudgeLoyalty      = 20  // lost at first after a denied demand or a conquest
+	grudgeTime         = 10 * Year
+	patronageLoyalty   = 60 // gained with all workers in patronage at richness 1; goes with the root of their share
+	patronageStability = 30 // stability gained by the capital in the same way
 
 	patronageGoal = 40  // loyalty that automatic allocation keeps up with patronage
+	patronageCalm = 50  // the same for the stability of the capital
 	patronageAuto = 0.5 // most of the workers left over from the needs that it takes for that
 )
 
@@ -107,27 +109,40 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 	return parts
 }
 
-// Patronage returns the loyalty that colony c's government gains from the
-// workers in patronage.
+// Patronage returns what colony c gains from the workers in patronage: the
+// capital stability, the others loyalty (human).
 func (w *World) Patronage(c *Colony) float64 {
-	return patronageLoyalty * math.Sqrt(c.Share[JobPatronage]*w.output(c, JobPatronage))
+	return w.patronageWeight(c) * math.Sqrt(c.Share[JobPatronage]*w.output(c, JobPatronage))
+}
+
+func (w *World) patronageWeight(c *Colony) float64 {
+	if c == w.Capital() {
+		return patronageStability
+	}
+	return patronageLoyalty
 }
 
 // patronageNeed returns the share of colony c's workers that lifts its loyalty
-// target to patronageGoal.
+// target, or the stability target of the capital, to what automatic allocation
+// keeps up.
 func (w *World) patronageNeed(c *Colony) float64 {
-	if c.Owner != 0 || c == w.Capital() {
+	if c.Owner != 0 {
 		return 0
 	}
-	lack := patronageGoal + w.Patronage(c)
-	for _, p := range w.LoyaltyBreakdown(c) {
+	goal, parts := float64(patronageGoal), w.LoyaltyBreakdown
+	if c == w.Capital() {
+		goal, parts = patronageCalm, w.StabilityBreakdown
+	}
+	lack := goal + w.Patronage(c)
+	for _, p := range parts(c) {
 		lack -= p.Value
 	}
 	out := w.output(c, JobPatronage)
 	if lack <= 0 || out <= 0 {
 		return 0
 	}
-	return min(1, lack*lack/(patronageLoyalty*patronageLoyalty)/out)
+	share := lack / w.patronageWeight(c)
+	return min(1, share*share/out)
 }
 
 // forgetting returns how much faster than usual coups and grudges fade.

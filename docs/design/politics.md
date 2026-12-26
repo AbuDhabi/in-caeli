@@ -71,6 +71,7 @@ elites. The target is the sum of (tune):
 |------|--------|
 | Living conditions: the mean of the shares met of life support and indulgences, each at most 100% | up to 80 |
 | Surplus of indulgences, full at 50% | up to 10 |
+| [Patronage](economy.md#patronage), only in the capital (human) | +30 × √(share of the workers × richness) |
 | Fortifications (policing) | 5 |
 | Each war, at most two | −5 |
 | Blockade | −20 |

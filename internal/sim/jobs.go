@@ -16,7 +16,7 @@ const (
 	JobIndulgences
 	JobIndustry
 	JobResearch
-	JobPatronage // keeps those who govern the world loyal, and nothing else (human)
+	JobPatronage // raises loyalty, in the capital stability, and does nothing else (human)
 
 	NumJobs
 )
@@ -244,7 +244,7 @@ func (w *World) baseResearch(c *Colony) float64 {
 // AutoTarget returns how allocation automation shares out colony c's
 // workers: its needs first, life support (with that of a magnetic field)
 // before indulgences, then a share for terraforming, then patronage for a world
-// that would become resentful, and the rest by the
+// that would become resentful or a capital that would become unruly, and the rest by the
 // weights of industry and research, all within the limits of the faction in
 // power.
 func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {

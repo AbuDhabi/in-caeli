@@ -72,6 +72,9 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if s := fullSurplus(w.Met(c, JobIndulgences)); s > 0 {
 		parts = append(parts, Cause{"indulgence surplus", indulgenceStability * s})
 	}
+	if v := w.Patronage(c); v > 0 && c == w.Capital() {
+		parts = append(parts, Cause{"patronage", v})
+	}
 	if n := w.Wars(); n > 0 {
 		parts = append(parts, Cause{"at war", -min(warStability*float64(n), 2*warStability)})
 	}

@@ -916,5 +916,9 @@ Goal: the additions to [human_design/politics.md](human_design/politics.md) and
   Done when: tests cover each part of the chance, units that are split and
   rounded, soldiers from elsewhere at the colony and in orbit, the capital and
   the last world lost, and the price of changing sides.
-- [ ] **M17.3 Screens and balance.** Built and tested; waits for a human to look
+- [x] **M17.3 Patronage in the capital.** It raises stability there, also in
+  automatic allocation.
+  Done when: tests cover the stability by share, that decadence does not rise,
+  and what automation pays.
+- [ ] **M17.4 Screens and balance.** Built and tested; waits for a human to look
   at the screens and to live through a civil war.

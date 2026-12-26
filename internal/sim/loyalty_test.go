@@ -213,7 +213,7 @@ func TestRetakenWorld(t *testing.T) {
 	}
 }
 
-// Patronage buys loyalty, with the root of its workers, and nothing else.
+// Patronage buys loyalty outside the capital, with the root of its workers.
 func TestPatronage(t *testing.T) {
 	w, home, mars := loyaltyWorld()
 	base := w.LoyaltyTarget(mars)
@@ -243,6 +243,51 @@ func TestPatronage(t *testing.T) {
 	for range 3 { // paying does not change what it wants to pay
 		if mars.Share = w.AutoTarget(mars); mars.Share[JobPatronage] <= 0 || !sums(mars.Share) || !near(w.LoyaltyTarget(mars), 40) {
 			t.Errorf("targets %v, loyalty %g", mars.Share, w.LoyaltyTarget(mars))
+		}
+	}
+}
+
+// In the capital patronage buys stability, without the decadence that a surplus
+// of indulgences brings (human).
+func TestCapitalPatronage(t *testing.T) {
+	w, home, mars := societyWorld()
+	home.Decadence = 0.2
+	w.startJobs(home)
+	need := home.Share
+	base, elsewhere := w.StabilityTarget(home), w.StabilityTarget(mars)
+	mars.Share[JobPatronage] = 0.25
+	if got := w.StabilityTarget(mars); got != elsewhere {
+		t.Errorf("Mars: stability %g with patronage, %g without", got, elsewhere)
+	}
+	if home.Target[JobPatronage] != 0 {
+		t.Errorf("a calm capital pays %g", home.Target[JobPatronage])
+	}
+	decadence := func(share [NumJobs]float64) float64 {
+		home.Decadence, home.Share = 0.2, share
+		w.decay(home)
+		return home.Decadence
+	}
+	plain := decadence(need)
+	paid, fun := need, need
+	paid[JobPatronage], fun[JobIndulgences] = 0.04, need[JobIndulgences]+0.04
+	paid[JobIndustry], fun[JobIndustry] = need[JobIndustry]-0.04, need[JobIndustry]-0.04
+	if got := decadence(paid); got != plain {
+		t.Errorf("decadence %g with patronage, %g without", got, plain)
+	}
+	if got := decadence(fun); got <= plain {
+		t.Errorf("decadence %g with more indulgences, %g without", got, plain)
+	}
+	home.Decadence, home.Share = 0.2, paid
+	if got, want := w.StabilityTarget(home), base+30*math.Sqrt(0.04*w.Richness(home)); !near(got, want) || w.LoyaltyTarget(home) != 100 {
+		t.Errorf("stability %g, want %g", got, want)
+	}
+
+	// Automation pays what keeps an unruly capital from strikes.
+	home.Share = need
+	home.Blockaded, home.NextCoup = true, w.Time+coupPause // -40
+	for range 3 {
+		if home.Share = w.AutoTarget(home); home.Share[JobPatronage] <= 0 || !sums(home.Share) || !near(w.StabilityTarget(home), 50) {
+			t.Errorf("targets %v, stability %g", home.Share, w.StabilityTarget(home))
 		}
 	}
 }
