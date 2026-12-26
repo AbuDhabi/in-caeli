@@ -111,22 +111,17 @@ func (m *galaxyMap) Update() error {
 		c.X, c.Y = w.GalaxyPosition(w.HomeSystem())
 	}
 
-	if g.in.Pressed && mouseIn {
-		var ts []target
-		var ids []sim.SystemID
-		for i := range w.Systems {
-			s := &w.Systems[i]
-			if !s.Detected {
-				continue
+	if g.picking {
+		if id := m.systemAt(sx, sy); id >= 0 && mouseIn {
+			g.itemTip = g.pickTip(w.Systems[id].Name, id)
+			if g.in.Pressed {
+				g.pickSystem(id, ebiten.IsKeyPressed(ebiten.KeyControl))
 			}
-			x, y := c.WorldToScreen(s.X, s.Y)
-			ts = append(ts, target{x, y, starRadius(s) * g.scale})
-			ids = append(ids, s.ID)
 		}
+	} else if g.in.Pressed && mouseIn {
 		prev := g.star
-		g.star = -1
-		if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
-			g.star = ids[i]
+		g.star = m.systemAt(sx, sy)
+		if g.star >= 0 {
 			if g.star == prev && m.frame-m.lastClick <= doubleClickUpdates {
 				g.openSystem(g.star)
 			}
@@ -134,6 +129,25 @@ func (m *galaxyMap) Update() error {
 		}
 	}
 	return nil
+}
+
+// systemAt returns the detected system drawn at (x, y), or -1.
+func (m *galaxyMap) systemAt(x, y float64) sim.SystemID {
+	var ts []target
+	var ids []sim.SystemID
+	for i := range m.g.world.Systems {
+		s := &m.g.world.Systems[i]
+		if !s.Detected {
+			continue
+		}
+		sx, sy := m.cam.WorldToScreen(s.X, s.Y)
+		ts = append(ts, target{sx, sy, starRadius(s) * m.g.scale})
+		ids = append(ids, s.ID)
+	}
+	if i := hitTest(ts, x, y, 6*m.g.scale); i >= 0 {
+		return ids[i]
+	}
+	return -1
 }
 
 // openSystem shows system id on the system map.

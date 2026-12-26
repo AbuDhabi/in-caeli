@@ -163,29 +163,20 @@ func (m *systemMap) Update() error {
 	// Click selects a ship or body; Ctrl+click adds or removes a ship; a
 	// left drag selects the ships in its box (Ctrl: adds them).
 	ctrl := ebiten.IsKeyPressed(ebiten.KeyControl)
-	if g.in.Pressed && mouseIn {
-		m.boxing, m.boxX0, m.boxY0 = true, sx, sy
-		vs := m.views()
-		ts := make([]target, len(vs))
-		for i, v := range vs {
-			ts[i] = target{v.x, v.y, v.r}
+	if g.picking {
+		if id := m.bodyAt(sx, sy); id != sim.NoBody && mouseIn {
+			g.itemTip = g.pickTip(w.Bodies[id].Name, g.system)
+			if g.in.Pressed {
+				g.pickBody(id)
+			}
 		}
+	} else if g.in.Pressed && mouseIn {
+		m.boxing, m.boxX0, m.boxY0 = true, sx, sy
 		if id := m.shipAt(sx, sy, 8*g.scale); id != 0 {
 			g.setShips(pickShips(nil, g.selectedShips(), g.ship, id, ctrl, false))
 			g.selected = sim.NoBody
 		} else if !ctrl {
-			g.selected, g.ship, g.ships = sim.NoBody, 0, nil
-			if i := hitTest(ts, sx, sy, 6*g.scale); i >= 0 {
-				g.selected = vs[i].id
-			} else if bs := m.belts(); len(bs) > 0 {
-				rs := make([]ring, len(bs))
-				for i, b := range bs {
-					rs[i] = m.beltRing(b)
-				}
-				if i := ringHit(rs, sx, sy, 6*g.scale); i >= 0 {
-					g.selected = bs[i].ID
-				}
-			}
+			g.selected, g.ship, g.ships = m.bodyAt(sx, sy), 0, nil
 		}
 	}
 	m.boxX1, m.boxY1 = sx, sy
@@ -215,6 +206,26 @@ func (m *systemMap) Update() error {
 		c.X, c.Y = m.focus(g.selected)
 	}
 	return nil
+}
+
+// bodyAt returns the body drawn at (x, y), else the belt there, or sim.NoBody.
+func (m *systemMap) bodyAt(x, y float64) sim.BodyID {
+	vs, bs, near := m.views(), m.belts(), 6*m.g.scale
+	ts := make([]target, len(vs))
+	for i, v := range vs {
+		ts[i] = target{v.x, v.y, v.r}
+	}
+	if i := hitTest(ts, x, y, near); i >= 0 {
+		return vs[i].id
+	}
+	rs := make([]ring, len(bs))
+	for i, b := range bs {
+		rs[i] = m.beltRing(b)
+	}
+	if i := ringHit(rs, x, y, near); i >= 0 {
+		return bs[i].ID
+	}
+	return sim.NoBody
 }
 
 // follows reports whether the system map shown for system centers on

@@ -64,6 +64,7 @@ type Game struct {
 	colonyOf  sim.BodyID   // the selection syncColony last saw
 	system    sim.SystemID // system shown on the system map
 	star      sim.SystemID // system selected on the galaxy map, or -1
+	picking   bool         // the next click on a map is where the selected ships go (pick.go)
 	renaming  any          // ID of the body or colony whose new name is being typed, or nil
 	newName   string       // the name being typed
 	nameShown bool         // the rows for renaming were shown this Update
@@ -276,7 +277,7 @@ func (g *Game) startGame(w *sim.World) {
 	g.world, g.overlay = w, nil
 	g.selected, g.ship, g.ships, g.colony, g.current = sim.NoBody, 0, nil, 0, navSystem
 	g.colonyOf = sim.NoBody
-	g.renaming = nil
+	g.renaming, g.picking = nil, false
 	g.system, g.star = w.HomeSystem(), -1
 	g.speed, g.resumeSpeed = 0, 1
 	g.screens[navSystem] = newSystemMap(g)
@@ -360,6 +361,7 @@ func (g *Game) Update() error {
 			g.current = i
 		}
 	}
+	g.checkPicking()
 	g.relayout()
 	if inpututil.IsKeyJustPressed(ebiten.KeyF12) {
 		g.debug = !g.debug
@@ -367,7 +369,9 @@ func (g *Game) Update() error {
 	if !g.typing {
 		g.handleSpeedKeys()
 		if g.escape {
-			if g.selected != sim.NoBody || g.ship != 0 {
+			if g.picking {
+				g.stopPicking()
+			} else if g.selected != sim.NoBody || g.ship != 0 {
 				g.selected, g.ship, g.ships = sim.NoBody, 0, nil
 			} else {
 				g.overlay = g.gameMenu()
@@ -463,11 +467,17 @@ func (g *Game) Draw(dst *ebiten.Image) {
 			g.p.Tooltip(dst, g.itemTip, g.in.X, g.in.Y, ui.Rect{W: float64(g.w), H: float64(g.h)})
 		}
 	}
+	msg := ""
 	if g.updates < g.noticeUntil {
-		w, h := g.p.Measure(g.notice)
+		msg = g.notice
+	} else if g.picking && g.overlay == nil {
+		msg = g.pickHint()
+	}
+	if msg != "" {
+		w, h := g.p.Measure(msg)
 		r := ui.Rect{X: (float64(g.w) - w) / 2, Y: 40 * g.scale, W: w, H: h}.Inset(-g.p.Pad())
 		g.p.Panel(dst, r)
-		g.p.Label(dst, g.notice, r.X+g.p.Pad(), r.Y+g.p.Pad(), colorText)
+		g.p.Label(dst, msg, r.X+g.p.Pad(), r.Y+g.p.Pad(), colorText)
 	}
 }
 

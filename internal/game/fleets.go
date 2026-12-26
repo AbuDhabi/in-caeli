@@ -241,22 +241,26 @@ func wholeFleets(w *sim.World, sel []sim.ShipID) []int {
 
 // allButton adds a button that gives each selected ship the command of mk.
 func (s *fleetsScreen) allButton(l *rowList, text, tip string, mk func(*sim.Ship) sim.Command) {
-	g := s.g
-	l.add(item{r: l.next(), text: text, tip: tip, do: func() {
-		var cmds []sim.Command
-		for _, id := range g.selectedShips() {
-			if sh := g.world.Ship(id); sh != nil {
-				if cmd := mk(sh); cmd != nil {
-					cmds = append(cmds, cmd)
-				}
-			}
+	l.add(item{r: l.next(), text: text, tip: tip, do: func() { s.g.orderShips(mk, func(int, string) {}) }})
+}
+
+// orderShips gives each selected ship the command of mk, after a confirmation
+// if that cuts colonies off, and then calls done with how many obeyed
+// and the notice about the others, or "".
+func (g *Game) orderShips(mk func(*sim.Ship) sim.Command, done func(obeyed int, notice string)) {
+	var cmds []sim.Command
+	for _, id := range g.selectedShips() {
+		if cmd := mk(g.world.Ship(id)); cmd != nil {
+			cmds = append(cmds, cmd)
 		}
-		g.guard(func() {
-			if msg := orderAll(g.world, g.selectedShips(), mk); msg != "" {
-				g.notify(msg)
-			}
-		}, cmds...)
-	}})
+	}
+	g.guard(func() {
+		obeyed, msg := orderAll(g.world, g.selectedShips(), mk)
+		if msg != "" {
+			g.notify(msg)
+		}
+		done(obeyed, msg)
+	}, cmds...)
 }
 
 // orderButton adds a button that gives the selected ship, or each of them if
@@ -463,13 +467,15 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 	// the last one picked.
 	known, age := w.KnownShip(sh)
 	here := w.ShipPlace(known, w.Time-age).System
-	moveTo := func(b sim.BodyID) func(*sim.Ship) sim.Command {
-		return func(o *sim.Ship) sim.Command {
-			if many && o.Trip == nil && o.Body == b {
-				return nil // already there
-			}
-			return sim.MoveShip{Ship: o.ID, Target: b}
-		}
+	sys := here
+	if sys < 0 { // in warp: the system it flies to
+		sys = w.SystemOf(known.TripTarget())
+	}
+	if w.Systems[sys].Visited {
+		l.add(item{r: l.next(), text: "Pick on system map", tip: pickBodyTip, do: func() { g.pickOn(navSystem, sys) }})
+	}
+	if known.Stats.WarpSpeed > 0 || many {
+		l.add(item{r: l.next(), text: "Pick on galaxy map", tip: pickSystemTip, do: func() { g.pickOn(navGalaxy, sys) }})
 	}
 	head, colonize := "Send to", 0
 	if many {
@@ -486,7 +492,7 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 			})
 		}
 		if here != w.HomeSystem() {
-			s.orderButton(l, "Home: "+w.Bodies[w.Home].Name, "", moveTo(w.Home))
+			s.orderButton(l, "Home: "+w.Bodies[w.Home].Name, "", moveTo(w.Home, many))
 		}
 	}
 	from := len(l.its)
@@ -499,7 +505,7 @@ func (s *fleetsScreen) targetsColumn(l *rowList) int {
 		if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
 			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
 		}
-		s.orderButton(l, b.Name+mark, tip, moveTo(b.ID))
+		s.orderButton(l, b.Name+mark, tip, moveTo(b.ID, many))
 	}
 	if colonize > 0 {
 		return colonize // a long list: all under its heading scrolls
@@ -605,6 +611,8 @@ func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
 
 // Tooltips of the fleets screen.
 const (
+	pickBodyTip     = "Opens the system map: the next click on a body or belt sends the selected ships there."
+	pickSystemTip   = "Opens the galaxy map: the next click on a system sends the selected ships there."
 	fleetOrderTip   = "With all its ships selected, a fleet carries out an order only if every ship can. If they are all at the same place they travel together, as fast as the slowest."
 	shipSilentTip   = "Outside the capital's system a ship needs a relay in its system, a colony's or another ship's, or a relay module of its own. Ships' relays need the capital, a colony's relay or another ship's relay in range. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
@@ -667,8 +675,8 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 
 // orderAll applies mk's command to each ship in ids, except that a fleet whose
 // ships are all in ids carries out its commands together or not at all. It
-// returns a notice about the refusals, or "".
-func orderAll(w *sim.World, ids []sim.ShipID, mk func(*sim.Ship) sim.Command) string {
+// returns how many obeyed and a notice about the refusals, or "".
+func orderAll(w *sim.World, ids []sim.ShipID, mk func(*sim.Ship) sim.Command) (obeyed int, notice string) {
 	var refused []string
 	fleets := wholeFleets(w, ids)
 	for _, n := range fleets {
@@ -680,6 +688,8 @@ func orderAll(w *sim.World, ids []sim.ShipID, mk func(*sim.Ship) sim.Command) st
 		}
 		if err := w.Apply(order); err != nil {
 			refused = append(refused, fmt.Sprintf("Fleet %d refused: %v", n, err))
+		} else {
+			obeyed += len(order.Orders)
 		}
 	}
 	var first error
@@ -701,10 +711,12 @@ func orderAll(w *sim.World, ids []sim.ShipID, mk func(*sim.Ship) sim.Command) st
 			}
 		}
 	}
-	if failed > 0 {
+	if failed == 1 && tried == 1 {
+		refused = append(refused, first.Error())
+	} else if failed > 0 {
 		refused = append(refused, fmt.Sprintf("%d of %d ships refused: %v", failed, tried, first))
 	}
-	return strings.Join(refused, "; ")
+	return obeyed + tried - failed, strings.Join(refused, "; ")
 }
 
 // selectedShips returns the selected ships that still exist, in the

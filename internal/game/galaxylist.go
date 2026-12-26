@@ -231,6 +231,8 @@ func (m *galaxyMap) updateList(mouseIn bool) {
 		double := row.sys == m.lastRow.sys && row.body == m.lastRow.body && m.frame-m.lastClick <= doubleClickUpdates
 		m.lastRow, m.lastClick = row, m.frame
 		switch {
+		case row.body != sim.NoBody && g.picking:
+			g.pickBody(row.body)
 		case row.body != sim.NoBody:
 			g.showBody(row.body, double)
 		case g.in.X < r.X+2*g.p.RowHeight():
@@ -239,6 +241,8 @@ func (m *galaxyMap) updateList(mouseIn bool) {
 			}
 			m.collapsed[row.sys] = !m.collapsed[row.sys]
 			m.lastClick = -doubleClickUpdates
+		case g.picking:
+			g.pickSystem(row.sys, ebiten.IsKeyPressed(ebiten.KeyControl))
 		case double:
 			g.openSystem(row.sys)
 		default:

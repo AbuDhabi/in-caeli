@@ -230,7 +230,9 @@ each scrolling by itself:
    all manual, and load and settle people for all of them that orbit the
    colony, with the totals; form a new fleet or add them to a selected one.
    Ships in a fleet can leave it, and a whole fleet can be disbanded.
-3. **Destinations**: for a colony ship first "Go and colonize", the worlds
+3. **Destinations**: first "Pick on system map" and, with a warp drive, "Pick
+   on galaxy map"; see [Picking a destination](#picking-a-destination). For a
+   colony ship then "Go and colonize", the worlds
    it can found a colony on as soon as it arrives: in its system, in the one
    it is flying to and, with a warp drive, in the one selected on the galaxy
    map, if visited. The one it is on its way to colonize is marked, and a click
@@ -252,6 +254,20 @@ shows when it is lost; the ship list says that it drifts too. Automation
 rows for survey, resettlement, defense and comet towing are at the bottom of
 column 1.
 
+#### Picking a destination
+
+The buttons open the map of the ship's system or the galaxy map. There the next
+left click sends the selected ships to what it hits, and F7 comes back. A line
+at the top of the window says so while it lasts.
+
+- On the system map a click picks a body or belt; ships are ignored.
+- On the galaxy map a click picks a system: the ships go to its primary star.
+  Ctrl+click on an explored system, or a click on the ships' own, opens its
+  map to pick a body there. In the list a click picks a system or a body.
+- The tooltip of a destination has the warnings of the destination column.
+- If no ship can go, a notice says why and the map stays open for another try.
+- Escape goes back to F7; opening any screen but the two maps ends it too.
+
 ## Controls
 
 ### Global
@@ -262,7 +278,7 @@ column 1.
 | 1 2 3 4 | Set speed 1 to 4 |
 | = / - and keypad + / - | Speed up / slow down |
 | F1 to F10 | Open screen (see table above) |
-| Escape | Close dialog, clear selection, then open game menu |
+| Escape | Close dialog, stop picking a destination, clear selection, then open game menu |
 | Ctrl+S | Quick save (does not also pan; plain keys ignore Ctrl combinations) |
 | Ctrl+L | Quick load (asks for confirmation) |
 | F12 | Toggle debug overlay |
