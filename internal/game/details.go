@@ -33,8 +33,10 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		return sb.String()
 	case w.Bodies[b.Parent].Kind != sim.KindStar:
 		line("%v moon of %s", b.Kind, w.Bodies[b.Parent].Name)
-	default:
-		line("%v planet", b.Kind)
+	case b.Kind == sim.KindRocky:
+		line("rocky planet")
+	default: // the other kinds are nouns already
+		line("%v", b.Kind)
 	}
 	line("Mass        %.3g M⊕", b.Mass/sim.EarthMass)
 	line("Radius      %.0f km", b.Radius/1e3)

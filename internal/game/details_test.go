@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/AbuDhabi/in-caeli/internal/sim"
 )
 
 // TestWrapDetails checks how details lines wrap to the panel width.
@@ -85,5 +87,18 @@ func TestBodyDetailsColony(t *testing.T) {
 	}
 	if s := bodyDetails(w, w.Bodies[c.Body].Parent); strings.Contains(s, "Colony") {
 		t.Errorf("parent body has colony lines:\n%s", s)
+	}
+}
+
+// The first line names the kind of a body without saying "planet" twice.
+func TestBodyKindLine(t *testing.T) {
+	w := testGame(t, 1280, 720, 1).world
+	for kind, want := range map[sim.BodyKind]string{
+		sim.KindRocky: "rocky planet", sim.KindDwarfPlanet: "dwarf planet", sim.KindGasGiant: "gas giant",
+	} {
+		w.Bodies[w.Home].Kind = kind
+		if s := bodyDetails(w, w.Home); !slices.Contains(strings.Split(s, "\n"), want) {
+			t.Errorf("no line %q in\n%s", want, s)
+		}
 	}
 }
