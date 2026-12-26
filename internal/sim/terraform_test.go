@@ -268,7 +268,7 @@ func TestMagneticField(t *testing.T) {
 	c.Facilities[FieldGenerator] = true
 	target := w.AutoTarget(c)[JobLifeSupport]
 	spare(w, c, 0)
-	if !near(c.Share[JobLifeSupport], need+0.05/w.Modifier(ModLifeSupport)) || target < c.Share[JobLifeSupport] {
+	if !near(c.Share[JobLifeSupport], need+0.05/w.Modifier(ModLifeSupport)/w.InfrastructureGain(c)) || target < c.Share[JobLifeSupport] {
 		t.Errorf("life support %g for a need of %g, automatic target %g", c.Share[JobLifeSupport], need, target)
 	}
 	w.terraformStep()

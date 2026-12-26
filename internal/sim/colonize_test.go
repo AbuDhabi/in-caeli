@@ -259,7 +259,9 @@ func TestColonize(t *testing.T) {
 		applyNow(w, FoundColony{Ship: shipAtMars(w, ark)})
 		c := w.SurfaceColony(2)
 		if room {
-			c.Space = 1e6
+			c.Infrastructure = 1e6
+		} else {
+			c.Queue = []BuildItem{{Type: Processor}} // takes all the industry
 		}
 		arrive(t, w, id)
 		s := w.Ship(id)
@@ -298,9 +300,9 @@ func TestSettleAndLoadColonists(t *testing.T) {
 	s := w.Ship(id)
 	n := s.Colonists
 	if applyNow(w, Settle{Ship: id, Colony: 1}) == nil {
-		t.Error("settled more people than the living space holds")
+		t.Error("settled more people than the infrastructure is for")
 	}
-	mars.Space = 1e5
+	mars.Infrastructure = 1e5
 	if err := applyNow(w, Settle{Ship: id, Colony: 1}); err != nil || mars.Population() != pop+n || s.Colonists != 0 {
 		t.Fatalf("settle: %v, population %d (was %d), ship keeps %d", err, mars.Population(), pop, s.Colonists)
 	}

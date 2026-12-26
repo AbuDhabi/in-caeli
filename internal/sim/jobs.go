@@ -130,6 +130,7 @@ func (w *World) output(c *Colony, j Job) float64 {
 	if u != nil {
 		f *= 1 - u.Held // what the machines hold makes nothing
 	}
+	f *= w.InfrastructureGain(c)
 	b := &w.Bodies[c.Body]
 	if j != JobLifeSupport && c.Type == Surface && (b.Kind == KindRocky || b.Kind == KindSuperEarth) && w.Research.Known[TechDeepDrilling] {
 		f *= 1 + drillingGain

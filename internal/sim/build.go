@@ -117,12 +117,12 @@ func (w *World) QueueDays(c *Colony) []float64 {
 }
 
 // build spends colony c's industry points of the day on its queue, and what
-// that leaves on living space. It may add colonies, so c is not valid
+// that leaves on infrastructure. It may add colonies, so c is not valid
 // afterwards.
 func (w *World) build(c *Colony) {
 	id := c.ID
 	left := w.work(&c.Queue, w.IndustryPoints(c), c.Body, c, c.Name, c.canBuild)
-	w.buildSpace(&w.Colonies[id], left)
+	w.buildInfrastructure(&w.Colonies[id], left)
 }
 
 // shipsBuild has the construction ships work on their queues for a day. A

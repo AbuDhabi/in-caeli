@@ -155,37 +155,39 @@ func TestLivingSpace(t *testing.T) {
 
 	w, c := bareColony(1e6)
 	b := &w.Bodies[0]
-	b.Habitability, c.Space = 0, 1e6
+	b.Habitability, c.Infrastructure = 0, 1e6
 	w.startJobs(c) // more life support
 	points := w.IndustryPoints(c)
 	c.Queue = []BuildItem{{Type: Fortifications}}
-	if w.build(c); c.Space != 1e6 {
-		t.Errorf("a project took all the points, and there is room for %g", c.Space)
+	if w.build(c); c.Infrastructure != 1e6 {
+		t.Errorf("a project took all the points, and there is room for %g", c.Infrastructure)
 	}
 	c.Queue[0].Progress = w.FacilityPoints(c, Fortifications) - points/4
-	if w.build(c); !near(c.Space, 1e6+spacePerPoint*points*3/4) {
-		t.Errorf("room for %g with three quarters of %g points", c.Space, points)
+	if w.build(c); !near(c.Infrastructure, 1e6+infraPerPoint*points*3/4) {
+		t.Errorf("room for %g with three quarters of %g points", c.Infrastructure, points)
 	}
-	c.Space = c.maxPeople(w) - 1
-	if w.build(c); c.Space != c.maxPeople(w) {
-		t.Errorf("room for %g, the world holds %g", c.Space, c.maxPeople(w))
+	// Full of people, a world keeps all it has, up to what it can hold.
+	most := c.maxPeople(w)
+	c.Pops[0].Size, c.Infrastructure = int64(most), most-1
+	if w.build(c); c.Infrastructure != most {
+		t.Errorf("room for %g, the world holds %g", c.Infrastructure, most)
 	}
 
 	// Births fill the room and stop.
-	c.Pops[0].Size, c.Space = 999_900, 1e6
+	c.Pops[0].Size, c.Infrastructure = 999_900, 1e6
 	for range 24 {
 		w.grow(c)
 	}
 	if n := c.Population(); n != 1e6 {
 		t.Errorf("%d people with room for a million", n)
 	}
-	// A habitable world has no such limit, and keeps the living space.
+	// A habitable world has no such limit.
 	b.Habitability = 1
-	if w.build(c); c.capacity(w) != c.maxPeople(w) || c.Space != 1e6 {
-		t.Errorf("habitable: holds %g, living space %g", c.capacity(w), c.Space)
+	if c.capacity(w) != most {
+		t.Errorf("habitable: holds %g, want %g", c.capacity(w), most)
 	}
 	if w.grow(c); c.Population() <= 1e6 {
-		t.Error("no growth past the living space on a habitable world")
+		t.Error("no growth past the infrastructure on a habitable world")
 	}
 	// Too many people when it is not habitable any more: they stay, but no
 	// more are born.
@@ -193,10 +195,56 @@ func TestLivingSpace(t *testing.T) {
 	if births, deaths := w.Growth(c); births != 0 || deaths > 0.02 {
 		t.Errorf("crowded: births %g, deaths %g", births, deaths)
 	}
-	// A world that never needed any starts with room for its people.
-	c.Space, c.Queue = 0, nil
-	if w.build(c); c.Space < 2e6 {
-		t.Errorf("room for %g of 2 million", c.Space)
+	// A save from before infrastructure starts with enough for its people.
+	c.Infrastructure, c.Queue = 0, nil
+	if w.build(c); c.Infrastructure < 2e6 {
+		t.Errorf("room for %g of 2 million", c.Infrastructure)
+	}
+}
+
+// Infrastructure raises every output of a habitable world by up to a quarter,
+// and decays, slowly at first and fast near its maximum. On other worlds it
+// raises nothing, and what the people there use does not decay (human).
+func TestInfrastructure(t *testing.T) {
+	w, c := bareColony(1e9)
+	b, most := &w.Bodies[0], c.maxPeople(w)
+	for _, tt := range []struct {
+		habitability int
+		level, gain  float64
+		lost         float64 // share of the maximum, a year
+	}{
+		{95, 0, 1, 0},
+		{95, 0.4, 1.1, 0.2 * 0.4 * 0.4 * 0.4 * 0.4 * 0.4},
+		{95, 1, 1.25, 0.2},
+		{1, 1, 1.25, 0.2},
+		{0, 1, 1, 0.2 * (1 - 1e9/most)}, // 1e9 people use some of it
+		{0, 0.04, 1, 0},                 // and more than there is
+	} {
+		c.Infrastructure = 0
+		var bare [NumJobs]float64
+		b.Habitability = tt.habitability
+		for j := range NumJobs {
+			bare[j] = w.output(c, j)
+		}
+		c.Infrastructure = tt.level * most
+		for j := range NumJobs {
+			if got := w.output(c, j); !near(got, tt.gain*bare[j]) {
+				t.Errorf("habitability %d, level %g: %v ×%g, want ×%g", tt.habitability, tt.level, j, got/bare[j], tt.gain)
+			}
+		}
+		if got := w.InfrastructureLoss(c) / most; math.Abs(got-tt.lost) > 1e-12 {
+			t.Errorf("habitability %d, level %g: loses %g a year, want %g", tt.habitability, tt.level, got, tt.lost)
+		}
+	}
+
+	// Without industry it wears down; a habitat has none.
+	b.Habitability, c.Infrastructure, c.Share[JobIndustry] = 95, most/2, 0
+	if w.build(c); !near(c.Infrastructure, most/2*(1-0.2/16/daysPerYear)) {
+		t.Errorf("%g of %g after a day without industry", c.Infrastructure, most/2)
+	}
+	c.Type, c.Share[JobIndustry], c.Infrastructure = RotatingHabitat, 0.5, 0
+	if w.build(c); c.Infrastructure != 0 || w.InfrastructureGain(c) != 1 {
+		t.Errorf("habitat: %g, ×%g", c.Infrastructure, w.InfrastructureGain(c))
 	}
 }
 

@@ -33,7 +33,7 @@ A colony is one of:
 
 | Kind | Where | People it holds |
 |------|-------|-----------------|
-| Surface colony | a world with a solid surface; at most one per world | by the size of the world, on one without habitability by its [living space](#living-space) |
+| Surface colony | a world with a solid surface; at most one per world | by the size of the world, on one without habitability by its [infrastructure](#infrastructure) |
 | Orbital habitat | in orbit of any body, or in a belt; any number per body | by the habitat type, see [ships.md](ships.md#orbital-habitats) |
 
 A colony founded on a world that nobody can live on in the open is still a
@@ -52,30 +52,49 @@ The size of the world alone sets how many people a surface colony can hold
 Earth holds 20 billion, Mars 5.7 billion, the Moon 1.5 billion. Technologies
 raise the limit of worlds, not of habitats.
 
-### Living space
+### Infrastructure
 
-While the habitability of a world is 0, a surface colony holds only as many
-people as it has built living space for, whatever the world could hold (human):
+The systems and buildings that keep a world running (human). It is counted in
+people, from 0 to the [population limit](#population-limit), at which it is
+complete: `level = infrastructure / limit`.
 
-- A colony ship leaves living space for 110% of the colonists it can carry
+- **Building**: the industry points that the projects of a day leave over go
+  into it (human). Each point builds it for 100 people, on every world and at
+  every level (tune).
+- **Decay**: each year it loses `20% × level⁴` of itself (tune), so it wears
+  slowly while there is little of it and very fast near the maximum (human).
+  That is 0.03% a year at level 0.2, 0.5% at 0.4, 2.6% at 0.6, 8% at 0.8 and
+  20% at 1.
+- **Habitable worlds** (habitability 1 or more): the output of life support,
+  indulgences, industry and research is multiplied by `1 + 0.25 × level`
+  (human). The number of people has nothing to do with it.
+- **Worlds without habitability**: a surface colony holds only as many people
+  as it has infrastructure for, and gets no bonus (human). Life support keeps
+  up what the people there use, so only the rest decays (human).
+  - Nobody moves into a colony that is full, and births stop there. Before
+    that, births do not slow down: only the size of the world does that.
+  - If a world loses its habitability, people beyond the limit stay, but no
+    more are born.
+- When a world becomes habitable, the limit ends, the bonus starts, and all of
+  the infrastructure decays.
+- A colony ship leaves infrastructure for 110% of the colonists it can carry
   plus its crew, loaded or not (human): 11 000 people for one colony module.
-- Industry points that the projects leave over build more, up to the limit
-  of the world (human): room for 10 people per point (tune). So projects come
-  first, and a colony that always has some builds no living space.
-- Nobody moves into a colony that is full, and births stop there. Before
-  that, births do not slow down: only the size of the world does that.
-- From habitability 1 on this limit is gone and no more living space is
-  built. What there is stays, and counts again if the habitability falls
-  back to 0 (human). People beyond it then stay too, but no more are born.
-- A colony on such a world that never had any, like the home world, starts
-  with living space for the people it has.
+- The home world starts with it for its 8 billion people, a level of 0.4 and
+  so +10%. It takes nearly nine tenths of its industry to hold that at the start.
+- Orbital habitats have none: they are built whole, for a fixed number of
+  people, and points left over there are lost.
 
-Industry grows with the square root of the people and births with their
-number, so living space holds back large colonies more than small ones, and
-immigration most: a colony of 10 000 on Mars adds room for some 2 500 people a
-year, a quarter of a passenger ship's load. Measured over 300 years on three
-seeds, colonies that grow by births alone end with 50 to 80% of the people they
-had without this limit.
+One price has to serve the home world and a colony of thousands, while
+industry grows only with the square root of the people. So infrastructure is
+a gain for populous worlds, and holds back new colonies on hostile worlds only
+in their first decades: a colony of 10 000 on Mars adds room for some 25 000
+people a year, two and a half loads of a passenger ship.
+
+Measured: in a game in its year 361, the home world settles at a level of about
+0.5 (+13%) with all its industry, and Mars with 300 to 800 million people
+reaches 0.3 (+7%) in a hundred years. Over 24 automatic games of 300 years
+without colonies, the last technology comes 12 years sooner (median, year 261
+instead of 273).
 
 ## Richness
 
@@ -185,7 +204,8 @@ So a habitat without a world to draw on, in open space or in tow, can only
 keep itself alive (human). Everybody works in life support at once, whatever
 the targets, and that always covers the need.
 
-- Technologies divide the need: with +50% life support output, a need of 70%
+- Technologies and [infrastructure](#infrastructure) divide the need: with
+  +50% life support output, a need of 70%
   becomes 46.7%.
 - `met = actual share × output / need`. Unrest (see
   [politics.md](politics.md#stability)) lowers the output.
@@ -214,10 +234,11 @@ and for the home world, and many colonies beat one big one.
 
 - `industry points a day = √(industry workers / 1000) × richness × modifiers`
 - `research points a day = 2 × √(research workers / 1000) × richness × modifiers`
-- Modifiers multiply: technologies, policies, unrest, automated facilities.
+- Modifiers multiply: technologies, policies, unrest, automated facilities,
+  [infrastructure](#infrastructure).
 
 Industry points a day with half of the workers left over from the needs in
-industry, at base technology:
+industry, at base technology and without infrastructure:
 
 | Colony | Points a day |
 |--------|--------------|
@@ -234,8 +255,8 @@ Everything built costs industry points: facilities, ships and habitats.
 
 - Each colony has one **project queue**. The colony's industry points of the
   day go to the first item; what is left when it finishes goes to the next.
-  Points left over build [living space](#living-space) on a world without
-  habitability; elsewhere they are lost.
+  Points left over build [infrastructure](#infrastructure); in habitats they
+  are lost.
 - A colony builds only with its own industry (human). Construction ships
   have their own small output and their own queue (see
   [ships.md](ships.md#construction)).
@@ -301,7 +322,8 @@ are the player's. **Advised** proposes the same choice.
 Monthly, per colony, with rates per year:
 
 - `births = 3% × fertility × (1 − people / limit) × surplus bonus / health strain`,
-  with the limit of the world's size, and none beyond the [living space](#living-space)
+  with the limit of the world's size, and none beyond the [infrastructure](#infrastructure)
+  on a world without habitability
 - `deaths = 0.8% × health strain × medicine + 50% × missing life support`
 - `fertility = 1 / (1 + 4 × decadence)`, times the policies on births.
 - Health strain comes from gravity, temperature, air, water and radiation,
@@ -377,9 +399,9 @@ tens of millions in the same time.
 
 The home world starts with 8 billion people, decadence 0.1, a shipyard, an
 entanglement relay and a fuel refinery (human), and the automatic
-allocation in place: about 12% life support, 8% indulgences and 40% each in
-industry and research. That makes about 1 100 industry points and 2 200
-research points a day.
+allocation in place: about 8% life support, 7% indulgences and 43% each in
+industry and research. With its [infrastructure](#infrastructure) that makes
+about 1 270 industry points and 2 530 research points a day.
 
 ## Daily and monthly steps
 
@@ -387,7 +409,7 @@ Daily, per colony, in colony order:
 
 1. Needs, met shares, industry and research points.
 2. Terraforming effort from the life support surplus.
-3. Projects, then living space from what they leave.
+3. Projects, then infrastructure: its decay, and what the projects leave.
 
 Monthly, per colony: allocation automation, movement toward the targets,
 births and deaths, migration at the same body, decadence. Politics runs
@@ -409,6 +431,9 @@ that belong to them.
 - People move without ships between a world and its habitats.
 - The magnetic field generator comes from room-temperature superconductors;
   the human text names no technology for it.
+- Orbital habitats have no infrastructure: the human text speaks of worlds.
+- When a world turns uninhabitable with more people than infrastructure, they
+  do not die or leave; there are only no births and no newcomers.
 
 ## Open questions
 

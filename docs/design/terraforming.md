@@ -48,8 +48,8 @@ year.
 
 From 0 to 100. It says how much life support people need (see
 [economy.md](economy.md#life-support)). How many can live on a world depends on
-its size alone, except at habitability 0: there a colony has to build
-[living space](economy.md#living-space) (human).
+its size alone, except at habitability 0: there it takes
+[infrastructure](economy.md#infrastructure) (human).
 
 **Gates.** If any of these fails, habitability is 0 (human):
 
@@ -71,9 +71,10 @@ its size alone, except at habitability 0: there a colony has to build
 - They multiply because each can spoil a world alone: a world at 200 K is
   not livable however good its air is.
 - Above 0 some life from Earth survives in the open and people can go
-  outside with light gear, and the colony needs no built living space any
-  more. There are no other thresholds: colonies do not change type, and life
-  support needs fall evenly.
+  outside with light gear, and the number of people is no longer limited by
+  [infrastructure](economy.md#infrastructure), which raises output instead.
+  There are no other thresholds: colonies do not change type, and life support
+  needs fall evenly.
 - The bands belong to the species. Humans are the only one so far.
 - Body details list what lowers habitability, worst first, with what fixing
   each one alone would gain.

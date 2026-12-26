@@ -219,6 +219,21 @@ func TestLabelsFit(t *testing.T) {
 	}
 }
 
+// The colony screen says what the infrastructure does here: outputs on a
+// habitable world, room on another.
+func TestInfrastructureText(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	w, c := g.world, &g.world.Colonies[0]
+	c.Infrastructure = 0.4 * w.Housing(c)
+	if text, _ := infrastructureText(w, c); text != "Infrastructure 40%, output +10.0%" {
+		t.Errorf("habitable: %q", text)
+	}
+	c.Infrastructure, w.Bodies[c.Body].Habitability = 3e6, 0
+	if text, _ := infrastructureText(w, c); text != "Infrastructure for 3.00 million" {
+		t.Errorf("not habitable: %q", text)
+	}
+}
+
 // Dragging a job's slider shows the targets it would set, and letting go
 // sets them; the lock button keeps a job out of it.
 func TestJobSlider(t *testing.T) {

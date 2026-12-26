@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 // ColonyID identifies a colony. It is the colony's index in World.Colonies.
 type ColonyID int32
 
@@ -48,7 +50,7 @@ type Colony struct {
 	WorldShare                     [NumJobs]float64 // Share before a habitat left its world, for the next one
 	IndustryWeight, ResearchWeight float64          // how the automatic targets split what the needs leave
 
-	Space float64 // people a surface colony has built living space for; see NeedsSpace
+	Infrastructure float64 `json:"Space"` // people a surface colony has it for; under its old name in saves
 
 	TowedBy ShipID // tug that has this habitat in tow, or 0
 
@@ -96,35 +98,74 @@ func (c *Colony) Population() int64 {
 	return n
 }
 
-// Living space on worlds where nobody can live in the open (human).
+// Infrastructure (human). See docs/design/economy.md#infrastructure.
 const (
-	spaceMargin   = 1.1 // room a new colony has, against the people its ship could bring
-	spacePerPoint = 10  // people that an industry point builds living space for
+	infraMargin   = 1.1  // of a new colony, against the people its ship could bring
+	infraPerPoint = 100  // people that an industry point builds infrastructure for
+	infraGain     = 0.25 // output that all of it adds on a habitable world
+	infraDecay    = 0.2  // share of it lost a year at its maximum
+	infraSteep    = 4    // power of its level that the share lost goes with
 )
 
 // NeedsSpace reports whether colony c is on a world without habitability, so
-// that it holds only as many people as it has built living space for.
+// that it holds only as many people as it has infrastructure for.
 func (w *World) NeedsSpace(c *Colony) bool {
 	return c.Type == Surface && w.Bodies[c.Body].Habitability == 0
 }
 
-// buildSpace adds living space at colony c for the industry points of the day
-// that its projects left over.
-func (w *World) buildSpace(c *Colony, points float64) {
-	if !w.NeedsSpace(c) {
-		return
+// InfrastructureLevel returns how complete colony c's infrastructure is, from
+// 0 to 1, where it covers all the people that the world can hold.
+func (w *World) InfrastructureLevel(c *Colony) float64 {
+	if c.Type != Surface {
+		return 0
 	}
-	if c.Space == 0 { // the home world, or a save from before living space
-		c.Space = float64(c.Population())
-	}
-	c.Space = max(c.Space, min(c.Space+spacePerPoint*points, c.maxPeople(w)))
+	return min(1, c.Infrastructure/c.maxPeople(w))
 }
 
-// capacity returns how many people the colony holds: maxPeople, or the living
-// space if it needs that.
+// InfrastructureGain returns what infrastructure multiplies the output of
+// every job at colony c by: only habitable worlds gain (human).
+func (w *World) InfrastructureGain(c *Colony) float64 {
+	if w.NeedsSpace(c) {
+		return 1
+	}
+	return 1 + infraGain*w.InfrastructureLevel(c)
+}
+
+// InfrastructureLoss returns the infrastructure, in people, that decays at
+// colony c in a year. On a world without habitability, life support keeps up
+// what the people there use (human).
+func (w *World) InfrastructureLoss(c *Colony) float64 {
+	idle := c.Infrastructure
+	if w.NeedsSpace(c) {
+		idle = max(0, idle-float64(c.Population()))
+	}
+	return idle * infraDecay * math.Pow(w.InfrastructureLevel(c), infraSteep)
+}
+
+// InfrastructureBuilt returns the infrastructure, in people, that colony c's
+// industry builds in a year in which nothing else needs it.
+func (w *World) InfrastructureBuilt(c *Colony) float64 {
+	return infraPerPoint * w.IndustryPoints(c) * daysPerYear
+}
+
+// buildInfrastructure runs daily: colony c's infrastructure decays, and the
+// industry points that its projects left over build more. A habitat has none.
+func (w *World) buildInfrastructure(c *Colony, points float64) {
+	if c.Type != Surface {
+		return
+	}
+	if c.Infrastructure == 0 { // a save from before infrastructure, or a new colony of others
+		c.Infrastructure = float64(c.Population())
+	}
+	c.Infrastructure += infraPerPoint*points - w.InfrastructureLoss(c)/daysPerYear
+	c.Infrastructure = min(c.Infrastructure, c.maxPeople(w))
+}
+
+// capacity returns how many people the colony holds: maxPeople, or those it
+// has infrastructure for if it needs that.
 func (c *Colony) capacity(w *World) float64 {
 	if w.NeedsSpace(c) {
-		return min(c.Space, c.maxPeople(w))
+		return min(c.Infrastructure, c.maxPeople(w))
 	}
 	return c.maxPeople(w)
 }
@@ -164,6 +205,8 @@ func (w *World) FoundHomeColony() ColonyID {
 		Natives:      1,
 		Construction: Automatic,
 		Milestone:    milestoneBelow(homePopulation),
+
+		Infrastructure: homePopulation,
 	})
 	w.grantStartingTechs()
 	w.Classes = StartingClasses()

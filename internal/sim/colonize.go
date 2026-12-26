@@ -33,10 +33,10 @@ func (c FoundColony) apply(w *World) error {
 	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
 	col := Colony{
 		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: Surface,
-		Construction: Automatic,
-		Faction:      w.Ruling(),
-		Milestone:    milestoneBelow(people),
-		Space:        spaceMargin * float64(s.Stats.PeopleCapacity()+int64(s.Stats.Crew)),
+		Construction:   Automatic,
+		Faction:        w.Ruling(),
+		Milestone:      milestoneBelow(people),
+		Infrastructure: infraMargin * float64(s.Stats.PeopleCapacity()+int64(s.Stats.Crew)),
 	}
 	if people > 0 {
 		col.Pops = []Pop{{Species: "human", Size: people}}

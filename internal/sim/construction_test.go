@@ -80,10 +80,11 @@ func TestBuild(t *testing.T) {
 		t.Errorf("moved: %v, queue %+v", err, c.Queue)
 	}
 	c.Queue = nil
-	w.build(c) // the points are lost: this world is habitable
-	if c.Space != 0 {
-		t.Errorf("living space for %g on a habitable world", c.Space)
+	was := c.Infrastructure
+	if w.build(c); c.Infrastructure <= was { // the points are not lost
+		t.Errorf("infrastructure for %g after %g", c.Infrastructure, was)
 	}
+	day = w.IndustryPoints(c) // a little more now
 	c.Queue = []BuildItem{{Type: Fortifications}}
 	if w.build(c); !near(c.Queue[0].Progress, day) {
 		t.Errorf("%g points after a day, want %g", c.Queue[0].Progress, day)
@@ -94,6 +95,7 @@ func TestBuild(t *testing.T) {
 	for _, tt := range []struct{ yard, blockaded bool }{{true, true}, {false, false}} {
 		c.Facilities[Shipyard], c.Blockaded = tt.yard, tt.blockaded
 		c.Queue = []BuildItem{{Ship: true}, {Type: Fortifications}}
+		day = w.IndustryPoints(c)
 		if w.build(c); c.Queue[0].Progress != 0 || !near(c.Queue[1].Progress, day) {
 			t.Errorf("shipyard %v, blockade %v: %+v", tt.yard, tt.blockaded, c.Queue)
 		}

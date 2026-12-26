@@ -108,6 +108,7 @@ func TestFreeHabitats(t *testing.T) {
 	w := solarWorld()
 	c := &w.Colonies[0]
 	w.Bodies[c.Body].Kind = KindAsteroidBelt
+	c.Type = RotatingHabitat // no infrastructure, so every day is alike
 	day := w.IndustryPoints(c)
 	c.Queue = []BuildItem{{Habitat: AsteroidHabitat}, {Habitat: AsteroidHabitat}, {Type: AutomatedMine}, {Habitat: RotatingHabitat}}
 	mine := w.ItemPoints(c.Body, &c.Queue[2]) / day

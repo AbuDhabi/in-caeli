@@ -367,7 +367,7 @@ func TestTotalMobilization(t *testing.T) {
 	if !near(w.Modifier(ModShipbuilding), ships*2) || !near(w.Modifier(ModIndustry), industry*1.25) || stability != -15 {
 		t.Errorf("ship construction %g, industry %g, stability %g", w.Modifier(ModShipbuilding), w.Modifier(ModIndustry), stability)
 	}
-	if got := w.output(c, JobIndulgences); !near(got, warIndulgences) {
+	if got := w.output(c, JobIndulgences); !near(got, warIndulgences*w.InfrastructureGain(c)) {
 		t.Errorf("indulgences work at %g", got)
 	}
 	// It ends with the last war, and does not come back with the next.

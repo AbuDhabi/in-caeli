@@ -792,7 +792,9 @@ Rules for this milestone:
   only as far as the world is stable, see
   [economy.md](design/economy.md#allocation), and colonies on worlds without
   habitability have to build
-  [living space](design/economy.md#living-space). Decided (human): the Mason stays at 2 points a day, and
+  living space, which became
+  [infrastructure](design/economy.md#infrastructure): the industry that projects
+  leave over builds it, it decays, and it raises output on habitable worlds. Decided (human): the Mason stays at 2 points a day, and
   the decline of the home world stays.
   Done when: the results are written into the design documents and a human
   has played a game.
