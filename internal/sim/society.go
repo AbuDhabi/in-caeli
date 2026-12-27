@@ -42,7 +42,7 @@ func (w *World) peaceLevel() float64 {
 
 // TraitsKnown reports whether the player knows the psychology of p's species.
 func (w *World) TraitsKnown(p *Polity) bool {
-	return p.Contact == Contacted || p.Contact == Found && w.Research.Known[TechXenosociology]
+	return p.Contact != NoContact && (p.Info >= InfoTraits || w.Research.Known[TechXenosociology])
 }
 
 // policing returns the stability colony c gains from its fortifications.

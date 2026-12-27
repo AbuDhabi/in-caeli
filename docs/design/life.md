@@ -125,13 +125,126 @@ What the player can do depends on the level:
 | Level | Player options |
 |-------|----------------|
 | 2 to 3 | Study (research bonus), protect (stability bonus), exploit (useful compounds), sterilize or terraform over (unrest) |
-| 4 | Observe secretly, uplift (share technology), exploit, conquer, ignore |
-| 5 | As level 4, plus first contact, trade, cultural exchange |
-| 6 | Diplomacy, trade, war inside their system |
-| 7 | Diplomacy, trade, war; they can do all of this to the player too, possibly with far better technology |
+| 4 and 5 | Watch, talk to them, settle on their world beside them, [uplift](#uplift), conquer, ignore |
+| 6 and 7 | Watch, talk to them, make war and peace, conquer. Interstellar ones do this to the player too, possibly with far better technology |
 
-Diplomacy and alien AI are a later roadmap milestone; this table is the
-target.
+Trade and treaties are not built.
+
+### Detection
+
+- From afar only radio gives aliens away, and it takes its time (human): a
+  colony hears a species of level 5 and up within 25 ly per step of detection
+  range, but no farther than it has used radio, in years: 200 + its technology
+  lead + the years played. Relays cannot be heard (human).
+- A ship in contact in a system notices a species of level 5 and up there. Level
+  4 takes a landed survey of its world. A ship out of contact tells nobody.
+- Level 6 and up notice our ships in their systems, and level 7 a colony of ours
+  within 10 ly of their territory: first contact.
+
+### Information
+
+First sight tells little (human). What we know about a species goes from 0 to
+100%. It never falls. A month gives (tune):
+
+| Source | Information |
+|--------|-------------|
+| A ship or colony of ours, in contact, in one of their systems | 2% |
+| The same at one of their worlds | 5% instead |
+| Trying to talk to them, an order on F8, with a ship or colony in their system | 5% more |
+| Spacefarers who know of us, wherever we are | 1% more |
+
+A captured warship gives 20% at once, the first defeat of the defenders of one of
+their worlds 50%.
+
+- Trying to talk also shows them that we exist. A species without radio (level
+  4) hears only a colony of ours on its world.
+- At first F8 shows the name, level, home and attitude; from 25% their number and
+  what they look like; from 50% how they think, who rules them, and what keeps
+  them from space.
+- At 100% we can **talk** to them (human). Peace, uplift and ruling them take
+  that. War does not.
+- Two kinds make no agreements even then (human): the utterly xenophobic
+  (xenophobia +2) and those who keep to themselves (sociality −2). That does not
+  mean war. A war with those we cannot talk to ends without a word when they lose
+  interest, as peace does with others, but the utterly xenophobic never stop.
+
+### What it takes to reach space
+
+A species needs a world that chemical rockets can leave, resources and the means
+to process them, and the right minds (human). F8 names what is missing at levels
+4 and 5. Levels never change (decision, human), so this only explains why.
+
+- At most 1.5 times the gravity of Earth.
+- Half of the species of level 4 lack something for good: they live under water,
+  have no fine limbs, no metals, or keep no records.
+- Sociality, time horizon and expansion above −2. Species of level 6 and up never
+  have less than −1.
+
+## Alien worlds
+
+The people of alien polities live in colonies like ours.
+
+- Each system that a polity holds has **one colony** (decision, human): the home
+  world, or in a claimed system the most habitable solid world that nobody has.
+  It appears when the bodies of the system do. A claim starts with 100 million
+  people.
+- They follow the same [population limit](economy.md#population-limit) as ours
+  (decision, human), without technologies that raise it, and grow by
+  `0.1% × (1 − people / limit)` a month from level 5 on. Saves from before
+  this rule lose the surplus on loading.
+- Under their own government they have no economy: they only grow, build fleets,
+  and defend themselves. Level 5 and up have fortifications; level 6 and up also
+  a defense laser, shipyard, refinery and munitions factory; level 7 a relay.
+- **War** is with the polity and all of its worlds. When it loses its last one it
+  is gone, and the war is over.
+
+### Conquest
+
+Alien worlds are bombarded and invaded like human ones, see
+[ships.md](ships.md#conflict). Once their defenders have fallen:
+
+- A species that **can be ruled** (human) has a xenophobia of at most +1, a
+  hierarchy of at least +1 and a sociality of at least 0, and we can talk to it.
+  Its world becomes a colony of ours.
+- Others rise again at once. Troops can beat them any number of times; only the
+  death of all of them, usually by bombardment, pacifies the world (human). It is
+  then free to settle, with complex life left on it. Killing the last of a species
+  costs 10 stability on every world, like a sterilized biosphere.
+
+### Worlds of another species
+
+- **Mixed worlds** (human): a world can have a colony of humans and one of its
+  natives, each with its own people, limit, facilities and government. Nobody
+  moves between them. A colony ship founds the human one, also on the world of a
+  species of level 4 or 5 that is still independent, unless we are at war.
+- Their colony is run like any other, with these differences: its habitability on
+  their home world is 90 and nothing there strains their health; it trains no
+  armies or marines and gives no colonists; no processor can change their world.
+- Its loyalty loses 15 for being ruled by another species, and 15 more until a
+  colony of humans lives on the same world (human).
+- Each point of a trait changes something there (tune):
+
+| Trait | Per point |
+|-------|-----------|
+| Sociality | industry +10% |
+| Hierarchy | stability +5 |
+| Risk | strength of the militia +25% |
+| Xenophobia | loyalty −5 |
+| Time horizon | research +10% |
+| Expansion | births +20% |
+
+### Uplift
+
+For species of level 4 and 5 (human). It takes a colony of ours on their world
+and enough information to talk to them.
+
+- While the order on F8 is on, all research points of that colony go to the
+  uplift instead of our technologies.
+- It costs 1.5 million points at level 5 and 3 million at level 4, and a quarter
+  more for each point that a trait is short of what can be ruled (tune). A colony
+  of 15 million makes about 100 000 points a year.
+- When it is done, their traits have changed as far as needed, and their world
+  joins us of its own will, without a grudge.
 
 ## As implemented (M8)
 
@@ -187,9 +300,9 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
 
 - Alien polities are **abstract**: territory (systems), population, a
   technology lead, psychology traits, a faction in power and stability, and
-  simple growth and expansion rules. They do not run colonies, facilities
-  or ships. Conflict (M10) gives them abstract fleets (see ships.md).
-- Diplomacy is **minimal** in M9: first contact and an attitude label.
+  simple growth and expansion rules. They run no economy. Since M18 their
+  people live in [colonies](#alien-worlds), and their fleets are made of ships.
+- Diplomacy is **minimal**: first contact, an attitude label, war and peace.
   Treaties and trade come later. Trade was to be barter in goods; without
   goods it needs a new idea (open, see
   [economy.md](economy.md#open-questions)).
@@ -214,27 +327,23 @@ Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
   long-term: moralists; else populists).
 - Technology lead in years: level 4 -500, 5 -100, 6 -20; level 7 from -9
   to +290 (log-uniform), so most interstellar powers are well ahead.
-- Contact: a landed survey of a level 4 world finds them (they do not
-  notice; level 5 and up notice the landing); level 5 and up are heard by
-  radio within 25 ly per step of detection range of a player colony; level 6 and
-  up are met when a player ship is in one of their systems; level 7 also
-  when their territory is within 10 ly of a player colony.
+- Contact: see [Detection](#detection). Level 5 and up notice a landed survey of
+  their world.
 - Attitude: a relation of -15 x xenophobia + 5 x sociality, minus 10 x
   expansion when their territory is within 20 ly of the player's, plus 15
   with narrative warfare; 20 and
   up friendly, -10 neutral, -30 wary, below hostile. The relation drifts
   toward that value each month. With xenosociology a new contact starts 20
   points above it.
-- Alien AI (monthly): industrial and later civilizations grow 0.1% a
-  month; interstellar ones claim the nearest free system within 20 ly
+- Alien AI (monthly): industrial and later civilizations grow up to the
+  limit of their worlds; interstellar ones claim the nearest free system within 20 ly
   every 30 years, halved per expansion point; stability walks randomly and
   a polity below 20 changes its faction in power.
-- Alien home worlds cannot be colonized. Colonies that leave the
+- Worlds of level 6 and 7 cannot be colonized. Colonies that leave the
   player become polities that run their worlds by automation, see
   [politics.md](politics.md#independent-polities).
 
 ## Open questions
 
-- Do alien species become playable populations inside the player's empire
-  (with their own traits and factions)? Proposed: yes, later.
+- Should ruled aliens have factions of their own? Now they have ours.
 - Disease and contamination events from compatible life: how often, how bad?

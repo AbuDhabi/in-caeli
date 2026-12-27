@@ -119,9 +119,9 @@ func (w *World) rand() *rand.Rand {
 // focus, then breakthroughs.
 func (w *World) researchStep() {
 	r := &w.Research
-	total := 0.0
+	total, busy := 0.0, w.upliftStep()
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 {
+		if c := &w.Colonies[i]; c.Owner == 0 && !slices.Contains(busy, c.ID) {
 			total += w.baseResearch(c)
 		}
 	}

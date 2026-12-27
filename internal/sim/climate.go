@@ -211,6 +211,9 @@ func (w *World) HealthStrain(c *Colony) float64 {
 func (w *World) StrainParts(c *Colony) []StrainPart {
 	gravity := 0.0
 	var rest []StrainPart
+	if c.Species != 0 && w.Bodies[c.Body].Biosphere > Complex {
+		return nil // they evolved there
+	}
 	switch c.Type {
 	case StandardHabitat:
 		gravity = habitatGravity

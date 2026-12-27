@@ -64,7 +64,7 @@ func TestPolicyList(t *testing.T) {
 
 func TestSpeciesTraitsAtFirstSight(t *testing.T) {
 	w := &sim.World{Systems: make([]sim.System, 1)}
-	p := &sim.Polity{Contact: sim.Found, Level: 5}
+	p := &sim.Polity{Contact: sim.Found, Level: 5, Home: sim.NoBody}
 	traits := traitText(p)
 	shown := func() bool {
 		return slices.ContainsFunc(polityLines(w, p), func(l string) bool { return strings.Contains(l, traits) })
@@ -74,6 +74,68 @@ func TestSpeciesTraitsAtFirstSight(t *testing.T) {
 	}
 	if w.Research.Known[sim.TechXenosociology] = true; !shown() {
 		t.Error("xenosociology does not show the traits")
+	}
+}
+
+// F8 shows more about a species the more we know, offers what can be done about
+// it, and scrolls in a long list.
+func TestCivilizationsOnSpeciesScreen(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.frame = layoutFrame(1280, 720, 1)
+	w := g.world
+	w.Research.Known[sim.TechXenosociology] = false
+	s := &speciesScreen{g: g}
+	for i := range w.Polities {
+		w.Polities[i].Contact, w.Polities[i].Level = sim.Found, 5
+	}
+	p := &w.Polities[0]
+	shown := func(text string) bool {
+		its, _ := s.all()
+		return slices.ContainsFunc(its, func(it item) bool { return strings.Contains(it.text, text) })
+	}
+	if shown("They number") || shown("Psychology") || !shown("Known about them: 0%") || !shown("Call them: off") || !shown("Declare war") {
+		t.Error("wrong things shown of a species just found")
+	}
+	for i := range w.Polities {
+		w.Polities[i].Info = sim.InfoTraits
+	}
+	if !shown("They number") || !shown("Psychology") {
+		t.Error("not enough shown of a species half known")
+	}
+	p.Info, p.War = 1, true
+	p.Species.Psych = [sim.NumPsych]int{}
+	if !shown("Offer peace") || !shown("No uplift") {
+		t.Error("no diplomacy with full information")
+	}
+	p.Species.Psych[sim.Xenophobia] = 2
+	if shown("Offer peace") || !shown("No diplomacy") {
+		t.Error("offers peace to those who fear any agreement")
+	}
+	area := g.frame.main.Inset(g.p.Pad())
+	all, _ := s.all()
+	seen := 0
+	for s.scroll = 0; ; s.scroll++ {
+		its, most := s.items()
+		for _, it := range its {
+			if it.r.Y < area.Y-1 || it.r.Y+it.r.H > area.Y+area.H+1 {
+				t.Fatalf("%q outside of the screen", it.text)
+			}
+			if tw, _ := g.p.Measure(it.text); tw > area.W {
+				t.Errorf("too wide: %q", it.text)
+			}
+		}
+		if s.scroll == 0 {
+			seen = len(its)
+		}
+		if s.scroll >= most {
+			if last := its[len(its)-1]; last.text != all[len(all)-1].text {
+				t.Errorf("the end of the list is out of reach: %q", last.text)
+			}
+			break
+		}
+	}
+	if seen == len(all) {
+		t.Skip("the list is too short to scroll")
 	}
 }
 

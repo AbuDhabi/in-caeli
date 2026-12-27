@@ -9,14 +9,16 @@ import (
 
 // testFleet is a fresh alien fleet at body b.
 func testFleet(b BodyID) Fleet {
-	return Fleet{Polity: 1, Name: "test fleet", Attack: fleetSize, HP: fleetSize * fleetHPPerPoint, Body: b, Target: NoBody}
+	st := ClassStats{Attack: 100, HP: 500, Intercept: 20, Jamming: 0.1}
+	st.Weapons[0], st.Weapons[CompCoilgun-CompInterceptors] = 5, 2
+	return Fleet{Polity: 1, Name: "test fleet", Stats: st, HP: st.HP, Body: b, Target: NoBody}
 }
 
 // enemyMars adds a colony of 10 million on Mars that has seceded and is at
 // war with the player, and returns it.
 func enemyMars(w *World) *Colony {
-	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e7}}})
-	c := &w.Colonies[1]
+	w.Colonies = append(w.Colonies, Colony{ID: ColonyID(len(w.Colonies)), Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e7}}})
+	c := &w.Colonies[len(w.Colonies)-1]
 	w.secede(c)
 	w.startWar(w.polity(c.Owner))
 	return c
@@ -26,7 +28,7 @@ func enemyMars(w *World) *Colony {
 // something that exists in the game.
 func TestMilitaryNotNameOnly(t *testing.T) {
 	// Actions whose rules the tests below cover.
-	actions := []string{"trained landing troops", "distributed command", "orbital bombardment", "orbital minefields", "orbital fortresses"}
+	actions := []string{"trained landing troops", "distributed command", "heavier orbital bombardment", "orbital minefields", "orbital fortresses"}
 	for _, id := range Lines[Military] {
 		for _, e := range Techs[id].Effects {
 			ok := true
@@ -80,7 +82,8 @@ func TestDefenseLaser(t *testing.T) {
 	only(c, DefenseLaser)
 	s := warship(w, sentinel)
 	f := testFleet(w.Home)
-	f.Attack, f.HP = 1000, 1e12
+	f.Stats.Attack, f.Stats.HP, f.HP = 1000, 1e12, 1e12
+	f.Stats.Weapons[0], f.Stats.Weapons[CompCoilgun-CompInterceptors] = 50, 20
 	w.Fleets = []Fleet{f}
 	hours := 0
 	for ; w.laserFire(c) > 0 && hours < 50; hours++ {
@@ -203,8 +206,12 @@ func TestBombardment(t *testing.T) {
 	w, c, s := setup()
 	other, victim := w.polity(1), w.polity(c.Owner)
 	other.Relation, victim.Relation = 0, 0
-	fire := w.ShipFirepower(s)
+	fire := 2 * w.ShipFirepower(s) // with tungsten rods
+	c.Decadence = 1
 	w.groundStep()
+	if c.Decadence >= 1 {
+		t.Error("decadence did not fall")
+	}
 	if !near(c.GarrisonLoss, 10*fire) || math.Abs(float64(c.Population())-(1e7-110*fire)) > 2 {
 		t.Errorf("firepower %g: garrison lost %g, %d people left", fire, c.GarrisonLoss, c.Population())
 	}
@@ -227,7 +234,6 @@ func TestBombardment(t *testing.T) {
 		"our colony":  func(w *World, c *Colony, s *Ship) { c.Owner = 0 },
 		"enemy fleet": func(w *World, c *Colony, s *Ship) { w.Fleets = []Fleet{testFleet(2)} },
 		"elsewhere":   func(w *World, c *Colony, s *Ship) { s.Body = 1 },
-		"forgotten":   func(w *World, c *Colony, s *Ship) { w.forget(TechKineticBombardment) },
 	} {
 		w, c, s := setup()
 		stop(w, c, s)
@@ -240,8 +246,11 @@ func TestBombardment(t *testing.T) {
 
 	w, _ = warWorld()
 	s = warship(w, sentinel)
-	if applyNow(w, SetBombard{Ship: s.ID, On: true}) == nil {
-		t.Error("bombardment without the technology")
+	if err := applyNow(w, SetBombard{Ship: s.ID, On: true}); err != nil {
+		t.Errorf("an armed ship cannot bombard: %v", err)
+	}
+	if err := applyNow(w, SetBombard{Ship: warship(w, legion).ID, On: true}); err == nil {
+		t.Error("an unarmed ship bombards")
 	}
 }
 

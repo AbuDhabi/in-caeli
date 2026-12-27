@@ -59,12 +59,17 @@ func (w *World) Tick() {
 	if w.Time.IsDayStart() {
 		for i := range w.Colonies {
 			c := &w.Colonies[i]
+			if w.alienRun(c) {
+				continue
+			}
 			w.checkLifeSupport(c)
 			w.terraformWork(c)
 			w.build(c)
 		}
 		for i := range w.Colonies {
-			w.automate(&w.Colonies[i])
+			if c := &w.Colonies[i]; !w.alienRun(c) {
+				w.automate(c)
+			}
 		}
 		w.researchStep()
 		w.shipsBuild()
@@ -82,6 +87,9 @@ func (w *World) Tick() {
 	if w.Time.IsMonthStart() {
 		for i := range w.Colonies {
 			c := &w.Colonies[i]
+			if w.alienRun(c) {
+				continue // see growAliens
+			}
 			w.moveWorkers(c)
 			w.grow(c)
 			if c.Owner == 0 {

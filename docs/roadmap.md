@@ -44,6 +44,7 @@ task, in order, unless a task says it can run in parallel.
 | M15 Politics rework | Loyalty, three factions, coups, contact by system, independence | hold an empire together |
 | M16 Combat rework | Militia, armies and marines, range, missiles and munitions, boarding | raise armies and fight at a distance |
 | M17 Patronage and civil wars | A fifth job for loyalty, rebels on a world, changing sides | keep the worlds in one hand |
+| M18 Bombardment and aliens | Orbital bombardment, alien worlds, information, uplift | rule another species |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -922,3 +923,30 @@ Goal: the additions to [human_design/politics.md](human_design/politics.md) and
   and what automation pays.
 - [ ] **M17.4 Screens and balance.** Built and tested; waits for a human to look
   at the screens and to live through a civil war.
+
+## M18 Bombardment and aliens
+
+Goal: orbital bombardment from [human_design/combat.md](human_design/combat.md)
+and all of [human_design/aliens.md](human_design/aliens.md), as specified in
+[design/ships.md](design/ships.md#orbital-bombardment) and
+[design/life.md](design/life.md#handling-alien-life).
+
+- [x] **M18.1 Alien worlds.** A colony in each system that aliens hold, the
+  population limit, conquest, species that can be ruled and those that cannot,
+  two species on a world, what traits change. Old saves get the colonies on
+  loading.
+  Done when: tests cover the colonies, the limit, both ends of a conquest, a mixed
+  world and an old save.
+- [x] **M18.2 Bombardment.** The share of a world or habitat, living space and
+  its repair, defense lasers of enemies, aliens that bombard, kinetic bombardment.
+  Done when: tests cover a world and a habitat, a destroyed habitat, both sides.
+- [x] **M18.3 Information and uplift.** Detection, what teaches us about a
+  species, who makes agreements, what limits a species, uplift.
+  Done when: tests cover each source, both kinds without diplomacy, and an uplift
+  from start to end.
+- [x] **M18.4 Alien warships.** Designs from the module table, fleets at home in
+  peace, the limit on fleets.
+  Done when: tests check the designs by the rules for ours and the number of
+  fleets.
+- [ ] **M18.5 Screens and balance.** F8, F7 and the details are built and tested;
+  they wait for a human to look at them, to fight aliens and to uplift some.

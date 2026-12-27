@@ -78,6 +78,7 @@ elites. The target is the sum of (tune):
 | Machine uprising | −20 |
 | Civil war | −20 |
 | Coup, fading to 0 over two years | −20 |
+| Another species: its sense of rank, see [life.md](life.md#worlds-of-another-species) | +5 per point of hierarchy |
 | Policies and technologies | see [below](#policies) |
 
 - `difficulty.unrest` multiplies the negative parts.
@@ -110,6 +111,7 @@ completely loyal to itself: always 100. Elsewhere the target is 60 plus
 | Natives | −10 × share of people born there |
 | Another faction in power than in the capital | −20 |
 | Denied demand, or retaken by force; fades to 0 over ten years | −20 |
+| Another species: see [life.md](life.md#worlds-of-another-species) | −15, −15 without humans on their world, −5 per point of xenophobia |
 | Policies and technologies | see [below](#policies) |
 
 - `difficulty.unrest` multiplies the negative parts.
@@ -418,7 +420,7 @@ Interstellar law and narrative warfare also apply to polities that left
 | Scuttling a ship with people aboard, troops included | 1 stability per 10 people on every world, from 2 to 20, once |
 | Protecting a biosphere | +1 stability on every world for each, at most +3 |
 | Exploiting a biosphere | −1 stability on every world for each, at most −3; none with gene drives |
-| Sterilizing a biosphere, or terraforming over it | 10 stability on every world, once |
+| Sterilizing a biosphere, terraforming over it, or killing the last people of an alien world | 10 stability on every world, once |
 
 ## Catastrophes and decay
 
@@ -510,7 +512,7 @@ accidents meanwhile.
   does not secede, and its construction automation stops.
 - **The player's means**: ships with soldiers there join the fight by
   themselves. Ships there with the bombardment order kill 10 machines and
-  100 civilians a day per point of firepower, destroy a facility with a
+  100 civilians a day per point of firepower (twice that with kinetic bombardment), destroy a facility with a
   chance of 1% per 1 000 points, and cost the loyalty that every bombardment
   of people costs. An order on F4 closes the job the machines come from,
   research or industry: the machines get no reinforcements, the player none of the

@@ -189,7 +189,7 @@ func TestUprisingTools(t *testing.T) {
 
 	got, w, c := run(func(w *World, c *Colony) {
 		w.learn(TechKineticBombardment)
-		w.Ships = []Ship{{ID: 1, Body: c.Body, Bombard: true, HP: 1, Stats: ClassStats{Attack: 1000}}}
+		w.Ships = []Ship{{ID: 1, Body: c.Body, Bombard: true, HP: 1, Stats: ClassStats{Attack: 500}}}
 	})
 	if got >= base {
 		t.Errorf("bombardment: %g machines, %g without", got, base)

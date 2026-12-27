@@ -39,13 +39,25 @@ func (w *World) armedAt(b BodyID) bool {
 // lasersAt returns the player's colonies at b whose defense lasers still
 // fire.
 func (w *World) lasersAt(b BodyID) []*Colony {
-	return slices.DeleteFunc(w.OwnColonies(b), func(c *Colony) bool {
-		if c.Owner != 0 {
-			return true
+	return slices.DeleteFunc(w.OwnColonies(b), func(c *Colony) bool { return c.Owner != 0 || !w.lasing(c) })
+}
+
+// lasing reports whether colony c has a defense laser that still fires.
+func (w *World) lasing(c *Colony) bool {
+	_, left := w.LaserHP(c)
+	return left > 0 && !w.UnderWay(c)
+}
+
+// enemyLasersAt returns the colonies at b of polities at war with us whose
+// defense lasers still fire.
+func (w *World) enemyLasersAt(b BodyID) []*Colony {
+	var cs []*Colony
+	for c := range w.ColoniesAt(b) {
+		if c.Owner != 0 && w.polity(c.Owner).War && w.lasing(c) {
+			cs = append(cs, c)
 		}
-		_, left := w.LaserHP(c)
-		return left <= 0 || w.UnderWay(c)
-	})
+	}
+	return cs
 }
 
 // enemyAt returns the colony at b that the player's troops and bombardment
@@ -55,8 +67,8 @@ func (w *World) enemyAt(b BodyID) *Colony {
 }
 
 // combatStep runs every tick: fleets arrive, and at every body where
-// fleets at war meet the player's ships or defenses, both sides fire for one
-// hour with what reaches the other, and close in.
+// fleets at war meet the player's ships or defenses, or our ships meet the
+// defense laser of an enemy colony, both sides fire for one hour with what reaches the other, and close in.
 func (w *World) combatStep() {
 	for i := range w.Fleets {
 		f := &w.Fleets[i]
@@ -70,6 +82,13 @@ func (w *World) combatStep() {
 	for i := range w.Fleets {
 		if f := &w.Fleets[i]; f.Body != NoBody && w.atWar(f) && !slices.Contains(bodies, f.Body) {
 			bodies = append(bodies, f.Body)
+		}
+	}
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c.Owner > 0 && c.Has(DefenseLaser) && w.polity(c.Owner).War && w.lasing(c) && !slices.Contains(bodies, c.Body) &&
+			slices.ContainsFunc(w.Ships, func(s Ship) bool { return s.Trip == nil && s.Body == c.Body }) {
+			bodies = append(bodies, c.Body)
 		}
 	}
 	var battles []Battle
@@ -97,23 +116,29 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 			ships = append(ships, s)
 		}
 	}
-	lasers := w.lasersAt(b)
-	if len(ships) == 0 && len(lasers) == 0 {
-		return battles, prizes
-	}
+	lasers, enemies := w.lasersAt(b), w.enemyLasersAt(b)
 	var fleets []*Fleet
 	alien := 0.0
+	share := map[PolityID]float64{} // of their firepower
+	for _, c := range enemies {
+		alien += w.laserFire(c) * w.defenderFactor(c)
+		share[c.Owner] += w.laserFire(c) * w.defenderFactor(c)
+	}
 	for i := range w.Fleets {
 		if f := &w.Fleets[i]; f.Body == b && w.atWar(f) && f.HP > 0 {
 			fleets = append(fleets, f)
-			alien += f.Attack * alienFactor(w.polity(f.Polity))
+			alien += f.Attack() * alienFactor(w.polity(f.Polity))
+			share[f.Polity] += f.Attack() * alienFactor(w.polity(f.Polity))
 		}
+	}
+	if len(ships) == 0 && (len(lasers) == 0 || len(fleets) == 0) {
+		return battles, prizes
 	}
 	now := Battle{Body: b}
 	if was := w.BattleAt(b); was != nil {
 		now.Distance = was.Distance
 	} else {
-		now.Distance = w.openingDistance(ships, lasers, fleets)
+		now.Distance = w.openingDistance(ships, append(slices.Clone(lasers), enemies...), fleets)
 	}
 	battles = append(battles, Battle{b, max(0, now.Distance-closing)})
 
@@ -130,6 +155,11 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 	for _, s := range ships {
 		our = append(our, w.fireShip(s, now.Distance, factor*w.navyFactor())...)
 	}
+	for _, c := range enemies {
+		if now.Distance <= laserRange {
+			their = append(their, gun{n: laserShots, power: w.laserFire(c) / laserShots * w.defenderFactor(c), hit: shotHit(now.Distance, laserRange)})
+		}
+	}
 	for _, f := range fleets {
 		their = append(their, w.fireFleet(f, now.Distance)...)
 	}
@@ -140,14 +170,9 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 	// Their fire: the colonies' defense lasers shield the ships.
 	dealt := 0.0
 	for _, c := range lasers {
-		full, left := w.LaserHP(c)
-		take := min(d, left)
+		take := w.hitLaser(c, d)
 		d -= take
 		dealt += take
-		c.LaserDamage = full - left + take
-		if take == left {
-			w.event(EventCombat, c.ID, false, "%s: the defense laser was silenced", c.Name)
-		}
 	}
 	for _, s := range ships {
 		if d <= 0 {
@@ -161,11 +186,18 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 			w.event(EventCombat, -1, false, "%s was destroyed at %s", s.Name, w.Bodies[b].Name)
 		}
 	}
-	for _, f := range fleets {
-		w.polity(f.Polity).Inflicted += dealt * f.Attack * alienFactor(w.polity(f.Polity)) / alien
+	if alien > 0 {
+		for id, s := range share {
+			w.polity(id).Inflicted += dealt * s / alien
+		}
 	}
 
-	// Our fire. It spares the last warship of a fleet for marines who can take it.
+	// Our fire: their lasers shield their fleets, too. It spares the last warship of a fleet for marines who can take it.
+	for _, c := range enemies {
+		take := w.hitLaser(c, ours)
+		ours -= take
+		w.polity(c.Owner).Lost += take
+	}
 	for _, f := range fleets {
 		if ours <= 0 {
 			break
@@ -199,6 +231,18 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 	return battles, prizes
 }
 
+// hitLaser deals up to d points of damage to colony c's defense laser and
+// returns how many it took.
+func (w *World) hitLaser(c *Colony, d float64) float64 {
+	full, left := w.LaserHP(c)
+	take := min(d, left)
+	c.LaserDamage = full - left + take
+	if take == left {
+		w.event(EventCombat, c.ID, false, "%s: the defense laser was silenced", c.Name)
+	}
+	return take
+}
+
 // defenderFactor is the technology factor of colony c's owner.
 func (w *World) defenderFactor(c *Colony) float64 {
 	if c.Owner == 0 {
@@ -210,8 +254,8 @@ func (w *World) defenderFactor(c *Colony) float64 {
 	return 1
 }
 
-// groundStep runs daily: it trains soldiers, marks blockaded colonies, bombards enemy
-// colonies, lands troops on those without defending ships or a firing defense laser, and
+// groundStep runs daily: it trains soldiers, marks blockaded colonies, has both sides bombard
+// enemy colonies from orbit, lands troops on those without defending ships or a firing defense laser, and
 // lets quiet garrisons recover.
 func (w *World) groundStep() {
 	fought := map[ColonyID]bool{}
@@ -230,7 +274,7 @@ func (w *World) groundStep() {
 		if !p.War {
 			continue
 		}
-		at := map[BodyID][]troops{}
+		at, fire := map[BodyID][]troops{}, map[BodyID]float64{}
 		var bodies []BodyID
 		for j := range w.Fleets {
 			if f := &w.Fleets[j]; f.Polity == p.ID && f.Body != NoBody {
@@ -238,17 +282,19 @@ func (w *World) groundStep() {
 					bodies = append(bodies, f.Body)
 				}
 				at[f.Body] = append(at[f.Body], troops{&f.Army, &f.Marines})
+				fire[f.Body] += f.Attack() * alienFactor(p)
 			}
 		}
 		for _, b := range bodies {
 			c := w.ownAt(b, nil) // the most populous first
-			if c == nil || len(w.lasersAt(b)) > 0 || w.armedAt(b) || strength(c, at[b]) == 0 {
+			if c == nil || w.armedAt(b) {
 				continue
 			}
-			if !fought[c.ID] { // once a day, however many land
-				c.battle()
-			}
+			w.strike(c, fire[b], "a "+p.Species.Name+" fleet")
 			fought[c.ID] = true
+			if c.Owner != 0 || len(w.lasersAt(b)) > 0 || strength(c, at[b]) == 0 {
+				continue
+			}
 			if w.invade(c, at[b], alienFactor(p)) {
 				w.capture(c, p.ID)
 			}
@@ -272,7 +318,7 @@ func (w *World) groundStep() {
 	}
 	for _, b := range bodies {
 		c := w.enemyAt(b)
-		if c == nil || w.hostileAt(b) || strength(c, at[b]) == 0 {
+		if c == nil || w.hostileAt(b) || len(w.enemyLasersAt(b)) > 0 || strength(c, at[b]) == 0 {
 			continue
 		}
 		fought[c.ID] = true
@@ -285,7 +331,10 @@ func (w *World) groundStep() {
 		if !fought[c.ID] {
 			c.GarrisonLoss = max(0, c.GarrisonLoss-garrisonRegain*w.fullMilitia(c))
 		}
-		if full, _ := w.LaserHP(c); !w.hostileAt(c.Body) {
+		if c.Species != 0 && c.Owner != noOwner && c.Population() == 0 {
+			w.extinct(c)
+		}
+		if full, _ := w.LaserHP(c); full > 0 && (c.Owner == 0 && !w.hostileAt(c.Body) || c.Owner != 0 && !w.armedAt(c.Body)) {
 			c.LaserDamage = min(max(0, c.LaserDamage-laserRegain*full), full)
 		}
 	}
@@ -326,14 +375,25 @@ func (w *World) invade(c *Colony, ts []troops, f float64) bool {
 	return g-lossG <= 0
 }
 
-// capture gives colony c to polity owner (0 is the player).
+// capture gives colony c to polity owner (0 is the player), unless its people
+// cannot be ruled by us.
 func (w *World) capture(c *Colony, owner PolityID) {
 	loser, ruling := w.polity(c.Owner), w.Ruling()
+	if owner == 0 && c.Species != 0 {
+		if !c.Defiant {
+			w.learnOf(w.polity(c.Species), conquestInsight)
+		}
+		if why := w.CanRule(c); why != nil {
+			w.defy(c, why)
+			return
+		}
+		w.subdue(c)
+	}
 	c.Owner, c.GarrisonLoss, c.Blockaded, c.TowedBy = owner, 0, false, 0
 	c.standDown()
 	c.Queue, c.Proposals = nil, nil
 	c.Uprising, c.CivilWar, c.Machines = nil, nil, 0
-	if loser != nil && loser.Level < 4 && w.regroup(loser) == nil && loser.War {
+	if loser != nil && w.regroup(loser) == nil && loser.War {
 		w.endWar(loser) // that was their last world
 	}
 	if owner == 0 {

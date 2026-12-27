@@ -88,6 +88,7 @@ func (c FleetOrder) apply(w *World) error {
 	// Try them on a copy of all that orders to ships change. Trips are
 	// replaced, never changed.
 	trial := *w
+	trial.Polities = slices.Clone(w.Polities) // settling on their world shows them that we exist
 	trial.Ships, trial.Colonies, trial.Events = slices.Clone(w.Ships), slices.Clone(w.Colonies), slices.Clip(w.Events)
 	for i := range trial.Colonies {
 		col := &trial.Colonies[i]

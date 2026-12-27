@@ -224,7 +224,7 @@ func TestWarLaw(t *testing.T) {
 	}{{false, 30, -40}, {true, 15, -70}} {
 		for _, level := range []int{7, -1} { // aliens and seceded humans
 			w, p := civWorld(7)
-			p.Level, p.Contact = level, Contacted
+			p.Level, p.Contact, p.Info = level, Contacted, 1
 			if tt.law {
 				w.learn(TechInterstellarLaw)
 			}

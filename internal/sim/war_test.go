@@ -50,11 +50,11 @@ func TestWarAndPeace(t *testing.T) {
 	if applyNow(w, DeclareWar{Polity: 1}) == nil {
 		t.Error("declared war on a polity never met")
 	}
-	p.Contact, p.Relation = Contacted, 0
+	p.Contact, p.Relation, p.Info = Contacted, 0, 1
 	if err := applyNow(w, DeclareWar{Polity: 1}); err != nil || !p.War || p.Relation != -WarRelationCost {
 		t.Fatalf("declare: %v, war %v, relation %g", err, p.War, p.Relation)
 	}
-	w.Fleets = []Fleet{{Polity: 1, HP: 1}}
+	w.Fleets = []Fleet{testFleet(w.Home)}
 	p.Relation = -60
 	if applyNow(w, OfferPeace{Polity: 1}) == nil {
 		t.Error("peace accepted at relation -60 with an even war")
@@ -67,13 +67,15 @@ func TestWarAndPeace(t *testing.T) {
 
 func TestFleetsBuildAndAttack(t *testing.T) {
 	w, p := warWorld()
-	p.Population = 1e10 // 100 points a month: one fleet
-	p.Relation = -100
+	p.Relation, p.Reserve = -100, 1e6
 	w.warStep()
-	if len(w.Fleets) != 1 {
+	if len(w.Fleets) != maxFleets {
 		t.Fatalf("%d fleets", len(w.Fleets))
 	}
-	f := w.Fleets[0]
+	if f := w.Fleets[1]; f.Target != NoBody {
+		t.Errorf("the home world is left without a guard: %+v", f)
+	}
+	f := w.Fleets[2]
 	if f.Target != w.Home || f.System != 0 || f.Marines != fleetMarines {
 		t.Errorf("fleet not sent to the home colony: %+v", f)
 	}
@@ -82,9 +84,9 @@ func TestFleetsBuildAndAttack(t *testing.T) {
 	}
 	// A spacefaring polity's fleets stay home.
 	w, p = warWorld()
-	p.Level, p.Population, p.Relation = 6, 1e10, -100
+	p.Level, p.Relation, p.Reserve = 6, -100, 1e6
 	w.warStep()
-	if len(w.Fleets) != 1 || w.Fleets[0].Target != NoBody || w.Fleets[0].Body != p.Home {
+	if f := w.Fleets[maxFleets-1]; f.Target != NoBody || f.Body != p.Home {
 		t.Errorf("level 6 fleet: %+v", w.Fleets)
 	}
 }
@@ -98,7 +100,7 @@ func TestBattle(t *testing.T) {
 		for range tc.ships {
 			warship(w, sentinel)
 		}
-		w.Fleets = []Fleet{{Polity: 1, Name: "test fleet", Attack: fleetSize, HP: fleetSize * fleetHPPerPoint, Body: w.Home, Target: NoBody}}
+		w.Fleets = []Fleet{testFleet(w.Home)}
 		for range 48 {
 			w.combatStep()
 		}
@@ -112,7 +114,8 @@ func TestInvasion(t *testing.T) {
 	w, p := warWorld()
 	c := &w.Colonies[0]
 	pop := c.Population()
-	w.Fleets = []Fleet{{Polity: 1, Attack: fleetSize, HP: 1, Marines: 1e9, Body: w.Home, Target: NoBody}}
+	w.Fleets = []Fleet{testFleet(w.Home)}
+	w.Fleets[0].Marines = 1e9
 	w.groundStep()
 	if c.Owner != p.ID || c.Population() >= pop {
 		t.Errorf("overwhelming invasion: owner %d, population %d of %d", c.Owner, c.Population(), pop)
@@ -124,7 +127,8 @@ func TestInvasion(t *testing.T) {
 	// An armed ship in orbit stops the landing.
 	w, _ = warWorld()
 	warship(w, sentinel)
-	w.Fleets = []Fleet{{Polity: 1, Attack: 1, HP: 1e9, Marines: 1e9, Body: w.Home, Target: NoBody}}
+	w.Fleets = []Fleet{testFleet(w.Home)}
+	w.Fleets[0].Marines = 1e9
 	w.groundStep()
 	if w.Colonies[0].Owner != 0 {
 		t.Error("landed past a warship")
@@ -140,7 +144,8 @@ func TestInvasionLowersDecadence(t *testing.T) {
 	w, _ := warWorld()
 	c := &w.Colonies[0]
 	c.Decadence = 1
-	f := Fleet{Polity: 1, Attack: 1, HP: 1, Marines: 1, Body: w.Home, Target: NoBody}
+	f := testFleet(w.Home)
+	f.Marines = 1
 	w.Fleets = []Fleet{f, f}
 	w.groundStep()
 	if want := 1 - decadenceBattle; c.Owner != 0 || math.Abs(c.Decadence-want) > 1e-9*want {
@@ -151,13 +156,13 @@ func TestInvasionLowersDecadence(t *testing.T) {
 func TestPlayerInvasion(t *testing.T) {
 	w, _ := warWorld()
 	// A seceded colony on Mars.
-	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
-	w.secede(&w.Colonies[1])
-	rebels := w.polity(w.Colonies[1].Owner)
+	w.Colonies = append(w.Colonies, Colony{ID: 2, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
+	w.secede(&w.Colonies[2])
+	rebels := w.polity(w.Colonies[2].Owner)
 	s := warship(w, legion)
 	s.Body, s.Marines = 2, 2000
 	w.groundStep()
-	if w.Colonies[1].Owner == 0 {
+	if w.Colonies[2].Owner == 0 {
 		t.Fatal("invaded at peace")
 	}
 	w.startWar(rebels)
@@ -165,15 +170,15 @@ func TestPlayerInvasion(t *testing.T) {
 		w.groundStep()
 	}
 	// 2000 soldiers against a militia of 1000.
-	if w.Colonies[1].Owner != 0 || s.Marines <= 0 {
-		t.Errorf("owner %d, troops left %g", w.Colonies[1].Owner, s.Marines)
+	if w.Colonies[2].Owner != 0 || s.Marines <= 0 {
+		t.Errorf("owner %d, troops left %g", w.Colonies[2].Owner, s.Marines)
 	}
 }
 
 func TestDefenseAutomation(t *testing.T) {
 	w, _ := warWorld()
-	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
-	w.Fleets = []Fleet{{Polity: 1, Attack: 1, HP: 1, Body: 2, Target: NoBody}}
+	w.Colonies = append(w.Colonies, Colony{ID: 2, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
+	w.Fleets = []Fleet{testFleet(2)}
 	w.groundStep()
 	s := warship(w, sentinel)
 	w.DefenseAuto.Mode = Advised

@@ -176,6 +176,9 @@ func (c SetBioPolicy) apply(w *World) error {
 			return fmt.Errorf("exploiting %s needs a colony there", b.Name)
 		}
 	case BioSterilize:
+		if n := w.NativeColony(c.Body); n != nil {
+			return fmt.Errorf("the %s live on %s", w.speciesOf(n).Name, b.Name)
+		}
 		if !w.Research.Known[TechAtmosphericProcessors] {
 			return fmt.Errorf("sterilizing a world needs atmospheric processors")
 		}
@@ -191,7 +194,7 @@ func (c SetBioPolicy) apply(w *World) error {
 // for it; level 0 if there is no life to use, as in habitats.
 func (w *World) biosphere(c *Colony) (level float64, p BioPolicy) {
 	b := &w.Bodies[c.Body]
-	if c.Type != Surface || int(c.Body) >= len(w.Surveys) || b.Biosphere < Microbial {
+	if c.Type != Surface || c.Species != 0 || int(c.Body) >= len(w.Surveys) || b.Biosphere < Microbial {
 		return 0, BioNone
 	}
 	return float64(b.Biosphere), w.Surveys[c.Body].Policy

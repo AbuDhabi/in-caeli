@@ -151,6 +151,7 @@ func Load(src io.Reader) (*World, error) {
 	}
 	w.rng = rand.New(w.rngSrc)
 	w.arm()
+	w.settleAll()
 	for i := range w.Colonies {
 		for j := range w.Colonies[i].Training { // saves from before orders had a date
 			if t := &w.Colonies[i].Training[j]; t.Ordered == 0 {

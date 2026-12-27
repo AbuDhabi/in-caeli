@@ -207,7 +207,7 @@ func TestConstructionShip(t *testing.T) {
 		t.Errorf("remove: %v", err)
 	}
 	w.Polities = []Polity{{ID: 1, War: true}}
-	w.Fleets = []Fleet{{Polity: 1, Body: 2, HP: 1}}
+	w.Fleets = []Fleet{testFleet(2)}
 	if w.ShipBuildPoints(w.Ship(id)) != 0 {
 		t.Error("built next to an enemy fleet")
 	}
@@ -270,7 +270,8 @@ func TestSharedOrbit(t *testing.T) {
 	habitat.addPeople(1000)
 	habitat.Facilities[DefenseLaser] = true
 	w.Polities = []Polity{{ID: 1, Name: "Foe", War: true, Contact: Contacted, Level: 7}}
-	w.Fleets = []Fleet{{Polity: 1, Body: w.Home, Target: NoBody, HP: 1e9, Marines: 1e12}}
+	w.Fleets = []Fleet{testFleet(w.Home)}
+	w.Fleets[0].Marines = 1e12
 	w.groundStep()
 	if home.Owner != 0 || !home.Blockaded || !habitat.Blockaded {
 		t.Fatal("landed under a defense laser, or no blockade")

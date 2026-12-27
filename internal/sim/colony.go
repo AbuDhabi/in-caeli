@@ -55,6 +55,7 @@ type Colony struct {
 	TowedBy ShipID // tug that has this habitat in tow, or 0
 
 	Owner     PolityID // 0 is the player
+	Species   PolityID // the polity whose species lives here; 0 for humans
 	Stability float64  // 0 to 100
 	Unrest    UnrestStage
 	Faction   Faction // in power here
@@ -64,6 +65,9 @@ type Colony struct {
 
 	Blockaded                  bool       // an enemy fleet is in orbit; set daily
 	LaserDamage                float64    // points of damage the defense laser has taken
+	Bombarded                  Time       // the last day it was bombarded from orbit
+	Damage                     float64    // share of a habitat's living space that bombardment destroyed
+	Defiant                    bool       // its people fight on after their defenders fell: they cannot be ruled
 	GarrisonLoss               float64    // strength the militia lost since it last recovered
 	Army                       float64    // soldiers of the armies stationed here; not among Pops
 	Marines                    float64    // soldiers of the marine battalions stationed here; not among Pops
@@ -117,7 +121,7 @@ const (
 // NeedsSpace reports whether colony c is on a world without habitability, so
 // that it holds only as many people as it has infrastructure for.
 func (w *World) NeedsSpace(c *Colony) bool {
-	return c.Type == Surface && w.Bodies[c.Body].Habitability == 0
+	return c.Type == Surface && w.habitability(c) == 0
 }
 
 // InfrastructureLevel returns how complete colony c's infrastructure is, from
@@ -156,9 +160,11 @@ func (w *World) InfrastructureBuilt(c *Colony) float64 {
 }
 
 // buildInfrastructure runs daily: colony c's infrastructure decays, and the
-// industry points that its projects left over build more. A habitat has none.
+// industry points that its projects left over build more. A habitat has none:
+// they repair what bombardment destroyed.
 func (w *World) buildInfrastructure(c *Colony, points float64) {
 	if c.Type != Surface {
+		c.Damage = max(0, c.Damage-points/Habitats[c.Type].Points)
 		return
 	}
 	if c.Infrastructure == 0 { // a save from before infrastructure, or a new colony of others
@@ -178,12 +184,16 @@ func (c *Colony) capacity(w *World) float64 {
 }
 
 // maxPeople returns how many people the colony can hold at most: on a world
-// by its size, in a habitat by its type.
+// by its size, in a habitat by its type and what is left of it. Aliens under
+// their own government do without our technology.
 func (c *Colony) maxPeople(w *World) float64 {
-	if c.Type == Surface {
-		return peoplePerEarth * w.Bodies[c.Body].area() * w.Modifier(ModOutdoors)
+	switch {
+	case c.Type != Surface:
+		return Habitats[c.Type].People * (1 - c.Damage)
+	case w.alienRun(c):
+		return peoplePerEarth * w.Bodies[c.Body].area()
 	}
-	return Habitats[c.Type].People
+	return peoplePerEarth * w.Bodies[c.Body].area() * w.Modifier(ModOutdoors)
 }
 
 // Starting values for the home colony.
@@ -232,15 +242,15 @@ func (w *World) FoundHomeColony() ColonyID {
 func (w *World) Housing(c *Colony) float64 { return c.capacity(w) }
 
 // Capital returns the colony the government sits in: the home world or, if
-// that has fallen or died out, the player's most populous colony. It is nil if the player
-// has no colony.
+// that has fallen or died out, the player's most populous colony, of humans if
+// there is one. It is nil if the player has no colony.
 func (w *World) Capital() *Colony {
 	if c := w.SurfaceColony(w.Home); c != nil && c.Owner == 0 && c.Population() > 0 {
 		return c
 	}
 	var best *Colony
 	for i := range w.Colonies {
-		if c := &w.Colonies[i]; c.Owner == 0 && (best == nil || c.Population() > best.Population()) {
+		if c := &w.Colonies[i]; c.Owner == 0 && (best == nil || best.Species != 0 && c.Species == 0 || (best.Species != 0 || c.Species == 0) && c.Population() > best.Population()) {
 			best = c
 		}
 	}

@@ -11,7 +11,7 @@ func civWorld(level int) (*World, *Polity) {
 	GenerateSystem = func(w *World, id SystemID) []Body {
 		return []Body{
 			{ID: 0, Name: "Far", Kind: KindStar, Parent: NoBody, Mass: SolarMass},
-			{ID: 1, Name: "Far b", Kind: KindRocky, Parent: 0, Orbit: Orbit{A: AU, GM: SolarGM}, Biosphere: level, Life: &Life{}},
+			{ID: 1, Name: "Far b", Kind: KindRocky, Parent: 0, Mass: EarthMass, Radius: EarthRadius, Richness: 1, Orbit: Orbit{A: AU, GM: SolarGM}, Biosphere: level, Life: &Life{}},
 		}
 	}
 	w.EnsureSystem(1)
@@ -89,7 +89,7 @@ func TestAttitude(t *testing.T) {
 func TestCivGrowthAndExpansion(t *testing.T) {
 	w, p := civWorld(5)
 	w.civStep()
-	if p.Population != 1e9+1e6 {
+	if p.Population != 1e9+0.95e6 {
 		t.Errorf("population %d", p.Population)
 	}
 
@@ -116,12 +116,14 @@ func TestCivGrowthAndExpansion(t *testing.T) {
 }
 
 func TestCannotColonizeAlienHome(t *testing.T) {
-	w, p := civWorld(4)
-	w.launch(&w.Colonies[0], &w.Classes[exodus], w.Classes[exodus].Stats())
-	s := &w.Ships[len(w.Ships)-1]
-	s.Body = p.Home
-	if applyNow(w, FoundColony{Ship: s.ID}) == nil {
-		t.Error("colonized an alien home world")
+	for level, open := range map[int]bool{4: true, 5: true, 6: false, 7: false} {
+		w, p := civWorld(level)
+		w.launch(&w.Colonies[0], &w.Classes[exodus], w.Classes[exodus].Stats())
+		s := &w.Ships[len(w.Ships)-1]
+		s.Body = p.Home
+		if err := applyNow(w, FoundColony{Ship: s.ID}); (err == nil) != open {
+			t.Errorf("level %d: colonizing their home world: %v", level, err)
+		}
 	}
 }
 

@@ -75,6 +75,9 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if v := w.Patronage(c); v > 0 && c == w.Capital() {
 		parts = append(parts, Cause{"patronage", v})
 	}
+	if v := hierarchyOrder * w.trait(c, Hierarchy); v != 0 {
+		parts = append(parts, Cause{"their sense of rank", v})
+	}
 	if n := w.Wars(); n > 0 {
 		parts = append(parts, Cause{"at war", -min(warStability*float64(n), 2*warStability)})
 	}

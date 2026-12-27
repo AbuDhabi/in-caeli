@@ -26,8 +26,11 @@ func (c FoundColony) apply(w *World) error {
 	if err := w.CanColonize(s, s.Body); err != nil {
 		return err
 	}
-	if err := w.inhabited(s.Body); err != nil {
+	if err := w.sharesNot(s.Body); err != nil {
 		return err
+	}
+	if n := w.NativeColony(s.Body); n != nil && n.Owner != 0 {
+		w.meet(w.polity(n.Owner), "our colonists settled on their world")
 	}
 	body := &w.Bodies[s.Body]
 	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
@@ -79,8 +82,8 @@ func (w *World) CanColonize(s *Ship, b BodyID) error {
 	if w.SurfaceColony(b) != nil {
 		return fmt.Errorf("%s already has a colony", w.Bodies[b].Name)
 	}
-	if p := w.polityOfBody(b); p != nil && p.Contact != NoContact {
-		return w.inhabited(b)
+	if n := w.NativeColony(b); n != nil && n.Owner != 0 && w.polity(n.Owner).Contact != NoContact {
+		return w.sharesNot(b)
 	}
 	return nil
 }
@@ -165,6 +168,9 @@ func (c Settle) apply(w *World) error {
 	if err != nil {
 		return err
 	}
+	if err := w.humansOnly(col); err != nil {
+		return err
+	}
 	n := s.Colonists
 	if n == 0 {
 		return fmt.Errorf("%s carries no colonists", s.Name)
@@ -190,14 +196,15 @@ func (w *World) docked(s *Ship, id ColonyID) (*Colony, error) {
 	return col, nil
 }
 
-// addPeople adds n humans who come from elsewhere to colony c.
+// addPeople adds n people who come from elsewhere to colony c. Humans who end up
+// in a colony of another species, such as a crew, are too few to matter there.
 func (c *Colony) addPeople(n int64) {
 	if n > 0 {
 		there := float64(c.Population())
 		c.Natives *= there / (there + float64(n))
 	}
 	for i := range c.Pops {
-		if c.Pops[i].Species == "human" {
+		if c.Pops[i].Species == "human" || c.Species != 0 {
 			c.Pops[i].Size += n
 			return
 		}
@@ -220,6 +227,9 @@ func (c LoadColonists) apply(w *World) error {
 	}
 	col, err := w.docked(s, c.Colony)
 	if err != nil {
+		return err
+	}
+	if err := w.humansOnly(col); err != nil {
 		return err
 	}
 	room := s.Stats.PeopleCapacity() - s.Colonists

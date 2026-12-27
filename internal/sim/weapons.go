@@ -16,11 +16,6 @@ const (
 	missileBoost  = 10   // acceleration of a missile over that of its drive with nothing on it
 	missileSpeed  = 2    // its top speed over the exhaust velocity of its drive
 	missileFlight = 3600 // s of flight that halve the chance of a missile to hit
-
-	// Alien fleets are abstract: half of their firepower is missiles.
-	fleetGun       = 10  // firepower points of each of their weapons
-	fleetIntercept = 20  // damage points of missiles an hour that an interstellar fleet stops
-	fleetJamming   = 0.1 // share of our shots and missiles that one makes miss
 )
 
 // Battle is a fight at a body. It is over when one side is gone.
@@ -50,12 +45,29 @@ func (w *World) missile() missile {
 	return missileOf(w.best(CompThermalRocket), m, m*w.Modifier(ModExhaust))
 }
 
-// alienMissile returns how the missiles of polity p fly.
-func alienMissile(p *Polity) missile {
-	if p.Level >= 7 {
-		return missileOf(CompFusionDrive, 1, 1)
+// alienClass returns the design of the warships of polity p. Aliens build by the
+// same rules and from analogs of our modules (human); their technology shows in
+// which ones.
+func alienClass(p *Polity) ShipClass {
+	cl := ShipClass{Name: p.Species.Name + " frigate", Parts: []Part{{CompHull, 2}, {CompThermalRocket, 2}, {CompTank, 3}, {CompInterceptors, 2},
+		{CompCoilgun, 2}, {CompArmor, 1}, {CompWhipple, 1}, {CompQuarters, 1}, {CompSupplies, 4}, {CompReactor, 2}}}
+	switch {
+	case p.Level >= 7 && p.TechLead >= 100:
+		cl = ShipClass{Name: p.Species.Name + " battleship", Parts: []Part{{CompHull, 5}, {CompPulsedFusionDrive, 1}, {CompTank, 1},
+			{CompShapedWarpDrive, 1}, {CompWarpTank, 2}, {CompRelay, 1}, {CompParticleBeam, 2}, {CompXRayLaser, 1},
+			{CompBoronNitrideArmor, 3}, {CompMagneticShield, 1}, {CompECM, 1}, {CompQuarters, 2}, {CompSupplies, 6}, {CompReactor, 13}}}
+	case p.Level >= 7:
+		cl = ShipClass{Name: p.Species.Name + " cruiser", Parts: []Part{{CompHull, 4}, {CompFusionDrive, 2}, {CompTank, 1},
+			{CompWarpDrive, 1}, {CompWarpTank, 2}, {CompRelay, 1}, {CompLaser, 3}, {CompShapedCharge, 1},
+			{CompArmor, 3}, {CompPointDefense, 1}, {CompECM, 1}, {CompQuarters, 2}, {CompSupplies, 6}, {CompReactor, 5}}}
 	}
-	return missileOf(CompThermalRocket, 1, 1)
+	return cl
+}
+
+// drive returns the sublight drive of class c, which its missiles use, too.
+func (c *ShipClass) drive() ComponentType {
+	i := slices.IndexFunc(c.Parts, func(p Part) bool { return ShipComponents[p.Component].IsDrive() })
+	return c.Parts[i].Component
 }
 
 // hits returns the chance of a missile to hit from distance d (m) if nothing
@@ -174,32 +186,29 @@ func (w *World) fireShip(s *Ship, d, factor float64) []gun {
 	return guns
 }
 
-// ranges returns how far the projectiles and beams, and the missiles, of a
-// fleet of p reach, m.
-func fleetRanges(p *Polity) (shots, missiles float64) {
-	if p.Level >= 7 {
-		return 1e8, 3e8
-	}
-	return 5e7, 1.5e8
-}
-
 // fireFleet returns the guns of alien fleet f that reach distance d. Missiles
 // are used up.
 func (w *World) fireFleet(f *Fleet, d float64) []gun {
 	p := w.polity(f.Polity)
-	n := int(math.Ceil(f.Attack / 2 / fleetGun))
-	if n == 0 {
-		return nil
-	}
-	power := f.Attack / 2 / float64(n) * alienFactor(p)
+	cl := alienClass(p)
+	fly := missileOf(cl.drive(), 1, 1)
 	var guns []gun
-	shots, missiles := fleetRanges(p)
-	if d <= shots {
-		guns = append(guns, gun{n: n, power: power, hit: shotHit(d, shots)})
+	fired := false
+	for i, n := range f.Stats.Weapons {
+		c := weapon(i)
+		if !f.ready(i) || d > c.Range {
+			continue
+		}
+		g := gun{n: n * f.Ships(), power: c.Attack * alienFactor(p), missile: c.Salvos > 0}
+		if g.missile {
+			fired, g.hit = true, fly.hits(d)
+		} else {
+			g.hit = shotHit(d, c.Range)
+		}
+		guns = append(guns, g)
 	}
-	if d <= missiles && f.Fired < missileSalvos {
+	if fired {
 		f.Fired++
-		guns = append(guns, gun{n: n, power: power, hit: alienMissile(p).hits(d), missile: true})
 	}
 	return guns
 }
@@ -209,9 +218,9 @@ func (w *World) fireFleet(f *Fleet, d float64) []gun {
 func (w *World) fleetDefenses(fleets []*Fleet) (jam, stop float64) {
 	through := 1.0
 	for _, f := range fleets {
-		if w.polity(f.Polity).Level >= 7 {
-			through *= 1 - fleetJamming
-			stop += fleetIntercept
+		for range f.Ships() {
+			through *= 1 - f.Stats.Jamming
+			stop += f.Stats.Intercept
 		}
 	}
 	return min(1-through, jammingMax), stop
@@ -232,10 +241,10 @@ func (w *World) openingDistance(ships []*Ship, lasers []*Colony, fleets []*Fleet
 		d = max(d, laserRange)
 	}
 	for _, f := range fleets {
-		shots, missiles := fleetRanges(w.polity(f.Polity))
-		d = max(d, shots)
-		if f.Fired < missileSalvos {
-			d = max(d, missiles)
+		for i := range f.Stats.Weapons {
+			if f.ready(i) {
+				d = max(d, weapon(i).Range)
+			}
 		}
 	}
 	return d
@@ -278,6 +287,12 @@ func (w *World) restockMissiles(s *Ship, a *ShipAutomation) bool {
 // arm gives the ships of a save from before weapons had a range the modules of
 // their class.
 func (w *World) arm() {
+	for i := range w.Fleets {
+		if f := &w.Fleets[i]; f.Stats.HP == 0 { // and fleets from before they had ships a design
+			cl := alienClass(w.polity(f.Polity))
+			f.Stats = cl.Stats()
+		}
+	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
 		if s.Stats.Attack == 0 || s.Stats.Weapons != ([numWeapons]int{}) {
@@ -301,18 +316,12 @@ const (
 // joins our navy (human), or nil.
 func (w *World) board(ships []*Ship, f *Fleet) *Ship {
 	ours, theirs := w.boarders(ships), w.fleetGuard(f)
-	if f.HP > crippled*fleetSize*fleetHPPerPoint || ours <= theirs {
+	if f.HP > crippled*f.Stats.HP || ours <= theirs {
 		return nil
 	}
 	lost := 1 - math.Sqrt(1-theirs*theirs/(ours*ours)) // Lanchester's square law
-	name := "Sentinel frigate"
 	p := w.polity(f.Polity)
-	if p.Level >= 7 {
-		name = "Lancer warp gunship"
-	}
-	classes := StartingClasses()
-	cl := &classes[slices.IndexFunc(classes, func(c ShipClass) bool { return c.Name == name })]
-	st := cl.Stats()
+	cl, st := alienClass(p), f.Stats
 	prize := &Ship{Name: "Captured " + p.Species.Name + " warship", Class: cl.Name, Stats: st, Body: f.Body, HP: crippled * st.HP,
 		Supplies: st.Supplies / 2, Propellant: st.Propellant / 2}
 	for i := range prize.Fired {
@@ -326,6 +335,7 @@ func (w *World) board(ships []*Ship, f *Fleet) *Ship {
 	}
 	p.Lost += f.HP
 	f.HP = 0
+	w.learnOf(p, infoCapture)
 	w.event(EventCombat, -1, false, "Our marines captured a warship of the %s at %s", p.Name, w.Bodies[f.Body].Name)
 	return prize
 }

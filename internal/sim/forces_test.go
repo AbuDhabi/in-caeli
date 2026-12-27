@@ -267,7 +267,8 @@ func TestInvasionFleets(t *testing.T) {
 		for seed := range uint64(400) {
 			w, p := warWorld()
 			w.Seed, w.rng = seed, nil
-			p.Population, p.Relation, p.Reserve = int64(tc.people), -100, fleetSize
+			f := newFleet(p)
+			p.Population, p.Relation, p.Reserve = int64(tc.people), -100, f.Attack()
 			w.warStep()
 			for _, f := range w.Fleets {
 				if fleets++; f.Army > 0 {

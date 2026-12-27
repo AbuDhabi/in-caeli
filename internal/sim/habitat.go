@@ -22,6 +22,9 @@ type HabitatInfo struct {
 	Rock   bool // in a belt made from local rock, which is free
 }
 
+// habitatPeople is how many people the smallest habitats hold.
+const habitatPeople = 1e5
+
 // Habitats is the habitat table, indexed by ColonyType. Surface is no habitat
 // and has only a name.
 var Habitats = [NumColonyTypes]HabitatInfo{
@@ -80,7 +83,7 @@ func (w *World) addHabitat(t ColonyType, b BodyID, builder string) {
 func (w *World) ColoniesAt(b BodyID) iter.Seq[*Colony] {
 	return func(yield func(*Colony) bool) {
 		for i := range w.Colonies {
-			if c := &w.Colonies[i]; c.Body == b && !yield(c) {
+			if c := &w.Colonies[i]; c.Body == b && c.Owner != noOwner && !yield(c) {
 				return
 			}
 		}
@@ -104,9 +107,9 @@ func (w *World) biggest(b BodyID, ok func(*Colony) bool) *Colony {
 	return best
 }
 
-// SurfaceColony returns the colony on the surface of body b, or nil.
+// SurfaceColony returns the colony of humans on the surface of body b, or nil.
 func (w *World) SurfaceColony(b BodyID) *Colony {
-	return w.biggest(b, func(c *Colony) bool { return c.Type == Surface })
+	return w.biggest(b, func(c *Colony) bool { return c.Type == Surface && c.Species == 0 })
 }
 
 // OwnColonies returns the player's colonies at body b, as far as they know
@@ -126,7 +129,9 @@ func (w *World) OwnColonies(b BodyID) []*Colony {
 // colony carries it, and habitats start with it.
 func (w *World) renameColonies(b BodyID, old, name string) {
 	for c := range w.ColoniesAt(b) {
-		if c.Type == Surface {
+		if c.Species != 0 {
+			c.Name = alienName(name, w.polity(c.Species))
+		} else if c.Type == Surface {
 			c.Name = name
 		} else if suffix, ok := strings.CutPrefix(c.Name, old+" "); ok {
 			c.Name = name + " " + suffix

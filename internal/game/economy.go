@@ -24,6 +24,18 @@ type coloniesScreen struct {
 
 func (s *coloniesScreen) area() ui.Rect { return s.g.frame.main.Inset(s.g.p.Pad()) }
 
+// ids returns the colonies in the rows of the table: ours and those that left
+// us. The worlds of aliens are on F8.
+func (s *coloniesScreen) ids() []sim.ColonyID {
+	var ids []sim.ColonyID
+	for i := range s.g.world.Colonies {
+		if c := &s.g.world.Colonies[i]; !c.Gone() && (c.Ours() || c.Species == 0) {
+			ids = append(ids, c.ID)
+		}
+	}
+	return ids
+}
+
 func (s *coloniesScreen) tableData() ui.Table {
 	w := s.g.world
 	t := ui.Table{Columns: []string{"Colony", "Kind", "People", "Limit", "Hab.", "Rich."},
@@ -38,11 +50,12 @@ func (s *coloniesScreen) tableData() ui.Table {
 	t.Columns = append(t.Columns, "Ind./d", "Res./d", "In power", "Stability", "Loyalty", "Contact")
 	t.Widths = append(t.Widths, 42, 46, 69, 70, 64, 57)
 	t.Tips = append(t.Tips, "Industry points a day.", "Research points a day.", "The faction in power there.", stabilityTip, loyaltyTip, "Without contact: how old the row is.")
-	known := func(row int) *sim.Colony { c, _ := w.KnownColony(&w.Colonies[row]); return c }
+	ids := s.ids()
+	known := func(row int) *sim.Colony { c, _ := w.KnownColony(&w.Colonies[ids[row]]); return c }
 	t.CellTip = func(row, col int) string { return worldTip(w, known(row), col-n-2) }
 	t.SortBy = map[int][]float64{}
-	for i := range w.Colonies {
-		c, age := w.KnownColony(&w.Colonies[i])
+	for i, id := range ids {
+		c, age := w.KnownColony(&w.Colonies[id])
 		contact := "yes"
 		if c.Owner != 0 {
 			contact = "not ours"
@@ -52,7 +65,7 @@ func (s *coloniesScreen) tableData() ui.Table {
 		row := []string{c.Name, strings.TrimSuffix(c.Type.String(), " colony"), ui.Compact(float64(c.Population())), ui.Compact(w.Housing(c)),
 			"", colonyRichness(w, c)}
 		if c.Type == sim.Surface {
-			row[4] = strconv.Itoa(w.Bodies[c.Body].Habitability)
+			row[4] = strconv.Itoa(w.Habitability(c))
 		}
 		for _, v := range c.Share {
 			row = append(row, fmt.Sprintf("%.0f%%", 100*v))
@@ -100,7 +113,7 @@ func (s *coloniesScreen) Update() error {
 	}
 	g.typing = g.typing || s.table.Focused
 	if i := g.clickedRow(s.area(), &t, &s.table); i >= 0 {
-		g.pickColony(&s.clicks, sim.ColonyID(i))
+		g.pickColony(&s.clicks, s.ids()[i])
 	}
 	return nil
 }
@@ -961,7 +974,7 @@ func splitShares(r ui.Rect, shares []float64, pad float64) []ui.Rect {
 // headerText describes colony c in a line.
 func headerText(w *sim.World, c *sim.Colony) string {
 	b := &w.Bodies[c.Body]
-	name, habitability := c.Name, fmt.Sprintf(", habitability %d", b.Habitability)
+	name, habitability := c.Name, fmt.Sprintf(", habitability %d", w.Habitability(c))
 	if c.Type != sim.Surface {
 		name, habitability = name+", "+c.Type.String()+" at "+b.Name, ""
 	}

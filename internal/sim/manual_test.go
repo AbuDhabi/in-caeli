@@ -27,7 +27,7 @@ func TestManualShipsSkipped(t *testing.T) {
 		{"defense", func(t *testing.T) (*World, *Ship) {
 			w, _ := warWorld()
 			w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
-			w.Fleets = []Fleet{{Polity: 1, Attack: 1, HP: 1, Body: 2, Target: NoBody}}
+			w.Fleets = []Fleet{testFleet(2)}
 			w.groundStep()
 			w.DefenseAuto.Mode = Automatic
 			return w, warship(w, sentinel)

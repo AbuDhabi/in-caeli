@@ -96,6 +96,13 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 		}
 		add("another faction in power", -v)
 	}
+	if c.Species != 0 {
+		add("ruled by another species", -foreignRule)
+		if h := w.SurfaceColony(c.Body); h == nil || h.Owner != 0 || h.Population() == 0 {
+			add("no humans on their world", -noHumans)
+		}
+		add("how they see strangers", -xenophobiaLoyal*w.trait(c, Xenophobia))
+	}
 	if c.GrudgeUntil > w.Time {
 		since := float64(w.Time - (c.GrudgeUntil - grudgeTime))
 		add("grudge", -grudgeLoyalty*max(0, 1-w.forgetting()*since/float64(grudgeTime)))

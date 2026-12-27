@@ -221,6 +221,12 @@ func civilizations(seed uint64, systems []sim.System, home int, opt Options) []s
 	for _, h := range hosts {
 		level := 4 + r.IntN(max(opt.MaxLevel, 4)-3)
 		sp := species(r)
+		sp.Limit = limitFor(r, level)
+		if level >= 6 { // they reached space, which takes some patience and curiosity
+			for _, i := range []int{sim.Sociality, sim.Horizon, sim.Expansion} {
+				sp.Psych[i] = max(sp.Psych[i], -1)
+			}
+		}
 		p := sim.Polity{ID: sim.PolityID(len(ps) + 1), Name: sp.Name + " " + []string{"Clans", "Realm", "Union", "Concord", "Dominion"}[r.IntN(5)],
 			Species: sp, Level: level, HomeSystem: sim.SystemID(h), Home: sim.NoBody,
 			Systems: []sim.SystemID{sim.SystemID(h)}, Faction: factionFor(&sp), Stability: uniform(r, 50, 90)}
@@ -288,6 +294,23 @@ func species(r *rand.Rand) sim.Species {
 	sp.Description = fmt.Sprintf("The %s descend from %s. They are %d-limbed and sense the world mainly by %s.",
 		name, e.name, limbs, sense)
 	return sp
+}
+
+// limits are what may keep a species from ever reaching space on its own: it
+// lacks resources, a means to process them, or a trait it takes (human).
+var limits = []string{
+	"they live under water, where nothing burns and no metal is smelted",
+	"they have no limbs fine enough to build machines",
+	"their world has no metals within reach",
+	"they keep no records, so what one learns dies with them",
+}
+
+// limitFor returns what limits a species whose civilization is at level, or "".
+func limitFor(r *rand.Rand, level int) string {
+	if level != 4 || r.IntN(2) == 0 { // industry takes all of that
+		return ""
+	}
+	return limits[r.IntN(len(limits))]
 }
 
 // factionFor picks the faction in power in a polity from its species' traits.

@@ -38,12 +38,14 @@ func (w *World) secede(cs ...*Colony) *Polity {
 // none left.
 func (w *World) regroup(p *Polity) *Colony {
 	var main *Colony
-	p.Systems = nil
+	home := false // the home of aliens moves only once it is lost
+	p.Systems = slices.DeleteFunc(p.Systems, func(id SystemID) bool { return p.Level < 4 || w.Systems[id].Generated })
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != p.ID {
 			continue
 		}
+		home = home || p.Level >= 4 && c.Body == p.Home
 		if main == nil || c.Population() > main.Population() {
 			main = c
 		}
@@ -51,8 +53,11 @@ func (w *World) regroup(p *Polity) *Colony {
 			p.Systems = append(p.Systems, sys)
 		}
 	}
-	if main != nil {
+	switch {
+	case main != nil && !home:
 		p.Home, p.HomeSystem = main.Body, w.SystemOf(main.Body)
+	case main == nil && p.Level >= 4:
+		p.Home, p.Systems, p.Population = NoBody, nil, 0
 	}
 	return main
 }

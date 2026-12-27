@@ -92,8 +92,12 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 		line("Terraformed %+.1f K since start", b.Temperature-t.Temperature0)
 	}
 	for i := range w.Fleets {
-		if f := &w.Fleets[i]; f.Body == id {
-			line("Enemy       %s: %.0f hull", f.Name, f.HP)
+		if f := &w.Fleets[i]; f.Body == id && w.Polities[f.Polity-1].Contact != sim.NoContact {
+			who := "Fleet"
+			if w.Polities[f.Polity-1].War {
+				who = "Enemy"
+			}
+			line("%-11s %s: %s, %.0f hull", who, f.Name, plural(f.Ships(), "warship"), f.HP)
 			if f.Army+f.Marines > 0 {
 				line("  %s", forcesText(f.Army, f.Marines))
 			}
@@ -114,7 +118,9 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 	for _, c := range w.OwnColonies(id) {
 		c, age := w.KnownColony(c)
-		if c.Type == sim.Surface {
+		if c.Species != 0 {
+			line("Colony      yours, of the %s", w.Polities[c.Species-1].Species.Name)
+		} else if c.Type == sim.Surface {
 			line("Colony      yours, on the surface")
 		} else {
 			line("%s", c.Name)
@@ -128,6 +134,9 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		}
 		line("Population  %s", formatPeople(c.Population()))
 		line("Facilities  %d", c.FacilityCount())
+		if c.Damage > 0 {
+			line("Destroyed   %.0f%% of its living space", 100*c.Damage)
+		}
 		if c.Army+c.Marines > 0 {
 			line("Garrison    %s", forcesText(c.Army, c.Marines))
 		}
@@ -139,13 +148,24 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		}
 	}
 	for c := range w.ColoniesAt(id) {
-		if c.Ours() {
+		if c.Ours() || w.Polities[c.Owner-1].Contact == sim.NoContact {
 			continue
 		}
 		if c.Type != sim.Surface {
 			line("%s", c.Name)
 		}
-		line("Colony      of %s", w.Polities[c.Owner-1].Name)
+		p := &w.Polities[c.Owner-1]
+		line("Colony      of %s", p.Name)
+		if p.Level >= 4 && p.Info < sim.InfoPeople {
+			continue // we know nothing more
+		}
+		line("Population  %s", formatPeople(c.Population()))
+		if full, left := w.LaserHP(c); full > 0 {
+			line("Laser       %.0f of %.0f hit points", left, full)
+		}
+		if c.Damage > 0 {
+			line("Destroyed   %.0f%% of its living space", 100*c.Damage)
+		}
 		if c.Machines > 0 {
 			line("Garrison    machines, as strong as %s militia", formatNumber(w.Garrison(c)))
 		} else {

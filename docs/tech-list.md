@@ -170,7 +170,7 @@ it is in power in the capital. See
 13. Reactive armor: reactive armor module (150 hit points).
 14. Droplet radiators: heat-sink armor module (175 hit points).
 15. Distributed command: a blockade costs 10 stability instead of 20.
-16. Kinetic bombardment: orbital bombardment (armed ships wear down the defenders of an enemy colony they orbit; kills civilians too).
+16. Kinetic bombardment: bombardment from orbit does twice the damage. Every armed ship can bombard without it.
 17. Ground-based laser batteries: defense laser facility (firepower 500, 5,000 hit points).
 18. Particle beams: particle beam module (firepower 60).
 19. Boron nitride armor: boron nitride armor module (200 hit points).

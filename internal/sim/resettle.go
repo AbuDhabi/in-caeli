@@ -35,6 +35,9 @@ func (c SetMigrationRole) apply(w *World) error {
 	if err != nil {
 		return err
 	}
+	if err := w.humansOnly(col); err != nil {
+		return err
+	}
 	if c.Role >= numMigrationRoles {
 		return fmt.Errorf("unknown migration role %d", c.Role)
 	}
@@ -60,7 +63,7 @@ func (s *Ship) isLiner() bool {
 // more people and is calm enough to take them. The newcomers work too, so
 // they do not change the share of the need that is met.
 func (w *World) canTake(c *Colony, n int64) bool {
-	if c.Owner != 0 || c.Migration != MigrationDestination || c.Blockaded || w.UnderWay(c) || c.Stability < resettleStability {
+	if c.Owner != 0 || c.Species != 0 || c.Migration != MigrationDestination || c.Blockaded || w.UnderWay(c) || c.Stability < resettleStability {
 		return false
 	}
 	return c.capacity(w)-float64(c.Population()) >= float64(n) && w.Met(c, JobLifeSupport) >= 1
@@ -68,7 +71,7 @@ func (w *World) canTake(c *Colony, n int64) bool {
 
 // canSpare reports whether source c can give n people.
 func (w *World) canSpare(c *Colony, n int64) bool {
-	return c.Owner == 0 && c.Migration == MigrationSource && !c.Blockaded && !w.UnderWay(c) &&
+	return c.Owner == 0 && c.Species == 0 && c.Migration == MigrationSource && !c.Blockaded && !w.UnderWay(c) &&
 		c.Population() >= resettleKeep*n
 }
 

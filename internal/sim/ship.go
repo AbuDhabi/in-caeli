@@ -67,7 +67,9 @@ func (w *World) launchAt(b BodyID, c *Colony, cl *ShipClass, s ClassStats, build
 	if c != nil {
 		id = c.ID
 		sh.Crew = int(c.takePeople(int64(s.Crew)))
-		sh.Colonists = c.takePeople(s.Colonists)
+		if c.Species == 0 {
+			sh.Colonists = c.takePeople(s.Colonists)
+		}
 	}
 	sh.resupply()
 	w.service(&sh)

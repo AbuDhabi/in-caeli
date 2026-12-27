@@ -679,9 +679,11 @@ const (
 	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project at the front of the queue."
 )
 
-const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, each point of firepower kills 10 militia, or as much of the armies and marines there, and 100 civilians a day.\n" +
+const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, its weapons hit the colony every day. That lays waste to a share of the world: soldiers, infrastructure, facilities (defenses three times as likely), and a tenth of that share of the people. It takes 200,000 firepower points for a day to ruin a world like Earth, but each point kills at least 10 militia and 100 civilians. Kinetic bombardment doubles it all.\n" +
+	"A small habitat takes a tenth of that. It also loses living space, and is destroyed once all of it is gone.\n" +
+	"A defense laser there fires at the ship. That does not stop the bombardment.\n" +
 	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; if there are people, every world of ours but the capital becomes a little less loyal.\n" +
-	"In a machine uprising at our own colony it kills 10 machines and 100 of our civilians instead, destroys a facility with a chance of 1% a day per 1,000 firepower, and costs the same loyalty. A world that machines hold can be bombarded without any political price."
+	"In a machine uprising at our own colony each point kills 10 machines and 100 of our civilians instead, and destroys a facility with a chance of 1% a day per 1,000 firepower. A world that machines hold can be bombarded without any political price."
 
 const towHabitatTip = "Couples this habitat of %s t to the ship. Then send the ship to another body in this system; it lets go there. The ship's drive moves the whole mass, so the trip can take years.\nUnder way everybody in the habitat works in life support: it makes no indulgences, industry or research, and no ship can reach it."
 

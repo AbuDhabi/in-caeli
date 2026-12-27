@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // War rules. See docs/design/ships.md#conflict.
@@ -13,9 +14,9 @@ const (
 	peaceThreshold   = -40   // a peace offer is accepted when relation + peaceScoreWeight x score reaches this
 	peaceScoreWeight = 50    //
 	fleetPerBillion  = 10    // firepower points a polity at war adds to its reserve per billion people per month
-	fleetSize        = 100   // firepower points in one new fleet
-	fleetHPPerPoint  = 5     // fleet hit points per firepower point
-	fleetMarines     = 20000 // marines an interstellar fleet carries
+	fleetShips       = 3     // warships in a new fleet
+	fleetMarines     = 20000 // marines an interstellar fleet brings, on transports that stay out of battles
+	homeFleets       = 2     // fleets that guard the home world of spacefarers, also in peace
 	invasionShare    = 0.25  // share of the new fleets of a large interstellar polity that bring armies
 	invasionPeople   = 2e9   // people of the polity behind each army they bring
 	invasionArmies   = 5     // the most armies in one fleet
@@ -24,19 +25,38 @@ const (
 	raidRange        = 40    // ly from their territory that interstellar fleets attack
 )
 
-// Fleet is an alien polity's force: abstract, like the polity itself.
+// Fleet is an alien polity's force: warships of one design.
 type Fleet struct {
 	Polity  PolityID
 	Name    string
-	Attack  float64 // firepower points before the technology factor
-	HP      float64 // points left
-	Marines float64 `json:"Troops"` // soldiers of marine battalions; under its old name in saves
-	Army    float64 // soldiers of armies
-	Fired   int     // hours its missiles have fired since it was last at home
+	Stats   ClassStats // of each of its warships
+	HP      float64    // points left of all of them together
+	Marines float64    `json:"Troops"` // soldiers of marine battalions; under its old name in saves
+	Army    float64    // soldiers of armies
+	Fired   int        // hours its missiles have fired since it was last at home
 	System  SystemID
 	Body    BodyID // where it is, or NoBody while travelling or in an ungenerated system
 	Target  BodyID // where it is going, or NoBody
 	Arrive  Time   // when it reaches Target
+}
+
+// Ships returns how many warships f has left.
+func (f *Fleet) Ships() int { return int(math.Ceil(f.HP / f.Stats.HP)) }
+
+// Attack returns the firepower points of f before the technology factor.
+func (f *Fleet) Attack() float64 { return float64(f.Ships()) * f.Stats.Attack }
+
+// ready reports whether f has weapons of index i that are not out of missiles.
+func (f *Fleet) ready(i int) bool {
+	salvos := weapon(i).Salvos
+	return f.Stats.Weapons[i] > 0 && (salvos == 0 || f.Fired < salvos)
+}
+
+// newFleet returns a fleet that polity p has just built at its home world.
+func newFleet(p *Polity) Fleet {
+	cl := alienClass(p)
+	st := cl.Stats()
+	return Fleet{Polity: p.ID, Name: p.Species.Name + " fleet", Stats: st, HP: fleetShips * st.HP, System: p.HomeSystem, Body: p.Home, Target: NoBody}
 }
 
 // polity returns the polity with id, or nil.
@@ -80,12 +100,21 @@ func warScore(p *Polity) float64 {
 
 func (w *World) startWar(p *Polity) {
 	p.War, p.Lost, p.Inflicted, p.Reserve = true, 0, 0, 0
+	if p.Level == 7 { // now it matters what they have in the systems they claim
+		for _, s := range slices.Clone(p.Systems) {
+			_ = w.EnsureSystem(s) // without a generator there is nothing to find
+		}
+	}
 }
 
 func (w *World) endWar(p *Polity) {
 	p.War = false
-	kept := w.Fleets[:0]
+	kept, home := w.Fleets[:0], 0
 	for _, f := range w.Fleets {
+		if f.Polity == p.ID && len(p.Systems) > 0 && f.Body == p.Home && f.Body != NoBody && home < homeFleets {
+			home++ // the others disband
+			kept = append(kept, f)
+		}
 		if f.Polity != p.ID {
 			kept = append(kept, f)
 		}
@@ -97,17 +126,19 @@ func (w *World) endWar(p *Polity) {
 	}
 }
 
-// DeclareWar declares war on a polity the player has met.
+// DeclareWar declares war on a polity the player has found. That takes no
+// talking to it.
 type DeclareWar struct{ Polity PolityID }
 
 func (c DeclareWar) apply(w *World) error {
 	p := w.polity(c.Polity)
-	if p == nil || p.Contact != Contacted {
+	if p == nil || p.Contact == NoContact || len(p.Systems) == 0 {
 		return fmt.Errorf("no contact with polity %d", c.Polity)
 	}
 	if p.War {
 		return fmt.Errorf("already at war with the %s", p.Name)
 	}
+	w.meet(p, "we declared war on them")
 	w.startWar(p)
 	p.Relation = max(-100, p.Relation-w.WarCost())
 	p.Attitude = attitudeFor(p.Relation)
@@ -124,7 +155,10 @@ func (c OfferPeace) apply(w *World) error {
 	if p == nil || !p.War {
 		return fmt.Errorf("not at war with polity %d", c.Polity)
 	}
-	if p.Level == MachineLevel || p.Relation+peaceScoreWeight*warScore(p) < w.peaceLevel() {
+	if err := p.CanTalk(); err != nil {
+		return err
+	}
+	if p.Relation+peaceScoreWeight*warScore(p) < w.peaceLevel() {
 		return fmt.Errorf("the %s refuse peace", p.Name)
 	}
 	w.endWar(p)
@@ -152,18 +186,25 @@ func (w *World) warStep() {
 			}
 			continue
 		}
-		if p.Relation >= peaceRelation || warScore(p) > 0.5 {
+		talks := p.CanTalk() == nil
+		if fear := p.Species.Psych[Xenophobia] == 2; !fear && (p.Relation >= peaceRelation || warScore(p) > 0.5) {
 			w.endWar(p)
-			w.event(EventWar, -1, false, "The %s made peace with us", p.Name)
+			if talks {
+				w.event(EventWar, -1, false, "The %s made peace with us", p.Name)
+			} else {
+				w.event(EventWar, -1, false, "The %s no longer attack us, though we cannot ask them why", p.Name)
+			}
 			continue
 		}
 		if w.fleetCount(p.ID) < maxFleets {
 			p.Reserve += fleetPerBillion * fleetFactors[w.Aliens] * float64(p.Population) / 1e9
 		}
-		for p.Reserve >= fleetSize {
-			p.Reserve -= fleetSize
-			f := Fleet{Polity: p.ID, Name: fmt.Sprintf("%s fleet", p.Species.Name), Attack: fleetSize,
-				HP: fleetSize * fleetHPPerPoint, System: p.HomeSystem, Body: p.Home, Target: NoBody}
+		for w.fleetCount(p.ID) < maxFleets {
+			f := newFleet(p)
+			if p.Reserve < f.Attack() {
+				break
+			}
+			p.Reserve -= f.Attack()
 			if p.Level == 7 {
 				f.Marines = fleetMarines
 				if armies := math.Floor(float64(p.Population) / invasionPeople); armies >= 1 && r.Float64() < invasionShare {
@@ -178,16 +219,22 @@ func (w *World) warStep() {
 }
 
 // sendFleets sends idle interstellar fleets to the most populous player
-// colony within raidRange of their polity's territory. Spacefaring (level
-// 6) fleets stay home and defend.
+// colony within raidRange of their polity's territory, but for those that guard
+// the home world. Spacefaring (level 6) fleets stay home and defend.
 func (w *World) sendFleets() {
+	home := map[PolityID]int{}
 	for i := range w.Fleets {
 		f := &w.Fleets[i]
 		p := w.polity(f.Polity)
+		if f.Target == NoBody && f.System == p.HomeSystem && home[p.ID] < homeFleets {
+			home[p.ID]++
+			f.Fired = 0
+			continue
+		}
 		if f.Target == NoBody && f.System == p.HomeSystem {
 			f.Fired = 0
 		}
-		if p.Level < 7 || f.Target != NoBody || (f.Body != NoBody && p.War && w.ownAt(f.Body, nil) != nil) {
+		if p.Level < 7 || !p.War || f.Target != NoBody || (f.Body != NoBody && p.War && w.ownAt(f.Body, nil) != nil) {
 			continue
 		}
 		var best *Colony

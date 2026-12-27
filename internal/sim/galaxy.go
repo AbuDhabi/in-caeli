@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // SystemID identifies a star system. It is the index in World.Systems.
@@ -159,6 +160,11 @@ func (w *World) EnsureSystem(id SystemID) error {
 			if p := &w.Polities[j]; p.Level >= 4 && p.HomeSystem == id && b.Biosphere == p.Level {
 				p.Home = b.ID
 			}
+		}
+	}
+	for i := range w.Polities {
+		if p := &w.Polities[i]; p.Level >= 4 && slices.Contains(p.Systems, id) {
+			w.settleAliens(p, id)
 		}
 	}
 	return nil

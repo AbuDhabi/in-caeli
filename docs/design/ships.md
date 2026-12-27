@@ -451,8 +451,9 @@ it passes over a colony that it would starve on the way to or be stuck at.
 ## Colonization
 
 - A ship with a colony module founds a surface colony on any world with a
-  solid surface that has none, whatever its habitability. Not at giants,
-  stars or belts: those take habitats.
+  solid surface that has none of humans, whatever its habitability. Not at giants,
+  stars or belts: those take habitats. Which worlds of aliens are open is in
+  [life.md](life.md#worlds-of-another-species).
 - The ship is used up (human). Its colonists and crew become the people. The
   colony gets an entanglement relay, whose price is part of the colony
   module's, whether or not the ship had a relay module (human). It has
@@ -590,16 +591,28 @@ weapon in range fires once, and hits or misses:
   A ship with nothing left to fire stops no landing.
 - **Defense laser** (facility): a beam with 500 firepower, 200 000 km range and
   5 000 hit points. It is hit before the ships. At 0 hit points it is silent, not
-  lost, and regains 10% a day without an enemy in orbit. Only the player's
-  colonies use theirs. Decadence lowers its strength by up to half.
+  lost, and regains 10% a day without an armed enemy in orbit. Those of enemy
+  colonies fire at every ship of ours there, armed or not (human), and shield
+  their fleets. Decadence lowers its strength by up to half.
 - **Several colonies at a body** share its orbit: all their defense lasers fire
   and shield everyone there, and a blockade holds for all.
 
-**Alien fleets** stay abstract: 100 firepower, 500 hit points. Half of the
-firepower is missiles, for 20 hours; they restock at home. Fleets of
-interstellar polities reach 100 000 km, with missiles 300 000 km on fusion
-drives, make 10% of our fire miss and stop 20 damage of missiles an hour. Those
-of spacefaring ones reach half as far, on thermal rockets, without defenses.
+**Alien fleets** are three warships of one design. Aliens design ships by our
+rules, from modules like ours (human):
+
+| Design | Built by | Firepower | Hit points | Weapons |
+|--------|----------|-----------|------------|---------|
+| Frigate | level 6 | 70 | 200 | 2 kinetic interceptors, 2 coilguns |
+| Cruiser | level 7 | 130 | 500 | 3 laser batteries, a nuclear shaped charge |
+| Battleship | level 7, 100 years ahead or more | 190 | 850 | 2 particle beams, an X-ray laser missile |
+
+- Their technology lead multiplies their firepower as military technologies do
+  ours. Point defense, shields and ECM of a design work like ours, for each ship
+  that is left, and a fleet that has lost ships fires less.
+- Missiles last 20 hours; they restock at home.
+- Spacefarers keep two fleets at their home world, also in peace. In a war they
+  build more, 10 firepower points a month per billion people, up to 10 fleets in
+  all. Interstellar polities send all but those two against us.
 
 ### Boarding
 
@@ -612,8 +625,8 @@ only if they are stronger than those who defend the ship.
   off. The square law gives the losses: strength A against B leaves
   `√(A² − B²)`.
 - The captured warship joins our navy (human), badly damaged, without missiles
-  and with some of the marines as its crew. It is as good as a Lancer, or a
-  Sentinel if its builders have no warp drive, whatever we can build ourselves.
+  and with some of the marines as its crew. It keeps its design, whatever we can
+  build ourselves, and teaches us about [its builders](life.md#information).
 - Alien marines board our crippled ships in the same way. Crew counts 1, marines
   10 and an army's soldiers 5. A ship they take is lost with everyone aboard.
 
@@ -621,26 +634,60 @@ only if they are stronger than those who defend the ship.
 
 - **Landing**: enemy troops land at a colony of ours once no defense laser there
   fires and no armed ship of ours is in orbit; ours land at an enemy colony when no
-  enemy fleet is there. All troops of a side at a body land together, every day,
+  enemy fleet is there and no defense laser there fires. All troops of a side at a body land together, every day,
   at the most populous enemy colony.
 - **Defenders**: militia, armies and marines there, twice as strong with
   **fortifications** (human). Decadence lowers their strength by up to half.
 - **A day**: each side loses a tenth of the other's strength. The attackers lose
   that many soldiers; the defenders lose the same share of each kind, militia
   out of the people. Without defenders left, the colony is taken. It keeps its
-  facilities for the new owner.
+  facilities for the new owner. Aliens who cannot be ruled fight on, see
+  [life.md](life.md#conquest).
 - So a world of 8 billion with 8 million militia falls to four armies, or to
   eight if it is fortified, at equal technology.
 - **Alien landings**: a fleet of an interstellar polity carries 20 marine
   battalions, enough for small colonies. A quarter of the fleets of polities with
   2 billion people or more are invasion fleets, which also bring an army per
   2 billion, five at most (human: large polities do).
-- **Bombardment** kills 10 points of the defenders' strength and 100 civilians a
-  day per point of firepower. It uses no missiles.
 - **Machine uprisings**: all defenders and the soldiers on ships in orbit fight
   the machines, see [politics.md](politics.md#machine-uprisings).
 - **Civil wars** split the militia and the soldiers trained there, see
   [politics.md](politics.md#civil-wars).
+
+### Orbital bombardment
+
+Ships hit a colony from orbit while its owner has no navy there to stop them
+(human). Its defense laser fires at them, but does not prevent it (human). Ours do
+it on order, with any weapon (human), to the most populous enemy colony at the
+body; alien fleets at war with us do it to ours wherever no armed ship of ours is
+in orbit. It uses no missiles.
+
+- A world is much bigger than a ship. A day lays waste to the share
+  `firepower / (200 000 × (radius / Earth radius)²)` of it. For a habitat it is
+  `firepower / (20 000 × √(people it holds / 100 000))` (tune).
+- **Soldiers**: the defenders lose that share of their strength.
+- **Civilians**: a tenth of that share of the people dies.
+- On a world each point of firepower kills at least 10 points of the defenders'
+  strength and 100 civilians, however few there are. So a world can be emptied.
+- **Facilities**: that share is the chance of each to be destroyed, three times
+  that for fortifications and a defense laser (human: especially defenses). The
+  world loses the same share of its
+  [infrastructure](economy.md#infrastructure) (human).
+- **Habitats** also lose that share of their living space (human). Those
+  who no longer fit die. The habitat is destroyed when all of it is gone. Until
+  then industry points that its projects leave over repair it, at the price of a
+  new one.
+- Decadence there falls as in a day of ground combat (human).
+- The technology kinetic bombardment doubles all of it for our ships (decision,
+  human).
+- Its political price is in
+  [politics.md](politics.md#other-deeds-with-a-political-price). In a machine
+  uprising at our own colony other numbers hold, see
+  [politics.md](politics.md#machine-uprisings).
+
+An example: ten Lancers have 1 000 firepower. On a world like Earth with 16
+billion people they kill 0.5% of the soldiers and 8 million others a day, and
+destroy a small habitat in 20 days.
 
 ### Other effects of warships and facilities
 
@@ -702,4 +749,6 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
   it cannot; the human text only names ships and habitats.
 - Should a colony that has seceded, or an alien colony, mobilize armies? Now only
   the player does.
+- Should bombardment stop short of killing everyone by an order? Now it goes on
+  until the order is off.
 - Can people board or refuel at friendly alien colonies? Not for now.

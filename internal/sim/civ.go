@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"fmt"
 	"math"
 )
 
@@ -44,6 +43,7 @@ type Species struct {
 	Description string
 	Ecology     string // the niche its ancestors filled
 	Psych       [NumPsych]int
+	Limit       string // what keeps it from reaching space on its own, or ""
 }
 
 // ContactState is what the player and a polity know of each other.
@@ -70,9 +70,9 @@ var attitudeNames = []string{"friendly", "neutral", "wary", "hostile"}
 func (a Attitude) String() string { return attitudeNames[a] }
 
 // Polity is a computer-controlled state: an alien civilization or a
-// seceded part of the player's. Polities are abstract: they hold systems
-// and population but run no colonies, except seceded colonies, which run on
-// their own automation. See docs/design/life.md#decisions-m9.
+// seceded part of the player's. Alien polities are abstract, but their people
+// live in colonies, which only grow; seceded colonies run on their own
+// automation. See docs/design/life.md#alien-worlds.
 type Polity struct {
 	ID         PolityID
 	Name       string
@@ -90,6 +90,10 @@ type Polity struct {
 	Attitude  Attitude
 	Relation  float64 // -100 to 100; sets the attitude
 	NextClaim Time    // interstellar polities expand at this time
+	Info      float64 // what we know about their species, 0 to 1, where we can talk to them
+	Hail      bool    // we try to talk to them
+	Uplifting bool    // our colony on their world works on their uplift
+	Uplift    float64 // research points done of it
 
 	Left        Time // when this human polity left the player's
 	LostContact bool // it left by losing contact, so it may offer to return
@@ -114,16 +118,6 @@ func (w *World) PolityAt(id SystemID) *Polity {
 			if s == id {
 				return p
 			}
-		}
-	}
-	return nil
-}
-
-// polityOfBody returns the alien polity whose home world is b, or nil.
-func (w *World) polityOfBody(b BodyID) *Polity {
-	for i := range w.Polities {
-		if p := &w.Polities[i]; p.Level >= 4 && p.Home == b {
-			return p
 		}
 	}
 	return nil
@@ -207,6 +201,7 @@ func (w *World) meet(p *Polity, how string) {
 		return
 	}
 	p.Contact = Contacted
+	w.learnOf(p, infoTheirs)
 	p.Relation = w.baseRelation(p)
 	if w.Research.Known[TechXenosociology] {
 		p.Relation += contactRelation
@@ -225,20 +220,23 @@ func (w *World) detect(p *Polity, how string) {
 	w.event(EventContact, -1, false, "Discovered the %s, a %s civilization: %s", p.Species.Name, LevelName(p.Level), how)
 }
 
-// contactStep checks every way the player can find or meet a polity. It
-// runs monthly.
+// contactStep checks every way the player can find or meet a polity, and what
+// we learn about those we have found. It runs monthly.
 func (w *World) contactStep() {
 	sensors := w.detectionSteps()
 	visited := map[SystemID]bool{}
 	for i := range w.Ships {
-		if s := &w.Ships[i]; s.Trip == nil {
+		if s := &w.Ships[i]; s.Trip == nil && s.Silent == nil { // others cannot tell
 			visited[w.SystemOf(s.Body)] = true
 		}
 	}
 	for i := range w.Polities {
 		p := &w.Polities[i]
-		if p.Level < 4 {
+		if p.Level < 4 || len(p.Systems) == 0 {
 			continue
+		}
+		if p.Contact != NoContact {
+			w.study(p)
 		}
 		// Pre-industrial: a landed survey of their world.
 		if p.Home != NoBody && w.SurveyOf(p.Home).Level >= LandedSurvey {
@@ -248,10 +246,15 @@ func (w *World) contactStep() {
 				w.meet(p, "our survey party landed on their world")
 			}
 		}
-		// Industrial and later: radio emissions.
+		// Industrial and later: a ship notices them; from afar, radio emissions
+		// that have had the time to get to us.
+		if p.Level >= 5 && visited[p.HomeSystem] {
+			w.detect(p, "our ship saw the lights of their cities in "+w.Systems[p.HomeSystem].Name)
+		}
 		if p.Level >= 5 && sensors > 0 {
+			age := radioAge + p.TechLead + float64(w.Time)/float64(Year)
 			for _, s := range w.playerSystems() {
-				if w.SystemDistance(s, p.HomeSystem) <= radioRange*sensors {
+				if w.SystemDistance(s, p.HomeSystem) <= min(age, radioRange*sensors) {
 					w.detect(p, "radio emissions from "+w.Systems[p.HomeSystem].Name)
 					break
 				}
@@ -279,11 +282,11 @@ func (w *World) civStep() {
 	r := w.rand()
 	for i := range w.Polities {
 		p := &w.Polities[i]
-		if p.Level == MachineLevel {
-			continue // no politics and no change of mind
+		if p.Level == MachineLevel || p.Level >= 4 && len(p.Systems) == 0 {
+			continue // no politics and no change of mind, or gone
 		}
-		if p.Level >= 5 {
-			p.Population += int64(float64(p.Population) * popGrowth)
+		if p.Level >= 4 {
+			w.growAliens(p)
 		}
 		p.Stability += stabilityDrift*(2*r.Float64()-1) + stabilityRestore*(70-p.Stability)
 		p.Stability = min(max(p.Stability, 0), 100)
@@ -344,16 +347,11 @@ func (w *World) expand(p *Polity) {
 	}
 	if best >= 0 {
 		p.Systems = append(p.Systems, best)
+		if w.Systems[best].Generated {
+			w.settleAliens(p, best)
+		}
 		if p.Contact == Contacted {
 			w.event(EventContact, -1, false, "The %s claimed %s", p.Name, w.Systems[best].Name)
 		}
 	}
-}
-
-// inhabited returns an error if body b is the home of a civilization.
-func (w *World) inhabited(b BodyID) error {
-	if p := w.polityOfBody(b); p != nil {
-		return fmt.Errorf("%s is the home of the %s", w.Bodies[b].Name, p.Species.Name)
-	}
-	return nil
 }

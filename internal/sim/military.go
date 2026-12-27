@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 )
 
 // Effects of Military technologies beyond ship weapons and armor. See
@@ -12,8 +13,13 @@ const (
 	interceptMax  = 0.8 // most of the missiles that a side's defenses intercept
 	mineDamage    = 250 // damage points orbital minefields deal to a fleet that arrives
 
-	bombardSoldiers  = 10  // garrison strength killed per firepower point per day
-	bombardCivilians = 100 // other people killed per firepower point per day
+	bombardWorld     = 2e5 // firepower points for a day that would lay waste to all of a world like Earth
+	bombardHabitat   = 2e4 // and to a habitat for habitatPeople
+	bombardPeople    = 0.1 // share of the people killed, over the share of the soldiers
+	bombardDefenses  = 3   // chance to destroy a defense, over that of other facilities
+	bombardKinetic   = 2   // multiplier of it all with kinetic bombardment (human)
+	bombardSoldiers  = 10  // least garrison strength killed on a world per firepower point per day
+	bombardCivilians = 100 // least other people killed there
 	bombardRelation  = 1   // relation lost with the victims per day
 	bombardOthers    = 0.2 // relation lost with every other polity met per day
 
@@ -39,14 +45,14 @@ func (w *World) LaserHP(c *Colony) (full, left float64) {
 	if !c.Has(DefenseLaser) {
 		return 0, 0
 	}
-	full = laserHP * w.fortressFactor()
+	full = laserHP * w.fortressFactor(c)
 	return full, max(0, full-c.LaserDamage)
 }
 
-// fortressFactor multiplies the firepower and hit points of defense lasers
-// with orbital fortresses.
-func (w *World) fortressFactor() float64 {
-	if w.Research.Known[TechOrbitalFortresses] {
+// fortressFactor multiplies the firepower and hit points of colony c's defense
+// laser with orbital fortresses.
+func (w *World) fortressFactor(c *Colony) float64 {
+	if c.Owner == 0 && w.Research.Known[TechOrbitalFortresses] {
 		return fortressLaser
 	}
 	return 1
@@ -58,7 +64,7 @@ func (w *World) laserFire(c *Colony) float64 {
 	if _, left := w.LaserHP(c); left == 0 {
 		return 0
 	}
-	return laserAttack * w.fortressFactor() * w.moraleFactor(c)
+	return laserAttack * w.fortressFactor(c) * w.moraleFactor(c)
 }
 
 // moraleFactor multiplies the strength of colony c's defense laser and
@@ -131,10 +137,7 @@ func (w *World) troopFactor() float64 {
 
 // CanBombard reports why ship s cannot be ordered to bombard, or nil.
 func (w *World) CanBombard(s *Ship) error {
-	switch {
-	case !w.Research.Known[TechKineticBombardment]:
-		return fmt.Errorf("orbital bombardment needs a technology first")
-	case s.Stats.Attack == 0:
+	if s.Stats.Attack == 0 {
 		return fmt.Errorf("%s has no weapons", s.Name)
 	}
 	return nil
@@ -171,14 +174,9 @@ func (w *World) bombard(c *Colony) bool {
 	if fire == 0 {
 		return false
 	}
-	if c.GarrisonLoss == 0 {
-		w.event(EventCombat, c.ID, false, "Our ships bombard %s", c.Name)
-	}
-	soldiers := min(w.garrison(c), bombardSoldiers*fire)
-	w.loseGarrison(c, soldiers)
-	people := c.Population() > 0
-	c.kill(int64(bombardCivilians * fire))
-	if c.Machines > 0 {
+	people, machines, victims := c.Population() > 0, c.Machines > 0, c.Owner
+	w.strike(c, fire, "our ships")
+	if machines {
 		return true // nobody minds
 	}
 	if people {
@@ -188,7 +186,7 @@ func (w *World) bombard(c *Colony) bool {
 	for i := range w.Polities {
 		p := &w.Polities[i]
 		switch {
-		case p.ID == c.Owner:
+		case p.ID == victims:
 			p.Relation = max(-100, p.Relation-bombardRelation)
 		case p.Contact == Contacted:
 			p.Relation = max(-100, p.Relation-bombardOthers)
@@ -206,7 +204,61 @@ func (w *World) bombardFire(c *Colony) float64 {
 			fire += w.ShipFirepower(s) * w.ShipOutput(s)
 		}
 	}
+	if w.Research.Known[TechKineticBombardment] {
+		fire *= bombardKinetic
+	}
 	return fire
+}
+
+// strike runs a day of bombardment from orbit with fire points of firepower on
+// colony c. It ruins a share of the world, which is much bigger than a ship:
+// facilities, defenses above all, soldiers, and people who happen to be there.
+// Habitats lose living space, too, until nothing is left of them (human).
+func (w *World) strike(c *Colony, fire float64, who string) {
+	if fire == 0 {
+		return
+	}
+	if w.Time-c.Bombarded > Day || c.Bombarded == 0 {
+		w.event(EventCombat, c.ID, false, "%s is bombarded by %s", c.Name, who)
+	}
+	c.Bombarded = w.Time
+	c.battle()
+	share := 0.0
+	if c.Type == Surface {
+		share = fire / (bombardWorld * w.Bodies[c.Body].area())
+	} else {
+		share = fire / (bombardHabitat * math.Sqrt(Habitats[c.Type].People/habitatPeople))
+	}
+	share = min(1, share)
+	soldiers, people := share*w.garrison(c), bombardPeople*share*float64(c.Population())
+	if c.Type == Surface {
+		soldiers, people = max(soldiers, bombardSoldiers*fire), max(people, bombardCivilians*fire)
+	} else {
+		c.Damage += share
+	}
+	w.loseGarrison(c, soldiers)
+	c.kill(int64(math.Ceil(people)))
+	c.Infrastructure *= 1 - share
+	r := w.rand()
+	for i, has := range c.Facilities {
+		t, chance := FacilityType(i), share
+		if t == Fortifications || t == DefenseLaser {
+			chance *= bombardDefenses
+		}
+		if has && w.breakable(t) && r.Float64() < chance {
+			c.Facilities[t] = false
+			w.event(EventCombat, c.ID, false, "%s: bombardment destroyed the %s", c.Name, Facilities[t].Name)
+		}
+	}
+	if c.Type == Surface {
+		return
+	}
+	if c.Damage >= 1 {
+		w.event(EventCombat, c.ID, false, "Bombardment destroyed %s", c.Name)
+		w.remove(c)
+		return
+	}
+	c.kill(c.Population() - int64(c.maxPeople(w)))
 }
 
 // Deterred reports whether our ships are strong enough for the deterrence

@@ -90,7 +90,7 @@ func TestBattleDistance(t *testing.T) {
 	s.Stats.Weapons = [numWeapons]int{CompCoilgun - CompInterceptors: 1, CompXRayLaser - CompInterceptors: 1}
 	s.Stats.HP, s.HP = 1e9, 1e9
 	w.Fleets = []Fleet{testFleet(w.Home)}
-	w.Fleets[0].HP = 1e9
+	w.Fleets[0].HP, w.Fleets[0].Stats.HP = 1e9, 1e9
 	x := int(CompXRayLaser - CompInterceptors)
 	for hour, want := range []struct {
 		guns  int     // of ours that fire
@@ -170,8 +170,8 @@ func TestMunitions(t *testing.T) {
 // An idle automatic warship goes for missiles once half of them are gone.
 func TestRestockAutomation(t *testing.T) {
 	w, _ := warWorld()
-	w.Colonies = append(w.Colonies, Colony{ID: 1, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
-	w.Colonies[1].Facilities[Munitions] = true
+	w.Colonies = append(w.Colonies, Colony{ID: 2, Name: "Mars", Body: 2, Pops: []Pop{{Size: 1e6}}})
+	w.Colonies[2].Facilities[Munitions] = true
 	w.DefenseAuto.Mode = Automatic
 	s := warship(w, sentinel)
 	s.Fired[0] = missileSalvos/2 - 1
@@ -191,7 +191,7 @@ func TestBoarding(t *testing.T) {
 		s := warship(w, legion)
 		s.Marines = marines
 		f := testFleet(w.Home)
-		f.Attack, f.HP, f.Marines = 0, hp, fleetMarines
+		f.Stats.Attack, f.Stats.Weapons, f.HP, f.Marines = 0, [numWeapons]int{}, hp, fleetMarines
 		w.Fleets = []Fleet{f}
 		w.Battles = []Battle{{Body: w.Home}}
 		return w, p, s
@@ -204,7 +204,7 @@ func TestBoarding(t *testing.T) {
 	s = &w.Ships[0]
 	prize := &w.Ships[1]
 	if prize.ID <= s.ID || prize.Body != w.Home || prize.HP <= 0 || prize.HP >= prize.Stats.HP || prize.Crew != prize.Stats.Crew ||
-		w.ClassIndex(prize.Class) < 0 {
+		prize.Class != "Farfolk cruiser" || p.Info != infoCapture {
 		t.Errorf("prize %+v", prize)
 	}
 	// 11 000 x f against our 20 000 x f: by the square law.

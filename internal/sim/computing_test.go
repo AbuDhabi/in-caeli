@@ -90,7 +90,11 @@ func TestCodebreaking(t *testing.T) {
 		w := solarWorld()
 		w.Systems = []System{{Name: "Sol"}}
 		w.Polities = []Polity{{ID: 1, Name: "Vex", Level: 7, War: true, Systems: []SystemID{0}, Home: NoBody}}
-		w.Fleets = []Fleet{{Polity: 1, Name: "Vex fleet", Attack: 1, HP: 1e6, Body: NoBody, Target: NoBody}}
+		f := testFleet(NoBody)
+		f.HP, f.Stats.HP = 1e6, 1e6
+		w.Fleets = []Fleet{f}
+		w.Systems = append(w.Systems, System{ID: 1, Name: "Vex"})
+		w.Polities[0].HomeSystem = 1 // the fleet does not guard it
 		if known {
 			w.learn(TechCryptanalysis)
 		}

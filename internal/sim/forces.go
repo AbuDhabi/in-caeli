@@ -50,12 +50,13 @@ func (s *Ship) loseSoldiers(share float64) {
 func fallen(n, share float64) float64 { return math.Floor(n*(1-min(1, share)) + 1e-6) }
 
 // fort multiplies the strength of the defenders of colony c with
-// fortifications, and with its decadence.
+// fortifications, their decadence and the boldness of their species.
 func (w *World) fort(c *Colony) float64 {
+	f := w.moraleFactor(c) * (1 + riskStrength*w.trait(c, Risk))
 	if c.Has(Fortifications) {
-		return garrisonFort * w.moraleFactor(c)
+		f *= garrisonFort
 	}
-	return w.moraleFactor(c)
+	return f
 }
 
 // fullMilitia returns the strength of the militia of colony c without losses,
@@ -312,6 +313,9 @@ func (c Mobilize) apply(w *World) error {
 	if err != nil {
 		return err
 	}
+	if err := w.humansOnly(col); err != nil {
+		return err
+	}
 	have, size := col.units(c.Army)
 	training := col.InTraining(c.Army)
 	n := size - math.Mod(*have+training, size)
@@ -358,6 +362,9 @@ type Demobilize struct {
 func (c Demobilize) apply(w *World) error {
 	col, err := w.colony(c.Colony)
 	if err != nil {
+		return err
+	}
+	if err := w.humansOnly(col); err != nil {
 		return err
 	}
 	have, size := col.units(c.Army)

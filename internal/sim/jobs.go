@@ -96,10 +96,16 @@ func (w *World) Richness(c *Colony) float64 {
 	return r * habitatRichness
 }
 
+// Habitability returns how well life support works at colony c, 0 to 100.
+func (w *World) Habitability(c *Colony) int { return int(math.Round(100 * w.habitability(c))) }
+
 // habitability returns the habitability people at colony c live in, 0 to 1.
 func (w *World) habitability(c *Colony) float64 {
 	if c.Type != Surface {
 		return 0
+	}
+	if c.Species != 0 && w.Bodies[c.Body].Biosphere > Complex {
+		return nativeWorld
 	}
 	return float64(w.Bodies[c.Body].Habitability) / 100
 }
@@ -169,7 +175,7 @@ func (w *World) output(c *Colony, j Job) float64 {
 			f *= warIndulgences
 		}
 	case JobIndustry:
-		f *= w.Richness(c) * w.Modifier(ModIndustry) * w.charterFactor(c)
+		f *= w.Richness(c) * w.Modifier(ModIndustry) * w.charterFactor(c) * (1 + socialIndustry*w.trait(c, Sociality))
 		f *= w.automatedFactor(c, AutomatedMine) * w.automatedFactor(c, AutomatedFactory)
 		if (b.Kind == KindIcyWorld || b.Kind == KindCometBelt) && w.Research.Known[TechPlasmaOreSeparation] {
 			f *= 1 + icyGain
@@ -184,7 +190,7 @@ func (w *World) output(c *Colony, j Job) float64 {
 			f *= 1 + furnaceGain
 		}
 	case JobResearch:
-		f *= w.Richness(c)
+		f *= w.Richness(c) * (1 + horizonResearch*w.trait(c, Horizon))
 		f *= w.automatedFactor(c, AutomatedLab)
 	}
 	if (j == JobIndustry || j == JobResearch) && w.Time < c.FlareUntil {

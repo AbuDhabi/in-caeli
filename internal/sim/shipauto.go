@@ -63,6 +63,12 @@ func (w *World) surveyAutomation() {
 		return
 	}
 	claimed := map[BodyID]bool{}
+	for i := range w.Colonies { // not under the fire of a defense laser
+		c := &w.Colonies[i]
+		if p := w.polity(c.Owner); p != nil && p.War && w.lasing(c) {
+			claimed[c.Body] = true
+		}
+	}
 	ftl := map[ftlKey]bool{}
 	for _, s := range w.Ships {
 		if !s.isSurveyor() {

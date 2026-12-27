@@ -35,7 +35,7 @@ A colony is one of:
 
 | Kind | Where | People it holds |
 |------|-------|-----------------|
-| Surface colony | a world with a solid surface; at most one per world | by the size of the world, on one without habitability by its [infrastructure](#infrastructure) |
+| Surface colony | a world with a solid surface; at most one per world and [species](life.md#worlds-of-another-species) | by the size of the world, on one without habitability by its [infrastructure](#infrastructure) |
 | Orbital habitat | in orbit of any body, or in a belt; any number per body | by the habitat type, see [ships.md](ships.md#orbital-habitats) |
 
 A colony founded on a world that nobody can live on in the open is still a
@@ -52,7 +52,8 @@ The size of the world alone sets how many people a surface colony can hold
 `limit = 2e10 × (radius / Earth radius)²`
 
 Earth holds 20 billion, Mars 5.7 billion, the Moon 1.5 billion. Technologies
-raise the limit of worlds, not of habitats.
+raise the limit of worlds, not of habitats. Bombardment lowers that of a habitat,
+see [ships.md](ships.md#orbital-bombardment).
 
 ### Infrastructure
 
@@ -79,12 +80,15 @@ complete: `level = infrastructure / limit`.
     more are born.
 - When a world becomes habitable, the limit ends, the bonus starts, and all of
   the infrastructure decays.
+- Bombardment from orbit destroys it, too (human), see
+  [ships.md](ships.md#orbital-bombardment).
 - A colony ship leaves infrastructure for 110% of the colonists it can carry
   plus its crew, loaded or not (human): 11 000 people for one colony module.
 - The home world starts with it for its 8 billion people, a level of 0.4 and
   so +10%. It takes nearly nine tenths of its industry to hold that at the start.
 - Orbital habitats have none: they are built whole, for a fixed number of
-  people, and points left over there are lost.
+  people. Points left over there repair living space that bombardment destroyed,
+  or are lost.
 
 One price has to serve the home world and a colony of thousands, while
 industry grows only with the square root of the people. So infrastructure is
@@ -275,7 +279,7 @@ Everything built costs industry points: facilities, ships and habitats.
 - Each colony has one **project queue**. The colony's industry points of the
   day go to the first item; what is left when it finishes goes to the next.
   Points left over build [infrastructure](#infrastructure); in habitats they
-  are lost.
+  repair damage from bombardment, or are lost.
 - A colony builds only with its own industry (human). Construction ships
   have their own small output and their own queue (see
   [ships.md](ships.md#construction)).
@@ -381,7 +385,7 @@ strength of defenses. Change per year:
 | Indulgences above the need | +0.04 at a surplus of 50% or more, less in proportion |
 | Indulgences below the need | −0.04 × missing share |
 | Life support below the need | −0.04 × missing share |
-| Ground combat at the colony | −1/60 per day |
+| Ground combat at the colony, or bombardment from orbit (human) | −1/60 per day |
 
 Policies and technologies scale the rises (see
 [politics.md](politics.md#catastrophes-and-decay)). So decadence slowly

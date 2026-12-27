@@ -2,6 +2,8 @@ package game
 
 import (
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -12,12 +14,33 @@ import (
 
 // speciesScreen (F8) lists the bodies with known or suspected life and
 // offers the biosphere policies. Alien species and contacts come in M9.
-type speciesScreen struct{ g *Game }
+type speciesScreen struct {
+	g      *Game
+	scroll float64 // rows
+}
 
-func (s *speciesScreen) items() []item {
+// items returns what of the list is in view, and how many rows it can scroll.
+func (s *speciesScreen) items() ([]item, float64) {
+	its, rowH := s.all()
+	area := s.g.frame.main.Inset(s.g.p.Pad())
+	most := 0.0
+	if len(its) > 0 {
+		most = max(0, math.Ceil((its[len(its)-1].r.Y+rowH-area.Y-area.H)/rowH))
+	}
+	top := min(s.scroll, most)
+	for i := range its {
+		its[i].r.Y -= top * rowH
+	}
+	return slices.DeleteFunc(its, func(it item) bool { return it.r.Y < area.Y-1 || it.r.Y+it.r.H > area.Y+area.H+1 }), most
+}
+
+// all returns the whole list from the top of the screen down, and the height
+// of its rows.
+func (s *speciesScreen) all() ([]item, float64) {
 	g, p, w := s.g, &s.g.p, s.g.world
 	area := g.frame.main.Inset(p.Pad())
 	rowH := p.RowHeight() + 2*g.scale
+	cw, _ := p.Measure("0")
 	y := area.Y
 	row := func() ui.Rect { r := ui.Rect{X: area.X, Y: y, W: area.W, H: p.RowHeight()}; y += rowH; return r }
 	its := []item{{r: row(), text: "Known and suspected life"}}
@@ -25,7 +48,7 @@ func (s *speciesScreen) items() []item {
 	for i := range w.Bodies {
 		id := sim.BodyID(i)
 		sv := w.SurveyOf(id)
-		if sv.Life == sim.LifeUnknown || id == w.Home || y > area.Y+area.H-2*rowH {
+		if sv.Life == sim.LifeUnknown || id == w.Home {
 			continue
 		}
 		n++
@@ -58,7 +81,7 @@ func (s *speciesScreen) items() []item {
 	known := 0
 	for i := range w.Polities {
 		pol := &w.Polities[i]
-		if pol.Contact == sim.NoContact || y > area.Y+area.H-rowH {
+		if pol.Contact == sim.NoContact {
 			continue
 		}
 		if len(pol.Systems) == 0 {
@@ -66,30 +89,44 @@ func (s *speciesScreen) items() []item {
 		}
 		known++
 		for _, l := range polityLines(w, pol) {
-			its = append(its, item{r: row(), text: l, dim: true})
+			indent := l[:len(l)-len(strings.TrimLeft(l, " "))]
+			for i, part := range wrap(strings.TrimLeft(l, " "), max(20, int(area.W/cw)-6)) {
+				if i == 1 {
+					indent += "  "
+				}
+				its = append(its, item{r: row(), text: indent + part, dim: true})
+			}
 		}
-		if pol.Contact == sim.Contacted && pol.Level != sim.MachineLevel { // machines do not talk
+		if buttons := polityButtons(w, pol); len(buttons) > 0 {
 			r := row()
 			r.W = area.W / 4
-			if pol.War {
-				its = append(its, item{r: r, text: "Offer peace", cmd: sim.OfferPeace{Polity: pol.ID}, tip: "Accepted if their relation with us, plus how the war goes for them, is good enough."})
-			} else {
-				its = append(its, item{r: r, text: "Declare war", cmd: sim.DeclareWar{Polity: pol.ID}, tip: fmt.Sprintf("Relation -%.0f. If they have starships, their fleets may attack our colonies.", w.WarCost())})
+			for _, b := range buttons {
+				b.r = ui.Rect{X: r.X, Y: r.Y, W: r.W - p.Pad()/2, H: r.H}
+				its = append(its, b)
+				r.X += r.W
 			}
 		}
 	}
 	if known == 0 {
 		its = append(its, item{r: row(), text: "No other civilization is known.", dim: true})
 	}
-	return its
+	return its, rowH
 }
 
 func (s *speciesScreen) Update() error {
-	s.g.updateItems(s.items())
+	its, most := s.items()
+	s.scroll = min(s.scroll, most)
+	if s.g.frame.main.Contains(s.g.in.X, s.g.in.Y) {
+		s.scroll = min(max(0, s.scroll-s.g.in.Wheel), most)
+	}
+	s.g.updateItems(its)
 	return nil
 }
 
-func (s *speciesScreen) Draw(dst *ebiten.Image) { s.g.drawItems(dst, s.items()) }
+func (s *speciesScreen) Draw(dst *ebiten.Image) {
+	its, _ := s.items()
+	s.g.drawItems(dst, its)
+}
 
 // bioPolicyTips explains the policies for confirmed life.
 var bioPolicyTips = [sim.NumBioPolicies]string{
@@ -98,6 +135,35 @@ var bioPolicyTips = [sim.NumBioPolicies]string{
 	sim.BioProtect:   "Leaves the life alone. Every world is a little more stable for each of the first three protected biospheres.",
 	sim.BioExploit:   "Needs a colony there. Life support +5% per level, doubled for studied life with useful compounds. Every world is a little less stable for each of the first three exploited biospheres. Gene drives double the gain and end that price.",
 	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Every world becomes much less stable for a while.",
+}
+
+// polityButtons returns what the player can do about polity p.
+func polityButtons(w *sim.World, p *sim.Polity) []item {
+	var its []item
+	switch {
+	case p.Level == sim.MachineLevel: // they do not talk
+		return nil
+	case !p.War:
+		its = append(its, item{text: "Declare war", cmd: sim.DeclareWar{Polity: p.ID}, tip: fmt.Sprintf("Relation -%.0f. If they have starships, their fleets may attack our colonies.", w.WarCost())})
+	case p.CanTalk() == nil:
+		its = append(its, item{text: "Offer peace", cmd: sim.OfferPeace{Polity: p.ID}, tip: "Accepted if their relation with us, plus how the war goes for them, is good enough."})
+	}
+	if p.Level >= 4 && p.Info < 1 {
+		its = append(its, item{text: "Call them: " + onOff(p.Hail), on: p.Hail, cmd: sim.Hail{Polity: p.ID, On: !p.Hail},
+			tip: "On: our ships and colonies in their systems try to talk to them, which teaches us more. It also tells them that we exist. Those without radio hear only a colony of ours on their world."})
+	}
+	if p.Uplifting || w.CanUplift(p) == nil {
+		its = append(its, item{text: "Uplift: " + onOff(p.Uplifting), on: p.Uplifting, cmd: sim.SetUplift{Polity: p.ID, On: !p.Uplifting},
+			tip: "On: all research points of our colony on their world go into raising their technology and changing their society. When it is done, they join our polity, with traits that let them be ruled."})
+	}
+	return its
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
 
 // polityLines describes what the player knows about a polity.
@@ -111,7 +177,7 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 	}
 	if p.Level < 4 {
 		lines := []string{
-			fmt.Sprintf("%s: a human state that %s. Ruled by %v, %v toward us.", p.Name, whyLeft(p), p.Faction, p.Attitude),
+			fmt.Sprintf("%s: a state that %s. Ruled by %v, %v toward us.", p.Name, whyLeft(p), p.Faction, p.Attitude),
 			"  Worlds: " + strings.Join(worldsOf(w, p), ", "),
 		}
 		if p.War {
@@ -121,17 +187,50 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 	}
 	head := fmt.Sprintf("%s (%s): %s, home %s", p.Name, p.Species.Name, sim.LevelName(p.Level), w.Systems[p.HomeSystem].Name)
 	if p.Contact == sim.Found {
-		lines := []string{head + ". They do not know of us.", "  " + p.Species.Description}
-		if w.TraitsKnown(p) {
-			lines = append(lines, "  "+traitText(p))
+		head += ". They do not know of us." + war
+	} else {
+		head += fmt.Sprintf(". %s, %v toward us.%s", title(plural(len(p.Systems), "system")), p.Attitude, war)
+	}
+	lines := []string{head}
+	if p.Info >= sim.InfoPeople {
+		lines = append(lines, fmt.Sprintf("  %s They number %s.", p.Species.Description, formatPeople(p.Population)))
+	}
+	if w.TraitsKnown(p) {
+		lines = append(lines, fmt.Sprintf("  Psychology: %s. Ruled by %v.", traitText(p), p.Faction))
+	}
+	if limit := w.Limit(p); limit != "" && p.Info >= sim.InfoTraits {
+		lines = append(lines, "  They will never reach space on their own: "+limit+".")
+	}
+	if p.Info < 1 {
+		how := "a ship or colony of ours in their systems teaches us more, most at one of their worlds; so does a captured ship or world"
+		if system, world := w.Watching(p); world {
+			how = "we watch one of their worlds"
+		} else if system {
+			how = "we watch from their system; at one of their worlds we would learn more"
 		}
-		return lines
+		return append(lines, fmt.Sprintf("  Known about them: %.0f%% of what it takes to talk to them; %s.", 100*p.Info, how))
 	}
-	return []string{
-		fmt.Sprintf("%s. Ruled by %v, %s, %v toward us.%s", head, p.Faction, plural(len(p.Systems), "system"), p.Attitude, war),
-		"  " + p.Species.Description,
-		"  " + traitText(p),
+	if why := p.Undiplomatic(); why != "" {
+		lines = append(lines, "  No diplomacy: "+why+".")
 	}
+	if p.Uplift > 0 || p.Uplifting {
+		lines = append(lines, fmt.Sprintf("  Uplift: %s of %s research points.", formatPoints(p.Uplift), formatPoints(sim.UpliftCost(p))))
+	} else if err := w.CanUplift(p); err != nil && (p.Level == 4 || p.Level == 5) {
+		lines = append(lines, "  No uplift: "+err.Error()+".")
+	}
+	return append(lines, "  "+ruleText(w, p))
+}
+
+// ruleText says what conquering p's worlds would lead to.
+func ruleText(w *sim.World, p *sim.Polity) string {
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Owner == p.ID && c.Species == p.ID {
+			if err := w.CanRule(c); err != nil {
+				return "Conquest: " + err.Error() + ". Only without them would their worlds be at peace."
+			}
+		}
+	}
+	return "Conquest: they would obey us as rulers."
 }
 
 // whyLeft says when and why p left the player's polity.

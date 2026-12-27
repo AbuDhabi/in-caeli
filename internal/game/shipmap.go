@@ -107,14 +107,15 @@ func (m *systemMap) drawShips(dst *ebiten.Image) {
 	}
 }
 
-// drawFleets draws alien fleets in orbit as red diamonds below their body.
+// drawFleets draws alien fleets in orbit as diamonds below their body, red for
+// enemies.
 func (m *systemMap) drawFleets(dst *ebiten.Image, vs []view) {
 	w, scale := m.g.world, float32(m.g.scale)
 	perBody := map[sim.BodyID]int{}
 	for i := range w.Fleets {
 		f := &w.Fleets[i]
 		for _, v := range vs {
-			if v.id != f.Body {
+			if v.id != f.Body || w.Polities[f.Polity-1].Contact == sim.NoContact {
 				continue
 			}
 			k := perBody[f.Body]
@@ -128,7 +129,11 @@ func (m *systemMap) drawFleets(dst *ebiten.Image, vs []view) {
 			p.LineTo(x-s, y)
 			p.Close()
 			op := &vector.DrawPathOptions{AntiAlias: true}
-			op.ColorScale.ScaleWithColor(colorEnemy)
+			op.ColorScale.ScaleWithColor(colorAlien)
+			if w.Polities[f.Polity-1].War {
+				op.ColorScale.Reset()
+				op.ColorScale.ScaleWithColor(colorEnemy)
+			}
 			vector.FillPath(dst, &p, &vector.FillOptions{}, op)
 		}
 	}
