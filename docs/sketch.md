@@ -53,6 +53,8 @@ xenoflora and xenofauna, up to sapient technological civilizations which may be 
 in terms of technology. Alien life should often be difficult to recognize at first, but should be plausible in terms of biology and
 emergent psychology.
 
+More detail in [docs/human_design/aliens.md](docs/human_design/aliens.md)
+
 #### Technology
 
 Based on real world concepts, including theoretical ones which are plausible but not yet developed by humans. Necessary exceptions:
