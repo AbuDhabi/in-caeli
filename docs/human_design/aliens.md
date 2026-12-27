@@ -73,3 +73,9 @@ to suppress any ideas of rebellion. In the game it is represented by two (or mor
 world; one for each species. Each have their own population and facilities and so forth; the aliens have
 their own internal leadership which the humans interface with. Until a human colony exists on a conquered
 world, it will have additional loyalty penalties above and beyond those for being ruled by another species.
+
+### Uplift
+
+Another way of subjugating a species is their technological uplift, which applies only to species who haven't
+yet or cannot reach spacefaring capability on their own. To do this, you plant a colony on their world and
+gradually attempt to mold their social and technological advancement as part of the human civilization.
