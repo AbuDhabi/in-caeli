@@ -61,7 +61,7 @@ they do so but this does not prevent orbital bombardment. Any weapon usable by n
 units can be used to bombard, with the understanding that a world is usually much
 bigger than a space ship and can withstand much more damage. Orbital bombardment can
 and does destroy facilities (especially defenses), damage military ground units and 
-causes collateral damage to the civilian population. 
+causes collateral damage to the civilian population and world infrastructure. 
 
 For purposes of orbital bombardment, habitats are worlds, with one additional property,
 ie. bombarding them also gradually damages the habitat, reducing the maximum amount of
