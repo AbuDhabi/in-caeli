@@ -145,6 +145,7 @@ func TestFacilityPrices(t *testing.T) {
 
 func TestTearDown(t *testing.T) {
 	w, c := bareColony(1e9, Shipyard, Refinery)
+	w.grantStartingTechs()
 	c.Queue = []BuildItem{{Type: Fortifications}}
 	if err := w.Apply(TearDown{Type: Refinery}); err != nil || c.Has(Refinery) || !c.Has(Shipyard) || c.Queue[0].Progress != 0 {
 		t.Errorf("%v, facilities %v, queue %+v", err, c.Facilities, c.Queue)

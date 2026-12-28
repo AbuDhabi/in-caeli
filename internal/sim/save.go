@@ -118,6 +118,24 @@ func ReadSaveHeader(src io.Reader) (SaveHeader, error) {
 	return h, fmt.Errorf("load: save has no world")
 }
 
+// oldFactions brings a save from before there were more than three factions up
+// to date: it gets the technologies known from the start and the factions
+// whose conditions are met.
+func (w *World) oldFactions() {
+	w.grantStartingTechs()
+	w.raiseKnown()
+	for i := range w.Polities {
+		p := &w.Polities[i]
+		w.Risen[Xenophobes] = w.Risen[Xenophobes] || p.Level >= 4 && p.Contact != NoContact
+		w.Risen[Luddites] = w.Risen[Luddites] || p.Level == MachineLevel
+	}
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		w.Risen[Hedonists] = w.Risen[Hedonists] || c.Owner == 0 && c.Decadence == 1
+		w.Risen[Luddites] = w.Risen[Luddites] || c.Uprising != nil
+	}
+}
+
 // Load reads a world written by Save.
 func Load(src io.Reader) (*World, error) {
 	zr, err := gzip.NewReader(src)
@@ -126,7 +144,10 @@ func Load(src io.Reader) (*World, error) {
 	}
 	var head struct {
 		Version int `json:"version"`
-		World   struct{ Central *Government }
+		World   struct {
+			Central *Government
+			Risen   *[]bool
+		}
 	}
 	var f saveFile
 	data, err := io.ReadAll(zr)
@@ -155,6 +176,9 @@ func Load(src io.Reader) (*World, error) {
 	w.settleAll()
 	if c := w.Capital(); head.World.Central == nil && c != nil { // a save from before it had a faction of its own
 		w.Central = Government{Faction: c.Faction, NextCoup: c.NextCoup}
+	}
+	if head.World.Risen == nil {
+		w.oldFactions()
 	}
 	for i := range w.Colonies {
 		for j := range w.Colonies[i].Training { // saves from before orders had a date

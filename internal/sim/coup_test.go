@@ -77,6 +77,36 @@ func TestCoupWeights(t *testing.T) {
 	c.Share[JobIndulgences] = 1
 	check("decadent", [NumFactions]float64{Populists: 1, Moralists: 3})
 
+	// The others count once they exist.
+	for _, tt := range []struct {
+		f      Faction
+		change func()
+		want   float64 // 1 without the change
+	}{
+		{Transhumanists, func() { w.learn(TechLongevity); w.learn(TechArtificialWombs) }, 3},
+		{Xenophobes, func() { w.Polities = []Polity{{Level: 5, Contact: Found, Systems: []SystemID{1}}} }, 1.5},
+		{Hedonists, func() { c.Decadence = 1 }, 3},
+		{Luddites, func() { only(c, AutomatedLab) }, 3},
+		{Uprights, func() { c.Share[JobPatronage] = 0.2 }, 3},
+		{Technocrats, func() { c.Share[JobResearch] = 0.5 }, 3},
+		{Algocrats, func() { only(c, AutomatedMine, AutomatedFactory) }, 3},
+	} {
+		w, c = bareColony(1e6)
+		c.Share[JobResearch] = 0
+		if w.coupWeights(c, c.Faction)[tt.f] != 0 {
+			t.Errorf("%v attempt coups before they exist", tt.f)
+		}
+		w.raise(tt.f, "test")
+		if got := w.coupWeights(c, c.Faction)[tt.f]; !near(got, 1) {
+			t.Errorf("%v: weight %g without a reason", tt.f, got)
+		}
+		if tt.change(); !near(w.coupWeights(c, c.Faction)[tt.f], tt.want) {
+			t.Errorf("%v: weight %g, want %g", tt.f, w.coupWeights(c, c.Faction)[tt.f], tt.want)
+		}
+	}
+	w, c = bareColony(1e6)
+	c.Faction, c.Decadence, c.Share[JobIndulgences] = Militarists, 0.5, 1
+
 	// The draw follows the weights and never picks the faction in power.
 	const n = 10000
 	var drawn [NumFactions]int

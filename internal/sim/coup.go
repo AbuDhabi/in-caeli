@@ -54,11 +54,25 @@ func (w *World) coupWeights(c *Colony, ruling Faction) [NumFactions]float64 {
 		militarists++
 	}
 	weights := [NumFactions]float64{
-		Populists:   1 + 4*(1-w.living(c)),
-		Militarists: militarists,
-		Moralists:   1 + 4*c.Decadence,
+		Populists:      1 + 4*(1-w.living(c)),
+		Militarists:    militarists,
+		Moralists:      1 + 4*c.Decadence,
+		Transhumanists: 1 + float64(w.demanded(Transhumanists)),
+		Xenophobes:     1 + w.tolerated()/10,
+		Hedonists:      1 + 2*c.Decadence,
+		Luddites:       1 + 2*float64(c.dangers()),
+		Uprights:       1 + min(4, 10*c.Share[JobPatronage]),
+		Technocrats:    1 + 4*c.Share[JobResearch],
+		Algocrats:      1 + float64(c.automated()),
 	}
-	weights[ruling] = 0
+	if c.Species != 0 {
+		weights[Xenophobes] = 0
+	}
+	for f := range NumFactions {
+		if f == ruling || !w.FactionRisen(f) {
+			weights[f] = 0
+		}
+	}
 	return weights
 }
 

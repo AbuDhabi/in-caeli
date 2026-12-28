@@ -248,7 +248,7 @@ func TestClassStats(t *testing.T) {
 
 func TestClassValidate(t *testing.T) {
 	w := &World{}
-	w.Research.Known[TechAutonomousProbes] = true
+	w.grantStartingTechs()
 	good := []Part{{CompHull, 1}, {CompThermalRocket, 1}, {CompTank, 1}, {CompQuarters, 1}, {CompSupplies, 1}, {CompSolarReactor, 1}}
 	// with returns the good class with n modules of type c.
 	with := func(c ComponentType, n int) ShipClass {

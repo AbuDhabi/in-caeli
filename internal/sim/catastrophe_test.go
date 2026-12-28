@@ -267,6 +267,14 @@ func TestKnowledgeDecay(t *testing.T) {
 	if w.Research.Known[TechFusionReactor] || !w.Research.Forgotten[TechFusionReactor] {
 		t.Error("second loss: reactor still known, or not marked forgotten")
 	}
+	for range 10 * decayEveryMonth {
+		w.knowledgeDecay()
+	}
+	for _, id := range StartingTechs {
+		if !w.Research.Known[id] {
+			t.Errorf("forgot %s, which is known from the start", Techs[id].Name)
+		}
+	}
 	w.Research.Daily = decayFloor
 	w.knowledgeDecay()
 	if w.Research.LowMonths != 0 {

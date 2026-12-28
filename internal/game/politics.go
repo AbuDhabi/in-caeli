@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -39,8 +40,8 @@ func (s *politicsScreen) items() (its []item, top [2]float64) {
 	return its, top
 }
 
-// government says who rules and what that forbids, and what waits for an
-// answer.
+// government says who rules and what that forbids, what waits for an answer
+// and which factions there are.
 func (s *politicsScreen) government(l *rowList) {
 	w := s.g.world
 	c := w.Capital()
@@ -69,6 +70,18 @@ func (s *politicsScreen) government(l *rowList) {
 	}
 	text(forbidden, "On every world. After a coup in the central government the new faction ends the policies it forbids.")
 	s.answers(l)
+	l.head("Factions", "Those that exist, with the worlds where each is in power. More may rise with new technologies and events.")
+	var worlds [sim.NumFactions]int
+	for _, id := range s.g.ownColonies() {
+		if c, _ := w.KnownColony(&w.Colonies[id]); c.Owner == 0 && c.Population() > 0 {
+			worlds[c.Faction]++
+		}
+	}
+	for f := range sim.NumFactions {
+		if w.FactionRisen(f) {
+			l.line(fmt.Sprintf("%s: %d", title(f.String()), worlds[f]), factionText(w, f), nil)
+		}
+	}
 }
 
 // governmentChars is how many characters of text fit in the first column.
@@ -83,7 +96,7 @@ func (s *politicsScreen) policies(l *rowList) {
 			continue
 		}
 		if w.PolicyBanned(id) {
-			l.add(item{r: l.next(), text: fmt.Sprintf("%s: forbidden by the %v", title(id.String()), w.Ruling()), dim: true, clr: ui.ColorDim, tip: policyTip(id)})
+			l.add(item{r: l.next(), text: fmt.Sprintf("%s: forbidden by the %v", title(id.String()), w.Ruling()), dim: true, clr: ui.ColorDim, tip: policyTip(w, id)})
 			continue
 		}
 		on := w.Policies[id]
@@ -92,7 +105,7 @@ func (s *politicsScreen) policies(l *rowList) {
 			state = "on"
 		}
 		l.add(item{r: l.next(), text: fmt.Sprintf("%s: %s", title(id.String()), state), on: on,
-			cmd: sim.SetPolicy{Policy: id, On: !on}, tip: policyTip(id)})
+			cmd: sim.SetPolicy{Policy: id, On: !on}, tip: policyTip(w, id)})
 	}
 }
 
@@ -157,7 +170,7 @@ const politicsAutoTip = "Automatic: denies demands for independence and accepts 
 
 // policyTip lists a policy's effects, its price, who forbids it and what it
 // switches off.
-func policyTip(id sim.PolicyID) string {
+func policyTip(w *sim.World, id sim.PolicyID) string {
 	var lines []string
 	if s := policyEffects[id]; s != "" {
 		lines = append(lines, s)
@@ -175,8 +188,11 @@ func policyTip(id sim.PolicyID) string {
 	if len(points) > 0 {
 		lines = append(lines, title(strings.Join(points, ", "))+".")
 	}
-	for _, f := range info.Banned {
-		lines = append(lines, fmt.Sprintf("Forbidden by %v in the central government.", f))
+	if fs := risen(w, info.Banned); len(fs) > 0 {
+		lines = append(lines, fmt.Sprintf("Forbidden by %s in the central government; worlds they rule are less loyal with it.", sim.FactionNames(fs)))
+	}
+	if fs := risen(w, info.Wanted); len(fs) > 0 {
+		lines = append(lines, fmt.Sprintf("Worlds ruled by %s are more loyal with it.", sim.FactionNames(fs)))
 	}
 	if ex := sim.Policies[id].Excludes; len(ex) > 0 {
 		names := make([]string, len(ex))
@@ -186,6 +202,11 @@ func policyTip(id sim.PolicyID) string {
 		lines = append(lines, "Turning it on switches off "+strings.Join(names, " and ")+".")
 	}
 	return strings.Join(lines, "\n")
+}
+
+// risen returns those of factions fs that exist.
+func risen(w *sim.World, fs []sim.Faction) []sim.Faction {
+	return slices.DeleteFunc(slices.Clone(fs), func(f sim.Faction) bool { return !w.FactionRisen(f) })
 }
 
 // policyEffects says what each policy does, beside its stability and loyalty.

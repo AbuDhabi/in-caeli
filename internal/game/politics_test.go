@@ -11,20 +11,21 @@ import (
 )
 
 func TestPolicyTip(t *testing.T) {
+	w := &sim.World{}
 	for _, tt := range []struct {
 		id   sim.PolicyID
 		want string
 	}{
-		{sim.PolicyWombs, "Fertility at least 0.5.\nStability −.\nForbidden by moralists in the central government."},
-		{sim.PolicyPronatalism, "Births ×1.5. Working share ×0.95."},
-		{sim.PolicyCognitiveLiberty, "Stability +, loyalty +.\nForbidden by militarists in the central government.\nTurning it on switches off total surveillance and social credit."},
+		{sim.PolicyWombs, "Fertility at least 0.5.\nStability −.\nForbidden by moralists in the central government; worlds they rule are less loyal with it."},
+		{sim.PolicyPronatalism, "Births ×1.5. Working share ×0.95.\nWorlds ruled by militarists and moralists are more loyal with it."},
+		{sim.PolicyCognitiveLiberty, "Stability +, loyalty +.\nForbidden by militarists in the central government; worlds they rule are less loyal with it.\nTurning it on switches off total surveillance and social credit."},
 	} {
-		if got := policyTip(tt.id); got != tt.want {
+		if got := policyTip(w, tt.id); got != tt.want {
 			t.Errorf("%v: tip %q, want %q", tt.id, got, tt.want)
 		}
 	}
 	for id := range sim.NumPolicies {
-		if policyTip(id) == "" {
+		if policyTip(w, id) == "" {
 			t.Errorf("%v has no tooltip", id)
 		}
 	}

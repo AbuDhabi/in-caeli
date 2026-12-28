@@ -74,6 +74,46 @@ func TestOldCentralGovernment(t *testing.T) {
 	}
 }
 
+// TestOldFactions checks what a save from before there were more than three
+// factions gets: the starting technologies and the factions it has seen reason
+// for.
+func TestOldFactions(t *testing.T) {
+	for _, old := range []bool{false, true} {
+		w := testWorld()
+		r := &w.Research
+		r.Known[TechSpaceIndustry], r.Known[TechMassPolitics] = false, false
+		r.Known[TechDigitalGovernment] = true
+		w.Polities = []Polity{{ID: 1, Level: 5, Contact: Found}, {ID: 2, Level: MachineLevel}}
+		zr, err := gzip.NewReader(bytes.NewReader(encode(t, w)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(zr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if old {
+			data = bytes.Replace(data, []byte(`"Risen":`), []byte(`"Unknown":`), 1)
+		}
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		zw.Write(data)
+		zw.Close()
+		got, err := Load(&b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for f := BaseFactions; f < NumFactions; f++ {
+			if want := old && (f == Uprights || f == Xenophobes || f == Luddites); got.FactionRisen(f) != want {
+				t.Errorf("old %v: %v exist: %v", old, f, !want)
+			}
+		}
+		if got.Research.Known[TechSpaceIndustry] != old || got.ComponentAvailable(CompHull) != old {
+			t.Errorf("old %v: space industry known %v", old, !old)
+		}
+	}
+}
+
 func TestLoadVersion(t *testing.T) {
 	var b bytes.Buffer
 	zw := gzip.NewWriter(&b)

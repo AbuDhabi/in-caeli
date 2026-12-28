@@ -91,6 +91,7 @@ func (w *World) accidents(c *Colony) {
 	if !w.Research.Known[TechAntimatterCatalysis] || c.Population() < accidentPeople || !w.chance(risk*accidentRisk) {
 		return
 	}
+	defer w.raise(Luddites, "A technology turned on us")
 	cause := Techs[TechAntimatterCatalysis].Name
 	switch x := w.rand().Float64(); {
 	case x < accidentMinor:

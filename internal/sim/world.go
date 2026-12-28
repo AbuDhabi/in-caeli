@@ -33,6 +33,7 @@ type World struct {
 	DesignAuto     AutoMode // ship class design automation
 	PoliticsAuto   AutoMode // answers to demands for independence and offers to return
 	Central        Government
+	Risen          [NumFactions]bool // factions that came up after the start, see FactionRisen
 	Policies       [NumPolicies]bool
 	Disasters      Disasters  // difficulty: how often accidents and disasters strike
 	Unrest         Difficulty // difficulty: how hard bad conditions hit stability

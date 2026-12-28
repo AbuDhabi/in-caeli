@@ -59,7 +59,38 @@ func loyaltyTipOf(w *sim.World, c *sim.Colony) string {
 
 // factionTipOf explains the faction in power at colony c.
 func factionTipOf(w *sim.World, c *sim.Colony) string {
-	return fmt.Sprintf("Limits the targets: %s.\nThe likeliest to attempt a coup: the %v.", sim.FactionLimits(c.Faction), w.LikelyCoup(c, c.Faction))
+	return factionText(w, c.Faction) + fmt.Sprintf("\nThe likeliest to attempt a coup: the %v.", w.LikelyCoup(c, c.Faction))
+}
+
+// factionText says what worlds under faction f are like: the limits on their
+// targets, and what makes them loyal.
+func factionText(w *sim.World, f sim.Faction) string {
+	lines := []string{"Sets no limits on the targets."}
+	if s := sim.FactionLimits(f); s != "" {
+		lines[0] = "Limits the targets: " + s + "."
+	}
+	if s := sim.FactionMood(f); s != "" {
+		lines = append(lines, title(s)+".")
+	}
+	var wants, rejects []string
+	for id := range sim.NumPolicies {
+		if !w.PolicyAvailable(id) {
+			continue
+		}
+		if slices.Contains(sim.Policies[id].Wanted, f) {
+			wants = append(wants, id.String())
+		}
+		if slices.Contains(sim.Policies[id].Banned, f) {
+			rejects = append(rejects, id.String())
+		}
+	}
+	if len(wants) > 0 {
+		lines = append(lines, "More loyal with: "+strings.Join(wants, ", ")+".")
+	}
+	if len(rejects) > 0 {
+		lines = append(lines, "Less loyal with: "+strings.Join(rejects, ", ")+".")
+	}
+	return strings.Join(lines, "\n")
 }
 
 const (

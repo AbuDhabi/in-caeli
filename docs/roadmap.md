@@ -45,6 +45,7 @@ task, in order, unless a task says it can run in parallel.
 | M16 Combat rework | Militia, armies and marines, range, missiles and munitions, boarding | raise armies and fight at a distance |
 | M17 Patronage and civil wars | A fifth job for loyalty, rebels on a world, changing sides | keep the worlds in one hand |
 | M18 Bombardment and aliens | Orbital bombardment, alien worlds, information, uplift | rule another species |
+| M19 More factions | Seven factions that rise during the game, views on policies, a starting technology in each field | live with luddites |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -958,3 +959,23 @@ and all of [human_design/aliens.md](human_design/aliens.md), as specified in
   fleets.
 - [ ] **M18.5 Screens and balance.** F8, F7 and the details are built and tested;
   they wait for a human to look at them, to fight aliens and to uplift some.
+
+## M19 More factions
+
+Goal: the seven new factions of
+[human_design/politics.md](human_design/politics.md) and the starting technologies
+of [human_design/technology.md](human_design/technology.md), as specified in
+[design/politics.md](design/politics.md#factions) and
+[design/technology.md](design/technology.md#known-at-the-start).
+
+- [x] **M19.1 Factions.** What makes each rise, its limits on targets, its weight in
+  coups and civil wars, what it wants and rejects, and what that does to loyalty.
+  Done when: tests cover each reason to rise, the limits for every target, each
+  part of loyalty and each weight.
+- [x] **M19.2 Starting technologies.** One in each field, never forgotten.
+  Done when: tests check the lines, that every module and facility comes from one
+  technology, and an old save.
+- [ ] **M19.3 Screens and balance.** The faction list on F6, the tooltips and two
+  icons on F5 are built; they wait for a human to look at them. Decided (human): a home
+  world under hedonists or luddites may forget nearly everything, see
+  [design/politics.md](design/politics.md#under-hedonists-and-luddites).

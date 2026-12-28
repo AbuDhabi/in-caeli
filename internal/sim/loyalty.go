@@ -73,6 +73,7 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 		}
 		add("another faction in power", -v)
 	}
+	w.ideology(c, add)
 	if c.Species != 0 {
 		add("ruled by another species", -foreignRule)
 		if h := w.SurfaceColony(c.Body); h == nil || h.Owner != 0 || h.Population() == 0 {
@@ -120,15 +121,19 @@ func (w *World) rivalry(c, capital *Colony, add func(string, float64)) {
 }
 
 // Patronage returns the loyalty that colony c gains from the workers in
-// patronage.
+// patronage, or loses under uprights.
 func (w *World) Patronage(c *Colony) float64 {
-	return patronageLoyalty * math.Sqrt(c.Share[JobPatronage]*w.output(c, JobPatronage))
+	v := patronageLoyalty * math.Sqrt(c.Share[JobPatronage]*w.output(c, JobPatronage))
+	if c.Faction == Uprights {
+		return -v
+	}
+	return v
 }
 
 // patronageNeed returns the share of colony c's workers that lifts its loyalty
 // target to what automatic allocation keeps up.
 func (w *World) patronageNeed(c *Colony) float64 {
-	if c.Owner != 0 {
+	if c.Owner != 0 || c.Faction == Uprights {
 		return 0
 	}
 	lack := patronageGoal + w.Patronage(c)

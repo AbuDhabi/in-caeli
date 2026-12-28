@@ -398,7 +398,7 @@ func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 
 // patronageText says what patronage gives colony c.
 func patronageText(w *sim.World, c *sim.Colony) string {
-	if v := w.Patronage(c); v > 0 {
+	if v := w.Patronage(c); v != 0 {
 		return "loyalty " + mark(v)
 	}
 	return "no loyalty"
@@ -410,7 +410,7 @@ var jobTips = [sim.NumJobs]string{
 	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. If the need is not met, stability falls; a surplus raises stability and decadence.",
 	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. What the projects leave builds infrastructure, except in habitats, where it is lost.",
 	sim.JobResearch:    "Research points for the whole empire. They grow with the square root of the workers and with richness.",
-	sim.JobPatronage:   "Wealth for those who govern this world, who stay loyal to the central government for it. It grows with the square root of the share of the workers and of richness, and does nothing else.",
+	sim.JobPatronage:   "Wealth for those who govern this world, who stay loyal to the central government for it. It grows with the square root of the share of the workers and of richness, and does nothing else. Under uprights it costs loyalty instead.",
 }
 
 // formatShare formats a share of the workers with one decimal.

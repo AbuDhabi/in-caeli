@@ -114,6 +114,9 @@ func (w *World) decay(c *Colony) {
 	}
 	fall := decadenceHarsh*(1-w.habitability(c)) + decadenceWant*(max(0, 1-indulged)+max(0, 1-life))
 	c.Decadence = min(max(c.Decadence+(rise-fall)/12, 0), w.decadenceLimit())
+	if c.Decadence == 1 && c.Owner == 0 {
+		w.raise(Hedonists, c.Name+" is completely decadent")
+	}
 }
 
 // fullSurplus returns how much of its full effect a surplus of indulgences

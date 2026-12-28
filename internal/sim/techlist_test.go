@@ -99,8 +99,8 @@ func priceTexts(p *PolicyInfo) (texts []string) {
 	if p.Loyalty != 0 {
 		texts = append(texts, "loyalty "+points(p.Loyalty))
 	}
-	for _, f := range p.Banned {
-		texts = append(texts, "forbidden by "+f.String())
+	if len(p.Banned) > 0 {
+		texts = append(texts, "forbidden by "+FactionNames(p.Banned))
 	}
 	return texts
 }
@@ -146,6 +146,8 @@ func TestTechList(t *testing.T) {
 					want = append(want, e.Facility.String()+" facility")
 				case UnlockComponent:
 					want = append(want, e.Name)
+				case UnlockFaction:
+					want = append(want, e.Name)
 				case UnlockAction:
 					rules = true
 				case UnlockPolicy:
@@ -179,7 +181,7 @@ func TestTechList(t *testing.T) {
 }
 
 // TestOneSource checks that every module, facility and habitat comes from
-// one technology, or from none if it is there from the start.
+// one technology.
 func TestOneSource(t *testing.T) {
 	sources := func(kind EffectKind, match func(e Effect) bool) (ids []TechID) {
 		for _, tech := range Techs {
@@ -204,7 +206,7 @@ func TestOneSource(t *testing.T) {
 	}
 	for f := range NumFacilityTypes {
 		n := len(sources(UnlockFacility, func(e Effect) bool { return e.Facility == f }))
-		if start := f == Shipyard || f == Refinery || f == Fortifications || f == Munitions; start != (n == 0) || n > 1 {
+		if n != 1 {
 			t.Errorf("%v: unlocked by %d technologies", f, n)
 		}
 	}

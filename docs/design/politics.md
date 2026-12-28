@@ -125,9 +125,10 @@ in line (human):
 | Distance, same system | −2 |
 | Distance, other system | −5 − 0.3 per light-year, at most −20 |
 | Navy: the player's armed ships in the system | +20 × firepower / 200, at most +20 |
-| [Patronage](economy.md#patronage) | +60 × √(share of the workers × richness) |
+| [Patronage](economy.md#patronage) | +60 × √(share of the workers × richness), under uprights −60 × |
 | Natives | −10 × share of people born there |
 | Another faction in power than in the central government | −20 |
+| What its faction in power wants and rejects | see [Factions](#factions) |
 | Denied demand, or retaken by force; fades to 0 over ten years | −20 |
 | Another species: see [life.md](life.md#worlds-of-another-species) | −15, −15 without humans on their world, −5 per point of xenophobia |
 | Policies and technologies | see [below](#policies) |
@@ -191,21 +192,54 @@ Chances are per month (tune).
 
 ## Factions
 
-Every world has one of three factions in power (human). The faction limits
-the **targets** of that world's allocation, in every allocation mode:
+Every world has a faction in power (human). There are ten. Three exist from the
+start; the others rise during the game and may seek power from then on:
+
+| Faction | Rises with | From the human text |
+|---------|------------|---------------------|
+| Populists, militarists, moralists | mass politics, known from the start | available at start of game |
+| Transhumanists | memetic engineering | a Society technology |
+| Technocrats | computational planning | a Society technology |
+| Uprights | digital government | a Society technology |
+| Algocrats | algorithmic administration | a Computing technology |
+| Xenophobes | the discovery of any alien people, from the pre-industrial on, with or without contact | finding intelligent aliens |
+| Hedonists | full decadence on any of the player's worlds | reaching maximum decadence |
+| Luddites | the first machine uprising or antimatter accident | an accident of a dangerous technology |
+
+- A faction that rose stays for good, also if its technology is forgotten. If the
+  technology is missed, the faction never comes.
+- Alien peoples have only the first three. New games start with one of those.
+- Code: `internal/sim/faction.go`; `World.Risen` keeps who rose. Older saves get the
+  factions whose reason they have already seen.
+
+### Limits
+
+The faction limits the **targets** of its world's allocation, in every allocation
+mode:
 
 | Faction | Wants | Limits |
 |---------|-------|--------|
 | Populists | to please the masses | life support and indulgences not below the need |
 | Militarists | strength, despising weakness | indulgences not above half the need |
 | Moralists | moral behavior, wary of novelty | indulgences not above the need; research not above life support |
+| Transhumanists | to become more than human | none |
+| Xenophobes | a galaxy without aliens | none |
+| Hedonists | pleasure | life support exactly at the need; everyone else in indulgences |
+| Luddites | less technology | no research |
+| Uprights | no corruption | none |
+| Technocrats | research in all directions | no job above research, except life support up to the need |
+| Algocrats | to be ruled by machines | none |
 
 - "Need" is the share of workers that covers 100%, see
   [economy.md](economy.md#allocation). It moves with decadence and technology,
   so the limits are applied every month: a target outside them is moved to the
-  limit. Workers a job has too many of go to industry, which no faction limits.
+  limit. Workers a job has too many of go to industry. Under technocrats they go
+  to research, until it is level with the highest other job.
   Those it lacks come from industry and research in proportion, then from
   what the other need has beyond its own. Locked targets move too.
+- For hedonists and technocrats the need of life support includes that of a
+  magnetic field and the 2% margin of the automation. What terraforming takes on top
+  is excess: hedonists allow none, technocrats as much as research gets.
 - If populists cannot meet both needs, life support comes first.
 - The limits count for the targets, not for the actual shares, which follow at
   the usual pace. A habitat in open space or in tow has no targets and no limits.
@@ -215,12 +249,46 @@ the **targets** of that world's allocation, in every allocation mode:
   two thirds, decadence falls by 0.004 a year, and they are orderly instead of
   placid.
 - Workers change jobs at a speed that depends on the faction: militarists
-  1.25, moralists 1, populists 0.75.
+  1.25, populists 0.75, all others 1.
 - The faction in the [central government](#central-government) decides which
   [policies](#policies) are allowed anywhere.
 - A new colony or habitat starts with the faction of the central government. That
   and the home world start with the one from `start.faction` (populists by
   default).
+
+### What makes them loyal
+
+Each faction has views on [policies](#policies), also where it does not set them
+(human). They change the [loyalty](#loyalty) of the worlds it rules (tune):
+
+| Part | For | Points |
+|------|-----|--------|
+| Each policy it wants that is on | all | +5 |
+| Each policy it rejects that is on: those it forbids when it holds the central government | all | −5 |
+| Each policy it wants that is off though its technology is known | transhumanists, algocrats | −5 |
+| Each alien people we know and are not at war with | xenophobes | −5, and up to −10 more with the relation, at 100 |
+| Each world of another species that we rule | xenophobes | −5 |
+| Each biosphere we protect | xenophobes | −5 |
+| All aliens together | xenophobes | at most −40 |
+| Automated factory, automated research lab, on their world | luddites | −10 each |
+| Honest government | uprights | +10 |
+| Patronage | uprights | what it would add, taken off |
+| Automated factory, research lab and mine, on their world | algocrats | +5 each |
+
+- Worlds of another species under xenophobes do not mind aliens.
+- Automation pays uprights no patronage.
+- A policy that its central government forbids still counts as missing for
+  transhumanists and algocrats.
+
+### Under hedonists and luddites
+
+Neither does any research. While the home world is the only large one, that
+is a slow collapse, and it is meant to be (decision, human): with under 200 research points a day
+[knowledge decays](technology.md#knowledge-decay). Measured in two games where they
+took the home world after 100 years and were kept in power: of 59 technologies 47
+were left after 30 years, 32 after 60 and 12 after 100, and one of the two under
+hedonists was lost. Because the people are content, the next coup that succeeds is
+some 300 years away. Technocrats in the same games did as well as populists.
 
 ## Coups
 
@@ -230,7 +298,7 @@ civil war, also the capital, and once more for the central government (tune).
 - **Chance:** 1% a year, plus 0.6% for each point of stability below 50, so
   up to 31%. Policies lower it. None within ten years of the last attempt
   on that world.
-- **Who:** one of the two factions not in power, drawn by weight. This is how
+- **Who:** one of the factions that exist and are not in power, drawn by weight. This is how
   the player influences what comes next:
 
   | Faction | Weight |
@@ -238,6 +306,13 @@ civil war, also the capital, and once more for the central government (tune).
   | Populists | 1 + 4 × missing share of living conditions |
   | Militarists | 2 + 1 per war, at most 2, + 1 during a blockade |
   | Moralists | 1 + 4 × decadence |
+  | Transhumanists | 1 + 1 per policy they want that is off though known |
+  | Xenophobes | 1 + a tenth of the loyalty they lose to aliens, so at most 5; 0 on a world of another species |
+  | Hedonists | 1 + 2 × decadence |
+  | Luddites | 1 + 2 per automated factory or research lab on the world |
+  | Uprights | 1 + 10 × share of the workers in patronage, at most 5 |
+  | Technocrats | 1 + 4 × share of the workers in research |
+  | Algocrats | 1 + 1 per automated facility on the world |
 
 - **Success:** 50% plus half a percent per point of stability below 50, or
   minus half a percent per point above; 10 points less with fortifications. So
@@ -390,38 +465,40 @@ player. It never changes policies or allocation, nor sides in a civil war.
 
 Toggles for the whole polity, off until the player turns them on. Each has a
 price in stability of all worlds, in loyalty, or in output, and the faction in
-power in the **central government** forbids some (human). Percentages multiply, with
+power in the **central government** forbids some (human). Every faction also has
+[views](#what-makes-them-loyal) on them in the worlds it rules: it rejects those it
+would forbid and wants others. Percentages multiply, with
 each other and with those of technologies (decision, human): +20% and −15%
 make ×1.02. Points add up. All numbers: tune.
 
-| Policy | From | Effect | Stability | Loyalty | Forbidden by |
-|--------|------|--------|-----------|---------|--------------|
-| Safety regulation | any dangerous technology | chance of accidents and machine uprisings, and the bonuses of the dangerous technologies, automated factories and labs ×0.5 | | | |
-| Pronatalism | start | births ×1.5; working share ×0.95 | | | |
-| Artificial wombs | artificial wombs | births never below half the base rate | −5 | | moralists |
-| Predictive policing | predictive policing | policing ×2 | | −5 | populists |
-| Five-year plans | computational planning | industry ×1.25; indulgence output ×0.8 | | | populists |
-| Federation | federal charter | | −5 in the capital | +10 | militarists |
-| Heritage programs | cultural preservation | decadence rises half as fast | −5 | | |
-| Citizens' assemblies | citizens' assemblies | workers change jobs at ×0.75 | +5 | +5 | militarists |
-| Total surveillance | total surveillance | policing ×2; coup chance ×0.5 | −5 | −5 | populists |
-| Basic income | universal basic income | indulgences needed ×1.2; working share ×0.95 | +10 | | militarists |
-| Frontier myth | frontier mythology | births ×1.5 in colonies under 100 million people | | −5 | |
-| Social credit | social credit | | +10 | −10 | populists |
-| Chartered companies | chartered companies | industry ×1.25 outside the capital | | −10 | |
-| Liquid democracy | liquid democracy | loyalty lost to another faction in power ×0.5 | −5 | | militarists |
-| Cognitive liberty | neural privacy law | rules out total surveillance and social credit | +5 | +5 | militarists |
-| Longevity treatments | longevity treatments | deaths ×0.7; births ×0.85 | | | |
-| Alien symbionts | alien symbiosis | births and life support output ×1.25 on worlds with alien life | −5 | | moralists |
-| Ageless citizens | negligible senescence | deaths ×0.25; births ×0.5 | | | moralists |
-| Standing navy | space warfare doctrine | firepower of ships ×1.25; industry ×0.95 | | | |
-| Deterrence | deterrence doctrine | aliens declare war 75% less often while the player's ships have 1 000 firepower; relations settle 5 lower | | | |
-| Total mobilization | total mobilization, only in a war | ships and habitats built twice as fast; industry ×1.25; indulgence output ×0.5; ends with the last war | −15 | | |
-| Secure communications | quantum cryptography | coup chance ×0.5 | | −5 | |
-| Private data commons | homomorphic encryption | research ×1.1 | −5 | | |
-| Transparent ledgers | zero-knowledge auditing | | −5 | +10 | |
-| Uploaded minds | whole-brain emulation | deaths ×0.75; working share ×1.1 | −5 | | moralists |
-| AI ministers | algorithmic administration | industry and research ×1.1 | −10 | | moralists |
+| Policy | From | Effect | Stability | Loyalty | Forbidden by | Wanted by |
+|--------|------|--------|-----------|---------|--------------|-----------|
+| Safety regulation | any dangerous technology | chance of accidents and machine uprisings, and the bonuses of the dangerous technologies, automated factories and labs ×0.5 | | | | luddites |
+| Pronatalism | start | births ×1.5; working share ×0.95 | | | | militarists and moralists |
+| Artificial wombs | artificial wombs | births never below half the base rate | −5 | | moralists and luddites | transhumanists |
+| Predictive policing | predictive policing | policing ×2 | | −5 | populists | algocrats |
+| Five-year plans | computational planning | industry ×1.25; indulgence output ×0.8 | | | populists and hedonists | technocrats and algocrats |
+| Federation | federal charter | | −5 in the capital | +10 | militarists | |
+| Heritage programs | cultural preservation | decadence rises half as fast | −5 | | transhumanists and hedonists | moralists and luddites |
+| Citizens' assemblies | citizens' assemblies | workers change jobs at ×0.75 | +5 | +5 | militarists, technocrats and algocrats | populists and uprights |
+| Total surveillance | total surveillance | policing ×2; coup chance ×0.5 | −5 | −5 | populists | militarists |
+| Basic income | universal basic income | indulgences needed ×1.2; working share ×0.95 | +10 | | militarists | populists and hedonists |
+| Frontier myth | frontier mythology | births ×1.5 in colonies under 100 million people | | −5 | | |
+| Social credit | social credit | | +10 | −10 | populists and hedonists | moralists and algocrats |
+| Chartered companies | chartered companies | industry ×1.25 outside the capital | | −10 | uprights | |
+| Liquid democracy | liquid democracy | loyalty lost to another faction in power ×0.5 | −5 | | militarists and algocrats | populists |
+| Cognitive liberty | neural privacy law | rules out total surveillance and social credit | +5 | +5 | militarists | transhumanists |
+| Longevity treatments | longevity treatments | deaths ×0.7; births ×0.85 | | | | transhumanists and hedonists |
+| Alien symbionts | alien symbiosis | births and life support output ×1.25 on worlds with alien life | −5 | | moralists, xenophobes and luddites | transhumanists |
+| Ageless citizens | negligible senescence | deaths ×0.25; births ×0.5 | | | moralists and luddites | transhumanists and hedonists |
+| Standing navy | space warfare doctrine | firepower of ships ×1.25; industry ×0.95 | | | | militarists and xenophobes |
+| Deterrence | deterrence doctrine | aliens declare war 75% less often while the player's ships have 1 000 firepower; relations settle 5 lower | | | | militarists and xenophobes |
+| Total mobilization | total mobilization, only in a war | ships and habitats built twice as fast; industry ×1.25; indulgence output ×0.5; ends with the last war | −15 | | hedonists | militarists and xenophobes |
+| Secure communications | quantum cryptography | coup chance ×0.5 | | −5 | uprights | militarists |
+| Private data commons | homomorphic encryption | research ×1.1 | −5 | | luddites | technocrats |
+| Transparent ledgers | zero-knowledge auditing | | −5 | +10 | | uprights |
+| Uploaded minds | whole-brain emulation | deaths ×0.75; working share ×1.1 | −5 | | moralists and luddites | transhumanists |
+| AI ministers | algorithmic administration | industry and research ×1.1 | −10 | | moralists and luddites | technocrats and algocrats |
 
 - A forbidden policy cannot be turned on. When a coup in the central government brings
   a faction that forbids it, it switches off, with an event.
@@ -625,7 +702,12 @@ Human, for this rework:
   time.
 - Both sides of a civil war have the use of fortifications.
 - Independent and alien worlds have no civil wars.
-- Which policies each faction forbids, and the four new policy effects.
+- Which policies each faction forbids and wants, and the four new policy effects.
+- Which technologies bring up the transhumanists, uprights and technocrats; the
+  human text says only "Society technology".
+- Transhumanists and algocrats demand only policies whose technology is known.
+- Xenophobes, luddites and algocrats who hold the central government add nothing of
+  their own there, except which policies they forbid.
 - The speed at which workers change jobs under each faction.
 - Polities that left in anger can only be won back by force.
 

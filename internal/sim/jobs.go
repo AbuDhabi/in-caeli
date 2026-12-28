@@ -256,7 +256,7 @@ func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
 	if w.Adrift(c) {
 		return allLife
 	}
-	t[JobLifeSupport] = min(1, targetMargin*(w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c)))
+	t[JobLifeSupport] = w.lifeShare(c)
 	left := 1 - t[JobLifeSupport]
 	if n := w.JobNeed(c, JobIndulgences); !math.IsInf(n, 1) {
 		_, hi := w.JobLimits(c, t, JobIndulgences)

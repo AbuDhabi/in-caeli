@@ -29,12 +29,12 @@ func TestPolicyDocs(t *testing.T) {
 			cells[i] = strings.TrimSpace(cells[i])
 		}
 		id := slices.IndexFunc(Policies[:], func(p PolicyInfo) bool { return strings.EqualFold(p.Name, cells[0]) })
-		if id < 0 || len(cells) != 6 {
+		if id < 0 || len(cells) != 7 {
 			t.Errorf("%s: no such policy, or %d cells", cells[0], len(cells))
 			continue
 		}
 		p := &Policies[id]
-		stability, loyalty, banned := "", "", ""
+		stability, loyalty, banned, wanted := "", "", FactionNames(p.Banned), FactionNames(p.Wanted)
 		if p.Stability != 0 {
 			stability = points(p.Stability)
 		}
@@ -44,10 +44,7 @@ func TestPolicyDocs(t *testing.T) {
 		if p.Loyalty != 0 {
 			loyalty = points(p.Loyalty)
 		}
-		if len(p.Banned) > 0 {
-			banned = p.Banned[0].String()
-		}
-		if want := []string{stability, loyalty, banned}; !slices.Equal(cells[3:], want) || len(p.Banned) > 1 {
+		if want := []string{stability, loyalty, banned, wanted}; !slices.Equal(cells[3:], want) {
 			t.Errorf("%s: the table has %q, the game %q", p.Name, cells[3:], want)
 		}
 		from := "start"

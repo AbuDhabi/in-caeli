@@ -209,9 +209,10 @@ func (w *World) breakthrough(f Field) bool {
 	return true
 }
 
-// StartingTechs are known from the start and never rolled for.
-var StartingTechs = []TechID{TechEntanglementRelay, TechAutonomousProbes, TechXenobiology,
-	TechKineticInterceptors, TechMilitaryDoctrine}
+// StartingTechs are known from the start, never rolled for and never forgotten.
+// There is one in each field (human).
+var StartingTechs = []TechID{TechEntanglementRelay, TechSpaceIndustry, TechAutonomousProbes, TechXenobiology,
+	TechMassPolitics, TechKineticInterceptors}
 
 // grantStartingTechs makes the starting technologies known without
 // breakthrough events or counting as breakthroughs.
@@ -221,7 +222,7 @@ func (w *World) grantStartingTechs() {
 		if r.Known[id] {
 			continue
 		}
-		r.Known[id] = true
+		r.Known[id], r.Forgotten[id] = true, false
 		r.Learned = append(r.Learned, id)
 	}
 	r.combineModifiers()
@@ -259,6 +260,7 @@ func (w *World) learn(id TechID) {
 	r.Learned = append(r.Learned, id)
 	t := &Techs[id]
 	r.combineModifiers()
+	w.raiseKnown()
 	if id == TechRadioprotectiveGenes || id == TechPantropy {
 		w.rateBodies()
 	}
@@ -281,8 +283,14 @@ func (w *World) knowledgeDecay() {
 		return
 	}
 	r.LowMonths++
-	if n := r.LowMonths - decayAfter; n >= 0 && n%decayEveryMonth == 0 && len(r.Learned) > 0 {
-		w.forget(r.Learned[len(r.Learned)-1])
+	if n := r.LowMonths - decayAfter; n < 0 || n%decayEveryMonth != 0 {
+		return
+	}
+	for _, id := range slices.Backward(r.Learned) {
+		if !slices.Contains(StartingTechs, id) {
+			w.forget(id)
+			return
+		}
 	}
 }
 

@@ -39,7 +39,7 @@ document in the same change that adds it to the code.
 | `start.species` | enum | `human` | `human` | planned | Player species. Only humans at first. |
 | `start.home` | enum | `earthlike` | `earthlike`, `marginal`, `harsh` | done | Quality of the home world. `earthlike`: 0.7 to 1.5 M⊕, 0.7 to 1.5 atm N₂-O₂, oceans on 50 to 80% of the surface, habitability 85 or more. `marginal`: 0.5 to 2.5 M⊕, near an edge of the habitable zone, thin (0.5 to 0.65 atm) or thick (1.8 to 2.3 atm) air, oceans on 20 to 50%, habitability 65 to 85. `harsh`: high gravity (1.5 to 2.5 M⊕, which strains health) or strong seasons, oceans on 5 to 20%, habitability 55 to 75. All three are breathable. Habitability: [design/terraforming.md](design/terraforming.md#habitability). Code: `forceHome` in `internal/gen/planets.go`. |
 | `start.system` | enum | `generated` | `generated`, `sol` | done | `sol` places the real Solar System as the home system. Earth is the home world; the Sun, the planets, Ceres, Pluto, the major moons and both belts carry their real names and rounded real values. |
-| `start.faction` | enum | `populists` | `populists`, `militarists`, `moralists` | done | Faction in power at the start, in the central government and on the home world, see [design/politics.md](design/politics.md#factions). |
+| `start.faction` | enum | `populists` | `populists`, `militarists`, `moralists` | done | Faction in power at the start, in the central government and on the home world, see [design/politics.md](design/politics.md#factions). The other factions rise during the game. |
 | `start.empire_name` | string | `Terran Union` | 1 to 40 characters | done | Display name. Changeable during the game (from M6). |
 
 ### Difficulty

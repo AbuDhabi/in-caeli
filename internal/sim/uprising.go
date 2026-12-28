@@ -85,6 +85,7 @@ func (w *World) startUprising(c *Colony, s *uprisingSource, x float64) {
 	u.Held = u.Machines / (u.Machines + w.GroundDefense(c))
 	w.event(EventDisaster, c.ID, false, "%s: the machines of the %v rose and hold %.0f%% of the colony; %s dead. The garrison fights back",
 		c.Name, s.Facility, 100*u.Held, formatPeople(dead))
+	w.raise(Luddites, "A technology turned on us")
 }
 
 // troopsInOrbit returns the player's ships whose soldiers fight at c.

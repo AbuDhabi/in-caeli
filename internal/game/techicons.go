@@ -322,6 +322,17 @@ func drawTechIcon(g glyph, id sim.TechID) {
 	case sim.TechCompositeArmor: // layered plates that stop fragments
 		poly(base, 0.5, 0.1, 0.85, 0.24, 0.85, 0.55, 0.5, 0.9, 0.15, 0.55, 0.15, 0.24)
 		poly(light, 0.5, 0.26, 0.7, 0.34, 0.7, 0.52, 0.5, 0.72, 0.3, 0.52, 0.3, 0.34)
+	case sim.TechSpaceIndustry: // a rocket on its pad
+		poly(base, 0.4, 0.75, 0.4, 0.32, 0.5, 0.1, 0.6, 0.32, 0.6, 0.75)
+		poly(light, 0.4, 0.55, 0.25, 0.78, 0.4, 0.75)
+		poly(light, 0.6, 0.55, 0.75, 0.78, 0.6, 0.75)
+		line(dark, 0.12, 0.88, 0.88, 0.88, 0.08)
+	case sim.TechMassPolitics: // a crowd with a banner
+		line(dark, 0.3, 0.7, 0.3, 0.12, 0.05)
+		poly(base, 0.32, 0.12, 0.85, 0.12, 0.72, 0.26, 0.85, 0.4, 0.32, 0.4)
+		for _, x := range []float32{0.2, 0.5, 0.8} {
+			circle(light, x, 0.74, 0.13)
+		}
 	case sim.TechCoilguns: // magnetic coils throwing slugs
 		poly(base, 0.2, 0.44, 0.88, 0.44, 0.88, 0.56, 0.2, 0.56)
 		for _, x := range []float32{0.3, 0.45, 0.6} {

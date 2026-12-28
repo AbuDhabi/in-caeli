@@ -17,7 +17,7 @@ blind; no two games share an optimal path.
 ## Fields
 
 Physics, engineering, computing, biology, society and military, with 25
-technologies each in a fixed order, the field's **line**. The player does not
+or 26 technologies each in a fixed order, the field's **line**. The player does not
 see the line.
 
 ## Research points
@@ -62,22 +62,24 @@ next technology in its line comes up:
 
 ## Known at the start
 
-These technologies are known when a game starts and are not rolled for. They
-stand for the modules and facilities the human text gives the player from
-the start:
+One technology in each field is known when a game starts (human), the first of its
+line. They are not rolled for, and are never [forgotten](#knowledge-decay). They
+unlock the modules, facilities and factions that the human text gives the player
+from the start:
 
-| Technology | Gives |
-|------------|-------|
-| Entanglement relay | relay facility, relay module |
-| Autonomous probes | automation module |
-| Kinetic interceptors | kinetic interceptor |
-| Space warfare doctrine | troop bay, standing navy policy |
-| Xenobiology | surveys can identify life |
+| Technology | Field | Gives |
+|------------|-------|-------|
+| Entanglement relay | Physics | relay facility, relay module |
+| Space industry | Engineering | survey, colony, passenger, nuclear thermal rocket, propellant tank, solar reactor, nuclear reactor, hull, supply store and crew quarters modules; shipyard, fuel refinery and fortifications |
+| Autonomous probes | Computing | automation module |
+| Xenobiology | Biology | surveys can identify life |
+| Mass politics | Society | [populists, militarists and moralists](politics.md#factions) |
+| Kinetic interceptors | Military | kinetic interceptor, troop bay, munitions factory |
 
-Everything else available at the start needs no technology: the survey,
-colony, passenger, nuclear thermal rocket, propellant tank, solar reactor,
-nuclear reactor, hull, supply store and crew quarters modules, and the
-shipyard, fuel refinery and fortifications (human).
+Space industry and mass politics were added for this, so Engineering and Society have
+26 technologies. Space warfare doctrine, known from the start before, now has
+to be discovered and can be missed; it gives only the standing navy policy. Saves
+from before keep what they know and get the two new ones.
 
 ## Core technologies
 
@@ -87,9 +89,9 @@ Only what the game cannot do without (human). Everything else can be missed:
 |------------|---------------|------------|
 | Warp drive | Physics 5 | warp drive, warp fuel tank |
 | Gas giant harvesting | Physics 6 | fuel scoops |
-| Orbital assembly | Engineering 1 | construction module |
-| Closed-loop life support | Engineering 2 | standard habitat |
-| Asteroid capture | Engineering 7 | tug |
+| Orbital assembly | Engineering 2 | construction module |
+| Closed-loop life support | Engineering 3 | standard habitat |
+| Asteroid capture | Engineering 8 | tug |
 | Atmospheric processors | Biology 6 | atmospheric processor |
 
 No longer core: fusion reactor, fusion drive, automated mining, rotating
@@ -103,7 +105,8 @@ the sketch's order holds.
 
 ## Effects
 
-- Kinds: unlock a module, a facility, a habitat or a policy; modify a named
+- Kinds: unlock a module, a facility, a habitat, a policy or a
+  [faction](politics.md#factions); modify a named
   number; a rule of its own (such as fewer losses from riots).
 - Percentages multiply with each other and with those of policies (human):
   +100% twice is ×4, −50% twice is ×0.25. Steps and points add up.
@@ -118,8 +121,9 @@ the sketch's order holds.
 
 ## Knowledge decay
 
-Unchanged: under 200 research points a day for 5 years, the polity forgets
-its latest technology, and another every 2 years while that lasts. What a
+Under 200 research points a day for 5 years, the polity forgets its latest
+technology, and another every 2 years while that lasts, but none of those known
+from the start. What a
 forgotten technology unlocked stays where it was built, but cannot be built
 again.
 
@@ -137,5 +141,5 @@ Not built, unchanged: events that raise the chance in one sub-area.
 
 - The guarantee that at least half of all technologies unlock, an earlier
   decision, stays.
-- Xenobiology stays known at the start, though the human text does not list
-  it, because it unlocks neither a module nor a facility.
+- The two new starting technologies, and space warfare doctrine no longer among
+  them.

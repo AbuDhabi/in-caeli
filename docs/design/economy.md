@@ -156,8 +156,8 @@ technologies change the share (see [politics.md](politics.md)).
   | Faction in power | Factor |
   |------------------|--------|
   | Militarists | 1.25 |
-  | Moralists | 1 |
   | Populists | 0.75 |
+  | All others | 1 |
 
   The change is spread over the jobs in proportion to how far each has to go.
   Workers leave for a need that is not covered as fast as at stability 100,
@@ -169,7 +169,9 @@ technologies change the share (see [politics.md](politics.md)).
 - The **faction in power** on a world limits its targets, in every mode:
   populists keep life support and indulgences at the need or above, militarists
   indulgences at half the need or below, moralists indulgences at the need or
-  below and research at or below life support (human). See
+  below and research at or below life support, hedonists put everyone whom life
+  support does not need in indulgences, luddites allow no research, technocrats
+  no job above research except needed life support (human). See
   [politics.md](politics.md#factions).
 
 ### Allocation automation
@@ -181,7 +183,7 @@ Each colony has a mode (see [interface.md](../interface.md#automation)):
   between industry and research by the policy weights (default 1 to 1). With
   a running atmospheric processor, 20% of the rest goes to life support as
   surplus first. Then [patronage](#patronage) gets what keeps the loyalty target
-  at 40, at most half of what is left.
+  at 40, at most half of what is left; uprights get none.
 - **Advised** proposes the same targets.
 - **Manual** leaves the targets to the player.
 
@@ -265,6 +267,8 @@ government for it (human). It does nothing else, so it competes with the product
   part of the world's [loyalty](politics.md#loyalty). At richness 1, 1% of the
   workers give 6 points, 10% give 19 and 25% give 30.
 - It works the same in the capital, for the local government there (human).
+- Under uprights it takes the same amount off instead (human), and the automation pays
+  none.
 - It counts for the world whose workers do it.
 - Neither infrastructure nor any technology adds to it.
 

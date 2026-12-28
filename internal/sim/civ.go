@@ -200,6 +200,7 @@ func (w *World) meet(p *Polity, how string) {
 	if p.Contact == Contacted {
 		return
 	}
+	defer w.raise(Xenophobes, "Aliens found")
 	p.Contact = Contacted
 	w.learnOf(p, infoTheirs)
 	p.Relation = w.baseRelation(p)
@@ -216,6 +217,7 @@ func (w *World) detect(p *Polity, how string) {
 	if p.Contact != NoContact {
 		return
 	}
+	defer w.raise(Xenophobes, "Aliens found")
 	p.Contact = Found
 	w.event(EventContact, -1, false, "Discovered the %s, a %s civilization: %s", p.Species.Name, LevelName(p.Level), how)
 }
@@ -292,7 +294,7 @@ func (w *World) civStep() {
 		p.Stability = min(max(p.Stability, 0), 100)
 		if p.Stability < regimeStability {
 			old := p.Faction
-			p.Faction = (p.Faction + 1 + Faction(r.IntN(int(NumFactions)-1))) % NumFactions
+			p.Faction = (p.Faction + 1 + Faction(r.IntN(int(BaseFactions)-1))) % BaseFactions
 			p.Stability = 60
 			if p.Contact != NoContact {
 				w.event(EventContact, -1, false, "%s: the %v fell; the %v are in power now", p.Name, old, p.Faction)

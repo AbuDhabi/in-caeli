@@ -39,6 +39,7 @@ const (
 	UnlockComponent                   // ship module Name
 	UnlockPolicy                      // policy Name (used from M6)
 	UnlockAction                      // action Name
+	UnlockFaction                     // faction Name can come to power
 	Modify                            // Modifier is multiplied by 1 + Value (a share: 0.1 is +10%)
 )
 
@@ -84,7 +85,7 @@ func (m Modifier) String() string { return modifierNames[m] }
 type Effect struct {
 	Kind     EffectKind
 	Facility FacilityType // UnlockFacility
-	Name     string       // UnlockComponent, UnlockPolicy, UnlockAction
+	Name     string       // UnlockComponent, UnlockPolicy, UnlockAction, UnlockFaction
 	Modifier Modifier     // Modify
 	Value    float64      // Modify
 }
@@ -104,6 +105,7 @@ func facility(t FacilityType) Effect      { return Effect{Kind: UnlockFacility, 
 func component(n string) Effect           { return Effect{Kind: UnlockComponent, Name: n} }
 func policy(n string) Effect              { return Effect{Kind: UnlockPolicy, Name: n} }
 func action(n string) Effect              { return Effect{Kind: UnlockAction, Name: n} }
+func faction(f Faction) Effect            { return Effect{Kind: UnlockFaction, Name: f.String()} }
 func modify(m Modifier, v float64) Effect { return Effect{Kind: Modify, Modifier: m, Value: v} }
 
 // Technology IDs. The order is the order of Techs.
@@ -272,6 +274,10 @@ const (
 	TechRelativisticWeapons
 	TechTotalMobilization
 
+	// Added with one starting technology in every field.
+	TechSpaceIndustry
+	TechMassPolitics
+
 	NumTechs
 )
 
@@ -284,7 +290,7 @@ var Lines = [NumFields][]TechID{
 		TechLaserSails, TechNeutrinoDetectors, TechTunedWarpCoils, TechSuperconductors, TechGravitationalWaves,
 		TechPulsedFusion, TechLongCoherence, TechAneutronicFusion, TechShapedFieldWarp, TechSolarGravitationalLens,
 		TechAntimatterCatalysis, TechMagneticNozzles, TechLatticeWarp, TechAntimatterDrive, TechCasimirStorage},
-	Engineering: {TechOrbitalAssembly, TechLifeSupport, TechAutomatedMining, TechModularConstruction,
+	Engineering: {TechSpaceIndustry, TechOrbitalAssembly, TechLifeSupport, TechAutomatedMining, TechModularConstruction,
 		TechCarbonNanotubes, TechSpinHabitats, TechAsteroidCapture, TechRegolithSintering, TechDeepDrilling,
 		TechOrbitalPrinting, TechSpaceElevator, TechInflatableHabitats, TechMetallicHydrogen, TechMassDrivers,
 		TechGrapheneLaminates, TechKilometerTrusses, TechAsteroidHollowing, TechPlasmaOreSeparation,
@@ -302,7 +308,7 @@ var Lines = [NumFields][]TechID{
 		TechRadioprotectiveGenes, TechPrintedOrgans, TechXenoproteins, TechPioneerMicrobes, TechNeuralRegeneration,
 		TechXenopharmacology, TechSoilEcosystems, TechPantropy, TechBiosphereDesign, TechAlienSymbiosis,
 		TechNegligibleSenescence},
-	Society: {TechPlanetaryAdministration, TechMediaAnalytics, TechPredictivePolicing, TechPlannedEconomy,
+	Society: {TechMassPolitics, TechPlanetaryAdministration, TechMediaAnalytics, TechPredictivePolicing, TechPlannedEconomy,
 		TechUniversalEducation, TechBehavioralEconomics, TechFederalCharter, TechCulturalPreservation,
 		TechDigitalGovernment, TechCitizensAssemblies, TechMemeticEngineering, TechSurveillanceState,
 		TechBasicIncome, TechRestorativeJustice, TechPredictionMarkets, TechInterstellarLaw, TechFrontierMythology,
@@ -397,7 +403,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Probes that plan their own work without waiting for orders. A ship with enough automation modules for its mass needs no crew."},
 	{ID: TechQuantumCryptography, Name: "quantum cryptography", Field: Computing, SubArea: "cryptography",
 		Effects: []Effect{policy("secure communications")},
-		Text:    "Eavesdropping on quantum links is detectable. The secure communications policy halves the chance of a coup, but the colonies dislike the secrecy."},
+		Text:    "Eavesdropping on quantum links is detectable. The secure communications policy halves the chance of a coup, but the colonies dislike the secrecy. Uprights forbid it."},
 	{ID: TechLogisticsOptimization, Name: "logistics optimization", Field: Computing, SubArea: "automation",
 		Effects: []Effect{modify(ModLabor, 0.25)},
 		Text:    "Every crane, truck and launch slot runs on one plan. Workers change jobs 25% faster."},
@@ -431,7 +437,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "People can sleep through long voyages. Cryo modules for colonists, passengers and troops are far lighter, and the people in them use no supplies."},
 	{ID: TechArtificialWombs, Name: "artificial wombs", Field: Biology, SubArea: "genetics",
 		Effects: []Effect{policy("artificial wombs")},
-		Text:    "Children can be grown outside the body. A policy becomes available that keeps births from falling below half, at some cost in stability. Moralists forbid it."},
+		Text:    "Children can be grown outside the body. A policy becomes available that keeps births from falling below half, at some cost in stability. Moralists and luddites forbid it."},
 	{ID: TechTailoredCrops, Name: "tailored crops", Field: Biology, SubArea: "agriculture",
 		Effects: []Effect{modify(ModLifeSupport, 0.1)},
 		Text:    "Crops designed for each colony's light and soil. Life support output +10%."},
@@ -455,8 +461,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{policy("predictive policing")},
 		Text:    "Unrest can be forecast before it starts. Under a new policy fortifications police twice as well, but the colonies resent it. Populists forbid it."},
 	{ID: TechPlannedEconomy, Name: "computational planning", Field: Society, SubArea: "economics",
-		Effects: []Effect{modify(ModIndustry, 0.1), policy("five-year plans")},
-		Text:    "Central plans that actually add up. Industry +10%. Five-year plans can put industry before indulgences. Populists forbid them."},
+		Effects: []Effect{modify(ModIndustry, 0.1), policy("five-year plans"), faction(Technocrats)},
+		Text:    "Central plans that actually add up. Industry +10%. Five-year plans can put industry before indulgences. Populists and hedonists forbid them. A new faction, the technocrats, wants experts to rule."},
 	{ID: TechUniversalEducation, Name: "universal higher education", Field: Society, SubArea: "culture",
 		Effects: []Effect{modify(ModResearch, 0.2)},
 		Text:    "Free university for everyone. Research +20%."},
@@ -464,8 +470,8 @@ var Techs = [NumTechs]Tech{
 		Effects: []Effect{modify(ModIndulgenceNeed, -0.15)},
 		Text:    "Policies that work with human habits instead of against them. People need 15% fewer indulgences."},
 	{ID: TechMemeticEngineering, Name: "memetic engineering", Field: Society, SubArea: "propaganda",
-		Effects: []Effect{action("ties to the central government")},
-		Text:    "Ideas designed to spread, and to bind. Worlds lose half as much loyalty to people who were born there."},
+		Effects: []Effect{action("ties to the central government"), faction(Transhumanists)},
+		Text:    "Ideas designed to spread, and to bind. Worlds lose half as much loyalty to people who were born there. A new faction, the transhumanists, wants to redesign people too."},
 	{ID: TechFederalCharter, Name: "federal charter", Field: Society, SubArea: "administration",
 		Effects: []Effect{policy("federation")},
 		Text:    "Colonies can share power with the capital instead of obeying it. A federation makes them more loyal and the capital less stable. Militarists forbid it."},
@@ -474,14 +480,14 @@ var Techs = [NumTechs]Tech{
 		Text:    "Every camera, every message, every purchase, in one database. A new policy doubles the effect of policing and halves the chance of a coup, but people and colonies resent it. Populists forbid it."},
 	{ID: TechCulturalPreservation, Name: "cultural preservation", Field: Society, SubArea: "culture",
 		Effects: []Effect{policy("heritage programs")},
-		Text:    "Colonies keep the home world's culture alive, or build their own. Heritage programs halve the growth of decadence, at some cost in stability."},
+		Text:    "Colonies keep the home world's culture alive, or build their own. Heritage programs halve the growth of decadence, at some cost in stability. Transhumanists and hedonists forbid them."},
 
 	{ID: TechKineticInterceptors, Name: "kinetic interceptors", Field: Military, SubArea: "defenses",
-		Effects: []Effect{component("kinetic interceptor")},
-		Text:    "Missiles that destroy targets by impact. Ships can carry interceptors with firepower 10, which need a munitions factory to restock."},
+		Effects: []Effect{component("kinetic interceptor"), component("troop bay"), facility(Munitions)},
+		Text:    "Missiles that destroy targets by impact. Ships can carry interceptors with firepower 10, which need a munitions factory to restock, and troops."},
 	{ID: TechMilitaryDoctrine, Name: "space warfare doctrine", Field: Military, SubArea: "doctrine",
-		Effects: []Effect{policy("standing navy"), component("troop bay")},
-		Text:    "How to fight where orbits rule and orders may not arrive. Ships can carry troops, and a standing navy policy makes warships stronger at the expense of industry."},
+		Effects: []Effect{policy("standing navy")},
+		Text:    "How to fight where orbits rule and orders may not arrive. A standing navy policy makes warships stronger at the expense of industry."},
 	{ID: TechCompositeArmor, Name: "composite armor", Field: Military, SubArea: "armor",
 		Effects: []Effect{component("composite armor")},
 		Text:    "Layered ceramics and fibers stop fragments and lasers. 100 hit points each."},
@@ -611,7 +617,7 @@ var Techs = [NumTechs]Tech{
 		Text:    "Thousands of small cheap robots share work no single machine could do. Ship construction modules work twice as fast."},
 	{ID: TechHomomorphicEncryption, Name: "homomorphic encryption", Field: Computing, SubArea: "cryptography",
 		Effects: []Effect{policy("private data commons")},
-		Text:    "Data can be computed on while it stays encrypted. The private data commons policy opens it to research (+10%), at some cost in stability."},
+		Text:    "Data can be computed on while it stays encrypted. The private data commons policy opens it to research (+10%), at some cost in stability. Luddites forbid it."},
 	{ID: TechQuantumComputing, Name: "fault-tolerant quantum computing", Field: Computing, SubArea: "cryptography",
 		Effects: []Effect{modify(ModResearch, 0.2)},
 		Text:    "Error-corrected qubits simulate molecules and materials exactly. Research +20%."},
@@ -632,10 +638,10 @@ var Techs = [NumTechs]Tech{
 		Text:    "Simple machines that follow simple rules act together with purpose. Ship firepower +25%."},
 	{ID: TechBrainEmulation, Name: "whole-brain emulation", Field: Computing, SubArea: "AI",
 		Effects: []Effect{policy("uploaded minds")},
-		Text:    "A scanned brain runs as software. The uploaded minds policy cuts deaths by 25% and adds 10% to the working share, at some cost in stability: many hold that a copy is no person. Moralists forbid it."},
+		Text:    "A scanned brain runs as software. The uploaded minds policy cuts deaths by 25% and adds 10% to the working share, at some cost in stability: many hold that a copy is no person. Moralists and luddites forbid it."},
 	{ID: TechAlgorithmicAdministration, Name: "algorithmic administration", Field: Computing, SubArea: "AI",
-		Effects: []Effect{policy("AI ministers"), modify(ModLabor, 0.5)},
-		Text:    "Software drafts budgets and rules faster than any ministry. Workers change jobs 50% faster. The AI ministers policy adds 10% to industry and research, but few people like to be ruled by machines. Moralists forbid it."},
+		Effects: []Effect{policy("AI ministers"), modify(ModLabor, 0.5), faction(Algocrats)},
+		Text:    "Software drafts budgets and rules faster than any ministry. Workers change jobs 50% faster. The AI ministers policy adds 10% to industry and research, but few people like to be ruled by machines. Moralists and luddites forbid it. A new faction, the algocrats, wants machines to rule."},
 	{ID: TechCryptanalysis, Name: "post-quantum cryptanalysis", Field: Computing, SubArea: "cryptography",
 		Effects: []Effect{action("codebreaking")},
 		Text:    "Old ciphers fall to quantum attacks, and alien ones too. Firepower +20% against alien fleets, and their targets and arrival dates are known when they set out."},
@@ -681,17 +687,17 @@ var Techs = [NumTechs]Tech{
 		Text:    "Whole ecosystems planned species by species for a world's climate. Terraforming speed +100%."},
 	{ID: TechAlienSymbiosis, Name: "alien symbiosis", Field: Biology, SubArea: "xenobiology",
 		Effects: []Effect{policy("alien symbionts")},
-		Text:    "Alien organisms that can live with us, and in us, to mutual benefit. A policy becomes available for colonies on living worlds: more births and easier life support, at some cost in stability. Moralists forbid it."},
+		Text:    "Alien organisms that can live with us, and in us, to mutual benefit. A policy becomes available for colonies on living worlds: more births and easier life support, at some cost in stability. Moralists, xenophobes and luddites forbid it."},
 	{ID: TechNegligibleSenescence, Name: "negligible senescence", Field: Biology, SubArea: "medicine",
 		Effects: []Effect{policy("ageless citizens")},
-		Text:    "Aging stops. Careers, families and inheritance change beyond recognition. A policy becomes available: far fewer deaths, half the births. Moralists forbid it."},
+		Text:    "Aging stops. Careers, families and inheritance change beyond recognition. A policy becomes available: far fewer deaths, half the births. Moralists and luddites forbid it."},
 
 	{ID: TechDigitalGovernment, Name: "digital government", Field: Society, SubArea: "administration",
-		Effects: []Effect{modify(ModLabor, 0.25), action("short memories")},
-		Text:    "Every permit, vote and record online, for every colony at once. Workers change jobs 25% faster, and coups, denied demands and conquests are forgotten twice as fast."},
+		Effects: []Effect{modify(ModLabor, 0.25), action("short memories"), faction(Uprights)},
+		Text:    "Every permit, vote and record online, for every colony at once. Workers change jobs 25% faster, and coups, denied demands and conquests are forgotten twice as fast. With open records comes a new faction, the uprights, who hate corruption."},
 	{ID: TechCitizensAssemblies, Name: "citizens' assemblies", Field: Society, SubArea: "administration",
 		Effects: []Effect{policy("citizens' assemblies")},
-		Text:    "Randomly chosen citizens deliberate and decide hard questions. A new policy makes every world more stable and more loyal, but workers change jobs more slowly. Militarists forbid it."},
+		Text:    "Randomly chosen citizens deliberate and decide hard questions. A new policy makes every world more stable and more loyal, but workers change jobs more slowly. Militarists, technocrats and algocrats forbid it."},
 	{ID: TechBasicIncome, Name: "universal basic income", Field: Society, SubArea: "economics",
 		Effects: []Effect{policy("basic income")},
 		Text:    "Everyone gets enough to live on, working or not. A new policy makes every world more stable, but people want more indulgences and work less. Militarists forbid it."},
@@ -709,16 +715,16 @@ var Techs = [NumTechs]Tech{
 		Text:    "Stories of the first settlers give young colonies a past of their own. Under a new policy small colonies have 50% more births, but all worlds feel less bound to the central government."},
 	{ID: TechSocialCredit, Name: "social credit", Field: Society, SubArea: "policing",
 		Effects: []Effect{policy("social credit")},
-		Text:    "Every citizen scored, every score with consequences. A new policy makes every world more stable and the colonies much less loyal. Populists forbid it."},
+		Text:    "Every citizen scored, every score with consequences. A new policy makes every world more stable and the colonies much less loyal. Populists and hedonists forbid it."},
 	{ID: TechNarrativeWarfare, Name: "narrative warfare", Field: Society, SubArea: "propaganda",
 		Effects: []Effect{action("narrative diplomacy")},
 		Text:    "Stories aimed at another state's people, to turn them in our favor. Relations with other states settle 15 points higher."},
 	{ID: TechCharteredCompanies, Name: "chartered companies", Field: Society, SubArea: "economics",
 		Effects: []Effect{policy("chartered companies")},
-		Text:    "Private companies licensed to settle and run whole worlds. Under a new policy industry outside the capital makes 25% more, but the colonies become less loyal."},
+		Text:    "Private companies licensed to settle and run whole worlds. Under a new policy industry outside the capital makes 25% more, but the colonies become less loyal. Uprights forbid it."},
 	{ID: TechLiquidDemocracy, Name: "liquid democracy", Field: Society, SubArea: "administration",
 		Effects: []Effect{policy("liquid democracy")},
-		Text:    "Citizens vote directly or hand their vote to someone they trust, issue by issue. Under a new policy a world loses half as much loyalty when another faction than in the central government is in power there, at some cost in stability. Militarists forbid it."},
+		Text:    "Citizens vote directly or hand their vote to someone they trust, issue by issue. Under a new policy a world loses half as much loyalty when another faction than in the central government is in power there, at some cost in stability. Militarists and algocrats forbid it."},
 	{ID: TechXenosociology, Name: "xenosociology", Field: Society, SubArea: "culture",
 		Effects: []Effect{action("contact protocols")},
 		Text:    "Theory and drills for meeting minds that do not think like ours. New contacts start 20 points friendlier, and we know the traits of a species at first sight."},
@@ -779,5 +785,14 @@ var Techs = [NumTechs]Tech{
 		Text:    "Projectiles at a fair share of light speed strike with the energy of nuclear weapons. Relativistic kill vehicles have firepower 120."},
 	{ID: TechTotalMobilization, Name: "total mobilization", Field: Military, SubArea: "doctrine",
 		Effects: []Effect{policy("total mobilization")},
-		Text:    "The whole economy turned to war on short notice. A total mobilization policy, only during a war, doubles ship construction speed and raises industry at the expense of stability and indulgences."},
+		Text:    "The whole economy turned to war on short notice. A total mobilization policy, only during a war, doubles ship construction speed and raises industry at the expense of stability and indulgences. Hedonists forbid it."},
+
+	{ID: TechSpaceIndustry, Name: "space industry", Field: Engineering, SubArea: "spacecraft",
+		Effects: []Effect{component("survey"), component("colony"), component("passenger"), component("nuclear thermal rocket"),
+			component("propellant tank"), component("solar reactor"), component("nuclear reactor"), component("hull"),
+			component("supply store"), component("crew quarters"), facility(Shipyard), facility(Refinery), facility(Fortifications)},
+		Text: "Shipyards, fuel refineries and nuclear rockets: what it takes to leave the home world. All basic ship modules can be built, and fortifications."},
+	{ID: TechMassPolitics, Name: "mass politics", Field: Society, SubArea: "administration",
+		Effects: []Effect{faction(Populists), faction(Militarists), faction(Moralists)},
+		Text:    "Whoever moves the masses governs. Populists, militarists and moralists compete for power on every world."},
 }

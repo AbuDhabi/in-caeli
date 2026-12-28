@@ -1,12 +1,12 @@
 # Technologies
 
-All 150 technologies, by field, in line order (the order breakthroughs reach
+All 152 technologies, by field, in line order (the order breakthroughs reach
 them). "Core" technologies are always unlocked; "start" ones are known when a
 game begins. All others can be missed. The rules are in
 [design/technology.md](design/technology.md).
 
-The names and their order are unchanged. The effects are those of the
-redesign ([roadmap M14](roadmap.md#m14-redesign)). Percentages multiply.
+The effects are those of the redesign ([roadmap M14](roadmap.md#m14-redesign)).
+Percentages multiply. Technologies that bring up a new faction name it.
 
 A test compares this list with the game. "Stability" of a policy counts on every
 world, and so does "loyalty"; a faction forbids a policy when it is in power in the
@@ -43,31 +43,32 @@ central government. See
 
 ## Engineering
 
-1. Orbital assembly (core): construction module.
-2. Closed-loop life support (core): standard habitat; +10% life support output.
-3. Automated mining: automated mine facility.
-4. Modular construction: facilities cost 20% less.
-5. Carbon nanotube production: +10% industry.
-6. Rotating habitats: rotating habitat (no microgravity strain).
-7. Asteroid capture (core): tug module; comets and asteroids can be towed to add water to a world.
-8. Regolith sintering: facilities cost 10% less.
-9. Deep crust drilling: +10% output of indulgences, industry and research on rocky worlds.
-10. In-orbit additive manufacturing: ships and habitats are built 50% faster.
-11. Space elevator: habitats at a world get 75% of its richness instead of half.
-12. Inflatable habitats: inflatable habitat (much cheaper).
-13. Metastable metallic hydrogen: +25% exhaust velocity of sublight drives.
-14. Lunar mass drivers: +20% industry on worlds under 0.1 atm.
-15. Graphene laminates: +20% industry.
-16. Kilometer-scale trusses: ships need 25% fewer hulls.
-17. Asteroid hollowing: asteroid habitat.
-18. Plasma ore separation: +50% industry at icy worlds, comet belts and their habitats.
-19. Self-healing alloys: self-healing hull module.
-20. Arcologies: +50% population limit of worlds.
-21. Rotating skyhooks: ships and habitats are built 25% faster.
-22. Orbital rings: +25% industry on worlds of 1 billion people or more.
-23. Solar furnaces: +20% industry where starlight is at least half of Earth's.
-24. O'Neill cylinders: O'Neill cylinder.
-25. Diamondoid structures: McKendree cylinder; +50% industry.
+1. Space industry (start): survey, colony, passenger, nuclear thermal rocket, propellant tank, solar reactor, nuclear reactor, hull, supply store and crew quarters modules; shipyard facility; fuel refinery facility; fortifications facility.
+2. Orbital assembly (core): construction module.
+3. Closed-loop life support (core): standard habitat; +10% life support output.
+4. Automated mining: automated mine facility.
+5. Modular construction: facilities cost 20% less.
+6. Carbon nanotube production: +10% industry.
+7. Rotating habitats: rotating habitat (no microgravity strain).
+8. Asteroid capture (core): tug module; comets and asteroids can be towed to add water to a world.
+9. Regolith sintering: facilities cost 10% less.
+10. Deep crust drilling: +10% output of indulgences, industry and research on rocky worlds.
+11. In-orbit additive manufacturing: ships and habitats are built 50% faster.
+12. Space elevator: habitats at a world get 75% of its richness instead of half.
+13. Inflatable habitats: inflatable habitat (much cheaper).
+14. Metastable metallic hydrogen: +25% exhaust velocity of sublight drives.
+15. Lunar mass drivers: +20% industry on worlds under 0.1 atm.
+16. Graphene laminates: +20% industry.
+17. Kilometer-scale trusses: ships need 25% fewer hulls.
+18. Asteroid hollowing: asteroid habitat.
+19. Plasma ore separation: +50% industry at icy worlds, comet belts and their habitats.
+20. Self-healing alloys: self-healing hull module.
+21. Arcologies: +50% population limit of worlds.
+22. Rotating skyhooks: ships and habitats are built 25% faster.
+23. Orbital rings: +25% industry on worlds of 1 billion people or more.
+24. Solar furnaces: +20% industry where starlight is at least half of Earth's.
+25. O'Neill cylinders: O'Neill cylinder.
+26. Diamondoid structures: McKendree cylinder; +50% industry.
 
 ## Computing
 
@@ -76,13 +77,13 @@ central government. See
 3. Industrial robotics: automated factory facility. Dangerous: machine uprisings; enables the safety regulation policy.
 4. Logistics optimization: workers change jobs 25% faster.
 5. Automated power generation: +10% life support output.
-6. Quantum cryptography: secure communications policy (coup chance −50%; loyalty −5).
+6. Quantum cryptography: secure communications policy (coup chance −50%; loyalty −5; forbidden by uprights).
 7. Predictive maintenance: +10% life support output.
 8. Digital twins: facilities cost 10% less.
 9. Delay-tolerant networking: relay modules reach 50% farther.
 10. Neuromorphic processors: +20% research.
 11. Swarm robotics: construction modules work twice as fast.
-12. Homomorphic encryption: private data commons policy (+10% research; stability −5).
+12. Homomorphic encryption: private data commons policy (+10% research; stability −5; forbidden by luddites).
 13. Exocortex implants: +25% research.
 14. Fault-tolerant quantum computing: +20% research.
 15. Robot scientists: automated research lab facility. Dangerous: machine uprisings; enables the safety regulation policy.
@@ -92,8 +93,8 @@ central government. See
 19. Strong AI: +50% research. Dangerous: automated research labs rise up twice as often.
 20. Self-replicating machines: +100% industry; von Neumann module. Dangerous: automated factories rise up twice as often.
 21. Swarm intelligence: +25% firepower of ships.
-22. Whole-brain emulation: uploaded minds policy (−25% deaths, +10% working share; stability −5; forbidden by moralists).
-23. Algorithmic administration: AI ministers policy (+10% industry, +10% research; stability −10; forbidden by moralists); workers change jobs 50% faster.
+22. Whole-brain emulation: uploaded minds policy (−25% deaths, +10% working share; stability −5; forbidden by moralists and luddites).
+23. Algorithmic administration: AI ministers policy (+10% industry, +10% research; stability −10; forbidden by moralists and luddites); workers change jobs 50% faster; algocrats can come to power.
 24. Post-quantum cryptanalysis: codebreaking (+20% firepower against alien fleets; their targets and arrival dates are known when they set out).
 25. Reversible computing: +10% research; modules use 25% less power.
 
@@ -111,7 +112,7 @@ central government. See
 10. Biomining: +10% industry.
 11. Gene drives: exploited biospheres give twice as much, and exploiting them costs no stability.
 12. Longevity treatments: longevity treatments policy (−30% deaths, −15% births).
-13. Artificial wombs: artificial wombs policy (fertility floor 50%; stability −5; forbidden by moralists).
+13. Artificial wombs: artificial wombs policy (fertility floor 50%; stability −5; forbidden by moralists and luddites).
 14. Cultured meat: +20% indulgence output.
 15. Radioprotective genes: radiation costs neither habitability nor health.
 16. Printed organs: −15% deaths.
@@ -122,41 +123,42 @@ central government. See
 21. Engineered soil ecosystems: +10% life support output; +25% population limit of worlds.
 22. Pantropy: −25% gravity strain; habitability is possible from 0.03 to 3 g and from 0.05 to 8 atm.
 23. Biosphere design: +100% terraforming speed.
-24. Alien symbiosis: alien symbionts policy (colonies on living worlds: +25% births, +25% life support output; stability −5; forbidden by moralists).
-25. Negligible senescence: ageless citizens policy (−75% deaths, −50% births; forbidden by moralists).
+24. Alien symbiosis: alien symbionts policy (colonies on living worlds: +25% births, +25% life support output; stability −5; forbidden by moralists, xenophobes and luddites).
+25. Negligible senescence: ageless citizens policy (−75% deaths, −50% births; forbidden by moralists and luddites).
 
 ## Society
 
-1. Planetary administration: loyalty lost to distance from the capital −50%.
-2. Mass media analytics: +5 stability on every world.
-3. Predictive policing: predictive policing policy (fortifications police twice as well; loyalty −5; forbidden by populists).
-4. Computational planning: +10% industry; five-year plans policy (+25% industry; −20% indulgence output; forbidden by populists).
-5. Universal higher education: +20% research.
-6. Behavioral economics: people need 15% fewer indulgences.
-7. Federal charter: federation policy (loyalty +10; stability −5 in the capital; forbidden by militarists).
-8. Cultural preservation: heritage programs policy (decadence grows half as fast; stability −5).
-9. Digital government: coups, denied demands and conquests are forgotten twice as fast; workers change jobs 25% faster.
-10. Citizens' assemblies: citizens' assemblies policy (stability +5, loyalty +5; workers change jobs 25% slower; forbidden by militarists).
-11. Memetic engineering: loyalty lost to people born on a world −50%.
-12. Total surveillance: total surveillance policy (fortifications police twice as well, coup chance −50%; stability −5, loyalty −5; forbidden by populists).
-13. Universal basic income: basic income policy (stability +10; +20% indulgences needed, −5% working share; forbidden by militarists).
-14. Restorative justice: riots destroy no facilities, and stability recovers twice as fast.
-15. Prediction markets: +15% industry.
-16. Interstellar law: declaring war costs half the relation, and aliens and polities that left accept peace sooner (threshold −70 instead of −40).
-17. Frontier mythology: frontier myth policy (colonies under 100 million people: +50% births; loyalty −5).
-18. Social credit: social credit policy (stability +10, loyalty −10; forbidden by populists).
-19. Narrative warfare: relations with aliens and polities that left settle 15 points higher.
-20. Chartered companies: chartered companies policy (+25% industry outside the capital; loyalty −10).
-21. Liquid democracy: liquid democracy policy (loyalty lost to another faction in power −50%; stability −5; forbidden by militarists).
-22. Xenosociology: contact protocols (new contacts start 20 points friendlier; species traits known at first sight).
-23. Neural privacy law: cognitive liberty policy (stability +5, loyalty +5; rules out total surveillance and social credit; forbidden by militarists).
-24. Post-scarcity economics: +50% indulgence output; +25% industry.
-25. Century planning: decadence never passes half its maximum; facilities cost 20% less.
+1. Mass politics (start): populists, militarists and moralists can come to power.
+2. Planetary administration: loyalty lost to distance from the capital −50%.
+3. Mass media analytics: +5 stability on every world.
+4. Predictive policing: predictive policing policy (fortifications police twice as well; loyalty −5; forbidden by populists).
+5. Computational planning: +10% industry; five-year plans policy (+25% industry; −20% indulgence output; forbidden by populists and hedonists); technocrats can come to power.
+6. Universal higher education: +20% research.
+7. Behavioral economics: people need 15% fewer indulgences.
+8. Federal charter: federation policy (loyalty +10; stability −5 in the capital; forbidden by militarists).
+9. Cultural preservation: heritage programs policy (decadence grows half as fast; stability −5; forbidden by transhumanists and hedonists).
+10. Digital government: coups, denied demands and conquests are forgotten twice as fast; workers change jobs 25% faster; uprights can come to power.
+11. Citizens' assemblies: citizens' assemblies policy (stability +5, loyalty +5; workers change jobs 25% slower; forbidden by militarists, technocrats and algocrats).
+12. Memetic engineering: loyalty lost to people born on a world −50%; transhumanists can come to power.
+13. Total surveillance: total surveillance policy (fortifications police twice as well, coup chance −50%; stability −5, loyalty −5; forbidden by populists).
+14. Universal basic income: basic income policy (stability +10; +20% indulgences needed, −5% working share; forbidden by militarists).
+15. Restorative justice: riots destroy no facilities, and stability recovers twice as fast.
+16. Prediction markets: +15% industry.
+17. Interstellar law: declaring war costs half the relation, and aliens and polities that left accept peace sooner (threshold −70 instead of −40).
+18. Frontier mythology: frontier myth policy (colonies under 100 million people: +50% births; loyalty −5).
+19. Social credit: social credit policy (stability +10, loyalty −10; forbidden by populists and hedonists).
+20. Narrative warfare: relations with aliens and polities that left settle 15 points higher.
+21. Chartered companies: chartered companies policy (+25% industry outside the capital; loyalty −10; forbidden by uprights).
+22. Liquid democracy: liquid democracy policy (loyalty lost to another faction in power −50%; stability −5; forbidden by militarists and algocrats).
+23. Xenosociology: contact protocols (new contacts start 20 points friendlier; species traits known at first sight).
+24. Neural privacy law: cognitive liberty policy (stability +5, loyalty +5; rules out total surveillance and social credit; forbidden by militarists).
+25. Post-scarcity economics: +50% indulgence output; +25% industry.
+26. Century planning: decadence never passes half its maximum; facilities cost 20% less.
 
 ## Military
 
-1. Kinetic interceptors (start): kinetic interceptor module (missile, firepower 10).
-2. Space warfare doctrine (start): troop bay module; standing navy policy (+25% ship firepower; −5% industry).
+1. Kinetic interceptors (start): kinetic interceptor module (missile, firepower 10); troop bay module; munitions factory facility.
+2. Space warfare doctrine: standing navy policy (+25% ship firepower; −5% industry).
 3. Composite armor: composite armor module (100 hit points).
 4. Coilguns: coilgun module (firepower 25).
 5. High-energy lasers: laser battery module (firepower 30).
@@ -179,4 +181,4 @@ central government. See
 22. Orbital fortresses: defense lasers have 3 times the firepower and hit points, and intercept impactors with 95% instead of 50%.
 23. Plasma magnetospheres: magnetic shield module (stops 15 damage of missiles an hour).
 24. Relativistic kinetic weapons: relativistic kill vehicle module (missile, firepower 120).
-25. Total mobilization: total mobilization policy (only during a war: ships are built twice as fast, +25% industry; stability −15, half the indulgences).
+25. Total mobilization: total mobilization policy (only during a war: ships are built twice as fast, +25% industry; stability −15, half the indulgences; forbidden by hedonists).

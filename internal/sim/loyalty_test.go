@@ -90,7 +90,7 @@ func TestCapitalLoyalty(t *testing.T) {
 		{"surveillance", func(w *World, home *Colony) {
 			w.learn(TechSurveillanceState)
 			w.Policies[PolicySurveillance] = true
-		}, 55},
+		}, 50}, // populists reject it
 	} {
 		w, home, _ := loyaltyWorld()
 		if tt.change(w, home); !near(w.LoyaltyTarget(home), tt.want) {

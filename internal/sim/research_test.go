@@ -83,8 +83,12 @@ func TestLines(t *testing.T) {
 	seen := map[TechID]bool{}
 	for f := range NumFields {
 		line := Lines[f]
-		if len(line) != 25 {
-			t.Errorf("%v line has %d technologies, want 25", f, len(line))
+		want := 25
+		if f == Engineering || f == Society {
+			want++ // the one known from the start came later
+		}
+		if len(line) != want || !slices.Contains(StartingTechs, line[0]) || slices.ContainsFunc(line[1:], func(id TechID) bool { return slices.Contains(StartingTechs, id) }) {
+			t.Errorf("%v line has %d technologies, want %d, the first one known from the start", f, len(line), want)
 		}
 		for _, id := range line {
 			if seen[id] || Techs[id].Field != f {
