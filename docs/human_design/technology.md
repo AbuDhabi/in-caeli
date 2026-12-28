@@ -5,6 +5,11 @@ which is a binary switch, which allocates twice as much research points into tha
 compared to no focus). Otherwise, the player is operating blindly, without ability to choose if a given tech will be unlocked or not.
 At each breakthrough, there is only a chance (depending on game setting) that the given technology will unlock.
 
+## Starting technology
+
+The player begins with one technology unlocked in every category. The technologies offer unlocks of space craft modules, facilities,
+factions, etc, which are listed as available at start of game.
+
 ## Starting ship modules
 
 See also: [human_design/ships.md](human_design/ships.md)

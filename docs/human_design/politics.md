@@ -39,9 +39,21 @@ the player's central government.
 ## Factions
 
 The general form and restrictions of the government is determined by what faction happens to be
-at the reins of power, and thereby what ideological self-restrictions that imposes. 
+at the reins of power, and thereby what ideological self-restrictions that imposes. This includes
+but isn't limited to limits on jobs allocations and what policies can be enacted. Factions have
+preferences for policies even when they aren't the ones setting them, which can make them more
+or less happy than normal.
 
-The factions are: Populists, Militarists, Moralists.
+The three base factions (available at start of game) are: Populists, Militarists, Moralists.
+
+Further factions can be unlocked with technology or due to conditions being met:
+- Transhumanists: Society technology unlocks.
+- Xenophobes: Finding intelligent aliens unlocks.
+- Hedonists: Reaching maximum Decadence on any world unlocks.
+- Luddites: Experiencing any dangerous technology-related accident unlocks.
+- Uprights: Society technology unlocks.
+- Technocrats: Society technology unlocks.
+- Algocrat: Computing technology unlocks.
 
 ### Populists
 
@@ -59,6 +71,44 @@ While they are in power, indulgences cannot be higher than half the required lev
 Moralists seek to promote moral behaviour and look suspiciously upon novelty. While they are in
 power, indulgences cannot be targeted higher than the required level and research allocation
 cannot be higher than life support.
+
+### Transhumanists
+
+Transhumanists want to become superhuman in any and all senses. While they are in power, they
+demand any and all policies related to their interests be in effect, and will be less loyal for
+every one that is not.
+
+### Xenophobes
+
+Xenophobes believe all alien life is a potential threat to their existence, and seek to wipe it
+out. When in power, they will be increasingly disloyal for tolerating or being friendly towards
+aliens.
+
+### Hedonists
+
+Hedonists seek pleasure and demand all luxuries possible. While they are in power, all jobs not
+needed for life support need to be allocated to indulgences.
+
+### Luddites
+
+Luddites fear technology and want less of it. When in power, they require that research allocation
+be set to zero. They will be upset if any dangerous facilities are extant within their control.
+
+### Uprights
+
+Uprights seek to minimize corruption. While they are in power, they receive a modest bonus to 
+loyalty, and become less loyal with Patronage allocation instead of more.
+
+### Technocrats
+
+Technocrats seek to advance research in all directions. When in power, research allocation must
+be the highest allocation, or second highest if the highest is taken up by required life support
+(not excess life support).
+
+### Algocrats
+
+Algocrats wish to be ruled by machines. When in power, their loyalty depends on their favored
+policies being in effect and are made additionally happier if automated facilities are in use.
 
 ## Coups
 
