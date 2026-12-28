@@ -56,7 +56,7 @@ func TestLoyaltyTarget(t *testing.T) {
 		{"old grudge", []change{func(w *World, mars *Colony) { w.Time, mars.GrudgeUntil = 20*Year, 15*Year }}, 24},
 		{"high unrest", []change{func(w *World, mars *Colony) { w.Unrest = 2 }}, 5},
 	} {
-		w, home, mars := loyaltyWorld()
+		w, _, mars := loyaltyWorld()
 		for _, ch := range tt.changes {
 			ch(w, mars)
 		}
@@ -67,8 +67,34 @@ func TestLoyaltyTarget(t *testing.T) {
 		if math.Abs(got-tt.want) > 1 || w.LoyaltyTarget(mars) != max(0, got) {
 			t.Errorf("%s: target %.1f, want %g: %v", tt.name, got, tt.want, w.LoyaltyBreakdown(mars))
 		}
-		if got := w.LoyaltyTarget(home); got != 100 {
-			t.Errorf("%s: the capital's target is %g", tt.name, got)
+	}
+}
+
+// TestCapitalLoyalty checks the local government of the capital: what compares
+// worlds with the capital does not count there, the rest does (human).
+func TestCapitalLoyalty(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		change func(w *World, home *Colony)
+		want   float64
+	}{
+		{"decadent natives", func(w *World, home *Colony) { home.Natives = 1 }, 60},
+		{"another faction in the central government", func(w *World, home *Colony) { w.Central.Faction = Moralists }, 40},
+		{"another local faction", func(w *World, home *Colony) { home.Faction = Moralists }, 40},
+		{"garrison", func(w *World, home *Colony) { garrisonMars(w, 200) }, 80},
+		{"patronage", func(w *World, home *Colony) {
+			home.Share[JobPatronage] = 0.25
+			w.Bodies[home.Body].Richness = 1
+		}, 90},
+		{"grudge", func(w *World, home *Colony) { home.GrudgeUntil = w.Time + grudgeTime }, 40},
+		{"surveillance", func(w *World, home *Colony) {
+			w.learn(TechSurveillanceState)
+			w.Policies[PolicySurveillance] = true
+		}, 55},
+	} {
+		w, home, _ := loyaltyWorld()
+		if tt.change(w, home); !near(w.LoyaltyTarget(home), tt.want) {
+			t.Errorf("%s: target %g, want %g: %v", tt.name, w.LoyaltyTarget(home), tt.want, w.LoyaltyBreakdown(home))
 		}
 	}
 }
@@ -170,7 +196,8 @@ func TestNatives(t *testing.T) {
 }
 
 // TestCapitalFalls checks that loyalty follows the capital to the most
-// populous colony when the home world is conquered or dies out.
+// populous colony when the home world is conquered or dies out, and that the
+// central government keeps its faction.
 func TestCapitalFalls(t *testing.T) {
 	for name, fall := range map[string]func(home *Colony){
 		"conquered": func(home *Colony) { home.Owner = 1 },
@@ -187,12 +214,13 @@ func TestCapitalFalls(t *testing.T) {
 		if w.Capital() != mars {
 			t.Fatalf("%s: the capital is colony %d", name, w.Capital().ID)
 		}
-		// Same faction, same body, no decadence, 1% of the people.
-		if got, want := w.LoyaltyTarget(hab), loyaltyBase-4.0-10; !near(got, want) || got <= before {
+		// Another faction, same body, no decadence, 1% of the people.
+		if got, want := w.LoyaltyTarget(hab), loyaltyBase-4.0-10-20; !near(got, want) || got <= before {
 			t.Errorf("%s: target of the habitat %g, was %g, want %g", name, got, before, want)
 		}
+		w.Central.Faction = Moralists
 		w.loyaltyStep()
-		if mars.Loyalty != 100 || hab.Loyalty <= 40 {
+		if !near(w.LoyaltyTarget(mars), 60) || !near(mars.Loyalty, 22) || hab.Loyalty <= 40 {
 			t.Errorf("%s: loyalty of the new capital %g, of the habitat %g", name, mars.Loyalty, hab.Loyalty)
 		}
 	}
@@ -200,8 +228,8 @@ func TestCapitalFalls(t *testing.T) {
 
 // TestRetakenWorld checks what a conquest does to the world's government.
 func TestRetakenWorld(t *testing.T) {
-	w, home, mars := loyaltyWorld()
-	home.Faction, mars.Faction = Militarists, Moralists
+	w, _, mars := loyaltyWorld()
+	w.Central.Faction, mars.Faction = Militarists, Moralists
 	calm := w.LoyaltyTarget(mars) + factionLoyalty
 	w.secede(mars)
 	w.capture(mars, 0)
@@ -213,7 +241,7 @@ func TestRetakenWorld(t *testing.T) {
 	}
 }
 
-// Patronage buys loyalty outside the capital, with the root of its workers.
+// Patronage buys loyalty with the root of its workers.
 func TestPatronage(t *testing.T) {
 	w, home, mars := loyaltyWorld()
 	base := w.LoyaltyTarget(mars)
@@ -226,13 +254,13 @@ func TestPatronage(t *testing.T) {
 	}
 	w.Bodies[2].Richness = 1
 	made := func() float64 { return w.IndustryPoints(mars) + w.ResearchPoints(mars) }
-	if home.Share[JobPatronage] = 0.5; w.LoyaltyTarget(home) != 100 || made() != 0 {
-		t.Errorf("loyalty of the capital %g, %g points on Mars", w.LoyaltyTarget(home), made())
+	if made() != 0 {
+		t.Errorf("%g points on Mars", made())
 	}
 
 	// Automatic allocation pays only a world that would become resentful, and
 	// as much as it takes to keep it at 40.
-	home.Share[JobPatronage], home.Decadence = 0, 0
+	home.Decadence = 0
 	w.startJobs(mars)
 	if mars.Target[JobPatronage] != 0 || w.AutoTarget(home)[JobPatronage] != 0 {
 		t.Errorf("patronage %g for a loyal world, %g in the capital", mars.Target[JobPatronage], w.AutoTarget(home)[JobPatronage])
@@ -247,47 +275,20 @@ func TestPatronage(t *testing.T) {
 	}
 }
 
-// In the capital patronage buys stability, without the decadence that a surplus
-// of indulgences brings (human).
+// In the capital patronage works as elsewhere: it keeps a local government of
+// another faction loyal and does nothing for stability (human).
 func TestCapitalPatronage(t *testing.T) {
-	w, home, mars := societyWorld()
-	home.Decadence = 0.2
+	w, home, _ := societyWorld()
 	w.startJobs(home)
-	need := home.Share
-	base, elsewhere := w.StabilityTarget(home), w.StabilityTarget(mars)
-	mars.Share[JobPatronage] = 0.25
-	if got := w.StabilityTarget(mars); got != elsewhere {
-		t.Errorf("Mars: stability %g with patronage, %g without", got, elsewhere)
-	}
-	if home.Target[JobPatronage] != 0 {
-		t.Errorf("a calm capital pays %g", home.Target[JobPatronage])
-	}
-	decadence := func(share [NumJobs]float64) float64 {
-		home.Decadence, home.Share = 0.2, share
-		w.decay(home)
-		return home.Decadence
-	}
-	plain := decadence(need)
-	paid, fun := need, need
-	paid[JobPatronage], fun[JobIndulgences] = 0.04, need[JobIndulgences]+0.04
-	paid[JobIndustry], fun[JobIndustry] = need[JobIndustry]-0.04, need[JobIndustry]-0.04
-	if got := decadence(paid); got != plain {
-		t.Errorf("decadence %g with patronage, %g without", got, plain)
-	}
-	if got := decadence(fun); got <= plain {
-		t.Errorf("decadence %g with more indulgences, %g without", got, plain)
-	}
-	home.Decadence, home.Share = 0.2, paid
-	if got, want := w.StabilityTarget(home), base+30*math.Sqrt(0.04*w.Richness(home)); !near(got, want) || w.LoyaltyTarget(home) != 100 {
-		t.Errorf("stability %g, want %g", got, want)
-	}
-
-	// Automation pays what keeps an unruly capital from strikes.
-	home.Share = need
-	home.Blockaded, home.NextCoup = true, w.Time+coupPause // -40
+	w.Unrest = 2 // hard
+	home.Faction = Moralists
+	calm := w.StabilityTarget(home)
 	for range 3 {
-		if home.Share = w.AutoTarget(home); home.Share[JobPatronage] <= 0 || !sums(home.Share) || !near(w.StabilityTarget(home), 50) {
-			t.Errorf("targets %v, stability %g", home.Share, w.StabilityTarget(home))
+		if home.Share = w.AutoTarget(home); home.Share[JobPatronage] <= 0 || !sums(home.Share) || !near(w.LoyaltyTarget(home), 40) {
+			t.Errorf("targets %v, loyalty %g", home.Share, w.LoyaltyTarget(home))
 		}
+	}
+	if got := w.StabilityTarget(home); !near(got, calm) {
+		t.Errorf("stability %g with patronage, %g without", got, calm)
 	}
 }

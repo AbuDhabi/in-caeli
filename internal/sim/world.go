@@ -32,6 +32,7 @@ type World struct {
 	Resettlement   ShipAutomation
 	DesignAuto     AutoMode // ship class design automation
 	PoliticsAuto   AutoMode // answers to demands for independence and offers to return
+	Central        Government
 	Policies       [NumPolicies]bool
 	Disasters      Disasters  // difficulty: how often accidents and disasters strike
 	Unrest         Difficulty // difficulty: how hard bad conditions hit stability

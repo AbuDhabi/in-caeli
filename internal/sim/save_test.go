@@ -3,6 +3,7 @@ package sim
 import (
 	"bytes"
 	"compress/gzip"
+	"io"
 	"strings"
 	"testing"
 )
@@ -40,6 +41,36 @@ func TestSaveRoundTrip(t *testing.T) {
 
 	if !bytes.Equal(encode(t, a), encode(t, loaded)) {
 		t.Error("save, load, run differs from run")
+	}
+}
+
+// A save from before the central government had a faction of its own gives it
+// the one of the capital.
+func TestOldCentralGovernment(t *testing.T) {
+	w := testWorld()
+	w.SetStartFaction(Moralists)
+	w.Central = Government{Faction: Militarists}
+	for _, old := range []bool{false, true} {
+		zr, err := gzip.NewReader(bytes.NewReader(encode(t, w)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(zr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := Militarists
+		if old {
+			want = Moralists
+			data = bytes.Replace(data, []byte(`"Central":`), []byte(`"Unknown":`), 1)
+		}
+		var b bytes.Buffer
+		zw := gzip.NewWriter(&b)
+		zw.Write(data)
+		zw.Close()
+		if got, err := Load(&b); err != nil || got.Ruling() != want {
+			t.Errorf("old %v: %v, %v", old, got.Ruling(), err)
+		}
 	}
 }
 

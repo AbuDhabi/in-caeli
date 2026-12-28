@@ -22,9 +22,20 @@ const (
 )
 
 // restless reports whether colony c may demand or declare independence if it
-// is disloyal enough.
+// is disloyal enough. The capital may too (human), but not our last world.
 func (w *World) restless(c *Colony) bool {
-	return c.Owner == 0 && c.Silent == nil && c.Uprising == nil && c.CivilWar == nil && c.Population() > 0 && c != w.Capital()
+	return c.Owner == 0 && c.Silent == nil && c.Uprising == nil && c.CivilWar == nil && c.Population() > 0 && w.governed() > 1
+}
+
+// governed returns how many worlds with people the player has in contact.
+func (w *World) governed() int {
+	n := 0
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Owner == 0 && c.Silent == nil && c.Population() > 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // independenceStep runs monthly: disloyal worlds demand or declare
@@ -86,13 +97,13 @@ func (p *Polity) linked(systems map[SystemID]bool) bool {
 	return false
 }
 
-// rebel has colony c declare independence. Other disloyal worlds may join;
-// together they are one polity at war with the player.
+// rebel has colony c declare independence. Other disloyal worlds may join, as
+// long as one stays; together they are one polity at war with the player.
 func (w *World) rebel(c *Colony) {
-	rebels := []*Colony{c}
+	rebels, left := []*Colony{c}, w.governed()-1
 	for i := range w.Colonies {
-		if o := &w.Colonies[i]; o != c && w.restless(o) && o.Loyalty < resentfulLevel && w.rand().Float64() < joinChance {
-			rebels = append(rebels, o)
+		if o := &w.Colonies[i]; o != c && left > 1 && w.restless(o) && o.Loyalty < resentfulLevel && w.rand().Float64() < joinChance {
+			rebels, left = append(rebels, o), left-1
 		}
 	}
 	w.rebellion(rebels...)
@@ -198,6 +209,9 @@ func (c AnswerDemand) apply(w *World) error {
 		return fmt.Errorf("%s demands nothing", col.Name)
 	}
 	if c.Grant {
+		if !w.restless(col) {
+			return fmt.Errorf("%s is the last world we govern", col.Name)
+		}
 		w.grant(col)
 	} else {
 		w.deny(col, false)

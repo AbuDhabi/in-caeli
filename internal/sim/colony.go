@@ -59,7 +59,7 @@ type Colony struct {
 	Stability float64  // 0 to 100
 	Unrest    UnrestStage
 	Faction   Faction // in power here
-	Loyalty   float64 // of the government here to the capital, 0 to 100
+	Loyalty   float64 // of the local government to the central one, 0 to 100
 	Natives   float64 // share of the people who were born here, 0 to 1
 	Failing   bool    // life support covers less than the need; checked daily
 

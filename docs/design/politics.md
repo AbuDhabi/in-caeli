@@ -24,15 +24,33 @@ colony or a habitat.
 | Measure | Of | Moves with | When it is low |
 |---------|----|-----------|----------------|
 | [Stability](#stability) | the people of a world | living conditions, war, policing | strikes, riots, insurgency, coups, civil wars |
-| [Loyalty](#loyalty) | the government of a world, toward the capital | strength, decadence, distance, navy, natives, faction, patronage | demands for independence, rebellion |
-| [Faction in power](#factions) | the government of a world | coups | limits what the player may allocate |
+| [Loyalty](#loyalty) | the local government of a world, toward the [central government](#central-government) | strength, decadence, distance, navy, natives, faction, patronage | demands for independence, rebellion |
+| [Faction in power](#factions) | the government of a world, and the central one | coups | limits what the player may allocate, and which policies they may turn on |
 
 The player has no direct political actions (human). They work through the
 allocation of people, ships, soldiers, fortifications, policies, the answer to a
 demand for independence, and the side they take in a civil war.
 
-The **capital** is the home world. If it is lost or its people die out, the
-player's most populous colony is the capital.
+## Central government
+
+Every world has a local government. Above them all is the central government
+(human). It sits in the **capital**: the home world or, if that is lost or its
+people die out, the player's most populous colony. Code: `Government` in
+`internal/sim/faction.go`.
+
+- The central government has a faction in power of its own. A local government of
+  another faction is less [loyal](#loyalty), also the one of the capital (human).
+- The capital has a local government like any other world, with a faction, limits,
+  coups, civil wars and loyalty. It can want independence too.
+- The faction of the central government decides which [policies](#policies) are
+  allowed, and is the one that new colonies, habitats and conquered worlds
+  start with. It puts no limits on any world's allocation.
+- It changes through [coups of its own](#coups) (decision, human), never through a
+  local coup or civil war in the capital.
+- If the capital is lost, the central government moves to the next one and keeps
+  its faction (decision, human). If the home world is won back, it returns there.
+- Both start with the faction from `start.faction`. In saves from before the
+  central government had a faction, it gets the capital's.
 
 ## What the player sees
 
@@ -71,13 +89,13 @@ elites. The target is the sum of (tune):
 |------|--------|
 | Living conditions: the mean of the shares met of life support and indulgences, each at most 100% | up to 80 |
 | Surplus of indulgences, full at 50% | up to 10 |
-| [Patronage](economy.md#patronage), only in the capital (human) | +30 × √(share of the workers × richness) |
 | Fortifications (policing) | 5 |
 | Each war, at most two | −5 |
 | Blockade | −20 |
 | Machine uprising | −20 |
 | Civil war | −20 |
 | Coup, fading to 0 over two years | −20 |
+| Coup in the central government, only in the capital, fading the same way | −20 |
 | Another species: its sense of rank, see [life.md](life.md#worlds-of-another-species) | +5 per point of hierarchy |
 | Policies and technologies | see [below](#policies) |
 
@@ -95,9 +113,9 @@ elites. The target is the sum of (tune):
 
 ## Loyalty
 
-How loyal the government of a world is to the capital's. The capital is
-completely loyal to itself: always 100. Elsewhere the target is 60 plus
-(tune), so that most worlds need patronage or warships to stay in line (human):
+How loyal the local government of a world is to the central government. The
+target is 60 plus (tune), so that most worlds need patronage or warships to stay
+in line (human):
 
 | Part | Points |
 |------|--------|
@@ -109,11 +127,15 @@ completely loyal to itself: always 100. Elsewhere the target is 60 plus
 | Navy: the player's armed ships in the system | +20 × firepower / 200, at most +20 |
 | [Patronage](economy.md#patronage) | +60 × √(share of the workers × richness) |
 | Natives | −10 × share of people born there |
-| Another faction in power than in the capital | −20 |
+| Another faction in power than in the central government | −20 |
 | Denied demand, or retaken by force; fades to 0 over ten years | −20 |
 | Another species: see [life.md](life.md#worlds-of-another-species) | −15, −15 without humans on their world, −5 per point of xenophobia |
 | Policies and technologies | see [below](#policies) |
 
+- In the capital strength, decadence, distance and natives do not count
+  (decision, human): they compare a world with the capital. So its local
+  government settles at 60, loyal, and at 40, wavering, when another faction
+  holds the central government.
 - `difficulty.unrest` multiplies the negative parts.
 - Loyalty closes 5% of the gap to its target each month. A new colony starts
   at its target, and so does one retaken by force.
@@ -132,9 +154,9 @@ light-years away: 9, and with a garrison of 200 firepower 29.
 
 ### Independence
 
-Checked monthly for every world of the player's with people, in contact, other
-than the capital, and without a machine uprising or civil war. Chances are per month
-(tune).
+Checked monthly for every world of the player's with people, in contact, and
+without a machine uprising or civil war, also the capital (decision, human).
+Chances are per month (tune).
 
 - **Demand:** a resentful world demands independence with a chance of 2%, at
   most once in 5 years. The player grants or denies it on F6. No answer within a year
@@ -145,6 +167,11 @@ than the capital, and without a machine uprising or civil war. Chances are per m
 - **Declaration:** a rebellious world declares independence with a chance of
   5%. Every other resentful or rebellious world joins with a chance of 50%.
   Together they form one new polity, at war with the player.
+- **The last world** with people in contact never leaves in either way, so a lone
+  home world cannot be lost to disloyalty (decision, human).
+- **The capital:** if it leaves, the central government
+  [moves](#central-government), and the parts of loyalty and
+  [contact](#relays-and-lost-contact) are counted from the new capital.
 
 ### Independent polities
 
@@ -158,7 +185,7 @@ than the capital, and without a machine uprising or civil war. Chances are per m
   resist, with the armies and marines that were stationed there.
 - Relations drift as before (see [life.md](life.md#as-implemented-m9)); peace
   can be offered.
-- A world retaken by troops gets the capital's faction in power and the
+- A world retaken by troops gets the faction of the central government and the
   "retaken by force" part.
 - The player's ships in the systems of a polity that left stay the player's.
 
@@ -189,15 +216,16 @@ the **targets** of that world's allocation, in every allocation mode:
   placid.
 - Workers change jobs at a speed that depends on the faction: militarists
   1.25, moralists 1, populists 0.75.
-- The capital's faction also decides which [policies](#policies) are allowed
-  anywhere.
-- A new colony or habitat starts with the capital's faction. The home world
-  starts with the one from `start.faction` (populists by default).
+- The faction in the [central government](#central-government) decides which
+  [policies](#policies) are allowed anywhere.
+- A new colony or habitat starts with the faction of the central government. That
+  and the home world start with the one from `start.faction` (populists by
+  default).
 
 ## Coups
 
 Checked monthly for every world with people and without a machine uprising or
-civil war, also the capital (tune).
+civil war, also the capital, and once more for the central government (tune).
 
 - **Chance:** 1% a year, plus 0.6% for each point of stability below 50, so
   up to 31%. Policies lower it. None within ten years of the last attempt
@@ -216,13 +244,16 @@ civil war, also the capital (tune).
   25% to 75%, or 15% to 65% with them.
 - **If it succeeds**, the faction takes power, and its limits apply at once.
   The world stays in the polity. Its loyalty changes through the part for
-  another faction in power: down if it left the capital's faction, up if it
-  joined it.
+  another faction in power: down if it left the central government's faction, up if
+  it joined it.
 - **If it fails**, the old faction stays and the attempt is over for ten years.
 - Either way stability takes the coup part of its table.
-- **In the capital** a successful coup changes the loyalty target of every
-  world at once, by the same part. It also switches off the policies the new
-  faction forbids.
+- **In the central government** coups follow the same rules with the numbers of the
+  capital: its stability, living conditions, decadence, blockade and
+  fortifications. They have their own pause of ten years, and are against the
+  faction in the central government. A success changes the loyalty target of every
+  world at once and switches off the policies the new faction forbids. The local
+  government of the capital stays, and so do its limits.
 
 There are no elections and revolutions any more; a very unstable world has
 coups and civil wars instead.
@@ -272,8 +303,8 @@ Code: `internal/sim/civilwar.go`. All numbers: tune.
   rebels, on F4, as often as they like. The rebels become the government and
   the government the rebels. Each keeps what it holds and the soldiers trained
   there; those from elsewhere stay with the player. It costs every world 25
-  loyalty and 5 stability at once. In the capital it also changes the ruling
-  faction. Automation never does it.
+  loyalty and 5 stability at once. The central government keeps its faction, also
+  if the war is in the capital. Automation never does it.
 
 Measured: 16 passive games of 600 years with the home world alone had 16 civil
 wars, and the rebels won 3. On a world of a billion people without soldiers a
@@ -320,6 +351,9 @@ Polities that demanded or declared independence do not ask.
 
 ## Measured
 
+Except for the last point, from before the central government was apart from the
+capital:
+
 24 automatic games of 900 years without colonies, and 6 games of 600 years with
 a scripted player who founds up to 25 colonies in several systems, at most a few
 dozen light-years away. The scripted player got helium-3 for free, turned on
@@ -339,6 +373,11 @@ no policies, and denied every demand:
   paid 0 to 2% of their workers in patronage and settled at 40 to 47; those with
   another faction paid up to 26%, and the largest, Venus, still settled at 34.
 - No relay was lost for good, so no world left by losing contact.
+- **Central government:** in 6 passive games of 200 years with two worlds, all on
+  automatic, it had 2 coups that left it with another faction than at the start. The
+  capital's local government ended at loyalty 60 in two games and at 40, kept up by
+  patronage where needed, in the four where the factions differed. It never wanted
+  to leave.
 
 ## Automation of politics
 
@@ -351,7 +390,7 @@ player. It never changes policies or allocation, nor sides in a civil war.
 
 Toggles for the whole polity, off until the player turns them on. Each has a
 price in stability of all worlds, in loyalty, or in output, and the faction in
-power **in the capital** forbids some (human). Percentages multiply, with
+power in the **central government** forbids some (human). Percentages multiply, with
 each other and with those of technologies (decision, human): +20% and −15%
 make ×1.02. Points add up. All numbers: tune.
 
@@ -384,7 +423,7 @@ make ×1.02. Points add up. All numbers: tune.
 | Uploaded minds | whole-brain emulation | deaths ×0.75; working share ×1.1 | −5 | | moralists |
 | AI ministers | algorithmic administration | industry and research ×1.1 | −10 | | moralists |
 
-- A forbidden policy cannot be turned on. When a coup in the capital brings
+- A forbidden policy cannot be turned on. When a coup in the central government brings
   a faction that forbids it, it switches off, with an event.
 - Turning on cognitive liberty switches off total surveillance and social
   credit, and turning on either of those switches off cognitive liberty
@@ -416,7 +455,7 @@ Interstellar law and narrative warfare also apply to polities that left
 
 | Deed | Price |
 |------|-------|
-| Bombarding a world with people | 0.1 loyalty a day on every world but the capital; none on a world that machines hold |
+| Bombarding a world with people | 0.1 loyalty a day on every world; none on a world that machines hold |
 | Scuttling a ship with people aboard, troops included | 1 stability per 10 people on every world, from 2 to 20, once |
 | Protecting a biosphere | +1 stability on every world for each, at most +3 |
 | Exploiting a biosphere | −1 stability on every world for each, at most −3; none with gene drives |
@@ -563,12 +602,19 @@ Human, for this rework:
 
 - Nothing of the old politics that human_design/politics.md does not name stays.
 - The limits on a world are those of its own faction in power, not the
-  capital's.
-- Policies stay. They cost stability or loyalty, and the capital's faction
-  forbids some.
+  central government's.
+- Policies stay. They cost stability or loyalty, and the faction in the central
+  government forbids some.
+- The central government has coups of its own; the capital may leave, but not the
+  last world; what compares a world with the capital does not count in the
+  capital.
 
 ## Assumptions to confirm
 
+- The loyalty points of policies and of deeds count in the capital too, also those
+  of a federation.
+- When the capital leaves, the player loses nothing but that world; what the
+  move costs is the new distances and contact.
 - The capital's system always counts as linked, even if the home world loses
   its relay. Otherwise one riot there would break up the whole polity.
 - A lost system secedes at the next monthly step, not in the same hour.

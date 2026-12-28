@@ -51,8 +51,8 @@ type PolicyInfo struct {
 
 	Stability     float64   // points on every world
 	SeatStability float64   // points in the capital only
-	Loyalty       float64   // points on every world but the capital
-	Banned        []Faction // in power in the capital, they forbid it
+	Loyalty       float64   // points on every world
+	Banned        []Faction // in power in the central government, they forbid it
 }
 
 // Policies is the policy table, indexed by PolicyID.
@@ -145,7 +145,7 @@ func (c SetPolicy) apply(w *World) error {
 		return fmt.Errorf("%v needs a technology first", c.Policy)
 	}
 	if c.On && w.PolicyBanned(c.Policy) {
-		return fmt.Errorf("the %v in the capital forbid %v", w.Ruling(), c.Policy)
+		return fmt.Errorf("the %v in the central government forbid %v", w.Ruling(), c.Policy)
 	}
 	w.Policies[c.Policy] = c.On
 	if c.On {
@@ -156,19 +156,19 @@ func (c SetPolicy) apply(w *World) error {
 	return nil
 }
 
-// PolicyBanned reports whether the faction in power in the capital forbids
-// policy p.
+// PolicyBanned reports whether the faction in power in the central government
+// forbids policy p.
 func (w *World) PolicyBanned(p PolicyID) bool {
 	return slices.Contains(Policies[p].Banned, w.Ruling())
 }
 
 // banPolicies switches off the policies that the faction in power in the
-// capital forbids.
+// central government forbids.
 func (w *World) banPolicies() {
 	for p := range NumPolicies {
 		if w.Policies[p] && w.PolicyBanned(p) {
 			w.Policies[p] = false
-			w.event(EventRegimeChange, -1, false, "The %v in the capital forbid %v: the policy ends", w.Ruling(), p)
+			w.event(EventRegimeChange, -1, false, "The %v in the central government forbid %v: the policy ends", w.Ruling(), p)
 		}
 	}
 }

@@ -35,7 +35,7 @@ func TestDemandChance(t *testing.T) {
 		{"out of contact", 0, func(w *World, c *Colony) { c.Facilities[Relay] = false; w.updateContact() }, 0, 0},
 		{"machine uprising", 0, func(w *World, c *Colony) { c.Uprising = &Uprising{} }, 0, 0},
 		{"empty", 0, func(w *World, c *Colony) { c.Pops = nil }, 0, 0},
-		{"capital", 0, func(w *World, c *Colony) { w.Colonies[0].Pops = nil }, 0, 0},
+		{"last world", 0, func(w *World, c *Colony) { w.Colonies[0].Pops = nil }, 0, 0},
 	} {
 		w := disloyalWorlds(1, tt.loyalty)
 		c := &w.Colonies[1]
@@ -119,6 +119,12 @@ func TestAnswerDemand(t *testing.T) {
 		}
 	}
 	w := disloyalWorlds(1, 40)
+	w.Colonies[0].Owner = 1
+	demand(w, &w.Colonies[1])
+	if w.Apply(AnswerDemand{Colony: 1, Grant: true}) == nil || w.Colonies[1].Owner != 0 {
+		t.Error("let the last world go")
+	}
+	w = disloyalWorlds(1, 40)
 	if w.Apply(AnswerDemand{Colony: 1, Grant: true}) == nil {
 		t.Error("granted what nobody demanded")
 	}
@@ -126,6 +132,31 @@ func TestAnswerDemand(t *testing.T) {
 	w.PoliticsAuto = Manual
 	if w.independenceStep(); len(w.Demands()) != 1 {
 		t.Error("manual mode answered")
+	}
+}
+
+// TestCapitalLeaves has the capital demand and declare independence: the
+// central government moves on, and one world always stays (human).
+func TestCapitalLeaves(t *testing.T) {
+	w := disloyalWorlds(2, 60)
+	home := &w.Colonies[0]
+	w.Colonies[2].Pops[0].Size *= 2
+	home.Faction = Moralists
+	demand(w, home)
+	if err := w.Apply(AnswerDemand{Colony: 0, Grant: true}); err != nil {
+		t.Fatal(err)
+	}
+	if p := w.polity(home.Owner); p == nil || p.War || p.Faction != Moralists || w.Capital() != &w.Colonies[2] || w.Ruling() != Populists || !has(w, "central government moved") {
+		t.Errorf("polity %+v, capital %s, %v rule", p, w.Capital().Name, w.Ruling())
+	}
+
+	for seed := range uint64(50) {
+		w := disloyalWorlds(2, 0)
+		w.Seed, w.rng = seed, nil
+		w.rebel(&w.Colonies[0])
+		if w.Colonies[0].Owner == 0 || w.governed() == 0 {
+			t.Fatalf("seed %d: owner of the old capital %d, %d worlds left", seed, w.Colonies[0].Owner, w.governed())
+		}
 	}
 }
 
@@ -156,9 +187,9 @@ func TestRebellion(t *testing.T) {
 		t.Errorf("a resentful world joined %.2f of the time", share)
 	}
 
-	// A world retaken by force gets the capital's faction and bears a grudge.
+	// A world retaken by force gets the central faction and bears a grudge.
 	w := disloyalWorlds(1, 0)
-	w.Colonies[0].Faction = Militarists
+	w.Central.Faction = Militarists
 	c := &w.Colonies[1]
 	w.rebel(c)
 	p := w.polity(c.Owner)

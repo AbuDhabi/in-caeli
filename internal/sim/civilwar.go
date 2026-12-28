@@ -90,7 +90,7 @@ func (w *World) civilWarRisk() {
 		c := &w.Colonies[i]
 		if p := w.civilWarChance(c); p > 0 && w.rand().Float64() < p/12 {
 			first := rebelsAlways + rebelsDecadence*c.Decadence + rebelsUnrest*lowStability(c)
-			w.startCivilWar(c, w.pretender(c), min(rebelsMax, first*(0.75+0.5*w.rand().Float64())))
+			w.startCivilWar(c, w.pretender(c, c.Faction), min(rebelsMax, first*(0.75+0.5*w.rand().Float64())))
 		}
 	}
 }
@@ -208,7 +208,6 @@ func (c SwitchSides) apply(w *World) error {
 	col.Faction, cw.Faction = cw.Faction, col.Faction
 	cw.Held = 1 - cw.Held
 	col.Target = w.limited(col, col.Target)
-	w.banPolicies() // if that was the capital
 
 	w.outrage(switchStability)
 	w.disloyal(switchLoyalty)

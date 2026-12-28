@@ -26,22 +26,24 @@ const militaristIndulgence = 0.5 // most of the need for indulgences that milita
 // laborFactor is how freely workers change jobs under each faction.
 var laborFactor = [NumFactions]float64{Populists: 0.75, Militarists: 1.25, Moralists: 1}
 
-// SetStartFaction puts f in power on the home world of a new game
-// (start.faction).
+// Government is the central government, which sits in the capital above the
+// local governments of all worlds, that of the capital too (human).
+type Government struct {
+	Faction  Faction // in power
+	NextCoup Time    // no coup attempt against it before this
+}
+
+// SetStartFaction puts f in power in the central government and on the home
+// world of a new game (start.faction).
 func (w *World) SetStartFaction(f Faction) {
 	c := w.Capital()
-	c.Faction = f
+	c.Faction, w.Central.Faction = f, f
 	c.Target = w.AutoTarget(c)
 	c.Share = c.Target
 }
 
-// Ruling returns the faction in power in the capital.
-func (w *World) Ruling() Faction {
-	if c := w.Capital(); c != nil {
-		return c.Faction
-	}
-	return Populists
-}
+// Ruling returns the faction in power in the central government.
+func (w *World) Ruling() Faction { return w.Central.Faction }
 
 // JobLimits returns the lowest and the highest target the faction in power
 // at colony c allows for job j, while the others stay at targets t.

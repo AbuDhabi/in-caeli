@@ -21,7 +21,7 @@ decision by the human; everything else is a proposal that they can overrule.
   patronage.
 - Life support and indulgences cover needs that grow with the population.
   Industry and research give points that build things and find technologies.
-  Patronage keeps the government of the world loyal, and the capital stable.
+  Patronage keeps the local government of the world loyal.
 - What a worker makes depends on the place (**richness**, habitability) and
   on technology.
 - **Facilities** are yes or no per colony (human). There are no counts, no
@@ -181,8 +181,7 @@ Each colony has a mode (see [interface.md](../interface.md#automation)):
   between industry and research by the policy weights (default 1 to 1). With
   a running atmospheric processor, 20% of the rest goes to life support as
   surplus first. Then [patronage](#patronage) gets what keeps the loyalty target
-  at 40, or in the capital the stability target at 50, at most half of what is
-  left.
+  at 40, at most half of what is left.
 - **Advised** proposes the same targets.
 - **Manual** leaves the targets to the player.
 
@@ -259,16 +258,13 @@ industry, at base technology and without infrastructure:
 
 ## Patronage
 
-Wealth handed to those who govern a world, who stay loyal to the capital for it
-(human). It does nothing else, so it competes with the productive jobs.
+Wealth handed to those who govern a world, who stay loyal to the central
+government for it (human). It does nothing else, so it competes with the productive jobs.
 
 - `loyalty = 60 × √(share of the workers × richness × output under unrest)`, a
   part of the world's [loyalty](politics.md#loyalty). At richness 1, 1% of the
   workers give 6 points, 10% give 19 and 25% give 30.
-- The capital is always loyal. There it raises [stability](politics.md#stability)
-  instead (human): `30 × √(…)`, so 10% of the workers give 9.5 points and 25%
-  give 15. Unlike a surplus of indulgences, which gives up to 10, it does not
-  raise decadence (human).
+- It works the same in the capital, for the local government there (human).
 - It counts for the world whose workers do it.
 - Neither infrastructure nor any technology adds to it.
 
@@ -455,7 +451,7 @@ that belong to them.
 - People move without ships between a world and its habitats.
 - The magnetic field generator comes from room-temperature superconductors;
   the human text names no technology for it.
-- Patronage goes to the government of the same world, not from the capital to the
+- Patronage goes to the local government of the same world, not from the capital to the
   others.
 - Orbital habitats have no infrastructure: the human text speaks of worlds.
 - When a world turns uninhabitable with more people than infrastructure, they

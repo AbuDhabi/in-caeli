@@ -921,8 +921,16 @@ Goal: the additions to [human_design/politics.md](human_design/politics.md) and
   automatic allocation.
   Done when: tests cover the stability by share, that decadence does not rise,
   and what automation pays.
+  Replaced by M17.5: patronage there buys loyalty, as elsewhere.
 - [ ] **M17.4 Screens and balance.** Built and tested; waits for a human to look
   at the screens and to live through a civil war.
+- [x] **M17.5 Central government.** Its own faction and coups, a capital whose local
+  government can be disloyal and leave, as specified in
+  [design/politics.md](design/politics.md#central-government). Old saves give it
+  the capital's faction.
+  Done when: tests cover both kinds of coup and their loyalty, each part of the
+  capital's loyalty, a capital that leaves, the last world that cannot, and an
+  old save.
 
 ## M18 Bombardment and aliens
 

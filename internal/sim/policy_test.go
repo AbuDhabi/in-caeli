@@ -91,20 +91,20 @@ func TestPolicyPrices(t *testing.T) {
 		if h, m := partOf(w, home, p.String()), partOf(w, mars, p.String()); h != info.Stability+info.SeatStability || m != info.Stability {
 			t.Errorf("%v: stability %+g at home, %+g on Mars", p, h, m)
 		}
-		if h, m := loyaltyPart(w, home, p.String()), loyaltyPart(w, mars, p.String()); h != 0 || m != info.Loyalty {
+		if h, m := loyaltyPart(w, home, p.String()), loyaltyPart(w, mars, p.String()); h != info.Loyalty || m != info.Loyalty {
 			t.Errorf("%v: loyalty %+g at home, %+g on Mars", p, h, m)
 		}
 	}
 }
 
-// TestBannedPolicies checks that a coup in the capital, and only there, ends
-// the policies its new faction forbids.
+// TestBannedPolicies checks that a coup in the central government, and only
+// there, ends the policies its new faction forbids.
 func TestBannedPolicies(t *testing.T) {
 	w, home, mars := societyWorld()
 	for _, id := range []TechID{TechFederalCharter, TechCulturalPreservation, TechSocialCredit} {
 		w.learn(id)
 	}
-	if home.Faction != Populists || w.Apply(SetPolicy{Policy: PolicySocialCredit, On: true}) == nil {
+	if w.Ruling() != Populists || w.Apply(SetPolicy{Policy: PolicySocialCredit, On: true}) == nil {
 		t.Error("populists allowed social credit")
 	}
 	for _, p := range []PolicyID{PolicyFederation, PolicyHeritage} {
@@ -113,11 +113,11 @@ func TestBannedPolicies(t *testing.T) {
 		}
 	}
 	w.coup(mars, Militarists, true)
-	if w.banPolicies(); !w.Policies[PolicyFederation] {
-		t.Error("a coup on Mars ended the federation")
-	}
 	w.coup(home, Militarists, true)
-	w.coupStep()
+	if w.coupStep(); !w.Policies[PolicyFederation] {
+		t.Error("local coups ended the federation")
+	}
+	w.centralCoup(Militarists, true)
 	if w.Policies[PolicyFederation] || !w.Policies[PolicyHeritage] || !has(w, "forbid federation") {
 		t.Errorf("after the coup: federation %v, heritage programs %v", w.Policies[PolicyFederation], w.Policies[PolicyHeritage])
 	}
@@ -165,7 +165,7 @@ func TestPoliticalTechs(t *testing.T) {
 
 	mars.Faction = Militarists
 	enact(t, w, PolicyLiquidDemocracy)
-	home.Faction = Populists
+	w.Central.Faction = Populists
 	if got := loyaltyPart(w, mars, "another faction in power"); got != -10 {
 		t.Errorf("liquid democracy: another faction costs %g, want -10", got)
 	}

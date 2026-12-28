@@ -109,7 +109,7 @@ func TestCivilWarLost(t *testing.T) { // by the rebels
 	if got := w.IndustryPoints(mars); !near(got, 0.75*made) || w.Met(mars, JobLifeSupport) != food {
 		t.Errorf("industry %g of %g, life support %g of %g", got, made, w.Met(mars, JobLifeSupport), food)
 	}
-	if w.coupChance(mars) != 0 || w.restless(mars) {
+	if w.coupChance(mars, mars.NextCoup) != 0 || w.restless(mars) {
 		t.Error("coups or demands during a civil war")
 	}
 	days := fightCivilWar(t, w, mars)
@@ -195,7 +195,7 @@ func TestSwitchSides(t *testing.T) {
 	if !near(w.GroundDefense(mars), theirs+off) || !near(w.RebelStrength(mars), ours-off) {
 		t.Errorf("strengths %g and %g, were %g and %g", w.GroundDefense(mars), w.RebelStrength(mars), ours, theirs)
 	}
-	if home.Loyalty != 100 || home.Stability != 65 || mars.Loyalty != 35 || mars.Stability != 45 {
+	if home.Loyalty != 75 || home.Stability != 65 || mars.Loyalty != 35 || mars.Stability != 45 {
 		t.Errorf("home %g and %g, Mars %g and %g", home.Loyalty, home.Stability, mars.Loyalty, mars.Stability)
 	}
 	if fightCivilWar(t, w, mars); mars.Owner != 0 || mars.Faction != Moralists {

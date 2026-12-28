@@ -12,6 +12,7 @@ type PolityID int32
 // populous. The player learns of it only once there is contact.
 func (w *World) secede(cs ...*Colony) *Polity {
 	p := Polity{ID: PolityID(len(w.Polities) + 1), Level: -1, Left: w.Time}
+	seat := w.Capital()
 	for _, c := range cs {
 		c.Owner, c.TowedBy = p.ID, 0
 		c.Queue, c.Proposals, c.DemandUntil = nil, nil, 0
@@ -29,6 +30,9 @@ func (w *World) secede(cs ...*Colony) *Polity {
 		if c != main {
 			w.event(EventSecession, c.ID, false, "%s has seceded and joined the %s", c.Name, p.Name)
 		}
+	}
+	if now := w.Capital(); now != nil && now != seat {
+		w.event(EventRegimeChange, now.ID, false, "The central government moved from %s to %s", seat.Name, now.Name)
 	}
 	return &w.Polities[len(w.Polities)-1]
 }

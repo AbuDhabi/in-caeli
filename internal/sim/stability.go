@@ -72,9 +72,6 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if s := fullSurplus(w.Met(c, JobIndulgences)); s > 0 {
 		parts = append(parts, Cause{"indulgence surplus", indulgenceStability * s})
 	}
-	if v := w.Patronage(c); v > 0 && c == w.Capital() {
-		parts = append(parts, Cause{"patronage", v})
-	}
 	if v := hierarchyOrder * w.trait(c, Hierarchy); v != 0 {
 		parts = append(parts, Cause{"their sense of rank", v})
 	}
@@ -94,8 +91,13 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if c.CivilWar != nil {
 		parts = append(parts, Cause{"civil war", -civilWarStability})
 	}
-	if s := w.coupShockOf(c); s > 0 {
+	if s := w.coupShockOf(c.NextCoup); s > 0 {
 		parts = append(parts, Cause{"coup", -s})
+	}
+	capital := w.Capital()
+	seat := capital != nil && c.ID == capital.ID
+	if s := w.coupShockOf(w.Central.NextCoup); s > 0 && seat {
+		parts = append(parts, Cause{"coup in the central government", -s})
 	}
 	if w.Research.Known[TechMediaAnalytics] {
 		parts = append(parts, Cause{Techs[TechMediaAnalytics].Name, mediaStability})
@@ -107,10 +109,9 @@ func (w *World) StabilityBreakdown(c *Colony) []Cause {
 	if exploited > 0 && !w.Research.Known[TechGeneDrives] {
 		parts = append(parts, Cause{"exploited biospheres", -float64(min(exploited, biosphereMax))})
 	}
-	capital := w.Capital()
 	for p := range NumPolicies {
 		v := Policies[p].Stability
-		if capital != nil && c.ID == capital.ID {
+		if seat {
 			v += Policies[p].SeatStability
 		}
 		if v != 0 && w.policyOn(p) {

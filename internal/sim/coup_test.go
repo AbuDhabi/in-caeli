@@ -31,7 +31,7 @@ func TestCoupChance(t *testing.T) {
 		if tt.change != nil {
 			tt.change(w, c)
 		}
-		if got := w.coupChance(c); !closeTo(got, tt.want) {
+		if got := w.coupChance(c, c.NextCoup); !closeTo(got, tt.want) {
 			t.Errorf("%s: %g a year, want %g", tt.name, got, tt.want)
 		}
 	}
@@ -57,7 +57,7 @@ func TestCoupWeights(t *testing.T) {
 	c.Faction = Moralists
 	check := func(name string, want [NumFactions]float64) {
 		t.Helper()
-		got := w.coupWeights(c)
+		got := w.coupWeights(c, c.Faction)
 		for f := range NumFactions {
 			if !closeTo(got[f], want[f]) {
 				t.Errorf("%s: weights %v, want %v", name, got, want)
@@ -81,7 +81,7 @@ func TestCoupWeights(t *testing.T) {
 	const n = 10000
 	var drawn [NumFactions]int
 	for range n {
-		drawn[w.pretender(c)]++
+		drawn[w.pretender(c, c.Faction)]++
 	}
 	if share := float64(drawn[Moralists]) / n; drawn[Militarists] != 0 || math.Abs(share-0.75) > 0.03 {
 		t.Errorf("drawn %v", drawn)
@@ -148,39 +148,67 @@ func TestCoupStep(t *testing.T) {
 	}
 }
 
-// TestCoupInCapital checks the loyalty of a colony when the capital's faction
-// leaves it and comes back.
-func TestCoupInCapital(t *testing.T) {
+// TestCentralCoup checks that a local coup in the capital and one in the
+// central government are apart, and what each does to loyalty.
+func TestCentralCoup(t *testing.T) {
 	w, home, mars := loyaltyWorld()
-	same := w.LoyaltyTarget(mars)
-	mars.Loyalty = same
+	atHome, onMars := w.LoyaltyTarget(home), w.LoyaltyTarget(mars)
+	check := func(name string, h, m float64) {
+		t.Helper()
+		if gh, gm := w.LoyaltyTarget(home), w.LoyaltyTarget(mars); !near(gh, atHome-h) || !near(gm, onMars-m) {
+			t.Errorf("%s: loyalty at home %g, was %g; on Mars %g, was %g", name, gh, atHome, gm, onMars)
+		}
+	}
 	w.coup(home, Moralists, true)
-	if got := w.LoyaltyTarget(mars); !near(got, same-factionLoyalty) {
-		t.Errorf("after a coup in the capital: target %g, was %g", got, same)
+	if w.Ruling() != Populists || w.Central.NextCoup != 0 {
+		t.Errorf("a local coup in the capital: %+v", w.Central)
 	}
-	w.loyaltyStep()
-	if mars.Loyalty >= same || home.Loyalty != 100 {
-		t.Errorf("a month later: loyalty %g, was %g; the capital's %g", mars.Loyalty, same, home.Loyalty)
+	check("a local coup in the capital", factionLoyalty, 0)
+	home.NextCoup = 0
+	w.centralCoup(Militarists, false)
+	if w.Ruling() != Populists || partOf(w, home, "coup in the central government") != -coupShock || partOf(w, mars, "coup in the central government") != 0 {
+		t.Errorf("a failed central coup: %+v, stability %v", w.Central, w.StabilityBreakdown(home))
 	}
-	w.coup(mars, Moralists, true) // Mars follows
-	if got := w.LoyaltyTarget(mars); !near(got, same) {
-		t.Errorf("after the same coup on Mars: target %g, want %g", got, same)
+	w.centralCoup(Moralists, true)
+	if w.Ruling() != Moralists || home.Faction != Moralists || mars.Faction != Populists || home.NextCoup != 0 {
+		t.Errorf("a central coup: %+v", w.Central)
 	}
-	if w.Ruling() != Moralists {
-		t.Errorf("the capital is ruled by %v", w.Ruling())
+	check("the same in the central government", 0, factionLoyalty)
+}
+
+// TestCentralCoupStep checks that central coups come as often as those of the
+// capital would, and never by those in power.
+func TestCentralCoupStep(t *testing.T) {
+	w, c := bareColony(1e6)
+	const years = 2000
+	attempts, changes := 0, 0
+	for range years * 12 {
+		w.Time += Year / 12
+		c.Stability, c.NextCoup = 0, w.Time+1 // no local ones
+		before := w.Central
+		w.coupStep()
+		if w.Central.NextCoup != before.NextCoup {
+			attempts++
+			if w.Ruling() != before.Faction {
+				changes++
+			}
+		}
+	}
+	if want := years / (10 + 1/0.31); math.Abs(float64(attempts)-want) > 0.15*want || math.Abs(float64(changes)/float64(attempts)-0.75) > 0.12 {
+		t.Errorf("%d attempts and %d changes in %d years, want about %.0f attempts", attempts, changes, years, want)
 	}
 }
 
 func TestLikelyCoup(t *testing.T) {
 	w, c := bareColony(1e6)
-	if got := w.LikelyCoup(c); got != Militarists {
+	if got := w.LikelyCoup(c, c.Faction); got != Militarists {
 		t.Errorf("content: %v", got)
 	}
-	if c.Decadence = 1; w.LikelyCoup(c) != Moralists {
-		t.Errorf("decadent: %v", w.LikelyCoup(c))
+	if c.Decadence = 1; w.LikelyCoup(c, c.Faction) != Moralists {
+		t.Errorf("decadent: %v", w.LikelyCoup(c, c.Faction))
 	}
 	c.Faction = Moralists
-	if w.LikelyCoup(c) == Moralists {
+	if w.LikelyCoup(c, c.Faction) == Moralists {
 		t.Error("those in power attempt a coup")
 	}
 }

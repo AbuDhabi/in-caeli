@@ -2,7 +2,7 @@ package sim
 
 import "slices"
 
-// Coups change the faction in power on a world. See
+// Coups change the faction in power on a world or in the central government. See
 // docs/design/politics.md#coups.
 
 const (
@@ -14,15 +14,17 @@ const (
 	coupForts     = 0.1       // taken off by fortifications
 	coupShock     = 20        // stability lost at first after an attempt
 	coupShockTime = 2 * Year  // over which that fades
-	coupPause     = 10 * Year // least time between attempts on a world
+	coupPause     = 10 * Year // least time between attempts on a government
 
 	surveillanceCoup = 0.5 // risk multiplier under total surveillance
 	secureCoup       = 0.5 // the same under secure communications
 )
 
-// coupChance returns the chance of a coup attempt at colony c, a year.
-func (w *World) coupChance(c *Colony) float64 {
-	if c.Population() == 0 || c.Uprising != nil || c.CivilWar != nil || w.Time < c.NextCoup {
+// coupChance returns the chance of a coup attempt at colony c, a year, against
+// a government that is safe until next: the one of c or, in the capital, the
+// central one.
+func (w *World) coupChance(c *Colony, next Time) float64 {
+	if c.Population() == 0 || c.Uprising != nil || c.CivilWar != nil || w.Time < next {
 		return 0
 	}
 	p := coupRisk + coupUnrest*max(0, coupStability-c.Stability)
@@ -45,8 +47,8 @@ func (w *World) coupOdds(c *Colony) float64 {
 }
 
 // coupWeights returns how likely each faction is to attempt a coup at colony
-// c, relative to the others. The one in power has 0.
-func (w *World) coupWeights(c *Colony) [NumFactions]float64 {
+// c, relative to the others. The ruling one has 0.
+func (w *World) coupWeights(c *Colony, ruling Faction) [NumFactions]float64 {
 	militarists := 2 + min(2, float64(w.Wars()))
 	if c.Blockaded {
 		militarists++
@@ -56,26 +58,27 @@ func (w *World) coupWeights(c *Colony) [NumFactions]float64 {
 		Militarists: militarists,
 		Moralists:   1 + 4*c.Decadence,
 	}
-	weights[c.Faction] = 0
+	weights[ruling] = 0
 	return weights
 }
 
 // LikelyCoup returns the faction that is the most likely to attempt a coup at
-// colony c.
-func (w *World) LikelyCoup(c *Colony) Faction {
-	weights := w.coupWeights(c)
+// colony c against the ruling one.
+func (w *World) LikelyCoup(c *Colony, ruling Faction) Faction {
+	weights := w.coupWeights(c, ruling)
 	return Faction(slices.Index(weights[:], slices.Max(weights[:])))
 }
 
-// pretender draws the faction that attempts a coup at colony c.
-func (w *World) pretender(c *Colony) Faction {
-	weights := w.coupWeights(c)
+// pretender draws the faction that attempts a coup at colony c against the
+// ruling one.
+func (w *World) pretender(c *Colony, ruling Faction) Faction {
+	weights := w.coupWeights(c, ruling)
 	sum := 0.0
 	for _, v := range weights {
 		sum += v
 	}
 	x := w.rand().Float64() * sum
-	last := c.Faction
+	last := ruling
 	for f, v := range weights {
 		if v == 0 {
 			continue
@@ -88,42 +91,54 @@ func (w *World) pretender(c *Colony) Faction {
 	return last
 }
 
-// coup has faction f attempt a coup at colony c.
+// coup has faction f attempt a coup against the local government of colony c.
 func (w *World) coup(c *Colony, f Faction, succeeds bool) {
 	c.NextCoup = w.Time + coupPause
-	place := c.Name
-	if c == w.Capital() {
-		place += ", the capital"
-	}
 	if !succeeds {
-		w.event(EventRegimeChange, c.ID, false, "%s: the %v attempted a coup and failed; the %v stay in power", place, f, c.Faction)
+		w.event(EventRegimeChange, c.ID, false, "%s: the %v attempted a coup and failed; the %v stay in power", c.Name, f, c.Faction)
 		return
 	}
 	old := c.Faction
 	c.Faction = f
 	c.Target = w.limited(c, c.Target)
-	w.event(EventRegimeChange, c.ID, false, "%s: a coup put the %v in power in place of the %v", place, f, old)
+	w.event(EventRegimeChange, c.ID, false, "%s: a coup put the %v in power in place of the %v", c.Name, f, old)
 }
 
-// coupShockOf returns the stability colony c still loses to its last coup
-// attempt.
-func (w *World) coupShockOf(c *Colony) float64 {
-	if c.NextCoup == 0 {
+// centralCoup has faction f attempt a coup against the central government. If
+// it succeeds, the policies f forbids end.
+func (w *World) centralCoup(f Faction, succeeds bool) {
+	seat, old := w.Capital(), w.Central.Faction
+	w.Central.NextCoup = w.Time + coupPause
+	if !succeeds {
+		w.event(EventRegimeChange, seat.ID, false, "The %v attempted a coup against the central government and failed; the %v stay in power", f, old)
+		return
+	}
+	w.Central.Faction = f
+	w.event(EventRegimeChange, seat.ID, false, "A coup put the %v in power in the central government in place of the %v", f, old)
+	w.banPolicies()
+}
+
+// coupShockOf returns the stability still lost to the last coup attempt
+// against a government that is safe until next.
+func (w *World) coupShockOf(next Time) float64 {
+	if next == 0 {
 		return 0
 	}
-	since := w.Time - (c.NextCoup - coupPause)
+	since := w.Time - (next - coupPause)
 	return coupShock * max(0, 1-w.forgetting()*float64(since)/float64(coupShockTime))
 }
 
 // coupStep runs monthly: it rolls for a coup at each colony of the player's
-// and ends the policies the capital now forbids.
+// and in the central government, whose chances are those of the capital.
 func (w *World) coupStep() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || w.rand().Float64() >= w.coupChance(c)/12 {
+		if c.Owner != 0 || w.rand().Float64() >= w.coupChance(c, c.NextCoup)/12 {
 			continue
 		}
-		w.coup(c, w.pretender(c), w.rand().Float64() < w.coupOdds(c))
+		w.coup(c, w.pretender(c, c.Faction), w.rand().Float64() < w.coupOdds(c))
 	}
-	w.banPolicies() // also when another world became the capital
+	if c := w.Capital(); c != nil && w.rand().Float64() < w.coupChance(c, w.Central.NextCoup)/12 {
+		w.centralCoup(w.pretender(c, w.Central.Faction), w.rand().Float64() < w.coupOdds(c))
+	}
 }

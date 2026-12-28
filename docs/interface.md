@@ -204,7 +204,7 @@ each scrolling by itself.
 
 | Column | Contents |
 |--------|----------|
-| 1 Government | The capital and its faction in power; what it limits and which of the policies known it forbids, in words. **Waiting for an answer**: each demand for independence with "Grant" and "Deny", each polity that wants to rejoin with "Accept" and "Refuse", and the time left. The mode of the politics automation, with its proposals in Advised mode. |
+| 1 Government | The central government: its faction in power, its seat (the capital), the faction of the local government there, and which of the policies known the central government forbids, in words. **Waiting for an answer**: each demand for independence with "Grant" and "Deny", each polity that wants to rejoin with "Accept" and "Refuse", and the time left. The mode of the politics automation, with its proposals in Advised mode. |
 | 2 Policies | The toggles: those whose technology is known, total mobilization only in a war. A forbidden one is off, dimmed, and says who forbids it. The tooltip gives effects in numbers, but the price in stability and loyalty with marks. |
 | 3 Worlds | A sortable table: name, faction in power, stability, loyalty, contact. Tooltips on stability and loyalty list the causes; the one on the faction gives its limits and which faction would be the likeliest to try a coup. Click selects the body, double click opens F4. |
 

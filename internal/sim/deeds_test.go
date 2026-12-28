@@ -91,7 +91,7 @@ func TestBombardmentPrice(t *testing.T) {
 			mars.Owner = 1
 			w.bombard(mars)
 		}
-		if got := w.Colonies[2].Loyalty; !near(got, tt.want) || home.Loyalty != 100 {
+		if got := w.Colonies[2].Loyalty; !near(got, tt.want) || !near(home.Loyalty, tt.want+50) {
 			t.Errorf("%s: loyalty %g, want %g; the capital's %g", tt.name, got, tt.want, home.Loyalty)
 		}
 	}

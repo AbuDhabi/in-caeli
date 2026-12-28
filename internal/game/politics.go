@@ -53,9 +53,10 @@ func (s *politicsScreen) government(l *rowList) {
 			l.line(line, tip, nil)
 		}
 	}
-	l.head("Capital: "+c.Name, "The home world, or our most populous world if that is lost.")
-	text("In power: "+c.Faction.String(), factionTipOf(w, c))
-	text("They want "+sim.FactionLimits(c.Faction)+" on this world.", "Every world follows the limits of its own faction in power.")
+	l.head("Central government", "Above the local governments of all worlds. They are loyal to it or not.")
+	text("In power: "+w.Ruling().String(), fmt.Sprintf("Local governments of another faction are less loyal.\nThe likeliest to attempt a coup: the %v.", w.LikelyCoup(c, w.Ruling())))
+	text("Seat: "+c.Name, "The capital: the home world, or our most populous world if that is lost. How stable it is decides how likely a coup against the central government is.")
+	text("Local government there: "+c.Faction.String(), "The capital has a local government like every world, with its own faction and loyalty.\n"+factionTipOf(w, c))
 	var banned []string
 	for id := range sim.NumPolicies {
 		if w.PolicyAvailable(id) && w.PolicyBanned(id) {
@@ -66,7 +67,7 @@ func (s *politicsScreen) government(l *rowList) {
 	if len(banned) > 0 {
 		forbidden = "They forbid " + strings.Join(banned, ", ") + "."
 	}
-	text(forbidden, "On every world. After a coup here the new faction ends the policies it forbids.")
+	text(forbidden, "On every world. After a coup in the central government the new faction ends the policies it forbids.")
 	s.answers(l)
 }
 
@@ -136,7 +137,11 @@ func (s *politicsScreen) answers(l *rowList) {
 		l.add(item{r: r[0], text: yes, cmd: onYes}, item{r: r[1], text: no, cmd: onNo})
 	}
 	for _, c := range demands {
-		ask(c.Name, "demands independence", "Granted: it becomes an independent state at peace. Denied, or no answer: its loyalty falls, and recovers over ten years.", c.DemandUntil,
+		seat := ""
+		if c == w.Capital() {
+			seat = "\nThis is the capital: if it leaves, the central government moves to our most populous other world."
+		}
+		ask(c.Name, "demands independence", "Granted: it becomes an independent state at peace. Denied, or no answer: its loyalty falls, and recovers over ten years."+seat, c.DemandUntil,
 			"Grant", "Deny", sim.AnswerDemand{Colony: c.ID, Grant: true}, sim.AnswerDemand{Colony: c.ID})
 	}
 	for _, p := range returns {
@@ -171,7 +176,7 @@ func policyTip(id sim.PolicyID) string {
 		lines = append(lines, title(strings.Join(points, ", "))+".")
 	}
 	for _, f := range info.Banned {
-		lines = append(lines, fmt.Sprintf("Forbidden by %v in power in the capital.", f))
+		lines = append(lines, fmt.Sprintf("Forbidden by %v in the central government.", f))
 	}
 	if ex := sim.Policies[id].Excludes; len(ex) > 0 {
 		names := make([]string, len(ex))

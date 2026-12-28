@@ -126,6 +126,7 @@ func Load(src io.Reader) (*World, error) {
 	}
 	var head struct {
 		Version int `json:"version"`
+		World   struct{ Central *Government }
 	}
 	var f saveFile
 	data, err := io.ReadAll(zr)
@@ -152,6 +153,9 @@ func Load(src io.Reader) (*World, error) {
 	w.rng = rand.New(w.rngSrc)
 	w.arm()
 	w.settleAll()
+	if c := w.Capital(); head.World.Central == nil && c != nil { // a save from before it had a faction of its own
+		w.Central = Government{Faction: c.Faction, NextCoup: c.NextCoup}
+	}
 	for i := range w.Colonies {
 		for j := range w.Colonies[i].Training { // saves from before orders had a date
 			if t := &w.Colonies[i].Training[j]; t.Ordered == 0 {

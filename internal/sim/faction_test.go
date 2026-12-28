@@ -121,8 +121,8 @@ func TestFactionsAtHome(t *testing.T) {
 	}
 }
 
-// TestNewColonyFaction checks that colonies start with the capital's faction,
-// also after the capital moved.
+// TestNewColonyFaction checks that colonies start with the faction of the
+// central government, also after the capital moved.
 func TestNewColonyFaction(t *testing.T) {
 	w := solarWorld()
 	w.SetStartFaction(Moralists)
@@ -132,10 +132,10 @@ func TestNewColonyFaction(t *testing.T) {
 	if got := w.Colonies[1].Faction; got != Moralists {
 		t.Errorf("the colony is ruled by %v", got)
 	}
-	w.Colonies[1].Faction = Militarists
+	w.Colonies[0].Faction, w.Colonies[1].Faction = Militarists, Militarists
 	w.Colonies[0].Owner = 1
 	w.addHabitat(StandardHabitat, 2, "test")
-	if got := w.Colonies[2].Faction; w.Capital().ID != 1 || got != Militarists {
+	if got := w.Colonies[2].Faction; w.Capital().ID != 1 || got != Moralists {
 		t.Errorf("capital %d, the habitat is ruled by %v", w.Capital().ID, got)
 	}
 }

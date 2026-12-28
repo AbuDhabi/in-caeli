@@ -59,10 +59,10 @@ func loyaltyTipOf(w *sim.World, c *sim.Colony) string {
 
 // factionTipOf explains the faction in power at colony c.
 func factionTipOf(w *sim.World, c *sim.Colony) string {
-	return fmt.Sprintf("Limits the targets: %s.\nThe likeliest to attempt a coup: the %v.", sim.FactionLimits(c.Faction), w.LikelyCoup(c))
+	return fmt.Sprintf("Limits the targets: %s.\nThe likeliest to attempt a coup: the %v.", sim.FactionLimits(c.Faction), w.LikelyCoup(c, c.Faction))
 }
 
 const (
 	stabilityTip = "How orderly the people are.\nFrom best to worst: placid, orderly, strikes (output 90%), riots (75%), insurgency (50%), anarchy (30%).\nThe worse, the less the people follow your targets for their work, and the likelier a coup or a civil war; rioters destroy facilities."
-	loyaltyTip   = "Of the government there to the capital.\nFrom best to worst: devoted, loyal, wavering, resentful, rebellious.\nA resentful world may demand independence, a rebellious one declare it. Patronage and warships in the system raise it."
+	loyaltyTip   = "Of the local government to the central government.\nFrom best to worst: devoted, loyal, wavering, resentful, rebellious.\nA resentful world may demand independence, a rebellious one declare it. Patronage and warships in the system raise it."
 )

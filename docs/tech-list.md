@@ -9,8 +9,8 @@ The names and their order are unchanged. The effects are those of the
 redesign ([roadmap M14](roadmap.md#m14-redesign)). Percentages multiply.
 
 A test compares this list with the game. "Stability" of a policy counts on every
-world, "loyalty" on every world but the capital; a faction forbids a policy when
-it is in power in the capital. See
+world, and so does "loyalty"; a faction forbids a policy when it is in power in the
+central government. See
 [design/politics.md](design/politics.md#policies).
 
 ## Physics
