@@ -481,6 +481,11 @@ it passes over a colony that it would starve on the way to or be stuck at.
 - **Resettlement automation**: idle passenger ships carry people from
   colonies marked as sources to destinations that can take them, the one
   with the fewest people first (see [economy.md](economy.md#moving-people)).
+  They leave a colony, loaded or empty, only with supplies for the whole trip.
+  A liner whose crew would starve on the way back to a source refuels first if
+  it can reach a refinery in the system, which makes the trip shorter, and
+  else waits at the colony. Away from any colony of ours, a liner that is
+  short of supplies restocks at one.
 
 ## Towing
 

@@ -306,7 +306,8 @@ func (w *World) tell(news []Event) {
 
 // returnToContact sends s, which has nothing to do, to the nearest place
 // where it has contact if it has none now, for automation a. It reports
-// whether s was out of contact.
+// whether s was out of contact. A ship stays at a colony of ours, where its
+// people are fed, if they would starve on the way.
 //
 // ponytail: that place is always a colony. A ship with a relay regains
 // contact on the way there, as soon as it is in range.
@@ -329,7 +330,7 @@ func (w *World) returnToContact(s *Ship, a *ShipAutomation) bool {
 	if near == nil {
 		return true
 	}
-	if to := w.haven(s, near, true).Body; to != s.Body {
+	if to := w.haven(s, near, true).Body; to != s.Body && (w.ownAt(s.Body, nil) == nil || w.reachesFed(s, to)) {
 		w.send(s, to, a, "to regain contact at")
 	}
 	return true

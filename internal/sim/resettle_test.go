@@ -111,3 +111,42 @@ func TestResettlement(t *testing.T) {
 		t.Error("accepted proposal not carried out")
 	}
 }
+
+// An empty liner does not starve its crew on the way back to a source: it
+// refuels first where it can, and waits at the colony where it cannot.
+func TestLinerFeedsCrew(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		days  float64 // supplies
+		crew  bool
+		depot bool   // a refinery on a moon of Mars
+		want  BodyID // NoBody: it stays
+	}{
+		{"supplied", 1e5, true, false, 0},
+		{"hungry", 5, true, false, NoBody},
+		{"hungry, refinery near", 5, true, true, 3},
+		{"no crew", 5, false, false, 0},
+	} {
+		w, mars, s := resettleWorld()
+		w.Bodies = append(w.Bodies, w.Bodies[2])
+		moon := &w.Bodies[3]
+		moon.ID, moon.Name, moon.Parent, moon.Orbit.A = 3, "Moon", mars.Body, 1e7
+		if tt.depot {
+			w.Colonies = append(w.Colonies, Colony{ID: 2, Name: "Depot", Body: 3})
+			w.Colonies[2].Facilities[Refinery] = true
+		}
+		s.Body, s.Propellant = 2, s.Stats.Propellant/2
+		s.Supplies = tt.days * float64(s.Crew)
+		if !tt.crew {
+			s.Crew, s.Stats.Crew, s.Stats.Automated = 0, 0, true
+		}
+		want := tt.want
+		if want == 0 {
+			want = w.Home
+		}
+		w.resettlement(false)
+		if got := s.TripTarget(); want == NoBody && s.Trip != nil || want != NoBody && got != want {
+			t.Errorf("%s: trip to %d, want %d", tt.name, got, want)
+		}
+	}
+}
