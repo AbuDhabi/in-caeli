@@ -9,11 +9,18 @@ world or habitat). Low stability means the masses are angry about something, as 
 elites. It is represented internally as a number, but to the player as a verbal category, hiding
 the exact number.
 
+## Central Government
+
+Each world has a local government, whereas above them all sits the central government. It has a
+seat on the capital world, but even on the capital world there a distinct local interests. The
+central government has a faction alignment just like local governments, but does not need to be
+the same faction as the local government of the capital world (this does cause the usual loyalty
+problem, however).
+
 ## Loyalty
 
 Each world has a loyalty metric, representing the local government's loyalty to the central 
 government. It is also only verbally communicated to the player, much like decadence and stability.
-Since the capital world represents the central government, it has a complete loyalty to itself.
 
 Factors affecting loyalty between capital and other worlds:
 - Relative strength (tiny colonies more loyal than populous ones).
@@ -68,9 +75,6 @@ This may even happen to the capital, changing the ruling faction (or not).
 Ruling elites typically expect to receive some level of patronage in exchange for loyalty. The
 Patronage job allocation does just this - the more you assign to it, the more loyalty you receive,
 but the allocation does nothing else, so it competes with actually productive allocations.
-
-The capital world is unaffected by loyalty, so there the Patronage allocation boosts stability
-without the drawback of increasing decadence like extra Indulgences allocation does.
 
 ## Civil wars
 
