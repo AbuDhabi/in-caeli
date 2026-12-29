@@ -273,7 +273,8 @@ A habitat is built like a ship but is a colony (see
 - Out of supplies, a ship loses 5% of its crew, passengers and soldiers who
   are awake per day, at least one person. See
   [Losing crew or automation](#losing-crew-or-automation).
-- Automated ships need supplies only for the people they carry.
+- Automated ships need supplies only for the people they carry. Their stores
+  are filled like any other ship's, also while nobody is aboard.
 - A trip longer than the supplies last is refused, except that a ship may
   always head for a player colony when only its crew goes hungry on the way.
 - A ship whose supplies are gone (less than a day left) may go anywhere: its

@@ -141,7 +141,8 @@ var classLineTips = map[string]string{
 	"Hulls":    "One hull carries 125 t of other modules, more with kilometer-scale trusses, and adds 50 hull points. The designer keeps as many hulls as the ship needs, and as many automation modules (one per 1 000 t of dry mass) if it has any. Set a number by hand to overrule that, or set it to 0 to hand it back.",
 	"Delta-v":  "Total speed change the propellant allows: with full tanks. A trip may use half of it.",
 	"Accel.":   "Acceleration with full tanks; sets trip times.",
-	"Supplies": "Days the crew and a full load of colonists or passengers can go before restocking at a colony of ours. People in cryo modules use none.",
+	"Crew":     "The people who run the ship and its modules, construction modules too. With enough automation modules it has none, and crew quarters do nothing. Colonists, passengers and soldiers come aboard all the same; their modules house them.",
+	"Supplies": "Days the crew and a full load of colonists, passengers and soldiers can go before restocking at a colony of ours. People in cryo modules use none.",
 	"Warp":     "Light-years a day between systems, burning helium-3 from the warp fuel tanks: 1 t to start and 0.5 t per light-year. Only giants supply it, to fuel scoops or to a refinery of ours in orbit.",
 	"Power":    "Kilowatts the modules use, and what nuclear reactors (anywhere) and solar reactors (at 1 AU from a Sun-like star) make. Farther out, solar reactors make less, and survey instruments, fuel scoops, construction modules, weapons and defenses slow down.",
 	"Price":    "Industry points to build one. In-orbit additive manufacturing and other technologies make each point count for more.",
@@ -158,8 +159,8 @@ func componentTip(c *sim.Component) string {
 	add(true, "Mass %g t, %s industry points.", c.Mass/1000, formatNumber(c.Points))
 	add(c.Thrust > 0, "Thrust %g kN, exhaust %g km/s.", c.Thrust/1000, c.ExhaustVelocity/1000)
 	add(c.Propellant > 0, "Propellant %g t.", c.Propellant/1000)
-	add(c.Crew > 0, "Crew %d.", c.Crew)
-	add(c.Berths > 0, "Berths %d.", c.Berths)
+	add(c.Crew > 0, "Crew %d, or none on an automated ship.", c.Crew)
+	add(c.Berths > 0, "Berths for %d crew. An automated ship has no use for them.", c.Berths)
 	add(c.Supplies > 0, "Supplies %g person-days.", c.Supplies)
 	add(c.Automates > 0, "Flies %g t of dry ship mass without a crew. The designer adds as many as the ship needs.", c.Automates/1000)
 	add(c.Survey > 0, "Survey %g points a day.", c.Survey)
@@ -236,21 +237,28 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 		fmt.Sprintf("Delta-v     %.1f km/s", st.DeltaV(st.Propellant, 0)/1e3),
 		fmt.Sprintf("Accel.      %.2f m/s² full", st.Acceleration(st.Propellant, 0)),
 	}
-	if st.Automated {
-		ls = append(ls, "Automated, no crew")
-	} else {
-		ls = append(ls, fmt.Sprintf("Crew        %d (berths %d)", st.Crew, st.Berths))
-	}
-	if st.Eaters() > 0 {
-		ls = append(ls, fmt.Sprintf("Supplies    %.0f days", st.SupplyDays()))
-	}
-	add := func(ok bool, format string, v any) {
+	add := func(ok bool, format string, v ...any) {
 		if ok {
-			ls = append(ls, fmt.Sprintf(format, v))
+			ls = append(ls, fmt.Sprintf(format, v...))
 		}
 	}
-	add(st.Colonists > 0, "Colonists   %d", st.Colonists)
-	add(st.Passengers > 0, "Passengers  %d", st.Passengers)
+	replaced := 0 // crew the modules would need without automation
+	for _, p := range c.Parts {
+		replaced += sim.ShipComponents[p.Component].Crew * p.Count
+	}
+	add(!st.Automated, "Crew        %d (berths %d)", st.Crew, st.Berths)
+	add(st.Automated, "Crew        0, automation replaces %d", replaced)
+	add(st.Automated && st.Berths > 0, "  %d berths unused", st.Berths)
+	add(st.Colonists > 0, "Colonists   up to %d", st.Colonists)
+	add(st.Passengers > 0, "Passengers  up to %d", st.Passengers)
+	add(st.Troops > 0, "Soldiers    up to %.0f", st.Troops)
+	if n := st.Eaters(); n > 0 {
+		add(true, "Supplies    %.0f days for %d awake", st.SupplyDays(), n)
+	} else {
+		add(st.Supplies > 0, "Supplies    unused, nobody aboard is awake")
+	}
+	asleep := st.Asleep + int64(st.TroopsAsleep)
+	add(asleep > 0, "  %d in cryo use none", asleep)
 	add(st.Cargo > 0, "Cargo       %s t", formatNumber(st.Cargo))
 	add(st.Cargo > 0, "  Delta-v loaded %.1f km/s", st.DeltaV(st.Propellant, 1000*st.Cargo)/1e3)
 	add(st.Survey > 0, "Survey      %g points a day", st.Survey)
@@ -262,7 +270,6 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	add(st.Build > 0, "Builds      %g points a day", st.Build)
 	add(st.Repair > 0, "Self-repair %g%% a day", 100*st.Repair)
 	add(st.Replicate > 0, "Copies itself with %g points a day", st.Replicate)
-	add(st.Troops > 0, "Soldiers    %.0f", st.Troops)
 	add(st.Scoop > 0, "Scoops      %g t/day of each fuel at a giant", st.Scoop)
 	if use, nuclear, solar := w.Power(&base); use+nuclear+solar > 0 {
 		ls = append(ls, fmt.Sprintf("Power       %.0f of %.0f kW", use/1e3, (nuclear+solar)/1e3))

@@ -247,12 +247,16 @@ each scrolling by itself:
    habitats it can build where it is. "Design a ship class" opens the class
    designer in place of the columns.
 
-Ship details show propellant and helium-3, cargo and where it was made, supplies in days, crew, people
-aboard, soldiers, power share, hull, firepower with its range, missiles left,
+Ship details show propellant and helium-3, crew, people
+aboard, soldiers, supplies in days and for how many people awake, cargo and where it was made, power share, hull, firepower with its range, missiles left,
 interception, jamming and contact. A ship
 short of [crew or automation](design/ships.md#losing-crew-or-automation) shows
 how much is left and the strength it works at. One that drifts for want of them
-shows when it is lost; the ship list says that it drifts too. Automation
+shows when it is lost; the ship list says that it drifts too. An automated ship
+shows a crew of 0, but still its colonists, passengers and soldiers, how full
+its stores are when nobody aboard is awake, and how many sleep in cryo. The class
+designer shows the same for a full ship, with the crew that automation replaces
+and any berths that it leaves unused. Automation
 rows for survey, resettlement, trade, defense and comet towing are at the bottom of
 column 1.
 

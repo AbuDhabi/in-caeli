@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -47,8 +48,57 @@ func TestAutomatedClassSupplies(t *testing.T) {
 	}
 	cl.Set(sim.CompColony, 1)
 	w.FitStructure(&cl, true, true)
-	if ls := strings.Join(classLines(w, &cl), "\n"); !strings.Contains(ls, "Supplies    730 days") {
+	if ls := strings.Join(classLines(w, &cl), "\n"); !strings.Contains(ls, "Supplies    730 days for 10000 awake") {
 		t.Errorf("no supplies for the colonists in\n%s", ls)
+	}
+}
+
+// The numbers of an automated ship name the people it carries and what its
+// crew quarters and stores are good for, in the designer and in flight.
+func TestAutomatedShipPeople(t *testing.T) {
+	w := testGame(t, 1280, 720, 1).world
+	for _, tt := range []struct {
+		name   string
+		module sim.ComponentType
+		aboard sim.Ship
+		class  []string
+		ship   []string
+	}{
+		{"construction", sim.CompConstruction, sim.Ship{},
+			[]string{"Supplies    unused, nobody aboard is awake"},
+			[]string{"Supplies    100% full, nobody aboard is awake"}},
+		{"colony", sim.CompColony, sim.Ship{Colonists: 5000},
+			[]string{"Colonists   up to 10000", "Supplies    730 days for 10000 awake"},
+			[]string{"Colonists   5000 of 10000", "Supplies    1461 days for 5000 awake"}},
+		{"empty liner", sim.CompPassenger, sim.Ship{},
+			[]string{"Passengers  up to 10000", "Supplies    730 days for 10000 awake"},
+			[]string{"Passengers  0 of 10000", "Supplies    100% full, nobody aboard is awake"}},
+		{"cryo colony", sim.CompCryoColony, sim.Ship{Colonists: 10000},
+			[]string{"Colonists   up to 10000", "Supplies    unused, nobody aboard is awake", "  10000 in cryo use none"},
+			[]string{"Colonists   10000 of 10000", "Supplies    100% full, nobody aboard is awake", "  10000 in cryo use none"}},
+		{"troops", sim.CompTroopBay, sim.Ship{Marines: 1000},
+			[]string{"Soldiers    up to 1000", " days for 1000 awake"},
+			[]string{"Soldiers    1,000 of 1,000", " days for 1000 awake"}},
+	} {
+		cl := sim.ShipClass{Name: "Probe", Parts: []sim.Part{{Component: sim.CompThermalRocket, Count: 1}, {Component: sim.CompTank, Count: 1},
+			{Component: sim.CompQuarters, Count: 1}, {Component: sim.CompSupplies, Count: 1}, {Component: sim.CompAutomation, Count: 1}, {Component: tt.module, Count: 1}}}
+		w.FitStructure(&cl, true, true)
+		crew := 2 + sim.ShipComponents[tt.module].Crew
+		ls := strings.Join(classLines(w, &cl), "\n")
+		for _, want := range append(tt.class, fmt.Sprintf("Crew        0, automation replaces %d", crew), "  20 berths unused") {
+			if !strings.Contains(ls, want) {
+				t.Errorf("%s class: no %q in\n%s", tt.name, want, ls)
+			}
+		}
+		s := tt.aboard
+		s.Stats = cl.Stats()
+		s.Supplies = s.Stats.Supplies
+		ls = shipDetails(w, &s)
+		for _, want := range append(tt.ship, "Crew        0, automated") {
+			if !strings.Contains(ls, want) {
+				t.Errorf("%s ship: no %q in\n%s", tt.name, want, ls)
+			}
+		}
 	}
 }
 

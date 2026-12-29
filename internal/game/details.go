@@ -223,12 +223,13 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	if st.WarpFuel > 0 {
 		line("Helium-3    %.0f of %.0f t", s.WarpFuel, st.WarpFuel)
 	}
-	switch {
-	case s.AutomationLost > 0:
+	if s.AutomationLost > 0 {
 		left, _ := s.Automation()
 		line("Automation  %d of %d modules left", left, left+s.AutomationLost)
+	}
+	switch {
 	case st.Automated:
-		line("Automated, no crew")
+		line("Crew        0, automated")
 	case s.Crew >= st.Crew:
 		line("Crew        %d", s.Crew)
 	default:
@@ -237,14 +238,27 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	if staff := s.Staff(); staff < 1 {
 		line("Works at    %.0f%% of full strength", 100*staff)
 	}
-	if s.Eaters() > 0 {
-		line("Supplies    %.0f days", s.SupplyDays())
-	}
 	switch {
 	case st.Passengers > 0:
 		line("Passengers  %d of %d", s.Colonists, st.PeopleCapacity())
-	case s.Colonists > 0:
-		line("Colonists   %d", s.Colonists)
+	case st.Colonists > 0:
+		line("Colonists   %d of %d", s.Colonists, st.Colonists)
+	}
+	if st.Troops > 0 {
+		line("Soldiers    %s of %s", formatNumber(s.Soldiers()), formatNumber(st.Troops))
+	} else if n := s.PrizeCrew(); n > 0 {
+		line("Prize crew  %s marines", formatNumber(n))
+	}
+	if s.Soldiers() > 0 {
+		line("  %s", forcesText(s.Army, s.Marines, s.RobotArmy, s.RobotMarines))
+	}
+	if n := s.Eaters(); n > 0 {
+		line("Supplies    %.0f days for %d awake", s.SupplyDays(), n)
+	} else if st.Supplies > 0 {
+		line("Supplies    %.0f%% full, nobody aboard is awake", 100*s.Supplies/st.Supplies)
+	}
+	if n := s.People() - s.Eaters(); n > 0 {
+		line("  %d in cryo use none", n)
 	}
 	if st.Cargo > 0 {
 		line("Cargo       %s of %s t", formatNumber(s.Cargo), formatNumber(st.Cargo))
@@ -290,14 +304,6 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	}
 	if st.Jamming > 0 {
 		line("Jamming     %.0f%% of enemy fire", 100*min(st.Jamming, 0.5))
-	}
-	if st.Troops > 0 {
-		line("Soldiers    %s of %s", formatNumber(s.Soldiers()), formatNumber(st.Troops))
-	} else if n := s.PrizeCrew(); n > 0 {
-		line("Prize crew  %s marines", formatNumber(n))
-	}
-	if s.Soldiers() > 0 {
-		line("  %s", forcesText(s.Army, s.Marines, s.RobotArmy, s.RobotMarines))
 	}
 	return sb.String()
 }

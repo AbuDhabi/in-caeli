@@ -777,6 +777,8 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 	lines := []string{"Costs " + formatNumber(st.Points) + " industry points.", fmt.Sprintf("Delta-v %.1f km/s.", st.DeltaV(st.Propellant, 0)/1e3)}
 	if !st.Automated {
 		lines = append(lines, fmt.Sprintf("Crew %d.", st.Crew))
+	} else {
+		lines = append(lines, "Automated, needs no crew.")
 	}
 	if st.Survey > 0 {
 		lines = append(lines, fmt.Sprintf("Survey %g points a day.", st.Survey))

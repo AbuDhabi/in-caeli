@@ -78,7 +78,7 @@ func (w *World) launchAt(b BodyID, c *Colony, cl *ShipClass, s ClassStats, build
 			sh.Colonists = c.takePeople(s.Colonists)
 		}
 	}
-	sh.resupply()
+	sh.Supplies = s.Supplies
 	w.service(&sh)
 	w.Ships = append(w.Ships, sh)
 	w.event(EventShipBuilt, id, false, "%s: launched %s (%s)", builder, sh.Name, cl.Name)
@@ -104,7 +104,7 @@ func (w *World) service(s *Ship) {
 			s.Crew += int(c.takePeople(n))
 		}
 	}
-	s.resupply()
+	s.Supplies = s.Stats.Supplies // also with nobody aboard yet
 	if w.ownAt(s.Body, (*Colony).rearms) != nil {
 		s.Fired = [numWeapons]int{}
 	}
@@ -113,14 +113,6 @@ func (w *World) service(s *Ship) {
 		if w.Bodies[s.Body].Kind.IsGiant() {
 			s.WarpFuel = s.Stats.WarpFuel
 		}
-	}
-}
-
-// resupply fills s's stores. An automated ship that can carry people awake
-// takes supplies before anyone is aboard.
-func (s *Ship) resupply() {
-	if s.Crew > 0 || s.Stats.Eaters() > 0 {
-		s.Supplies = s.Stats.Supplies
 	}
 }
 
