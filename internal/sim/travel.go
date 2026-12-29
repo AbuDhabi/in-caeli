@@ -182,7 +182,7 @@ func (w *World) planTrip(s *Ship, target BodyID, with *pace) (Trip, float64, err
 	}
 	// A ship may always head for a colony of ours to restock, even if the crew
 	// goes hungry on the way, but not with hungry passengers or soldiers.
-	restock := s.awake() == 0 && s.awakeTroops() == 0 && w.ownAt(target, nil) != nil
+	restock := s.awake() == 0 && (s.awakeTroops() == 0 || s.PrizeCrew() > 0) && w.ownAt(target, nil) != nil
 	// Once the supplies are gone people starve wherever the ship is, so it may
 	// go anywhere (human). At a colony of ours they are fed.
 	starving := s.Eaters() > 0 && s.SupplyDays() < 1 && (s.Trip != nil || w.ownAt(s.Body, nil) == nil)

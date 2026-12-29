@@ -93,7 +93,7 @@ func (w *World) troopsInOrbit(c *Colony) []*Ship {
 	var ships []*Ship
 	if !w.hostileAt(c.Body) {
 		for i := range w.Ships {
-			if s := &w.Ships[i]; s.Soldiers() > 0 && s.Trip == nil && s.Body == c.Body {
+			if s := &w.Ships[i]; s.lands() && s.Trip == nil && s.Body == c.Body {
 				ships = append(ships, s)
 			}
 		}
@@ -105,18 +105,18 @@ func (w *World) troopsInOrbit(c *Colony) []*Ship {
 func (w *World) GroundDefense(c *Colony) float64 {
 	sum := w.garrison(c) * w.defenderFactor(c)
 	for _, s := range w.troopsInOrbit(c) {
-		sum += landing(c, s.Army, s.Marines) * w.troopFactor()
+		sum += landing(c, s.Army+s.RobotArmy, s.Marines+s.RobotMarines) * w.troopFactor()
 	}
 	return sum
 }
 
 // loseDefenders takes the same share of all who fight for the government at c:
-// militia, armies, marines, and the soldiers on ships in orbit.
+// militia, armies, robots, marines, and the soldiers on ships in orbit.
 func (w *World) loseDefenders(c *Colony, share float64) {
 	militia := share * w.militia(c)
 	c.GarrisonLoss += militia
 	c.takePeople(int64(math.Round(militia)))
-	c.Army, c.Marines = fallen(c.Army, share), fallen(c.Marines, share)
+	c.loseSoldiers(share)
 	for _, s := range w.troopsInOrbit(c) {
 		s.loseSoldiers(share)
 	}
@@ -136,7 +136,7 @@ func (w *World) uprisingStep(c *Colony) bool {
 	ours := w.GroundDefense(c)
 
 	// Losses fall on the garrison and the landed troops by numbers.
-	number := w.militia(c) + c.Army + c.Marines
+	number := w.militia(c) + c.Army + c.Marines + c.RobotArmy + c.RobotMarines
 	for _, s := range w.troopsInOrbit(c) {
 		number += s.Soldiers()
 	}

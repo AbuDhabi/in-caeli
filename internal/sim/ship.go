@@ -30,7 +30,11 @@ type Ship struct {
 	HP                    float64     // points; the ship is destroyed at 0
 	Marines               float64     `json:"Troops"` // soldiers of marine battalions aboard; under its old name in saves
 	Army                  float64     // soldiers of armies aboard
+	RobotArmy             float64     // soldiers of robot armies aboard
+	RobotMarines          float64     // soldiers of robot marine battalions aboard
 	ArmyFrom, MarinesFrom []Origin    // the shares of them trained elsewhere than on the home world
+	RobotArmyFrom         []Origin    // the shares of them built elsewhere than on the home world
+	RobotMarinesFrom      []Origin    //
 	Towing                ShipID      // ship this one tows, or 0
 	TowedBy               ShipID      // ship towing this one, or 0
 	Asteroid              BodyKind    // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
@@ -293,7 +297,8 @@ func (w *World) supplyShips() {
 			s.Colonists -= max(1, int64(float64(n)*crewLossPerDay))
 		}
 		if n := s.awakeTroops(); n > 0 {
-			s.loseSoldiers(max(1, n*crewLossPerDay) / s.Soldiers())
+			share := max(1, n*crewLossPerDay) / s.troops()
+			s.Army, s.Marines = fallen(s.Army, share), fallen(s.Marines, share)
 		}
 	}
 }

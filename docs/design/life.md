@@ -226,7 +226,8 @@ Alien worlds are bombarded and invaded like human ones, see
   species of level 4 or 5 that is still independent, unless we are at war.
 - Their colony is run like any other, with these differences: its habitability on
   their home world is 90 and nothing there strains their health; it trains no
-  armies or marines and gives no colonists; no processor can change their world.
+  armies or marines, though it can build robots, and gives no colonists; no
+  processor can change their world.
 - Its loyalty loses 15 for being ruled by another species, and 15 more until a
   colony of humans lives on the same world (human).
 - Each point of a trait changes something there (tune):

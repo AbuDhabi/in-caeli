@@ -6,11 +6,13 @@ import (
 	"slices"
 )
 
-// Militia, armies and marines (human). See docs/design/ships.md#armed-forces.
+// Militia, armies, marines and robot armies (human). See docs/design/ships.md#armed-forces.
 const (
-	ArmySize    = 1e6 // people in an army
-	MarineSize  = 1e3 // people in a marine battalion
-	maxSoldiers = 0.1 // most of a colony's people it can have under arms
+	ArmySize          = 1e6   // people in an army
+	MarineSize        = 1e3   // people in a marine battalion
+	robotArmyPoints   = 2.5e5 // industry points of a robot army, which is as large and strong as an army
+	robotMarinePoints = 1e3   // and of a robot marine battalion
+	maxSoldiers       = 0.1   // most of a colony's people it can have under arms
 
 	armyTraining   = Year     // of raw recruits
 	marineTraining = 2 * Year //
@@ -29,8 +31,8 @@ func (t ColonyType) TakesArmies() bool {
 	return t == Surface || t == ONeillCylinder || t == McKendreeCylinder
 }
 
-// landing returns the strength of an army and marines (soldiers) that fight at
-// colony c, before technology.
+// landing returns the strength of an army, of people or robots, and marines
+// (soldiers) that fight at colony c, before technology.
 func landing(c *Colony, army, marines float64) float64 {
 	if c.Type.TakesArmies() {
 		return armyStrength*army + marineStrength*marines
@@ -38,12 +40,22 @@ func landing(c *Colony, army, marines float64) float64 {
 	return marineSpace * marines
 }
 
-// Soldiers returns the soldiers aboard s.
-func (s *Ship) Soldiers() float64 { return s.Army + s.Marines }
+// Soldiers returns the soldiers aboard s, robots included.
+func (s *Ship) Soldiers() float64 { return s.troops() + s.RobotArmy + s.RobotMarines }
+
+// troops returns the soldiers aboard s who are people.
+func (s *Ship) troops() float64 { return s.Army + s.Marines }
+
+// lands reports whether s carries soldiers who fight on the ground: not the
+// marines who are the crew of a ship they captured.
+func (s *Ship) lands() bool { return s.Stats.Troops > 0 && s.Soldiers() > 0 }
 
 // loseSoldiers takes a share of the soldiers aboard s.
 func (s *Ship) loseSoldiers(share float64) {
-	s.Army, s.Marines = fallen(s.Army, share), fallen(s.Marines, share)
+	for u := range numUnits {
+		n := s.force(u).n
+		*n = fallen(*n, share)
+	}
 }
 
 // fallen returns what is left of n soldiers after a share fell: whole people.
@@ -70,9 +82,9 @@ func (w *World) fullMilitia(c *Colony) float64 {
 func (w *World) militia(c *Colony) float64 { return max(0, w.fullMilitia(c)-c.GarrisonLoss) }
 
 // garrison returns the strength that defends colony c, before technology: its
-// militia, and the armies and marines stationed there.
+// militia, and the armies, robots and marines stationed there.
 func (w *World) garrison(c *Colony) float64 {
-	return w.militia(c) + landing(c, c.Army, c.Marines)*w.fort(c)
+	return w.militia(c) + landing(c, c.Army+c.RobotArmy, c.Marines+c.RobotMarines)*w.fort(c)
 }
 
 // Garrison returns the strength of the forces that hold colony c, before
@@ -93,16 +105,55 @@ func (w *World) loseGarrison(c *Colony, d float64) {
 	militia := share * w.militia(c)
 	c.GarrisonLoss += militia
 	c.takePeople(int64(math.Round(militia)))
-	c.Army, c.Marines = fallen(c.Army, share), fallen(c.Marines, share)
+	c.loseSoldiers(share)
+}
+
+// loseSoldiers takes a share of the soldiers stationed at c.
+func (c *Colony) loseSoldiers(share float64) {
+	for u := range numUnits {
+		n := c.force(u).n
+		*n = fallen(*n, share)
+	}
+}
+
+// Unit is a kind of soldiers that is counted in whole units.
+type Unit uint8
+
+const (
+	UnitMarines Unit = iota
+	UnitArmy
+	UnitRobotMarines
+	UnitRobotArmy
+	numUnits
+)
+
+func (u Unit) String() string {
+	return [numUnits]string{"a marine battalion", "an army", "a robot marine battalion", "a robot army"}[u]
+}
+
+// Size returns the soldiers in a full unit.
+func (u Unit) Size() float64 {
+	if u.army() {
+		return ArmySize
+	}
+	return MarineSize
+}
+
+func (u Unit) army() bool { return u == UnitArmy || u == UnitRobotArmy }
+
+// unitOf returns the army, or marine battalion, that people mobilize as.
+func unitOf(army bool) Unit {
+	if army {
+		return UnitArmy
+	}
+	return UnitMarines
 }
 
 // units returns the soldiers of the armies or the marines of colony c, and the
 // size of one unit of them.
 func (c *Colony) units(army bool) (n *float64, size float64) {
-	if army {
-		return &c.Army, ArmySize
-	}
-	return &c.Marines, MarineSize
+	u := unitOf(army)
+	return c.force(u).n, u.Size()
 }
 
 // Origin is the share of some soldiers who were trained at a colony. In lists
@@ -112,27 +163,37 @@ type Origin struct {
 	Share  float64
 }
 
-// force is the armies or the marines at a colony or aboard a ship, with where
-// they were trained: in a civil war, only those trained there join the rebels
-// (human).
+// force is the armies, the marines or the robot armies at a colony or aboard a
+// ship, with where they were trained or built: in a civil war, only those from
+// there join the rebels (human).
 type force struct {
 	n    *float64  // soldiers
 	from *[]Origin // the shares trained elsewhere than at home
 	home ColonyID
 }
 
-func (c *Colony) force(army bool) force {
-	if army {
+func (c *Colony) force(u Unit) force {
+	switch u {
+	case UnitArmy:
 		return force{&c.Army, &c.ArmyFrom, c.ID}
+	case UnitRobotMarines:
+		return force{&c.RobotMarines, &c.RobotMarinesFrom, c.ID}
+	case UnitRobotArmy:
+		return force{&c.RobotArmy, &c.RobotArmyFrom, c.ID}
 	}
 	return force{&c.Marines, &c.MarinesFrom, c.ID}
 }
 
 // force returns the soldiers aboard s. Those of saves from before their origin
 // counted are from the home world.
-func (s *Ship) force(army bool) force {
-	if army {
+func (s *Ship) force(u Unit) force {
+	switch u {
+	case UnitArmy:
 		return force{&s.Army, &s.ArmyFrom, 0}
+	case UnitRobotMarines:
+		return force{&s.RobotMarines, &s.RobotMarinesFrom, 0}
+	case UnitRobotArmy:
+		return force{&s.RobotArmy, &s.RobotArmyFrom, 0}
 	}
 	return force{&s.Marines, &s.MarinesFrom, 0}
 }
@@ -192,23 +253,15 @@ func (f force) take(n float64) []Origin {
 	return out
 }
 
-func (c *Colony) soldiers(army bool) float64 { return *c.force(army).n }
+// Offworld returns the share of the soldiers in units u stationed at colony c
+// that were trained or built elsewhere. They never join rebels.
+func (c *Colony) Offworld(u Unit) float64 { return c.force(u).offworld() }
 
-// Offworld returns the share of the armies, or marines, stationed at colony c
-// that were trained elsewhere. They never join rebels.
-func (c *Colony) Offworld(army bool) float64 {
-	f := c.force(army)
+func (f force) offworld() float64 {
 	if *f.n == 0 {
 		return 0
 	}
 	return 1 - f.people()[0].Share / *f.n
-}
-
-func unitName(army bool) string {
-	if army {
-		return "an army"
-	}
-	return "a marine battalion"
 }
 
 // Training is the people of a colony who began to become soldiers on one day.
@@ -271,7 +324,7 @@ func (w *World) train(c *Colony) {
 			return true
 		})
 		if n > 0 {
-			c.force(army).add([]Origin{{c.ID, n}})
+			c.force(unitOf(army)).add([]Origin{{c.ID, n}})
 			name := "marines"
 			if army {
 				name = "soldiers"
@@ -289,8 +342,10 @@ func (c *Colony) standDown() {
 		c.comeHome(t.People)
 	}
 	c.Training = nil
-	c.Army, c.Marines, c.ArmyReserve, c.MarineReserve = 0, 0, 0, 0
-	c.ArmyFrom, c.MarinesFrom = nil, nil
+	c.ArmyReserve, c.MarineReserve = 0, 0
+	for u := range numUnits {
+		c.force(u).set([]Origin{{c.ID, 0}})
+	}
 }
 
 // comeHome makes n soldiers or trainees citizens of colony c.
@@ -324,7 +379,7 @@ func (c Mobilize) apply(w *World) error {
 	case c.Army && !col.Type.TakesArmies():
 		return fmt.Errorf("%s has no room for an army", col.Name)
 	case soldiers+n > maxSoldiers*(float64(col.Population())+soldiers):
-		return fmt.Errorf("%s has too few people for %s: at most a tenth of them can be soldiers", col.Name, unitName(c.Army))
+		return fmt.Errorf("%s has too few people for %s: at most a tenth of them can be soldiers", col.Name, unitOf(c.Army))
 	}
 	old := min(n, col.Reservists(c.Army))
 	*col.reserve(c.Army) -= old
@@ -370,7 +425,7 @@ func (c Demobilize) apply(w *World) error {
 	have, size := col.units(c.Army)
 	training := col.InTraining(c.Army)
 	if *have+training == 0 {
-		return fmt.Errorf("%s has not got %s", col.Name, unitName(c.Army))
+		return fmt.Errorf("%s has not got %s", col.Name, unitOf(c.Army))
 	}
 	n := math.Mod(*have+training, size)
 	if n == 0 {
@@ -395,18 +450,39 @@ func (c Demobilize) apply(w *World) error {
 		}
 	}
 	col.comeHome(n)
-	col.force(c.Army).take(n)
+	col.force(unitOf(c.Army)).take(n)
 	*col.reserve(c.Army) += n
 	return nil
 }
 
-// LoadTroops fills the troop bays of a ship with marines, or with as many
-// whole armies as fit, from colony Colony at the same body: those trained there
-// first, who could join rebels there.
+// AddRobots appends a robot army or marine battalion to a colony's project
+// queue. It takes industry and no people (human).
+type AddRobots struct {
+	Colony ColonyID
+	Army   bool // or marines
+}
+
+func (c AddRobots) apply(w *World) error {
+	col, err := w.colony(c.Colony)
+	switch {
+	case err != nil:
+		return err
+	case !w.Research.Known[TechSwarmRobotics]:
+		return fmt.Errorf("robot armies and marines need %s first", Techs[TechSwarmRobotics].Name)
+	case c.Army && !col.Type.TakesArmies():
+		return fmt.Errorf("%s has no room for an army", col.Name)
+	}
+	col.Queue = append(col.Queue, BuildItem{Robots: true, Army: c.Army})
+	return nil
+}
+
+// LoadTroops fills the troop bays of a ship with as many soldiers in units
+// Unit, armies only whole, as fit from colony Colony at the same body: those
+// trained or built there first, who could join rebels there.
 type LoadTroops struct {
 	Ship   ShipID
 	Colony ColonyID
-	Army   bool
+	Unit   Unit
 }
 
 func (c LoadTroops) apply(w *World) error {
@@ -418,17 +494,20 @@ func (c LoadTroops) apply(w *World) error {
 	if err != nil {
 		return err
 	}
-	have, size := col.units(c.Army)
+	if c.Unit >= numUnits {
+		return fmt.Errorf("unknown unit %d", c.Unit)
+	}
+	from, size := col.force(c.Unit), c.Unit.Size()
 	room := math.Floor((s.Stats.Troops-s.Soldiers())/size) * size
 	switch {
 	case s.Stats.Troops == 0:
 		return fmt.Errorf("%s has no troop bays", s.Name)
 	case room <= 0:
-		return fmt.Errorf("%s has no room for %s: it takes %.0f troop bays", s.Name, unitName(c.Army), size/ShipComponents[CompTroopBay].Troops)
-	case *have == 0:
-		return fmt.Errorf("%s has not got %s", col.Name, unitName(c.Army))
+		return fmt.Errorf("%s has no room for %v: it takes %.0f troop bays", s.Name, c.Unit, size/ShipComponents[CompTroopBay].Troops)
+	case *from.n == 0:
+		return fmt.Errorf("%s has not got %v", col.Name, c.Unit)
 	}
-	s.force(c.Army).add(col.force(c.Army).take(min(room, *have)))
+	s.force(c.Unit).add(from.take(min(room, *from.n)))
 	return nil
 }
 
@@ -451,11 +530,11 @@ func (c LandTroops) apply(w *World) error {
 	switch {
 	case s.Soldiers() == 0:
 		return fmt.Errorf("%s carries no soldiers", s.Name)
-	case s.Army > 0 && !col.Type.TakesArmies():
+	case s.Army+s.RobotArmy > 0 && !col.Type.TakesArmies():
 		return fmt.Errorf("%s has no room for an army", col.Name)
 	}
-	for _, army := range []bool{true, false} {
-		col.force(army).add(s.force(army).take(*s.force(army).n))
+	for u := range numUnits {
+		col.force(u).add(s.force(u).take(*s.force(u).n))
 	}
 	return nil
 }

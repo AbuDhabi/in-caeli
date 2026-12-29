@@ -192,7 +192,7 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 		}
 	}
 
-	// Our fire: their lasers shield their fleets, too. It spares the last warship of a fleet for marines who can take it.
+	// Our fire: their lasers shield their fleets, too. It only cripples the last warship of a fleet if marines can take it.
 	for _, c := range enemies {
 		take := w.hitLaser(c, ours)
 		ours -= take
@@ -204,7 +204,7 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 		}
 		take := min(ours, f.HP)
 		if now.Distance == 0 && w.boarders(ships) > w.fleetGuard(f) {
-			take = min(take, f.HP-1)
+			take = min(take, max(0, f.HP-crippled*f.Stats.HP))
 		}
 		f.HP -= take
 		ours -= take
@@ -309,11 +309,11 @@ func (w *World) groundStep() {
 	at := map[BodyID][]troops{}
 	var bodies []BodyID
 	for i := range w.Ships {
-		if s := &w.Ships[i]; s.Soldiers() > 0 && s.Trip == nil {
+		if s := &w.Ships[i]; s.lands() && s.Trip == nil {
 			if at[s.Body] == nil {
 				bodies = append(bodies, s.Body)
 			}
-			at[s.Body] = append(at[s.Body], troops{&s.Army, &s.Marines})
+			at[s.Body] = append(at[s.Body], troops{&s.Army, &s.Marines}, troops{&s.RobotArmy, &s.RobotMarines})
 		}
 	}
 	for _, b := range bodies {
@@ -340,7 +340,7 @@ func (w *World) groundStep() {
 	}
 }
 
-// troops are the soldiers of a ship or alien fleet that lands.
+// troops are soldiers of a ship or alien fleet that lands.
 type troops struct{ army, marines *float64 }
 
 // strength returns the strength of landing troops ts at colony c, before

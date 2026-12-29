@@ -586,10 +586,14 @@ func goodsRows(l *rowList, w *sim.World, c *sim.Colony) {
 func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
 	l.line("Militia: "+formatPeople(int64(w.Militia(c))), militiaTip, nil)
 	add := func(name, tip string, soldiers float64, army bool) {
+		unit := sim.UnitMarines
+		if army {
+			unit = sim.UnitArmy
+		}
 		text := name + ": " + formatNumber(units(soldiers, army))
 		if soldiers > 0 {
 			tip = title(formatForce(soldiers, army)) + ".\n" + tip
-			if v := c.Offworld(army); v > 0 {
+			if v := c.Offworld(unit); v > 0 {
 				tip = fmt.Sprintf("Trained elsewhere: %.0f%%. They never join rebels here.\n", 100*v) + tip
 			}
 		}
@@ -617,6 +621,55 @@ func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
 		add("Armies", armyTip, c.Army, true)
 	}
 	add("Marines", marineTip, c.Marines, false)
+	if c.Type.TakesArmies() {
+		robotRow(l, w, c, sim.UnitRobotArmy)
+	}
+	robotRow(l, w, c, sim.UnitRobotMarines)
+}
+
+// robotRow adds the robot armies or marines of colony c, with a button that adds
+// a unit of them to the projects. Without the technology or robots there is none.
+func robotRow(l *rowList, w *sim.World, c *sim.Colony, unit sim.Unit) {
+	army := unit == sim.UnitRobotArmy
+	name, tip, n := "Robot marines", robotMarineTip, c.RobotMarines
+	if army {
+		name, tip, n = "Robot armies", robotArmyTip, c.RobotArmy
+	}
+	known := w.Research.Known[sim.TechSwarmRobotics]
+	if !known && n == 0 {
+		return
+	}
+	if v := c.Offworld(unit); v > 0 {
+		tip = fmt.Sprintf("Built elsewhere: %.0f%%. They never join rebels here.\n", 100*v) + tip
+	}
+	if n > 0 {
+		tip = title(formatRobots(n, army)) + ".\n" + tip
+	}
+	left, right := l.next().SplitLeft(0.58 * l.r.W)
+	l.add(item{r: left, text: name + ": " + formatNumber(units(n, army)), dim: true, tip: tip})
+	if known {
+		points := sim.RobotPoints(army)
+		days := formatBuildTime(points / w.IndustryPoints(c))
+		l.add(item{r: right, text: ui.Compact(points) + ", " + days, cmd: sim.AddRobots{Colony: c.ID, Army: army},
+			tip: fmt.Sprintf("Build one more: %s industry points, %s alone at today's output. It joins the projects.", formatNumber(points), days)})
+	}
+}
+
+// formatRobots formats soldiers as a number of robot armies or marine
+// battalions, and how many robots they are if some have losses.
+func formatRobots(soldiers float64, army bool) string {
+	n, one, more, size := units(soldiers, army), "robot marine battalion", "robot marine battalions", float64(sim.MarineSize)
+	if army {
+		one, more, size = "robot army", "robot armies", sim.ArmySize
+	}
+	text := formatNumber(n) + " " + more
+	if n == 1 {
+		text = "1 " + one
+	}
+	if soldiers < n*size {
+		text += " (" + formatPeople(int64(soldiers)) + " robots)"
+	}
+	return text
 }
 
 // formatDay formats the date of t without the time of day.
@@ -718,7 +771,7 @@ func facilityState(w *sim.World, c *sim.Colony, f sim.FacilityType) (text, tip s
 		return "built", "", false
 	}
 	for _, q := range c.Queue {
-		if !q.Ship && q.Habitat == sim.Surface && q.Type == f {
+		if q.Builds(f) {
 			return fmt.Sprintf("queued, %.0f%%", min(100, 100*q.Progress/w.ItemPoints(c.Body, &q))), "", false
 		}
 	}
@@ -1109,6 +1162,8 @@ const (
 	militiaTip      = "0.1% of the people, who work as usual and fight when enemies land, or machines or rebels rise. It regains 10% a day without a fight. Fortifications double the strength of all who defend the colony; decadence takes up to half."
 	reserveTip      = " Soldiers sent home are reservists, who train six times as fast; a tenth of them is lost a year. At most a tenth of the people can be soldiers or in training."
 	armyTip         = "An army is 1 million people, each as strong as 5 militia. They leave the workers, but need no life support. It takes 1,000 troop bays on one ship to move one.\n+ trains one for a year, however many train at the same time, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
+	robotMarineTip  = "1,000 robots, as strong as a battalion of marines, also aboard ships. They take industry points instead of people, and use no supplies aboard ships. A battalion fits into a troop bay."
+	robotArmyTip    = "1 million robots, as strong as an army of people. They take industry points instead of people, and use no supplies aboard ships. It takes 1,000 troop bays on one ship to move one."
 	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ trains one for two years, however many train at the same time, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
 	migrationTip    = "People leave sources for destinations that have room, life support and order. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."

@@ -203,14 +203,14 @@ func TestBoarding(t *testing.T) {
 	}
 	s = &w.Ships[0]
 	prize := &w.Ships[1]
-	if prize.ID <= s.ID || prize.Body != w.Home || prize.HP <= 0 || prize.HP >= prize.Stats.HP || prize.Crew != prize.Stats.Crew ||
+	if prize.ID <= s.ID || prize.Body != w.Home || prize.HP < 50 || prize.HP >= 100 || prize.Crew != 0 || prize.Staff() != 1 || !prize.Flown() ||
 		prize.Class != "Farfolk cruiser" || p.Info != infoCapture {
 		t.Errorf("prize %+v", prize)
 	}
 	// 11 000 x f against our 20 000 x f: by the square law.
 	f := w.PlayerFactor()
-	if want := 2000 * math.Sqrt(1-math.Pow(10100/(20000*f), 2)); math.Abs(s.Marines+float64(prize.Crew)-want) > 2 {
-		t.Errorf("%g marines and %d in the prize crew left, want %g together", s.Marines, prize.Crew, want)
+	if want := 2000 * math.Sqrt(1-math.Pow(10100/(20000*f), 2)); s.Marines != 0 || math.Abs(prize.Marines-want) > 2 {
+		t.Errorf("%g marines on the troop ship, %g on the prize, want %g", s.Marines, prize.Marines, want)
 	}
 
 	for name, x := range map[string]struct{ marines, hp, distance float64 }{
@@ -232,6 +232,27 @@ func TestBoarding(t *testing.T) {
 		t.Errorf("%d ships after a volley that would have destroyed the fleet", len(w.Ships))
 	}
 
+	// The guns stop once it is crippled.
+	if hp := w.Ships[2].HP / w.Ships[2].Stats.HP; hp <= crippled/2 || hp >= crippled {
+		t.Errorf("the prize has %g of its hit points", hp)
+	}
+
+	// Robots board like people. Only ships with troop bays send marines, and no
+	// more of them than it takes.
+	w, _, s = setup(0, 100)
+	s.RobotMarines = 1500
+	for range 2 {
+		warship(w, legion).Marines = 2000
+	}
+	warship(w, sentinel).Marines = 5000
+	if w.combatStep(); len(w.Ships) != 5 {
+		t.Fatalf("%d ships", len(w.Ships))
+	}
+	if x := &w.Ships[4]; w.Ships[0].RobotMarines != 0 || w.Ships[1].Marines != 0 || w.Ships[2].Marines != 2000 || w.Ships[3].Marines != 5000 ||
+		x.RobotMarines <= 1000 || math.Abs(x.Marines/2000-x.RobotMarines/1500) > 1e-3 || x.Eaters() != int64(x.Marines) {
+		t.Errorf("aboard the prize %g marines and %g robots; left behind %g, %g, %g", x.Marines, x.RobotMarines, w.Ships[1].Marines, w.Ships[2].Marines, w.Ships[3].Marines)
+	}
+
 	// They board ours, too, unless there are marines aboard.
 	for _, marines := range []float64{0, 2000} {
 		w, _, s := setup(marines, 500)
@@ -241,6 +262,75 @@ func TestBoarding(t *testing.T) {
 		if w.combatStep(); (len(w.Ships) == 1) != (marines > 0) {
 			t.Errorf("crippled ship with %g marines: %d ships left", marines, len(w.Ships))
 		}
+	}
+}
+
+// The marines who took a ship are its crew until they are sent elsewhere
+// (human).
+func TestPrizeCrew(t *testing.T) {
+	setup := func() (w *World, prize, carrier *Ship) {
+		w, _ = warWorld()
+		only(&w.Colonies[0])
+		w.Fleets = nil
+		cl := ShipClass{Name: "prize", Parts: alienClass(&w.Polities[0]).Parts}
+		w.Ships = append(w.Ships, Ship{ID: 101, Name: "prize", Stats: cl.Stats(), Body: 2, HP: 100, Marines: 1500, RobotMarines: 100, Supplies: 9000})
+		w.NextShip = 101
+		i := shipAtMars(w, legion)
+		return w, w.Ship(101), w.Ship(i)
+	}
+	w, prize, carrier := setup()
+	need := float64(prize.Stats.Crew)
+	if need == 0 || need > 100 || prize.Staff() != 1 || prize.SpareMarines() != 1600-need {
+		t.Fatalf("needs %g, staff %g, %g to spare", need, prize.Staff(), prize.SpareMarines())
+	}
+	if prize.Eaters() != 1500 || prize.lands() {
+		t.Errorf("%d eaters, lands %v", prize.Eaters(), prize.lands())
+	}
+
+	// Damage kills them like any crew.
+	w.hit(prize, prize.Stats.HP/20)
+	if math.Abs(prize.Marines-1425) > 1 || math.Abs(prize.RobotMarines-95) > 1 {
+		t.Errorf("after a hit %g marines and %g robots", prize.Marines, prize.RobotMarines)
+	}
+
+	// Those to spare go back, people first, and the others stay unless told.
+	prize.Marines, prize.RobotMarines = 1500, 100
+	if err := applyNow(w, ReturnMarines{Ship: 101}); err != nil || carrier.Marines != 1500 || carrier.RobotMarines != 100-need || prize.PrizeCrew() != need || prize.Staff() != 1 {
+		t.Errorf("%v: %g and %g back, %g stay", err, carrier.Marines, carrier.RobotMarines, prize.PrizeCrew())
+	}
+	if applyNow(w, ReturnMarines{Ship: 101}) == nil {
+		t.Error("sent the crew back")
+	}
+	if err := applyNow(w, ReturnMarines{Ship: 101, All: true}); err != nil || prize.PrizeCrew() != 0 || prize.Flown() || carrier.Soldiers() != 1600 {
+		t.Errorf("%v: %g stay, flown %v, %g back", err, prize.PrizeCrew(), prize.Flown(), carrier.Soldiers())
+	}
+
+	// No room, or no ship.
+	w, prize, carrier = setup()
+	carrier.Marines = carrier.Stats.Troops
+	if applyNow(w, ReturnMarines{Ship: 101}) == nil || prize.PrizeCrew() != 1600 {
+		t.Error("marines without a place")
+	}
+
+	// Automation sends them back, too, unless the ship is manual.
+	for _, manual := range []bool{true, false} {
+		w, prize, _ = setup()
+		w.DefenseAuto.Mode, prize.Manual = Automatic, manual
+		if w.defenseAutomation(); (prize.SpareMarines() > 0) != manual {
+			t.Errorf("manual %v: %g to spare", manual, prize.SpareMarines())
+		}
+	}
+
+	// At a colony of ours it gets a crew, and all of them can land.
+	w, prize, _ = setup()
+	prize.Body = w.Home
+	home := &w.Colonies[0]
+	w.service(prize)
+	if prize.Crew != prize.Stats.Crew || prize.SpareMarines() != 1600 {
+		t.Errorf("crew %d, %g to spare", prize.Crew, prize.SpareMarines())
+	}
+	if err := applyNow(w, LandTroops{Ship: 101}); err != nil || home.Marines != 1500 || home.RobotMarines != 100 || prize.Staff() != 1 {
+		t.Errorf("%v: %g marines and %g robots landed", err, home.Marines, home.RobotMarines)
 	}
 }
 

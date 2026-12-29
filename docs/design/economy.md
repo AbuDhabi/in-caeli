@@ -318,7 +318,8 @@ they were made, but raise the output of others. Code: `internal/sim/trade.go`.
 
 ## Projects
 
-Everything built costs industry points: facilities, ships and habitats.
+Everything built costs industry points: facilities, ships, habitats and
+[robot armies and marines](ships.md#armed-forces).
 
 - Each colony has one **project queue**. The colony's industry points of the
   day go to the first item; what is left when it finishes goes to the next.
@@ -328,7 +329,7 @@ Everything built costs industry points: facilities, ships and habitats.
   have their own small output and their own queue (see
   [ships.md](ships.md#construction)).
 - Ships and habitats need a shipyard at the colony. During a blockade they
-  wait, and facilities go first.
+  wait, and facilities and robots go first.
 - The player can reorder and remove items. A removed item loses the points
   spent on it. Progress stays with an item that is moved back.
 - Ships take their crew and colonists from the colony when they are finished

@@ -361,6 +361,7 @@ func (c SetField) target(*World) (ColonyID, ShipID)            { return c.Colony
 func (c SetMigrationRole) target(*World) (ColonyID, ShipID)    { return c.Colony, 0 }
 func (c TearDown) target(*World) (ColonyID, ShipID)            { return c.Colony, 0 }
 func (c AddShipOrder) target(*World) (ColonyID, ShipID)        { return c.Colony, c.Ship }
+func (c AddRobots) target(*World) (ColonyID, ShipID)           { return c.Colony, 0 }
 func (c AddHabitatOrder) target(*World) (ColonyID, ShipID)     { return c.Colony, c.Ship }
 func (c MoveShip) target(*World) (ColonyID, ShipID)            { return -1, c.Ship }
 func (c SendToSystem) target(*World) (ColonyID, ShipID)        { return -1, c.Ship }
@@ -371,6 +372,7 @@ func (c LoadColonists) target(*World) (ColonyID, ShipID)       { return -1, c.Sh
 func (c Mobilize) target(*World) (ColonyID, ShipID)            { return c.Colony, 0 }
 func (c Demobilize) target(*World) (ColonyID, ShipID)          { return c.Colony, 0 }
 func (c LoadTroops) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }
+func (c ReturnMarines) target(*World) (ColonyID, ShipID)       { return -1, c.Ship }
 func (c LandTroops) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }
 func (c TowShip) target(*World) (ColonyID, ShipID)             { return -1, c.Tug }
 func (c TowHabitat) target(*World) (ColonyID, ShipID)          { return c.Colony, c.Tug }

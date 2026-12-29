@@ -53,7 +53,7 @@ func (w *World) SuitsSite(c *Colony, t FacilityType) error {
 	switch {
 	case c.Has(t):
 		return fmt.Errorf("%s already has a %v", c.Name, t)
-	case slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return !it.orbital() && it.Type == t }):
+	case slices.ContainsFunc(c.Queue, func(it BuildItem) bool { return it.Builds(t) }):
 		return fmt.Errorf("a %v is already queued at %s", t, c.Name)
 	case Facilities[t].Planetary && c.Species != 0:
 		return fmt.Errorf("%s suits the %s as it is", w.Bodies[c.Body].Name, w.speciesOf(c).Name)

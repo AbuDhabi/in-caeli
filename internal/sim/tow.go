@@ -260,17 +260,19 @@ func (w *World) scrapyard(b BodyID) *Colony {
 
 // scrap takes s apart at the shipyard it orbits: half its points go to the
 // project at the front of the queue, and its people join the colony. An army
-// that has no room there goes home as reservists.
+// that has no room there goes home as reservists, and one of robots is scrapped.
 func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
 	c.credit(scrapReturn * s.Stats.Points)
 	if n := int64(s.Crew) + s.Colonists; n > 0 {
 		c.addPeople(n)
 	}
-	c.force(false).add(s.force(false).people())
-	if c.Type.TakesArmies() {
-		c.force(true).add(s.force(true).people())
-	} else {
+	for u := range numUnits {
+		if !u.army() || c.Type.TakesArmies() {
+			c.force(u).add(s.force(u).people())
+		}
+	}
+	if !c.Type.TakesArmies() {
 		c.comeHome(s.Army)
 		c.ArmyReserve += s.Army
 	}
@@ -312,8 +314,8 @@ func (c ScuttleShip) apply(w *World) error {
 }
 
 // People returns how many people are aboard: crew, colonists or passengers, and
-// troops.
-func (s *Ship) People() int64 { return int64(s.Crew) + s.Colonists + int64(s.Soldiers()) }
+// troops, but no robots.
+func (s *Ship) People() int64 { return int64(s.Crew) + s.Colonists + int64(s.troops()) }
 
 // scrapArrived scraps ships on a scrap task that reached their shipyard.
 // It runs every tick after moveShips.

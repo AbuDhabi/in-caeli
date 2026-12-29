@@ -38,9 +38,11 @@ type CivilWar struct {
 	Faction       Faction // of the rebels
 	Held          float64 // share of the colony and its people that the rebels hold
 	Army, Marines float64 // soldiers trained here who joined them
-	Loss          float64 // strength their militia lost since it last recovered
-	Days          int
-	People        int64 // before it began
+
+	RobotArmy, RobotMarines float64 // soldiers of robot units built here that joined them
+	Loss                    float64 // strength their militia lost since it last recovered
+	Days                    int
+	People                  int64 // before it began
 }
 
 // rebels returns the share of colony c that rebels hold.
@@ -61,7 +63,7 @@ func (w *World) rebelMilitia(c *Colony) float64 {
 // they have in common with us.
 func (w *World) RebelStrength(c *Colony) float64 {
 	cw := c.CivilWar
-	return (max(0, w.rebelMilitia(c)-cw.Loss) + landing(c, cw.Army, cw.Marines)*w.fort(c)) * w.defenderFactor(c)
+	return (max(0, w.rebelMilitia(c)-cw.Loss) + landing(c, cw.Army+cw.RobotArmy, cw.Marines+cw.RobotMarines)*w.fort(c)) * w.defenderFactor(c)
 }
 
 // lowStability returns how far colony c is below civilWarBelow, 0 to 1.
@@ -95,20 +97,28 @@ func (w *World) civilWarRisk() {
 	}
 }
 
+// side is the soldiers of one kind of the government and of the rebels.
+type side struct {
+	ours   force
+	rebels *float64
+	size   float64 // of a unit
+}
+
+func (cw *CivilWar) sides(c *Colony) (list [numUnits]side) {
+	for u, rebels := range [numUnits]*float64{&cw.Marines, &cw.Army, &cw.RobotMarines, &cw.RobotArmy} {
+		list[u] = side{c.force(Unit(u)), rebels, Unit(u).Size()}
+	}
+	return list
+}
+
 // startCivilWar has faction f rise at colony c with share held of its people.
 // As large a part of the units that were trained there joins it, in whole
 // units: a broken one stays with the government (human).
 func (w *World) startCivilWar(c *Colony, f Faction, held float64) {
 	cw := &CivilWar{Faction: f, Held: held, People: c.Population()}
-	for _, army := range []bool{true, false} {
-		_, size := c.units(army)
-		n := math.Floor(held*(1-c.Offworld(army))*c.soldiers(army)/size) * size
-		c.force(army).take(n)
-		if army {
-			cw.Army = n
-		} else {
-			cw.Marines = n
-		}
+	for _, x := range cw.sides(c) {
+		*x.rebels = math.Floor(held*(1-x.ours.offworld())**x.ours.n/x.size) * x.size
+		x.ours.take(*x.rebels)
 	}
 	cw.Loss = held * c.GarrisonLoss
 	c.GarrisonLoss -= cw.Loss
@@ -135,7 +145,9 @@ func (w *World) civilWarStep(c *Colony) bool {
 		militia := hit * max(0, w.rebelMilitia(c)-cw.Loss)
 		cw.Loss += militia
 		c.takePeople(int64(math.Round(militia)))
-		cw.Army, cw.Marines = fallen(cw.Army, hit), fallen(cw.Marines, hit)
+		for _, x := range cw.sides(c) {
+			*x.rebels = fallen(*x.rebels, hit)
+		}
 	}
 	fighting := 4 * cw.Held * (1 - cw.Held)
 	c.kill(int64(civilWarDeaths * fighting * float64(c.Population())))
@@ -160,15 +172,17 @@ func (w *World) civilWarStep(c *Colony) bool {
 func (w *World) rebelsLose(c *Colony) {
 	cw := c.CivilWar
 	c.CivilWar, c.NextCivilWar = nil, w.Time+civilWarPause
-	c.force(true).add([]Origin{{c.ID, cw.Army}})
-	c.force(false).add([]Origin{{c.ID, cw.Marines}})
+	for _, x := range cw.sides(c) {
+		x.ours.add([]Origin{{c.ID, *x.rebels}})
+	}
 	c.GarrisonLoss += cw.Loss
 	w.event(EventWar, c.ID, false, "%s: the government won the civil war after %d days; the %v stay in power. %s dead",
 		c.Name, cw.Days, c.Faction, formatPeople(max(0, cw.People-c.Population())))
 }
 
 // rebelsWin makes c a new polity at war with the player (human). The soldiers
-// of the government who are left there lay down their arms.
+// of the government who are left there lay down their arms, and its robots are
+// scrapped.
 func (w *World) rebelsWin(c *Colony) {
 	cw := c.CivilWar
 	w.event(EventWar, c.ID, false, "%s: the %v won the civil war after %d days. %s dead",
@@ -176,7 +190,10 @@ func (w *World) rebelsWin(c *Colony) {
 	c.comeHome(c.Army + c.Marines)
 	c.standDown()
 	c.CivilWar, c.Faction = nil, cw.Faction
-	c.Army, c.Marines, c.GarrisonLoss = cw.Army, cw.Marines, cw.Loss
+	c.GarrisonLoss = cw.Loss
+	for _, x := range cw.sides(c) {
+		*x.ours.n = *x.rebels
+	}
 	w.rebellion(c)
 }
 
@@ -194,14 +211,10 @@ func (c SwitchSides) apply(w *World) error {
 	if cw == nil {
 		return fmt.Errorf("no civil war at %s", col.Name)
 	}
-	for _, x := range []struct {
-		army   bool
-		rebels *float64
-	}{{true, &cw.Army}, {false, &cw.Marines}} {
-		f := col.force(x.army)
-		n := math.Round((1 - col.Offworld(x.army)) * *f.n)
-		f.take(n)
-		f.add([]Origin{{col.ID, *x.rebels}})
+	for _, x := range cw.sides(col) {
+		n := math.Round((1 - x.ours.offworld()) * *x.ours.n)
+		x.ours.take(n)
+		x.ours.add([]Origin{{col.ID, *x.rebels}})
 		*x.rebels = n
 	}
 	col.GarrisonLoss, cw.Loss = cw.Loss, col.GarrisonLoss

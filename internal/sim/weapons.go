@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"math"
 	"slices"
 )
@@ -306,49 +307,125 @@ func (w *World) arm() {
 
 // Boarding (human): marines take a crippled ship once a battle has closed in.
 const (
-	crippled   = 0.25 // share of its hit points at or below which a ship can be boarded
-	fleetCrew  = 100  // people who defend an alien warship beside its marines
-	fleetGuard = 1000 // marines aboard the warship that is boarded, at most
+	crippled       = 0.25 // share of its hit points at or below which a ship can be boarded
+	fleetCrew      = 100  // people who defend an alien warship beside its marines
+	fleetGuard     = 1000 // marines aboard the warship that is boarded, at most
+	boardingOdds   = 2    // times the strength of the defenders at which no more ships send their marines
+	boardingDamage = 0.5  // share of its hit points that a ship loses when it is boarded by equals
 )
+
+// isCrippled reports whether the last warship of f can be boarded.
+func (f *Fleet) isCrippled() bool { return f.HP <= crippled*f.Stats.HP*(1+1e-9) }
 
 // board has the marines of ships, which are ours, take the last warship of
 // fleet f. They try only if they are the stronger. It returns the prize, which
-// joins our navy (human), or nil.
+// joins our navy with those marines as its crew (human), or nil.
 func (w *World) board(ships []*Ship, f *Fleet) *Ship {
-	ours, theirs := w.boarders(ships), w.fleetGuard(f)
-	if f.HP > crippled*f.Stats.HP || ours <= theirs {
+	theirs := w.fleetGuard(f)
+	if !f.isCrippled() || w.boarders(ships) <= theirs {
 		return nil
 	}
+	var party []*Ship
+	for _, s := range ships {
+		if w.boarders(party) >= boardingOdds*theirs {
+			break
+		}
+		party = append(party, s)
+	}
+	ours := w.boarders(party)
 	lost := 1 - math.Sqrt(1-theirs*theirs/(ours*ours)) // Lanchester's square law
 	p := w.polity(f.Polity)
 	cl, st := alienClass(p), f.Stats
-	prize := &Ship{Name: "Captured " + p.Species.Name + " warship", Class: cl.Name, Stats: st, Body: f.Body, HP: crippled * st.HP,
-		Supplies: st.Supplies / 2, Propellant: st.Propellant / 2}
+	prize := &Ship{Name: "Captured " + p.Species.Name + " warship", Class: cl.Name, Stats: st, Body: f.Body,
+		HP: max(1, f.HP*(1-boardingDamage*theirs/ours)), Supplies: st.Supplies / 2, Propellant: st.Propellant / 2}
 	for i := range prize.Fired {
 		prize.Fired[i] = weapon(i).Salvos
 	}
-	for _, s := range ships {
-		s.Marines = fallen(s.Marines, lost)
-		n := min(st.Crew-prize.Crew, int(s.Marines))
-		prize.Crew += n
-		s.Marines -= float64(n)
+	for _, s := range party {
+		if !s.boards() {
+			continue
+		}
+		for _, u := range marineUnits {
+			from := s.force(u)
+			*from.n = fallen(*from.n, lost)
+			prize.force(u).add(from.take(*from.n))
+		}
 	}
 	p.Lost += f.HP
 	f.HP = 0
 	w.learnOf(p, infoCapture)
-	w.event(EventCombat, -1, false, "Our marines captured a warship of the %s at %s", p.Name, w.Bodies[f.Body].Name)
+	crew := fmt.Sprintf("%s marines stay aboard as its crew", formatPeople(int64(prize.PrizeCrew())))
+	if prize.Eaters() > 0 {
+		crew += fmt.Sprintf(", with supplies for %.0f days", prize.SupplyDays())
+	}
+	w.event(EventCombat, -1, false, "Our marines captured a warship of the %s at %s; %s", p.Name, w.Bodies[f.Body].Name, crew)
 	return prize
 }
+
+// marineUnits are the units that board ships, people first.
+var marineUnits = [...]Unit{UnitMarines, UnitRobotMarines}
+
+// boards reports whether the marines aboard s can board others: it needs troop
+// bays (human), so those who are the crew of a prize stay there.
+func (s *Ship) boards() bool { return s.HP > 0 && s.Stats.Troops > 0 }
 
 // boarders returns the strength of the marines aboard ships in a boarding.
 func (w *World) boarders(ships []*Ship) float64 {
 	n := 0.0
 	for _, s := range ships {
-		if s.HP > 0 {
-			n += s.Marines
+		if s.boards() {
+			n += s.Marines + s.RobotMarines
 		}
 	}
 	return n * marineSpace * w.troopFactor()
+}
+
+// SpareMarines returns how many marines aboard a ship they captured it does not
+// need as its crew.
+func (s *Ship) SpareMarines() float64 {
+	return max(0, s.PrizeCrew()-float64(max(0, s.Stats.Crew-s.Crew)))
+}
+
+// ReturnMarines sends the marines of a captured ship to our ships with free
+// troop bays at the same body, people before robots: those it does not need as
+// its crew or, with All, everyone (human: until reassigned elsewhere).
+type ReturnMarines struct {
+	Ship ShipID
+	All  bool
+}
+
+func (c ReturnMarines) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	n := s.SpareMarines()
+	if c.All {
+		n = s.PrizeCrew()
+	}
+	switch {
+	case s.Trip != nil:
+		return fmt.Errorf("%s is under way", s.Name)
+	case n == 0:
+		return fmt.Errorf("%s has no marines to spare", s.Name)
+	}
+	left := n
+	for i := range w.Ships {
+		o := &w.Ships[i]
+		if o.Trip != nil || o.Body != s.Body {
+			continue
+		}
+		for _, u := range marineUnits {
+			from := s.force(u)
+			move := max(0, min(left, *from.n, o.Stats.Troops-o.Soldiers()))
+			o.force(u).add(from.take(move))
+			left -= move
+		}
+	}
+	if left == n {
+		return fmt.Errorf("no ship of ours with free troop bays is at %s", w.Bodies[s.Body].Name)
+	}
+	return nil
 }
 
 // fleetGuard returns the strength that defends the last warship of f.
@@ -362,7 +439,7 @@ func (w *World) boarded(s *Ship, f *Fleet) bool {
 	p := w.polity(f.Polity)
 	n := min(f.Marines, fleetGuard)
 	theirs := n * marineSpace * alienFactor(p)
-	ours := (float64(s.Crew) + s.Marines*marineSpace + s.Army*armyStrength) * w.PlayerFactor()
+	ours := (float64(s.Crew) + (s.Marines+s.RobotMarines)*marineSpace + (s.Army+s.RobotArmy)*armyStrength) * w.PlayerFactor()
 	if s.HP <= 0 || s.HP > crippled*s.Stats.HP || theirs <= ours {
 		return false
 	}

@@ -65,7 +65,7 @@ func (w *World) symbiotic(c *Colony) bool {
 func (s *Ship) awake() int64 { return max(0, s.Colonists-s.Stats.Asleep) }
 
 // awakeTroops returns the soldiers aboard s who use supplies.
-func (s *Ship) awakeTroops() float64 { return max(0, s.Soldiers()-s.Stats.TroopsAsleep) }
+func (s *Ship) awakeTroops() float64 { return max(0, s.troops()-s.Stats.TroopsAsleep) }
 
 // Eaters returns how many people aboard s use supplies. An automated ship
 // has some too when it carries people awake.

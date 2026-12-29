@@ -318,7 +318,8 @@ what happens then depends on where it is (human):
 A tug that drifts lets go of what it tows. A towed ship drifts along the same
 course until it gets a new one, if somebody can fly it. A habitat stays in open
 space (see [Towing](#towing)). An asteroid or comet goes with the ship.
-Colonists, passengers and soldiers do not fly a ship.
+Colonists, passengers and soldiers do not fly a ship, except marines aboard one
+they [captured](#boarding).
 
 ## Sublight travel
 
@@ -567,13 +568,15 @@ factor for their technology in its place.
 
 ### Armed forces
 
-There are militia, armies and marines (human). All are people of a colony.
+There are militia, armies, marines and robot armies (human). All but the robots
+are people of a colony.
 
 | | Size | Strength each | Works | Moves |
 |---|------|---------------|-------|-------|
 | Militia | 0.1% of the people | 1 | yes, as everyone | no |
 | Army | 1 million | 5 | no | on one ship with 1 000 troop bays |
 | Marine battalion | 1 000 | 5, or 10 aboard ships and in small habitats | no | in one troop bay |
+| Robot army, robot marine battalion | 1 million, 1 000 robots | as above | no | as above |
 
 - **Militia** (human) are there without an order, and fight when enemies land, or
   machines or rebels rise up. They get back 10% of their full strength a day without a
@@ -601,13 +604,25 @@ There are militia, armies and marines (human). All are people of a colony.
 - Ships load soldiers at a colony of ours and land them at one, by order. An
   army goes aboard only as a whole: the ship needs 1 000 free troop bays. In
   normal troop bays they live on the bay's [supplies](#supplies).
+- **Robot armies and robot marines** (human) come with
+  [swarm robotics](../tech-list.md#computing) (decision, human). They are projects
+  of a colony, need no shipyard, and cost 250 000 industry points for an army, a
+  sixteenth of the ship that carries one, and 1 000 for a marine battalion (tune).
+  Armies need a colony where an army fits; marines are built anywhere. They take no
+  people (human), so the limit of a tenth does not count for them, and no training.
+  Aboard ships they use no supplies (human) and do not starve. In all else they are
+  armies and marines (human): strength, decadence and fortifications, losses, troop
+  bays, boarding, and which side they take in a civil war, where being built at a
+  colony counts as being trained there. A new unit never fills up one with losses.
+  There is no order to disband them, since they cost nothing to keep. Alien
+  fleets bring none.
 - Soldiers count as trained at the colony that mobilized them, wherever they go
   (human). In a [civil war](politics.md#civil-wars) only those stationed where they
   were trained can join the rebels, so a garrison from elsewhere is a safe one. Ships
   load those trained at the colony first, and losses fall on all alike.
-- Armies and marines at a colony that secedes go with it, with those in
-  training. At one that is conquered, those in training become citizens, and
-  nobody is a reservist any more.
+- Armies, marines and robots at a colony that secedes go with it, with those in
+  training. At one that is conquered, those in training become citizens,
+  nobody is a reservist any more, and robots that are left are scrapped.
 
 ### Battles
 
@@ -665,13 +680,27 @@ Marines board enemy ships (human) once the distance is 0, without an order, but
 only if they are stronger than those who defend the ship.
 
 - A ship is crippled, and can be boarded, at a quarter of its hit points or less.
-- Our marines take the last warship of a crippled fleet from its crew of 100 and
-  up to a battalion of its marines. While they can, our guns do not finish it
-  off. The square law gives the losses: strength A against B leaves
-  `√(A² − B²)`.
-- The captured warship joins our navy (human), badly damaged, without missiles
-  and with some of the marines as its crew. It keeps its design, whatever we can
-  build ourselves, and teaches us about [its builders](life.md#information).
+- Our marines board from ships with troop bays (human). They take the last warship
+  of a crippled fleet from its crew of 100 and up to a battalion of its marines.
+  Our guns only cripple it while they can. Ship after ship sends its marines until
+  they are twice as strong as the defenders; the rest stay back. The square law
+  gives the losses: strength A against B leaves `√(A² − B²)`.
+- The captured warship comes under the player's control (human), without missiles
+  and with half its supplies and propellant. It has the hit points it had left, and
+  the fight aboard costs it `50% × (B / A)` of them (human: damaged by boarding,
+  too). It keeps its design, whatever we can build ourselves, and teaches us about
+  [its builders](life.md#information).
+- **Prize crew** (human): the marines who took it stay aboard and are its crew
+  until they are sent elsewhere. While they are, they count as crew for all that a
+  ship does, fall with its hit points like one, and do not land in ground combat.
+  They all eat, so many of them empty the stores of a small ship within days
+  (human); robots do not. The event says how many days are left. They may head for
+  a colony of ours like any crew that goes hungry.
+- An order sends those it does not need as crew, or all, to ships of ours with
+  free troop bays at the same body, people before robots. Without anybody aboard the
+  ship cannot fly. Automatic defense sends the spare ones back by itself, unless
+  the ship is manual. A colony of ours gives the ship a crew as usual, and the
+  marines can land there.
 - Alien marines board our crippled ships in the same way. Crew counts 1, marines
   10 and an army's soldiers 5. A ship they take is lost with everyone aboard.
 
@@ -681,7 +710,7 @@ only if they are stronger than those who defend the ship.
   fires and no armed ship of ours is in orbit; ours land at an enemy colony when no
   enemy fleet is there and no defense laser there fires. All troops of a side at a body land together, every day,
   at the most populous enemy colony.
-- **Defenders**: militia, armies and marines there, twice as strong with
+- **Defenders**: militia, armies, robots and marines there, twice as strong with
   **fortifications** (human). Decadence lowers their strength by up to half.
 - **A day**: each side loses a tenth of the other's strength. The attackers lose
   that many soldiers; the defenders lose the same share of each kind, militia
@@ -747,7 +776,8 @@ Survey, resettlement, [trade](#cargo), defense, comet towing, ship class design.
 Logistics and helium-3 skimming rounds are gone. Each ship is automatic or
 manual, as before. Defense automation sends idle armed ships to blockaded
 colonies in their system, and to a munitions factory there once half of their
-missiles are gone. It mobilizes nobody and moves no soldiers.
+missiles are gone. It also sends marines whom captured ships do not need
+[back](#boarding). It mobilizes nobody and moves no other soldiers.
 
 An automatic ship with warp fuel tanks that are not full and with nothing better
 to do goes to a colony of ours in its system that has helium-3: a habitat with a
@@ -784,6 +814,8 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
   same.
 - Militia, armies and marines fight at 1 to 5 to 5 (10 in space) per person, and
   a tenth of the people is the most that can be soldiers.
+- The price of robot armies and marines.
+- Only crippled ships can be boarded, and what boarding does to their hit points.
 - Mobilizing costs no industry. The times of training, that reservists take a
   sixth of them, and the tenth of them lost a year.
 - Warp fuel does not depend on the size of the ship (as now).
@@ -792,8 +824,8 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
 
 - Should a construction ship be able to help a colony build facilities? Now
   it cannot; the human text only names ships and habitats.
-- Should a colony that has seceded, or an alien colony, mobilize armies? Now only
-  the player does.
+- Should a colony that has seceded, or an alien colony, mobilize armies or build
+  robots? Now only the player does.
 - Should bombardment stop short of killing everyone by an order? Now it goes on
   until the order is off.
 - Can people board or refuel at friendly alien colonies? Not for now.

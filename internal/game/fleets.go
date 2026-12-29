@@ -368,24 +368,44 @@ func (s *fleetsScreen) goodsRows(l *rowList) {
 }
 
 // troopRows adds the buttons that land or load soldiers for each colony of ours
-// that some of the selected ships with troop bays orbit.
+// that some of the selected ships with troop bays or soldiers orbit, and those
+// that send marines back from captured ships.
 func (s *fleetsScreen) troopRows(l *rowList) {
 	w := s.g.world
 	var bodies []sim.BodyID
 	aboard, room, army := map[sim.BodyID]float64{}, map[sim.BodyID]float64{}, map[sim.BodyID]bool{}
+	spare, crew := map[sim.BodyID]float64{}, map[sim.BodyID]float64{} // marines on captured ships
 	for _, id := range s.g.selectedShips() {
-		if sh := w.Ship(id); sh.Trip == nil && sh.Silent == nil && sh.Stats.Troops > 0 {
+		if sh := w.Ship(id); sh.Trip == nil && sh.Silent == nil && sh.Stats.Troops+sh.Soldiers() > 0 {
 			if !slices.Contains(bodies, sh.Body) {
 				bodies = append(bodies, sh.Body)
 			}
-			free := sh.Stats.Troops - sh.Soldiers()
+			free := max(0, sh.Stats.Troops-sh.Soldiers()) // a captured ship has no bays for its marines
 			aboard[sh.Body] += sh.Soldiers()
+			spare[sh.Body] += sh.SpareMarines()
+			crew[sh.Body] += sh.PrizeCrew()
 			room[sh.Body] += free
 			army[sh.Body] = army[sh.Body] || free >= sim.ArmySize
 		}
 	}
 	for _, b := range bodies {
-		at := func(o *sim.Ship) bool { return o.Trip == nil && o.Silent == nil && o.Body == b && o.Stats.Troops > 0 }
+		at := func(o *sim.Ship) bool {
+			return o.Trip == nil && o.Silent == nil && o.Body == b && o.Stats.Troops+o.Soldiers() > 0
+		}
+		back := func(text, tip string, all bool, n func(*sim.Ship) float64) {
+			s.orderButton(l, text, tip, func(o *sim.Ship) sim.Command {
+				if !at(o) || n(o) == 0 {
+					return nil
+				}
+				return sim.ReturnMarines{Ship: o.ID, All: all}
+			})
+		}
+		if n := spare[b]; n > 0 {
+			back(fmt.Sprintf("Send %s spare marines back", formatNumber(n)), returnTip+" Enough stay to crew this one.", false, (*sim.Ship).SpareMarines)
+		}
+		if n := crew[b]; n > spare[b] {
+			back(fmt.Sprintf("Send all %s marines back", formatNumber(n)), returnTip+" Nobody stays to crew this one: it cannot fly or fight until a colony of ours gives it a crew.", true, (*sim.Ship).PrizeCrew)
+		}
 		for _, c := range w.OwnColonies(b) {
 			id := c.ID
 			if n := aboard[b]; n > 0 {
@@ -396,21 +416,28 @@ func (s *fleetsScreen) troopRows(l *rowList) {
 					return sim.LandTroops{Ship: o.ID, Colony: id}
 				})
 			}
-			load := func(text, tip string, army bool, need float64) {
+			load := func(text, tip string, cmd sim.LoadTroops, need float64) {
 				s.orderButton(l, text, tip, func(o *sim.Ship) sim.Command {
 					if !at(o) || o.Stats.Troops-o.Soldiers() < need {
 						return nil
 					}
-					return sim.LoadTroops{Ship: o.ID, Colony: id, Army: army}
+					cmd.Ship, cmd.Colony = o.ID, id
+					return cmd
 				})
 			}
 			if c.Marines > 0 && room[b] >= sim.MarineSize {
-				load("Load marines from "+c.Name, "As many as fit of "+formatForce(c.Marines, false)+" there. F4 mobilizes more.", false, sim.MarineSize)
+				load("Load marines from "+c.Name, "As many as fit of "+formatForce(c.Marines, false)+" there. F4 mobilizes more.", sim.LoadTroops{}, sim.MarineSize)
 			}
 			if c.Army > 0 && army[b] {
-				load("Load an army from "+c.Name, "Whole armies, as many as fit of "+formatForce(c.Army, true)+" there. F4 mobilizes more.", true, sim.ArmySize)
+				load("Load an army from "+c.Name, "Whole armies, as many as fit of "+formatForce(c.Army, true)+" there. F4 mobilizes more.", sim.LoadTroops{Unit: sim.UnitArmy}, sim.ArmySize)
 			}
-			if c.Marines+c.Army == 0 && room[b] > 0 {
+			if c.RobotArmy > 0 && army[b] {
+				load("Load a robot army from "+c.Name, "Whole armies, as many as fit of "+formatRobots(c.RobotArmy, true)+" there. They use no supplies. F4 builds more.", sim.LoadTroops{Unit: sim.UnitRobotArmy}, sim.ArmySize)
+			}
+			if c.RobotMarines > 0 && room[b] >= sim.MarineSize {
+				load("Load robot marines from "+c.Name, "As many as fit of "+formatRobots(c.RobotMarines, false)+" there. They use no supplies. F4 builds more.", sim.LoadTroops{Unit: sim.UnitRobotMarines}, sim.MarineSize)
+			}
+			if c.Marines+c.Army+c.RobotArmy+c.RobotMarines == 0 && room[b] > 0 {
 				l.line("No soldiers at "+c.Name+"; F4 mobilizes them", "", nil)
 			}
 		}
@@ -721,12 +748,14 @@ const (
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
-	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system, and to a munitions factory there once half of their missiles are gone.\n" + autoModesTip
+	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system, and to a munitions factory there once half of their missiles are gone. Automatic also sends marines whom a captured ship does not need as crew back to troop ships beside it.\n" + autoModesTip
 	towingAutoTip   = "Idle ships with a tug module bring comets or asteroids, whichever gives more water for the time, to your worlds in their system that have an atmospheric processor and less than 40% water.\n" + autoModesTip
 	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
 	tradeAutoTip    = "Idle freighters load goods at one world and take them to another where they do the most for the length of the trip: small worlds first, and those with few foreign goods. They refuel by themselves; without a refinery near their route that can take years.\n" + autoModesTip
 	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project at the front of the queue."
 )
+
+const returnTip = "They captured this ship and are its crew until it gets one at a colony. This moves them to ships of ours here with free troop bays."
 
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, its weapons hit the colony every day. That lays waste to a share of the world: soldiers, infrastructure, facilities (defenses three times as likely), and a tenth of that share of the people. It takes 200,000 firepower points for a day to ruin a world like Earth, but each point kills at least 10 militia and 100 civilians. Kinetic bombardment doubles it all.\n" +
 	"A small habitat takes a tenth of that. It also loses living space, and is destroyed once all of it is gone.\n" +

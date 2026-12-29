@@ -99,7 +99,7 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 			}
 			line("%-11s %s: %s, %.0f hull", who, f.Name, plural(f.Ships(), "warship"), f.HP)
 			if f.Army+f.Marines > 0 {
-				line("  %s", forcesText(f.Army, f.Marines))
+				line("  %s", forcesText(f.Army, f.Marines, 0, 0))
 			}
 		} else if f.Target == id && w.Codebreaking() {
 			line("Inbound     %s, arrives %v", f.Name, f.Arrive)
@@ -137,8 +137,8 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		if c.Damage > 0 {
 			line("Destroyed   %.0f%% of its living space", 100*c.Damage)
 		}
-		if c.Army+c.Marines > 0 {
-			line("Garrison    %s", forcesText(c.Army, c.Marines))
+		if text := forcesText(c.Army, c.Marines, c.RobotArmy, c.RobotMarines); text != "" {
+			line("Garrison    %s", text)
 		}
 		if c.Uprising != nil {
 			line("Uprising    machines hold %.0f%%", 100*c.Uprising.Held)
@@ -293,21 +293,29 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	}
 	if st.Troops > 0 {
 		line("Soldiers    %s of %s", formatNumber(s.Soldiers()), formatNumber(st.Troops))
-		if s.Soldiers() > 0 {
-			line("  %s", forcesText(s.Army, s.Marines))
-		}
+	} else if n := s.PrizeCrew(); n > 0 {
+		line("Prize crew  %s marines", formatNumber(n))
+	}
+	if s.Soldiers() > 0 {
+		line("  %s", forcesText(s.Army, s.Marines, s.RobotArmy, s.RobotMarines))
 	}
 	return sb.String()
 }
 
-// forcesText lists soldiers as armies and marine battalions.
-func forcesText(army, marines float64) string {
+// forcesText lists soldiers as armies and marine battalions of people and robots.
+func forcesText(army, marines, robotArmy, robotMarines float64) string {
 	var parts []string
 	if army > 0 {
 		parts = append(parts, formatForce(army, true))
 	}
 	if marines > 0 {
 		parts = append(parts, formatForce(marines, false)+" of marines")
+	}
+	if robotArmy > 0 {
+		parts = append(parts, formatRobots(robotArmy, true))
+	}
+	if robotMarines > 0 {
+		parts = append(parts, formatRobots(robotMarines, false))
 	}
 	return strings.Join(parts, ", ")
 }

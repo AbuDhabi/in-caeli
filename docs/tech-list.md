@@ -82,7 +82,7 @@ central government. See
 8. Digital twins: facilities cost 10% less.
 9. Delay-tolerant networking: relay modules reach 50% farther.
 10. Neuromorphic processors: +20% research.
-11. Swarm robotics: construction modules work twice as fast.
+11. Swarm robotics: construction modules work twice as fast; robot armies and robot marines (as strong as those of people, built with industry, no people or supplies).
 12. Homomorphic encryption: private data commons policy (+10% research; stability −5; forbidden by luddites).
 13. Exocortex implants: +25% research.
 14. Fault-tolerant quantum computing: +20% research.

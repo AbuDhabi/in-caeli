@@ -899,7 +899,15 @@ Goal: the armed forces and battles of
   faster and get fewer, those in training sent home first.
   Done when: tests cover each time, a unit made of reservists and recruits, and
   what a conquest and scrapping a ship do to them.
-- [ ] **M16.4 Screens and balance.** The forces on F4, soldiers on F7, ranges,
+- [x] **M16.5 Robots.** Robot armies and marines: projects from swarm robotics that
+  take no people, and need no supplies aboard ships.
+  Done when: tests cover building, carrying, hunger, fighting and civil wars.
+- [x] **M16.6 Prize crews.** Troop bays for boarding, damage by it, marines who stay
+  on a captured ship as its crew, and the orders and automation that send them
+  back.
+  Done when: tests cover who boards, the damage, the crew under fire, each order,
+  automation and a colony that gives a crew.
+- [ ] **M16.4 Screens and balance.** The forces on F4, robot armies, soldiers on F7, ranges,
   missiles and the distance of a battle in the details; built and tested, waits
   for a human to look at them and to fight a war.
 

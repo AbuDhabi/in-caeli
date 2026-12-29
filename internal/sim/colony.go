@@ -73,7 +73,10 @@ type Colony struct {
 	GarrisonLoss               float64    // strength the militia lost since it last recovered
 	Army                       float64    // soldiers of the armies stationed here; not among Pops
 	Marines                    float64    // soldiers of the marine battalions stationed here; not among Pops
+	RobotArmy, RobotMarines    float64    // soldiers of the robot armies and marine battalions stationed here; not people
 	ArmyFrom, MarinesFrom      []Origin   // the shares of them trained elsewhere
+	RobotArmyFrom              []Origin   // the shares of them built elsewhere
+	RobotMarinesFrom           []Origin   //
 	Training                   []Training // people who are becoming soldiers; not among Pops
 	ArmyReserve, MarineReserve float64    // citizens who were soldiers, among Pops
 

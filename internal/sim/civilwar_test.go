@@ -69,16 +69,16 @@ func TestCivilWarBegins(t *testing.T) {
 func TestWhoJoinsRebels(t *testing.T) {
 	w, _, mars := societyWorld()
 	mars.Pops[0].Size = 1e9
-	mars.force(true).add([]Origin{{mars.ID, 5e6}, {0, 3e6}})
-	mars.force(false).add([]Origin{{0, 4000}})
+	mars.force(UnitArmy).add([]Origin{{mars.ID, 5e6}, {0, 3e6}})
+	mars.force(UnitMarines).add([]Origin{{0, 4000}})
 	militia := w.Militia(mars)
 	w.startCivilWar(mars, Moralists, 0.5)
 	cw := mars.CivilWar
 	if cw.Army != 2e6 || cw.Marines != 0 || mars.Army != 6e6 || mars.Marines != 4000 {
 		t.Errorf("rebels: army %g, marines %g; ours %g and %g", cw.Army, cw.Marines, mars.Army, mars.Marines)
 	}
-	if !near(mars.Offworld(true), 0.5) || mars.Offworld(false) != 1 {
-		t.Errorf("off-world shares %g and %g", mars.Offworld(true), mars.Offworld(false))
+	if !near(mars.Offworld(UnitArmy), 0.5) || mars.Offworld(UnitMarines) != 1 {
+		t.Errorf("off-world shares %g and %g", mars.Offworld(UnitArmy), mars.Offworld(UnitMarines))
 	}
 	if !near(w.Militia(mars), militia/2) || !near(w.rebelMilitia(mars)/w.fort(mars), militia/2) {
 		t.Errorf("militia of %g split into %g and %g", militia, w.Militia(mars), w.rebelMilitia(mars)/w.fort(mars))
@@ -103,7 +103,7 @@ func fightCivilWar(t *testing.T, w *World, c *Colony) int {
 func TestCivilWarLost(t *testing.T) { // by the rebels
 	w, _, mars := societyWorld()
 	mars.Pops[0].Size, mars.Decadence = 1e9, 0.9
-	mars.force(true).add([]Origin{{mars.ID, 4e6}})
+	mars.force(UnitArmy).add([]Origin{{mars.ID, 4e6}})
 	made, food := w.IndustryPoints(mars), w.Met(mars, JobLifeSupport)
 	w.startCivilWar(mars, Moralists, 0.25)
 	if got := w.IndustryPoints(mars); !near(got, 0.75*made) || w.Met(mars, JobLifeSupport) != food {
@@ -116,7 +116,7 @@ func TestCivilWarLost(t *testing.T) { // by the rebels
 	if days < 30 || days > 400 || mars.Owner != 0 || mars.Faction != Populists || mars.CivilWar != nil {
 		t.Errorf("%d days, owner %d, %v in power", days, mars.Owner, mars.Faction)
 	}
-	if mars.Army <= 2e6 || mars.Army >= 4e6 || mars.Offworld(true) != 0 || mars.Population() >= 1e9 || mars.Population() < 9e8 {
+	if mars.Army <= 2e6 || mars.Army >= 4e6 || mars.Offworld(UnitArmy) != 0 || mars.Population() >= 1e9 || mars.Population() < 9e8 {
 		t.Errorf("army %g, %d people", mars.Army, mars.Population())
 	}
 	if mars.Decadence >= 0.9 || w.civilWarChance(mars) != 0 {
@@ -139,7 +139,7 @@ func TestCivilWarWon(t *testing.T) {
 	}
 	// Soldiers from elsewhere turn it, stationed there or in orbit.
 	w, mars = begin()
-	mars.force(true).add([]Origin{{0, 1e6}})
+	mars.force(UnitArmy).add([]Origin{{0, 1e6}})
 	if fightCivilWar(t, w, mars); mars.Owner != 0 {
 		t.Error("lost with an army from Earth")
 	}
@@ -176,7 +176,7 @@ func TestSwitchSides(t *testing.T) {
 		t.Error("changed sides without a civil war")
 	}
 	mars.Pops[0].Size = 1e9
-	mars.force(true).add([]Origin{{mars.ID, 5e6}, {0, 3e6}})
+	mars.force(UnitArmy).add([]Origin{{mars.ID, 5e6}, {0, 3e6}})
 	home.Loyalty, home.Stability, mars.Loyalty, mars.Stability = 100, 70, 60, 50
 	w.startCivilWar(mars, Moralists, 0.6)
 	ours, theirs := w.GroundDefense(mars), w.RebelStrength(mars)
@@ -188,8 +188,8 @@ func TestSwitchSides(t *testing.T) {
 		t.Errorf("%v in power, %+v", mars.Faction, *cw)
 	}
 	// Three of the five local armies had joined the rebels; those of Earth stay.
-	if cw.Army != 2e6 || mars.Army != 6e6 || !near(mars.Offworld(true), 0.5) {
-		t.Errorf("armies %g and %g, off-world %g", mars.Army, cw.Army, mars.Offworld(true))
+	if cw.Army != 2e6 || mars.Army != 6e6 || !near(mars.Offworld(UnitArmy), 0.5) {
+		t.Errorf("armies %g and %g, off-world %g", mars.Army, cw.Army, mars.Offworld(UnitArmy))
 	}
 	off := w.PlayerFactor() * w.fort(mars) * armyStrength * 3e6
 	if !near(w.GroundDefense(mars), theirs+off) || !near(w.RebelStrength(mars), ours-off) {
@@ -206,8 +206,8 @@ func TestSwitchSides(t *testing.T) {
 // Soldiers remember where they were trained, wherever they go.
 func TestOrigins(t *testing.T) {
 	w, home, mars := societyWorld()
-	home.force(false).add([]Origin{{0, 3000}})
-	mars.force(false).add([]Origin{{1, 1000}})
+	home.force(UnitMarines).add([]Origin{{0, 3000}})
+	mars.force(UnitMarines).add([]Origin{{1, 1000}})
 	s := w.Ship(shipAtMars(w, legion))
 	s.Body = home.Body
 	order := func(cmd Command) {
@@ -219,22 +219,22 @@ func TestOrigins(t *testing.T) {
 	order(LoadTroops{Ship: s.ID, Colony: 0})
 	s.Body = mars.Body
 	order(LandTroops{Ship: s.ID, Colony: 1})
-	if mars.Marines != 3000 || !near(mars.Offworld(false), 2.0/3) || home.Offworld(false) != 0 {
-		t.Errorf("%g marines on Mars, %g off-world", mars.Marines, mars.Offworld(false))
+	if mars.Marines != 3000 || !near(mars.Offworld(UnitMarines), 2.0/3) || home.Offworld(UnitMarines) != 0 {
+		t.Errorf("%g marines on Mars, %g off-world", mars.Marines, mars.Offworld(UnitMarines))
 	}
 	// Losses take all alike; those trained there leave first.
 	mars.Marines = fallen(mars.Marines, 0.1)
-	if !near(mars.Offworld(false), 2.0/3) {
-		t.Errorf("%g off-world after losses", mars.Offworld(false))
+	if !near(mars.Offworld(UnitMarines), 2.0/3) {
+		t.Errorf("%g off-world after losses", mars.Offworld(UnitMarines))
 	}
 	order(LoadTroops{Ship: s.ID, Colony: 1})
-	if got := s.force(false).people(); s.Marines != 2000 || got[0] != (Origin{0, 1100}) || got[1] != (Origin{1, 900}) || mars.Offworld(false) != 1 {
-		t.Errorf("aboard %v, %g off-world left", got, mars.Offworld(false))
+	if got := s.force(UnitMarines).people(); s.Marines != 2000 || got[0] != (Origin{0, 1100}) || got[1] != (Origin{1, 900}) || mars.Offworld(UnitMarines) != 1 {
+		t.Errorf("aboard %v, %g off-world left", got, mars.Offworld(UnitMarines))
 	}
 	// Back home, those of Mars are the strangers.
 	s.Body = home.Body
 	order(LandTroops{Ship: s.ID, Colony: 0})
-	if home.Marines != 3000 || !near(home.Offworld(false), 0.3) {
-		t.Errorf("%g marines at home, %g off-world", home.Marines, home.Offworld(false))
+	if home.Marines != 3000 || !near(home.Offworld(UnitMarines), 0.3) {
+		t.Errorf("%g marines at home, %g off-world", home.Marines, home.Offworld(UnitMarines))
 	}
 }

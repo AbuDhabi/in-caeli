@@ -3,6 +3,7 @@ package sim
 import (
 	"math"
 	"slices"
+	"strings"
 )
 
 // Building with industry points. See docs/design/economy.md#projects.
@@ -10,10 +11,13 @@ import (
 // swarmBuild multiplies the points of construction modules with swarm robotics.
 const swarmBuild = 2
 
-// BuildItem is an entry in a project queue: a facility, a ship or a habitat.
+// BuildItem is an entry in a project queue: a facility, a ship, a habitat or a
+// unit of robots.
 type BuildItem struct {
 	Ship     bool         // a ship of class Class
 	Habitat  ColonyType   // a habitat of this type; Surface for none
+	Robots   bool         // a robot marine battalion or, with Army, a robot army
+	Army     bool         //
 	Type     FacilityType // otherwise a facility of this type
 	Class    int          // index in World.Classes
 	Progress float64      // industry points done
@@ -22,6 +26,9 @@ type BuildItem struct {
 // orbital reports whether it is a ship or a habitat, which only shipyards and
 // construction ships build.
 func (it *BuildItem) orbital() bool { return it.Ship || it.Habitat != Surface }
+
+// Builds reports whether it is a facility of type t.
+func (it *BuildItem) Builds(t FacilityType) bool { return !it.orbital() && !it.Robots && it.Type == t }
 
 // FacilityPoints returns the industry points a facility of type t costs at
 // colony c, with technology.
@@ -38,6 +45,8 @@ func (w *World) ItemPoints(b BodyID, it *BuildItem) float64 {
 		return st.Points
 	case it.Habitat != Surface:
 		return Habitats[it.Habitat].Points
+	case it.Robots:
+		return RobotPoints(it.Army)
 	}
 	points := Facilities[it.Type].Points * w.Modifier(ModFacilityCost)
 	if Facilities[it.Type].Planetary {
@@ -53,6 +62,9 @@ func (w *World) ItemName(it *BuildItem) string {
 		return w.Classes[it.Class].Name
 	case it.Habitat != Surface:
 		return it.Habitat.String()
+	case it.Robots:
+		_, name, _ := strings.Cut(robotUnit(it.Army).String(), " ")
+		return name
 	}
 	return it.Type.String()
 }
@@ -75,6 +87,22 @@ func (w *World) ShipBuildPoints(s *Ship) float64 {
 // alone; infinite if it makes no industry points.
 func (w *World) BuildDays(c *Colony, t FacilityType) float64 {
 	return w.FacilityPoints(c, t) / w.IndustryPoints(c)
+}
+
+// robotUnit returns the robot army, or marine battalion.
+func robotUnit(army bool) Unit {
+	if army {
+		return UnitRobotArmy
+	}
+	return UnitRobotMarines
+}
+
+// RobotPoints returns the industry points of a robot army, or marine battalion.
+func RobotPoints(army bool) float64 {
+	if army {
+		return robotArmyPoints
+	}
+	return robotMarinePoints
 }
 
 // OrbitalDays returns how many days a builder that makes rate industry points
@@ -191,6 +219,10 @@ func (w *World) work(q *[]BuildItem, points float64, b BodyID, c *Colony, builde
 			w.launchAt(b, from, cl, cl.Stats(), builder)
 		case done.Habitat != Surface:
 			habitats = append(habitats, done.Habitat)
+		case done.Robots:
+			u := robotUnit(done.Army)
+			c.force(u).add([]Origin{{c.ID, u.Size()}})
+			w.event(EventConstructionDone, c.ID, false, "%s: built %v", c.Name, u)
 		default:
 			c.Facilities[done.Type] = true
 			w.event(EventConstructionDone, c.ID, false, "%s: built %v", c.Name, done.Type)

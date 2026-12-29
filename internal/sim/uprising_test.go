@@ -135,7 +135,7 @@ func TestMachinesWin(t *testing.T) {
 	}
 
 	// Troops take the world back.
-	w.Ships = []Ship{{ID: 1, Body: c.Body, Marines: 1e9, HP: 1}}
+	w.Ships = []Ship{{ID: 1, Body: c.Body, Marines: 1e9, HP: 1, Stats: ClassStats{Troops: 1e9}}}
 	for range 60 {
 		w.groundStep()
 	}
@@ -182,7 +182,9 @@ func TestUprisingTools(t *testing.T) {
 		t.Errorf("shutdown: %g machines, %g without", got, base)
 	}
 
-	got, w, _ := run(func(w *World, c *Colony) { w.Ships = []Ship{{ID: 1, Body: c.Body, Marines: 1e5, HP: 1}} })
+	got, w, _ := run(func(w *World, c *Colony) {
+		w.Ships = []Ship{{ID: 1, Body: c.Body, Marines: 1e5, HP: 1, Stats: ClassStats{Troops: 1e5}}}
+	})
 	if got >= base || w.Ships[0].Marines >= 1e5 {
 		t.Errorf("troops: %g machines, %g without; %g troops left", got, base, w.Ships[0].Marines)
 	}

@@ -80,7 +80,7 @@ func (w *World) lacksRelay(c *Colony) bool {
 	}
 	return !slices.ContainsFunc(w.Colonies, func(o Colony) bool {
 		return o.Owner == c.Owner && w.SystemOf(o.Body) == sys &&
-			(o.Has(Relay) || slices.ContainsFunc(o.Queue, func(it BuildItem) bool { return !it.Ship && it.Habitat == Surface && it.Type == Relay }))
+			(o.Has(Relay) || slices.ContainsFunc(o.Queue, func(it BuildItem) bool { return it.Builds(Relay) }))
 	})
 }
 

@@ -12,7 +12,20 @@ import (
 // automation modules.
 func (s *Ship) Flown() bool {
 	left, _ := s.Automation()
-	return s.Crew > 0 || left > 0
+	return s.crew() > 0 || left > 0
+}
+
+// crew returns the people who run s: its crew and, on a ship without troop bays,
+// its marines. They captured it and are its crew for the time being (human).
+func (s *Ship) crew() float64 { return float64(s.Crew) + s.PrizeCrew() }
+
+// PrizeCrew returns the marines who are the temporary crew of a ship they
+// captured, robots included.
+func (s *Ship) PrizeCrew() float64 {
+	if s.Stats.Troops > 0 {
+		return 0
+	}
+	return s.Marines + s.RobotMarines
 }
 
 // Automation returns how many automation modules of s work, and how many it
@@ -35,7 +48,7 @@ func (s *Ship) Staff() float64 {
 	if s.Stats.Crew == 0 {
 		return 1
 	}
-	return min(1, float64(s.Crew)/float64(s.Stats.Crew))
+	return min(1, s.crew()/float64(s.Stats.Crew))
 }
 
 // ShipOutput returns the share of full strength at which the modules of s work:
@@ -44,7 +57,8 @@ func (w *World) ShipOutput(s *Ship) float64 { return w.ShipPower(s) * s.Staff() 
 
 // hit takes damage off s. The share of its hull points that goes also takes that
 // share of its crew and working automation modules (human).
-// Colonists, passengers and soldiers come to no harm until the ship is lost.
+// Colonists, passengers and soldiers come to no harm until the ship is lost,
+// unless they are its crew.
 func (w *World) hit(s *Ship, damage float64) {
 	if s.HP -= damage; s.HP <= 0 {
 		return
@@ -53,6 +67,10 @@ func (w *World) hit(s *Ship, damage float64) {
 	left, _ := s.Automation()
 	s.Crew -= w.losses(s.Crew, share)
 	s.AutomationLost += w.losses(left, share)
+	if s.PrizeCrew() > 0 {
+		s.Marines -= float64(w.losses(int(s.Marines), share))
+		s.RobotMarines -= float64(w.losses(int(s.RobotMarines), share))
+	}
 	if flown && !s.Flown() {
 		w.event(EventCombat, -1, false, "%s has no crew or automation left to fly it", s.Name)
 	}

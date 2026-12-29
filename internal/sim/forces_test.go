@@ -172,7 +172,7 @@ func TestCarryTroops(t *testing.T) {
 	c := &w.Colonies[0]
 	c.Army, c.Marines = 2.5e6, 1500
 	small := warship(w, legion).ID
-	if applyNow(w, LoadTroops{Ship: small, Army: true}) == nil {
+	if applyNow(w, LoadTroops{Ship: small, Unit: UnitArmy}) == nil {
 		t.Error("an army fits into 2 troop bays")
 	}
 	if err := applyNow(w, LoadTroops{Ship: small}); err != nil || w.Ship(small).Marines != 1500 || c.Marines != 0 {
@@ -183,10 +183,10 @@ func TestCarryTroops(t *testing.T) {
 	}
 	i := w.ClassIndex("Goliath army transport")
 	big := warship(w, i).ID
-	if err := applyNow(w, LoadTroops{Ship: big, Army: true}); err != nil || w.Ship(big).Army != 1e6 || c.Army != 1.5e6 {
+	if err := applyNow(w, LoadTroops{Ship: big, Unit: UnitArmy}); err != nil || w.Ship(big).Army != 1e6 || c.Army != 1.5e6 {
 		t.Errorf("%v: army of %g aboard, %g left", err, w.Ship(big).Army, c.Army)
 	}
-	if applyNow(w, LoadTroops{Ship: big, Army: true}) == nil {
+	if applyNow(w, LoadTroops{Ship: big, Unit: UnitArmy}) == nil {
 		t.Error("a second army fits")
 	}
 

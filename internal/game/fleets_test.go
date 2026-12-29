@@ -94,6 +94,33 @@ func TestTroopRows(t *testing.T) {
 	if w.Ship(goliaths[0]).Army != 1e6 || home.Army != 0 {
 		t.Errorf("army of %g aboard", w.Ship(goliaths[0]).Army)
 	}
+	press("Land ")
+
+	// A captured ship has no troop bays. Its marines go back or land.
+	cruiser := slices.IndexFunc(w.Ships, func(o sim.Ship) bool {
+		return o.Stats.Attack > 0 && o.Stats.Troops == 0 && o.Trip == nil && o.Body == home.Body
+	})
+	if cruiser < 0 {
+		t.Fatal("no warship at home")
+	}
+	prize := &w.Ships[cruiser]
+	prize.Crew, prize.Marines = 0, 1000
+	need := float64(prize.Stats.Crew)
+	g.setShips([]sim.ShipID{prize.ID})
+	press("Send " + formatNumber(1000-need) + " spare marines back")
+	if prize.Marines != need {
+		t.Errorf("%g marines stay aboard, want %g", prize.Marines, need)
+	}
+	press("Land ")
+	if prize.Marines != 0 || home.Marines != 3000+need {
+		t.Errorf("%g marines aboard, %g at home", prize.Marines, home.Marines)
+	}
+	g.setShips(goliaths[:1])
+	home.RobotArmy = 1.4e6
+	press("Load a robot army from ")
+	if got := forcesText(home.Army, 0, home.RobotArmy, 0); got != "1 army, 1 robot army (400000 robots)" || w.Ship(goliaths[0]).RobotArmy != 1e6 {
+		t.Errorf("%g robots aboard, at home %s", w.Ship(goliaths[0]).RobotArmy, got)
+	}
 }
 
 func TestFleets(t *testing.T) {

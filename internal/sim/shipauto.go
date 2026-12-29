@@ -547,7 +547,8 @@ func (AcceptSurveyProposals) apply(w *World) error {
 // defenseAutomation runs daily: each idle armed ship not already in a
 // fight goes to the nearest player colony in its system that has enemy
 // fleets in orbit. One without such a colony, or without missiles for its only
-// weapons, restocks if it has to, also with helium-3.
+// weapons, restocks if it has to, also with helium-3. Marines whom a captured ship
+// does not need as its crew return to troop ships at the same body.
 func (w *World) defenseAutomation() {
 	a := &w.DefenseAuto
 	a.Proposals = a.Proposals[:0]
@@ -556,6 +557,9 @@ func (w *World) defenseAutomation() {
 	}
 	for i := range w.Ships {
 		s := &w.Ships[i]
+		if a.Mode == Automatic && !s.Manual && s.Trip == nil && s.SpareMarines() > 0 && !w.hostileAt(s.Body) {
+			_ = ReturnMarines{Ship: s.ID}.apply(w) // they stay if there is no room
+		}
 		if s.Stats.Attack == 0 || s.Manual || s.Task.Kind == TaskHaul || s.Task.Kind == TaskClone || s.Trip != nil || w.hostileAt(s.Body) || !s.Flown() {
 			continue
 		}

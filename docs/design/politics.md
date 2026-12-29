@@ -185,7 +185,7 @@ Chances are per month (tune).
   limits of its own faction in power, and automatic construction, with their
   own policy.
 - Like now, such polities build no fleets. Their garrisons and defenses
-  resist, with the armies and marines that were stationed there.
+  resist, with the armies, robots and marines that were stationed there.
 - Relations drift as before (see [life.md](life.md#as-implemented-m9)); peace
   can be offered.
 - A world retaken by troops gets the faction of the central government and the
@@ -362,7 +362,8 @@ Code: `internal/sim/civilwar.go`. All numbers: tune.
   at most 80%.
 - **Soldiers** (human): of the armies and marines that were trained on the
   world and are stationed there, the same share joins them, in whole units,
-  rounded down; a unit with losses stays with the government. Those trained
+  rounded down; a unit with losses stays with the government. Robot armies and marines
+  built there do the same, and those of a government that loses are scrapped. Those trained
   elsewhere, those in training, and those aboard ships stay with the player. Each
   side has the militia of the people it holds. See
   [ships.md](ships.md#armed-forces).
@@ -630,7 +631,7 @@ accidents meanwhile.
   militia. That is multiplied by the player's technology factor
   ([ships.md](ships.md#conflict)): the machines know our weapons, so
   military technology does not decide the war (decision, human).
-- **Fighting**, daily: the militia, armies and marines there (see
+- **Fighting**, daily: the militia, armies, robots and marines there (see
   [ships.md](ships.md#armed-forces)) and the soldiers on the player's ships
   in orbit, times their technology factors, against the machines. Each side
   loses 0.5% of the other's strength a day. The militia regains 0.2% of its
