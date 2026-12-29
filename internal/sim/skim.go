@@ -52,7 +52,17 @@ func (w *World) suppliesReach(s *Ship, from BodyID, t Time, base *Colony) bool {
 // the nearest one where it knows it can get more: 0 if that is base's own, or
 // if it knows none. With less, it could be stuck at base for good.
 func (w *World) heliumReserve(s *Ship, base *Colony) float64 {
-	home, reserve := w.SystemOf(base.Body), math.Inf(1)
+	if fuel := w.heliumFrom(s, w.SystemOf(base.Body)); !math.IsInf(fuel, 1) {
+		return fuel
+	}
+	return 0
+}
+
+// heliumFrom returns the warp fuel, t, that takes s from system home to the
+// nearest helium-3 it can use: 0 if there is some at home, and infinity if none
+// is known.
+func (w *World) heliumFrom(s *Ship, home SystemID) float64 {
+	reserve := math.Inf(1)
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
 		if !b.Kind.IsGiant() || w.SurveyOf(b.ID).Level < Observed || s.Stats.Scoop == 0 && w.ownAt(b.ID, (*Colony).refuels) == nil {
@@ -63,10 +73,48 @@ func (w *World) heliumReserve(s *Ship, base *Colony) float64 {
 		}
 		reserve = min(reserve, warpEngageFuel+w.SystemDistance(home, b.System)*warpFuelPerLy)
 	}
-	if math.IsInf(reserve, 1) {
-		return 0
-	}
 	return reserve
+}
+
+// returns reports whether trip tr to colony c leaves liner or freighter s with
+// the helium-3 to go on to where it can take on more or, if no such place is
+// known, back to the capital's system.
+func (w *World) returns(s *Ship, tr *Trip, c *Colony) bool {
+	if tr.FTL == nil {
+		return true
+	}
+	there := w.SystemOf(c.Body)
+	need := w.heliumFrom(s, there)
+	if math.IsInf(need, 1) {
+		need = 0
+		if cp := w.Capital(); cp != nil && w.SystemOf(cp.Body) != there {
+			need = warpEngageFuel + w.SystemDistance(there, w.SystemOf(cp.Body))*warpFuelPerLy
+		}
+	}
+	return s.WarpFuel-tr.FTL.Fuel >= need
+}
+
+// heliumForWork sends liner or freighter s, which finds nothing to do, for
+// helium-3 if work reports that it would find something with full warp fuel
+// tanks: in its system if it can, else to another. It reports whether s should
+// go. Nobody but the crew may be awake aboard, since scooping takes time.
+func (w *World) heliumForWork(s *Ship, base *Colony, a *ShipAutomation, work func(*Ship) bool) bool {
+	if s.Stats.WarpFuel-s.WarpFuel < 1 || s.Eaters() > int64(s.Crew) {
+		return false
+	}
+	full := *s
+	full.WarpFuel = s.Stats.WarpFuel
+	if !work(&full) {
+		return false
+	}
+	to, ok := w.fuelStop(s, base, true, false)
+	if !ok {
+		to, ok = w.fuelStop(s, base, true, true)
+	}
+	if ok {
+		w.send(s, to, a, "to take on helium-3 at")
+	}
+	return ok
 }
 
 // fuelStop returns the body other than its own, in s's system or, with abroad

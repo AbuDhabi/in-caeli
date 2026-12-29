@@ -497,7 +497,8 @@ it passes over a colony that it would starve on the way to or be stuck at.
   A liner whose crew would starve on the way back to a source refuels first if
   it can reach a refinery in the system, which makes the trip shorter, and
   else waits at the colony. Away from any colony of ours, a liner that is
-  short of supplies restocks at one.
+  short of supplies restocks at one. Between systems it needs
+  [helium-3 to get away again](#helium-3-for-liners-and-freighters).
 
 ## Cargo
 
@@ -524,7 +525,9 @@ Code: `internal/sim/trade.go`.
   - It does not call at worlds with room for less than a tenth of its holds, at
      those where its load would serve fewer than one worker in a thousand, or at
      blockaded ones. It counts what other freighters are bringing or coming for.
-  - It leaves only with supplies for everyone aboard for the whole trip.
+  - It leaves only with supplies for everyone aboard for the whole trip and,
+     between systems, with
+     [helium-3 to get away again](#helium-3-for-liners-and-freighters).
   - A freighter that finds nothing to do looks again after ten days, because
     planning all the possible trips takes computing time.
   - Its trips are not in the event log: there are too many between moons.
@@ -793,7 +796,20 @@ refinery at a gas or ice giant (human). It stays there until it gets a job.
   aboard, is at someone else's colony, or fills its tanks with its own scoops.
   One with colonists aboard leaves only from a colony of ours.
 - It does not go to a giant without such a colony to use its scoops. Only survey
-  ships do that.
+  ships do that, and liners and freighters that need helium-3 for work.
+
+### Helium-3 for liners and freighters
+
+Resettlement and trade automation do not strand ships between the stars:
+
+- A ship flies to another system only if there is helium-3 it can use, or if it
+  has enough left on arrival to go on to the nearest system with some. It can use
+  a colony's at a giant with a refinery and, with fuel scoops, any known giant.
+  If none is known anywhere, it must have enough left to fly on to the capital's
+  system.
+- A ship that finds nothing to do, but would with full warp fuel tanks, goes for
+  helium-3: in its system if it can, else to another. A ship with passengers
+  awake does not.
 
 ## What goes away
 

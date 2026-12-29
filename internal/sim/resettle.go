@@ -123,35 +123,35 @@ func (w *World) resettlement(accepted bool) {
 		if s.Task.Kind != TaskNone || s.Manual || s.Silent != nil && (accepted || a.Mode == Advised) {
 			continue
 		}
-		load := s.Stats.PeopleCapacity()
-		here := w.ownAt(s.Body, func(c *Colony) bool { return w.canSpare(c, load) })
-		var target *Colony
-		switch {
-		case s.Colonists > 0:
-			target = w.emptiestDestination(s, s.Colonists)
-		case here != nil:
-			target = w.emptiestDestination(s, load)
-		case w.wantsSettlers(load):
-			// Empty and away from a source: fly to the nearest source, or if
-			// the crew would starve on the way, get propellant for a faster trip.
-			src := w.nearestSource(s, load)
-			if src == nil && s.Stats.Propellant-s.Propellant >= tonne && w.harvest(s, true) < 1 {
-				if to, ok := w.fuelStop(s, w.surveyBase(s, false), false, false); ok {
+		base := w.surveyBase(s, false)
+		here, target, src := w.settlerTrip(s)
+		if target == nil && src == nil {
+			if s.Colonists == 0 && w.refuelling(s, base) || w.heliumForWork(s, base, a, func(full *Ship) bool {
+				_, target, src := w.settlerTrip(full)
+				return target != nil || src != nil
+			}) {
+				continue
+			}
+			// The crew would starve on the way back to a source: get propellant
+			// for a faster trip.
+			if s.Colonists == 0 && here == nil && w.wantsSettlers(s.Stats.PeopleCapacity()) &&
+				s.Stats.Propellant-s.Propellant >= tonne && w.harvest(s, true) < 1 {
+				if to, ok := w.fuelStop(s, base, false, false); ok {
 					w.send(s, to, a, "to refuel at")
 					continue
 				}
 			}
-			if src != nil && !w.keepsLink(s, src.Body) {
-				if a.Mode == Advised {
-					a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: src.Body})
-				} else if (MoveShip{Ship: s.ID, Target: src.Body}).apply(w) == nil {
-					w.shipEvent(s, EventLogistics, src.ID, true, "%s returns to %s for settlers", s.Name, src.Name)
-				}
-				continue
+		}
+		if src != nil && !w.keepsLink(s, src.Body) {
+			if a.Mode == Advised {
+				a.Proposals = append(a.Proposals, ShipProposal{Ship: s.ID, Target: src.Body})
+			} else if (MoveShip{Ship: s.ID, Target: src.Body}).apply(w) == nil {
+				w.shipEvent(s, EventLogistics, src.ID, true, "%s returns to %s for settlers", s.Name, src.Name)
 			}
+			continue
 		}
 		if target == nil {
-			w.restock(s, w.surveyBase(s, false), a)
+			w.restock(s, base, a)
 			continue
 		}
 		if w.keepsLink(s, target.Body) {
@@ -163,6 +163,23 @@ func (w *World) resettlement(accepted bool) {
 		}
 		w.resettle(s, here, target)
 	}
+}
+
+// settlerTrip returns what idle liner s can do next: take the people aboard, or
+// those of source here, to target, or fly empty to source src. All are nil if
+// there is nothing.
+func (w *World) settlerTrip(s *Ship) (here, target, src *Colony) {
+	load := s.Stats.PeopleCapacity()
+	here = w.ownAt(s.Body, func(c *Colony) bool { return w.canSpare(c, load) })
+	switch {
+	case s.Colonists > 0:
+		target = w.emptiestDestination(s, s.Colonists)
+	case here != nil:
+		target = w.emptiestDestination(s, load)
+	case w.wantsSettlers(load):
+		src = w.nearestSource(s, load)
+	}
+	return here, target, src
 }
 
 // resettle loads liner s at colony from if it is empty and sends it to colony
@@ -186,8 +203,7 @@ func (w *World) resettle(s *Ship, from, c *Colony) {
 }
 
 // emptiestDestination returns the destination that n people aboard s should
-// go to: of those that can take them and that s can reach with nobody going
-// hungry, the one with the fewest people, those on their way there included
+// go to: of those that can take them and that s can make a workTrip to, the one with the fewest people, those on their way there included
 // (human). The nearest wins a tie. It returns nil if there is none.
 func (w *World) emptiestDestination(s *Ship, n int64) *Colony {
 	full := *s
@@ -211,7 +227,7 @@ func (w *World) emptiestDestination(s *Ship, n int64) *Colony {
 		if best != nil && (people > fewest || people == fewest && d >= bestD) {
 			continue
 		}
-		if w.reachesFed(&full, c.Body) {
+		if _, ok := w.workTrip(&full, c); ok {
 			best, fewest, bestD = c, people, d
 		}
 	}
@@ -232,20 +248,26 @@ func (w *World) wantsSettlers(n int64) bool {
 // everyone aboard all the way. PlanTrip lets a crew go hungry on the way to a
 // colony of ours.
 func (w *World) reachesFed(s *Ship, target BodyID) bool {
-	_, ok := w.fedDays(s, target)
-	return ok
+	tr, _, err := w.PlanTrip(s, target)
+	return err == nil && w.fed(s, &tr)
 }
 
-// fedDays returns the days that s takes to body target, and whether it
-// reachesFed it.
-func (w *World) fedDays(s *Ship, target BodyID) (float64, bool) {
-	tr, _, err := w.PlanTrip(s, target)
-	days := float64(tr.Arrive-tr.Depart) / float64(Day)
-	return days, err == nil && (s.Eaters() == 0 || days <= s.SupplyDays())
+// fed reports whether the supplies of s last everyone aboard for trip tr.
+func (w *World) fed(s *Ship, tr *Trip) bool { return s.Eaters() == 0 || tr.days() <= s.SupplyDays() }
+
+// days returns how long trip tr takes.
+func (tr *Trip) days() float64 { return float64(tr.Arrive-tr.Depart) / float64(Day) }
+
+// workTrip plans the trip of liner or freighter s to colony c, and reports
+// whether automation may send it: with supplies for everyone aboard all the way
+// and helium-3 to get away again.
+func (w *World) workTrip(s *Ship, c *Colony) (Trip, bool) {
+	tr, _, err := w.PlanTrip(s, c.Body)
+	return tr, err == nil && w.fed(s, &tr) && w.returns(s, &tr, c)
 }
 
 // nearestSource returns the source nearest to s that can spare n people and
-// that s reachesFed, or nil.
+// that s can make a workTrip to, or nil.
 func (w *World) nearestSource(s *Ship, n int64) *Colony {
 	sx, sy := w.BodyPosition(s.Body, w.Time)
 	var best *Colony
@@ -260,7 +282,10 @@ func (w *World) nearestSource(s *Ship, n int64) *Colony {
 			x, y := w.BodyPosition(c.Body, w.Time)
 			d = math.Hypot(x-sx, y-sy)
 		}
-		if d < bestD && w.reachesFed(s, c.Body) {
+		if d >= bestD {
+			continue
+		}
+		if _, ok := w.workTrip(s, c); ok {
 			best, bestD = c, d
 		}
 	}

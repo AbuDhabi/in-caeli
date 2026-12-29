@@ -172,8 +172,8 @@ func (w *World) market(s *Ship) *Colony {
 		if v <= most {
 			continue // even if it were next door
 		}
-		if days, ok := w.fedDays(s, c.Body); ok && v/max(1, days) > most {
-			best, most = c, v/max(1, days)
+		if tr, ok := w.workTrip(s, c); ok && v/max(1, tr.days()) > most {
+			best, most = c, v/max(1, tr.days())
 		}
 	}
 	return best
@@ -194,15 +194,21 @@ func (w *World) goodsSource(s *Ship) *Colony {
 		if n < tradeFill*s.Stats.Cargo || n <= most {
 			continue
 		}
-		days, ok := w.fedDays(s, c.Body)
-		v := n / max(1, days)
+		tr, ok := w.workTrip(s, c)
+		v := n / max(1, tr.days())
 		if !ok || v <= most {
 			continue
 		}
 		there := *s // as it would leave again
 		there.Body, there.Cargo, there.CargoFrom = c.Body, n, c.Body
+		if tr.FTL != nil {
+			there.WarpFuel -= tr.FTL.Fuel
+		}
 		if c.Has(Refinery) {
 			there.Propellant = s.Stats.Propellant
+			if w.Bodies[c.Body].Kind.IsGiant() {
+				there.WarpFuel = s.Stats.WarpFuel
+			}
 		}
 		if w.market(&there) != nil {
 			best, most = c, v
@@ -247,26 +253,35 @@ func (w *World) tradeAutomation(accepted bool) {
 		}
 		if !wait {
 			s.NextTrade = w.Time + tradeWait
+			if w.heliumForWork(s, base, a, func(full *Ship) bool { to, _, _ := w.tradeTrip(full); return to != nil }) {
+				continue
+			}
 		}
 		w.restock(s, base, a)
 	}
 }
 
-// trade finds idle freighter s its next trip for automation a, and reports
-// whether there is one.
-func (w *World) trade(s *Ship, a *ShipAutomation) bool {
+// tradeTrip returns the next trip of idle freighter s: to colony to, or nil,
+// with load tons aboard, which it takes from colony from unless it has them.
+func (w *World) tradeTrip(s *Ship) (to, from *Colony, load float64) {
 	full := *s // as it would leave
-	from := w.ownAt(s.Body, func(c *Colony) bool { return !c.Blockaded && c.Goods >= tradeFill*s.Stats.Cargo })
+	from = w.ownAt(s.Body, func(c *Colony) bool { return !c.Blockaded && c.Goods >= tradeFill*s.Stats.Cargo })
 	if s.Cargo == 0 && from != nil {
 		full.Cargo, full.CargoFrom = min(s.Stats.Cargo, from.Goods), s.Body
 	}
-	var to *Colony
 	if full.Cargo > 0 {
 		to = w.market(&full)
 	}
 	if to == nil && s.Cargo == 0 { // nothing here that anyone wants
 		full.Cargo, to = 0, w.goodsSource(s)
 	}
+	return to, from, full.Cargo
+}
+
+// trade sends idle freighter s on its next trip for automation a, and reports
+// whether there is one.
+func (w *World) trade(s *Ship, a *ShipAutomation) bool {
+	to, from, load := w.tradeTrip(s)
 	if to == nil || w.keepsLink(s, to.Body) {
 		return to != nil
 	}
@@ -274,7 +289,7 @@ func (w *World) trade(s *Ship, a *ShipAutomation) bool {
 		a.propose(s, ShipProposal{Ship: s.ID, Target: to.Body})
 		return true
 	}
-	if s.Cargo == 0 && full.Cargo > 0 {
+	if s.Cargo == 0 && load > 0 {
 		_ = LoadGoods{Ship: s.ID, Colony: from.ID}.apply(w)
 	}
 	// No event: these trips are many, and short between moons.

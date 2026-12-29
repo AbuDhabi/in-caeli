@@ -229,3 +229,68 @@ func TestIdleShipsTopUp(t *testing.T) {
 		t.Errorf("accepted: %v, trip %+v", err, s.Trip)
 	}
 }
+
+// Liners and freighters leave for another system only if they can get away from
+// there again, and fetch helium-3 if they need it for work.
+func TestHeliumForWork(t *testing.T) {
+	const farB, farG = 4, 5
+	for _, tt := range []struct {
+		name                    string
+		from                    BodyID
+		helium                  float64 // t; a trip takes 3.5
+		scoops, giant, refinery bool
+		want                    BodyID // where it is: it stays
+	}{
+		{"there and back", 1, 7, false, false, false, farB},
+		{"one way", 1, 6.9, false, false, false, 1},
+		{"one way, giant without scoops", 1, 6.9, false, true, false, 1},
+		{"one way, giant and scoops", 1, 3.5, true, true, false, farB},
+		{"one way, refinery", 1, 3.5, false, true, true, farB},
+		{"stuck", farB, 3.4, false, true, false, farB},
+		{"stuck, scoops", farB, 3.4, true, true, false, farG},
+		{"stuck, refinery", farB, 3.4, false, true, true, farG},
+	} {
+		for _, module := range []Part{{CompCargo, 2}, {CompCryoPassenger, 1}} {
+			w := twoSystems()
+			livable := w.Bodies[w.Home]
+			livable.ID, livable.Name = 1, "Far b"
+			GenerateSystem = func(*World, SystemID) []Body {
+				bodies := []Body{
+					{ID: 0, Name: "Far", Kind: KindStar, Parent: NoBody, Mass: SolarMass},
+					livable,
+				}
+				if tt.giant {
+					bodies = append(bodies, Body{ID: 2, Name: "Far g", Kind: KindGasGiant, Parent: 0, Orbit: Orbit{A: 5 * AU, GM: SolarGM}})
+				}
+				return bodies
+			}
+			if err := w.EnsureSystem(1); err != nil {
+				t.Fatal(err)
+			}
+			w.visit(1)
+			w.Colonies = append(w.Colonies, Colony{ID: 1, Body: farB, Name: "Far b", Stability: 80, Infrastructure: 1e9,
+				Goods: 1e6, Migration: MigrationDestination, Pops: []Pop{{Species: "human", Size: 1e6}}})
+			w.startJobs(&w.Colonies[1])
+			if tt.refinery { // nobody lives there, so it is no market
+				w.Colonies = append(w.Colonies, Colony{ID: 2, Body: farG, Name: "Far g", Type: StandardHabitat})
+				w.Colonies[2].Facilities[Refinery] = true
+			}
+			home := &w.Colonies[0]
+			home.Migration, home.Stability, home.Goods = MigrationSource, 80, 1e6
+			parts := []Part{{CompFusionDrive, 6}, {CompTank, 8}, module, {CompWarpDrive, 1}, {CompWarpTank, 1}, {CompAutomation, 1}, {CompReactor, 4}}
+			if tt.scoops {
+				parts = append(parts, Part{CompScoops, 1})
+			}
+			cl := fitted(w, parts...)
+			w.launch(home, &cl, cl.Stats())
+			s := &w.Ships[0]
+			s.Body, s.Propellant, s.WarpFuel = tt.from, s.Stats.Propellant, tt.helium
+			w.TradeAuto.Mode, w.Resettlement.Mode = Automatic, Automatic
+			w.resettlement(false)
+			w.tradeAutomation(false)
+			if got := s.TripTarget(); got != tt.want {
+				t.Errorf("%s, %s: trip to %d, want %d", tt.name, ShipComponents[module.Component].Name, got, tt.want)
+			}
+		}
+	}
+}
