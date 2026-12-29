@@ -192,3 +192,73 @@ func TestDefenseAutomation(t *testing.T) {
 		t.Errorf("frigate did not leave to defend Mars: %v", applyNow(w, MoveShip{Ship: s.ID, Target: 2}))
 	}
 }
+
+// Aliens who want peace offer it, and the war goes on until the player accepts
+// (human).
+func TestPeaceOffer(t *testing.T) {
+	setup := func() (*World, *Polity) {
+		w, p := warWorld()
+		p.Info, p.Relation, p.Lost = 1, -38, 1000
+		w.PoliticsAuto = Manual
+		return w, p
+	}
+	w, p := setup()
+	w.warStep()
+	if !p.War || len(w.PeaceOffers()) != 1 || p.PeaceUntil != w.Time+answerTime {
+		t.Fatalf("war %v, offer until %v", p.War, p.PeaceUntil)
+	}
+	if err := applyNow(w, AnswerPeace{Polity: p.ID}); err != nil || !p.War || len(w.PeaceOffers()) != 0 {
+		t.Fatalf("refused: %v, war %v", err, p.War)
+	}
+	if applyNow(w, AnswerPeace{Polity: p.ID, Accept: true}) == nil {
+		t.Error("accepted an offer that was refused")
+	}
+	if w.warStep(); p.PeaceUntil != 0 {
+		t.Error("offers again at once")
+	}
+	w.Time = p.NextPeace
+	if w.warStep(); p.PeaceUntil == 0 {
+		t.Error("never offers again")
+	}
+	// Winning again, they withdraw it.
+	p.Inflicted = 5000
+	if w.warStep(); p.PeaceUntil != 0 || !p.War {
+		t.Error("the offer stands though they no longer lose")
+	}
+
+	w, p = setup()
+	w.warStep()
+	if w.Time = p.PeaceUntil; len(w.PeaceOffers()) != 1 {
+		t.Fatal("no offer")
+	}
+	if w.warStep(); p.PeaceUntil != 0 || !p.War {
+		t.Errorf("lapsed: offer until %v, war %v", p.PeaceUntil, p.War)
+	}
+
+	for _, answer := range []Command{AnswerPeace{Polity: 1, Accept: true}, OfferPeace{Polity: 1}, AcceptPoliticsProposals{}} {
+		w, p = setup()
+		w.warStep()
+		p.Relation = -100 // an offer they made holds
+		if err := applyNow(w, answer); err != nil || p.War || p.PeaceUntil != 0 {
+			t.Errorf("%T: %v, war %v", answer, err, p.War)
+		}
+	}
+
+	for _, tt := range []struct {
+		name       string
+		edit       func(p *Polity)
+		war, offer bool
+	}{
+		{"they fare well", func(p *Polity) { p.Lost = 0 }, true, false},
+		{"they like us better", func(p *Polity) { p.Lost, p.Relation = 0, peaceRelation }, true, true},
+		{"utterly xenophobic", func(p *Polity) { p.Species.Psych[Xenophobia] = 2 }, true, false},
+		{"we cannot talk", func(p *Polity) { p.Info = 0 }, true, false},
+		{"we cannot talk, they like us better", func(p *Polity) { p.Info, p.Relation = 0, peaceRelation }, false, false},
+	} {
+		w, p = setup()
+		tt.edit(p)
+		if w.warStep(); p.War != tt.war || (len(w.PeaceOffers()) == 1) != tt.offer {
+			t.Errorf("%s: war %v, %d offers", tt.name, p.War, len(w.PeaceOffers()))
+		}
+	}
+}

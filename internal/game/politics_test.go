@@ -146,10 +146,12 @@ func TestAnswersOnPoliticsScreen(t *testing.T) {
 	g.p = ui.Painter{Scale: 1}
 	w := g.world
 	w.Colonies[0].DemandUntil = sim.Year // the screen does not care that it is the capital
-	w.Polities = append(w.Polities, sim.Polity{ID: sim.PolityID(len(w.Polities) + 1), Name: "Free State", ReturnUntil: sim.Year})
-	id := w.Polities[len(w.Polities)-1].ID
+	w.Polities = append(w.Polities, sim.Polity{ID: sim.PolityID(len(w.Polities) + 1), Name: "Free State", ReturnUntil: sim.Year},
+		sim.Polity{ID: sim.PolityID(len(w.Polities) + 2), Name: "Foes", War: true, PeaceUntil: sim.Year})
+	id := w.Polities[len(w.Polities)-2].ID
 	its, _ := (&politicsScreen{g: g}).items()
-	for _, want := range []sim.Command{sim.AnswerDemand{Grant: true}, sim.AnswerDemand{}, sim.AnswerReturn{Polity: id, Accept: true}, sim.AnswerReturn{Polity: id}, sim.AcceptPoliticsProposals{}} {
+	for _, want := range []sim.Command{sim.AnswerDemand{Grant: true}, sim.AnswerDemand{}, sim.AnswerReturn{Polity: id, Accept: true}, sim.AnswerReturn{Polity: id},
+		sim.AnswerPeace{Polity: id + 1, Accept: true}, sim.AnswerPeace{Polity: id + 1}, sim.AcceptPoliticsProposals{}} {
 		if !slices.ContainsFunc(its, func(it item) bool { return it.cmd == want }) {
 			t.Errorf("no button for %#v", want)
 		}

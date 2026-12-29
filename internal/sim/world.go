@@ -33,7 +33,7 @@ type World struct {
 	Resettlement   ShipAutomation
 	TradeAuto      ShipAutomation // freighters
 	DesignAuto     AutoMode       // ship class design automation
-	PoliticsAuto   AutoMode       // answers to demands for independence and offers to return
+	PoliticsAuto   AutoMode       // answers to demands for independence, offers to return and offers of peace
 	Central        Government
 	Risen          [NumFactions]bool // factions that came up after the start, see FactionRisen
 	Policies       [NumPolicies]bool

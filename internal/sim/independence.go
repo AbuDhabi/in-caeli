@@ -13,7 +13,7 @@ const (
 	declareIndep  = 0.05     // of a rebellious world, a month
 	joinChance    = 0.5      // of each other disloyal world to join a declaration
 	demandPause   = 5 * Year // least time between demands of a world
-	answerTime    = Year     // for the player to answer a demand or an offer to return
+	answerTime    = Year     // for the player to answer a demand or an offer
 	grantRelation = 20       // relation with a world that was let go
 
 	returnPause  = 5 * Year // time between offers of a polity to return
@@ -184,13 +184,16 @@ func (w *World) Returns() []*Polity {
 }
 
 // answerAll gives the answers of the politics automation: no world leaves,
-// and all may return.
+// all may return, and peace is welcome.
 func (w *World) answerAll() {
 	for _, c := range w.Demands() {
 		w.deny(c, true)
 	}
 	for _, p := range w.Returns() {
 		w.takeBack(p, true)
+	}
+	for _, p := range w.PeaceOffers() {
+		w.acceptPeace(p, true)
 	}
 }
 

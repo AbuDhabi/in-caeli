@@ -472,8 +472,8 @@ no policies, and denied every demand:
 ## Automation of politics
 
 One mode for the whole polity (see [interface.md](../interface.md#automation)):
-Automatic denies demands for independence and accepts polities that want to
-come back; Advised, the default, proposes the same; Manual leaves it to the
+Automatic denies demands for independence, accepts polities that want to
+come back, and accepts [offers of peace](life.md#information); Advised, the default, proposes the same; Manual leaves it to the
 player. It never changes policies or allocation, nor sides in a civil war.
 
 ## Policies

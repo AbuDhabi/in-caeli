@@ -165,8 +165,15 @@ their worlds 50%.
   that. War does not.
 - Two kinds make no agreements even then (human): the utterly xenophobic
   (xenophobia +2) and those who keep to themselves (sociality −2). That does not
-  mean war. A war with those we cannot talk to ends without a word when they lose
-  interest, as peace does with others, but the utterly xenophobic never stop.
+  mean war. A war with those we cannot talk to ends without a word once their
+  relation reaches −10, but the utterly xenophobic never stop.
+- **Peace** takes both sides (decision, human). Spacefarers and interstellar
+  polities that we can talk to offer it at the start of a month when their relation
+  is −10 or better, or when they lose clearly:
+  `(lost − inflicted) / (lost + inflicted) > 0.5`, in points of forces destroyed.
+  The war goes on until the player accepts, on F6 or F8. An offer lapses after a
+  year, or when its reason is gone; the next one comes at the earliest two years
+  after it was made. The player can also offer peace at any time, which they may refuse.
 
 ### What it takes to reach space
 

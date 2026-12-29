@@ -8,21 +8,23 @@ import (
 
 // War rules. See docs/design/ships.md#conflict.
 const (
-	declareChance    = 0.05  // monthly chance a hostile spacefaring polity declares war, at risk 0
-	WarRelationCost  = 30    // relation lost by declaring war
-	peaceRelation    = -10   // an AI polity makes peace once its relation reaches this
-	peaceThreshold   = -40   // a peace offer is accepted when relation + peaceScoreWeight x score reaches this
-	peaceScoreWeight = 50    //
-	fleetPerBillion  = 10    // firepower points a polity at war adds to its reserve per billion people per month
-	fleetShips       = 3     // warships in a new fleet
-	fleetMarines     = 20000 // marines an interstellar fleet brings, on transports that stay out of battles
-	homeFleets       = 2     // fleets that guard the home world of spacefarers, also in peace
-	invasionShare    = 0.25  // share of the new fleets of a large interstellar polity that bring armies
-	invasionPeople   = 2e9   // people of the polity behind each army they bring
-	invasionArmies   = 5     // the most armies in one fleet
-	fleetSpeed       = 0.2   // ly/day for alien fleets
-	maxFleets        = 10    // a polity stops building fleets at this many
-	raidRange        = 40    // ly from their territory that interstellar fleets attack
+	declareChance    = 0.05     // monthly chance a hostile spacefaring polity declares war, at risk 0
+	WarRelationCost  = 30       // relation lost by declaring war
+	peaceRelation    = -10      // an AI polity wants peace once its relation reaches this
+	peaceScore       = 0.5      // or the score of the war is above this
+	peacePause       = 2 * Year // time between its offers of peace
+	peaceThreshold   = -40      // a peace offer is accepted when relation + peaceScoreWeight x score reaches this
+	peaceScoreWeight = 50       //
+	fleetPerBillion  = 10       // firepower points a polity at war adds to its reserve per billion people per month
+	fleetShips       = 3        // warships in a new fleet
+	fleetMarines     = 20000    // marines an interstellar fleet brings, on transports that stay out of battles
+	homeFleets       = 2        // fleets that guard the home world of spacefarers, also in peace
+	invasionShare    = 0.25     // share of the new fleets of a large interstellar polity that bring armies
+	invasionPeople   = 2e9      // people of the polity behind each army they bring
+	invasionArmies   = 5        // the most armies in one fleet
+	fleetSpeed       = 0.2      // ly/day for alien fleets
+	maxFleets        = 10       // a polity stops building fleets at this many
+	raidRange        = 40       // ly from their territory that interstellar fleets attack
 )
 
 // Fleet is an alien polity's force: warships of one design.
@@ -100,6 +102,7 @@ func warScore(p *Polity) float64 {
 
 func (w *World) startWar(p *Polity) {
 	p.War, p.Lost, p.Inflicted, p.Reserve = true, 0, 0, 0
+	p.PeaceUntil, p.NextPeace = 0, 0
 	if p.Level == 7 { // now it matters what they have in the systems they claim
 		for _, s := range slices.Clone(p.Systems) {
 			_ = w.EnsureSystem(s) // without a generator there is nothing to find
@@ -108,7 +111,7 @@ func (w *World) startWar(p *Polity) {
 }
 
 func (w *World) endWar(p *Polity) {
-	p.War = false
+	p.War, p.PeaceUntil = false, 0
 	kept, home := w.Fleets[:0], 0
 	for _, f := range w.Fleets {
 		if f.Polity == p.ID && len(p.Systems) > 0 && f.Body == p.Home && f.Body != NoBody && home < homeFleets {
@@ -147,7 +150,8 @@ func (c DeclareWar) apply(w *World) error {
 }
 
 // OfferPeace offers peace to a polity at war with the player. It is
-// accepted when the polity's relation and the war's course allow it.
+// accepted when the polity's relation and the war's course allow it, or when
+// they offer it themselves.
 type OfferPeace struct{ Polity PolityID }
 
 func (c OfferPeace) apply(w *World) error {
@@ -158,7 +162,7 @@ func (c OfferPeace) apply(w *World) error {
 	if err := p.CanTalk(); err != nil {
 		return err
 	}
-	if p.Relation+peaceScoreWeight*warScore(p) < w.peaceLevel() {
+	if p.PeaceUntil == 0 && p.Relation+peaceScoreWeight*warScore(p) < w.peaceLevel() {
 		return fmt.Errorf("the %s refuse peace", p.Name)
 	}
 	w.endWar(p)
@@ -166,8 +170,71 @@ func (c OfferPeace) apply(w *World) error {
 	return nil
 }
 
+// PeaceOffers returns the polities that wait for an answer to their offer of
+// peace.
+func (w *World) PeaceOffers() []*Polity {
+	var ps []*Polity
+	for i := range w.Polities {
+		if p := &w.Polities[i]; p.War && p.PeaceUntil != 0 {
+			ps = append(ps, p)
+		}
+	}
+	return ps
+}
+
+// AnswerPeace accepts or refuses polity Polity's offer of peace.
+type AnswerPeace struct {
+	Polity PolityID
+	Accept bool
+}
+
+func (c AnswerPeace) apply(w *World) error {
+	p := w.polity(c.Polity)
+	if p == nil || !p.War || p.PeaceUntil == 0 {
+		return fmt.Errorf("polity %d offers no peace", c.Polity)
+	}
+	if c.Accept {
+		w.acceptPeace(p, false)
+	} else {
+		p.PeaceUntil = 0
+	}
+	return nil
+}
+
+// acceptPeace ends the war with p, which offered it.
+func (w *World) acceptPeace(p *Polity, auto bool) {
+	w.endWar(p)
+	w.event(EventWar, -1, auto, "We accepted the peace that the %s offered", p.Name)
+}
+
+// seekPeace has p, at war, offer peace if it wants that, or withdraw its offer.
+// The war goes on until the player accepts (decision, human). Those we cannot
+// talk to can offer nothing: they stop once they dislike us less, and seekPeace
+// reports that the war is over.
+func (w *World) seekPeace(p *Polity) bool {
+	fear, calm := p.Species.Psych[Xenophobia] == 2, p.Relation >= peaceRelation
+	if p.CanTalk() != nil {
+		if fear || !calm {
+			return false
+		}
+		w.endWar(p)
+		w.event(EventWar, -1, false, "The %s no longer attack us, though we cannot ask them why", p.Name)
+		return true
+	}
+	wants := !fear && (calm || warScore(p) > peaceScore)
+	switch {
+	case p.PeaceUntil != 0 && (!wants || w.Time >= p.PeaceUntil):
+		p.PeaceUntil = 0
+		w.event(EventLogistics, -1, false, "The %s no longer offers peace", p.Name)
+	case wants && p.PeaceUntil == 0 && w.Time >= p.NextPeace:
+		p.PeaceUntil, p.NextPeace = w.Time+answerTime, w.Time+peacePause
+		w.event(EventWar, -1, false, "The %s offers peace. The war goes on until we accept; without an answer within a year the offer lapses", p.Name)
+	}
+	return false
+}
+
 // warStep runs monthly: hostile polities may declare war, polities at war
-// build fleets and send them, and may make peace.
+// build fleets and send them, and may seek peace.
 func (w *World) warStep() {
 	r := w.rand()
 	declare := declareChance * declareFactors[w.Aliens]
@@ -186,14 +253,7 @@ func (w *World) warStep() {
 			}
 			continue
 		}
-		talks := p.CanTalk() == nil
-		if fear := p.Species.Psych[Xenophobia] == 2; !fear && (p.Relation >= peaceRelation || warScore(p) > 0.5) {
-			w.endWar(p)
-			if talks {
-				w.event(EventWar, -1, false, "The %s made peace with us", p.Name)
-			} else {
-				w.event(EventWar, -1, false, "The %s no longer attack us, though we cannot ask them why", p.Name)
-			}
+		if w.seekPeace(p) {
 			continue
 		}
 		if w.fleetCount(p.ID) < maxFleets {

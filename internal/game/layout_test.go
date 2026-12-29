@@ -48,7 +48,8 @@ func testGame(t *testing.T, w, h, scale float64) *Game {
 	}
 	wd.NextShip = 40
 	wd.Colonies[1].DemandUntil = sim.Year
-	wd.Polities = append(wd.Polities, sim.Polity{ID: sim.PolityID(len(wd.Polities) + 1), Name: "Free State", Level: -1, Contact: sim.Contacted, ReturnUntil: sim.Year})
+	wd.Polities = append(wd.Polities, sim.Polity{ID: sim.PolityID(len(wd.Polities) + 1), Name: "Free State", Level: -1, Contact: sim.Contacted, ReturnUntil: sim.Year},
+		sim.Polity{ID: sim.PolityID(len(wd.Polities) + 2), Name: "Foreign Dominion", Level: 6, Contact: sim.Contacted, War: true, PeaceUntil: sim.Year})
 	g.selected = c.Body
 	return g
 }

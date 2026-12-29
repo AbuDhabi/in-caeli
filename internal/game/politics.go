@@ -136,10 +136,10 @@ func (s *politicsScreen) worlds() (ui.Table, []sim.ColonyID) {
 // answers lists what waits for an answer of the player's.
 func (s *politicsScreen) answers(l *rowList) {
 	w := s.g.world
-	l.head("Waiting for an answer", "Worlds that demand independence, and states that offer to return.")
+	l.head("Waiting for an answer", "Worlds that demand independence, and states that offer to return or offer peace.")
 	l.button("Answers: "+w.PoliticsAuto.String(), politicsAutoTip, sim.SetPoliticsMode{Mode: (w.PoliticsAuto + 1) % 3})
-	demands, returns := w.Demands(), w.Returns()
-	if len(demands)+len(returns) == 0 {
+	demands, returns, peace := w.Demands(), w.Returns(), w.PeaceOffers()
+	if len(demands)+len(returns)+len(peace) == 0 {
 		l.line("Nothing", "", nil)
 		return
 	}
@@ -161,12 +161,16 @@ func (s *politicsScreen) answers(l *rowList) {
 		ask(p.Name, "offers to return", "Its worlds keep their factions in power. No answer counts as a refusal; it may offer again after 5 years.", p.ReturnUntil,
 			"Accept", "Refuse", sim.AnswerReturn{Polity: p.ID, Accept: true}, sim.AnswerReturn{Polity: p.ID})
 	}
+	for _, p := range peace {
+		ask(p.Name, "offers peace", "The war goes on until you accept. Refused or not answered, it may offer again two years after this offer.", p.PeaceUntil,
+			"Accept", "Refuse", sim.AnswerPeace{Polity: p.ID, Accept: true}, sim.AnswerPeace{Polity: p.ID})
+	}
 	if w.PoliticsAuto == sim.Advised {
-		l.button("Accept proposals", "Deny every demand, accept every return.", sim.AcceptPoliticsProposals{})
+		l.button("Accept proposals", "Deny every demand, accept every return and every peace.", sim.AcceptPoliticsProposals{})
 	}
 }
 
-const politicsAutoTip = "Automatic: denies demands for independence and accepts states that want to return. Advised: proposes the same. Manual: leaves it to you. Never changes policies."
+const politicsAutoTip = "Automatic: denies demands for independence and accepts states that want to return, and peace. Advised: proposes the same. Manual: leaves it to you. Never changes policies."
 
 // policyTip lists a policy's effects, its price, who forbids it and what it
 // switches off.

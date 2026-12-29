@@ -101,6 +101,9 @@ type Polity struct {
 	ReturnUntil Time // its offer to return must be answered by then; 0 without one
 	NextReturn  Time // no offer before
 
+	PeaceUntil Time // its offer of peace must be answered by then; 0 without one
+	NextPeace  Time // no offer before
+
 	War       bool    // at war with the player
 	Reserve   float64 // firepower points saved toward the next fleet
 	Lost      float64 // points of their forces destroyed in this war

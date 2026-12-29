@@ -145,6 +145,8 @@ func polityButtons(w *sim.World, p *sim.Polity) []item {
 		return nil
 	case !p.War:
 		its = append(its, item{text: "Declare war", cmd: sim.DeclareWar{Polity: p.ID}, tip: fmt.Sprintf("Relation -%.0f. If they have starships, their fleets may attack our colonies.", w.WarCost())})
+	case p.PeaceUntil != 0:
+		its = append(its, item{text: "Accept peace", cmd: sim.AnswerPeace{Polity: p.ID, Accept: true}, tip: "They offer it. The war goes on until you accept."})
 	case p.CanTalk() == nil:
 		its = append(its, item{text: "Offer peace", cmd: sim.OfferPeace{Polity: p.ID}, tip: "Accepted if their relation with us, plus how the war goes for them, is good enough."})
 	}
@@ -171,6 +173,9 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 	war := ""
 	if p.War {
 		war = fmt.Sprintf(" AT WAR: they lost %.0f points of forces, we lost %.0f.", p.Lost, p.Inflicted)
+		if p.PeaceUntil != 0 {
+			war += " They offer peace."
+		}
 	}
 	if p.Level == sim.MachineLevel {
 		return []string{fmt.Sprintf("%s: they rose and killed the people of %s. They make no peace; only landed troops end this war.", p.Name, w.Bodies[p.Home].Name)}
