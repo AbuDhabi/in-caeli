@@ -249,8 +249,8 @@ func (w *World) baseResearch(c *Colony) float64 {
 
 // AutoTarget returns how allocation automation shares out colony c's
 // workers: its needs first, life support (with that of a magnetic field)
-// before indulgences, then a share for terraforming, then patronage for a world
-// that would become resentful, and the rest by the weights of industry and
+// before indulgences, then a share for terraforming, then the patronage that is
+// expected or that keeps the world from resentment, and the rest by the weights of industry and
 // research, all within the limits of the faction in power.
 func (w *World) AutoTarget(c *Colony) (t [NumJobs]float64) {
 	if w.Adrift(c) {

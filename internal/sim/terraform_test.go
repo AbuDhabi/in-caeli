@@ -303,6 +303,7 @@ func TestMagneticField(t *testing.T) {
 // long as there is work.
 func TestTerraformAllocation(t *testing.T) {
 	w, c, b := terraWorld(t)
+	c.Stability = 100 // no patronage expected
 	rest := func() float64 { x := w.AutoTarget(c); return x[JobIndustry] + x[JobResearch] }
 	busy := rest()
 	b.Pressure, b.Oxygen = StandardAtmosphere, 1

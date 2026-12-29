@@ -94,6 +94,6 @@ func factionText(w *sim.World, f sim.Faction) string {
 }
 
 const (
-	stabilityTip = "How orderly the people are.\nFrom best to worst: placid, orderly, strikes (output 90%), riots (75%), insurgency (50%), anarchy (30%).\nThe worse, the less the people follow your targets for their work, and the likelier a coup or a civil war; rioters destroy facilities."
+	stabilityTip = "How orderly the people are.\nFrom best to worst: placid, orderly, strikes (output 90%), riots (75%), insurgency (50%), anarchy (30%).\nThe worse, the less the people follow your targets for their work, the more patronage their government expects, and the likelier a coup or a civil war; rioters destroy facilities."
 	loyaltyTip   = "Of the local government to the central government.\nFrom best to worst: devoted, loyal, wavering, resentful, rebellious.\nA resentful world may demand independence, a rebellious one declare it. Patronage and warships in the system raise it."
 )

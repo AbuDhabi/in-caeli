@@ -932,6 +932,10 @@ Goal: the additions to [human_design/politics.md](human_design/politics.md) and
   Done when: tests cover both kinds of coup and their loyalty, each part of the
   capital's loyalty, a capital that leaves, the last world that cannot, and an
   old save.
+- [x] **M17.6 Expected patronage.** The share that a local government takes for
+  granted, loyalty lost below it, its effect on coups, what automation pays.
+  Done when: tests cover the loyalty at, above and below that share, both effects
+  on coups, and automatic allocation.
 
 ## M18 Bombardment and aliens
 

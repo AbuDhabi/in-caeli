@@ -182,8 +182,9 @@ Each colony has a mode (see [interface.md](../interface.md#automation)):
   plus a 2% margin, indulgences to exactly their need, and the rest split
   between industry and research by the policy weights (default 1 to 1). With
   a running atmospheric processor, 20% of the rest goes to life support as
-  surplus first. Then [patronage](#patronage) gets what keeps the loyalty target
-  at 40, at most half of what is left; uprights get none.
+  surplus first. Then [patronage](#patronage) gets what the local government
+  expects, or more if it takes more to keep the loyalty target at 40, at most
+  half of what is left; uprights get none.
 - **Advised** proposes the same targets.
 - **Manual** leaves the targets to the player.
 
@@ -263,12 +264,20 @@ industry, at base technology and without infrastructure:
 Wealth handed to those who govern a world, who stay loyal to the central
 government for it (human). It does nothing else, so it competes with the productive jobs.
 
-- `loyalty = 60 × √(share of the workers × richness × output under unrest)`, a
-  part of the world's [loyalty](politics.md#loyalty). At richness 1, 1% of the
-  workers give 6 points, 10% give 19 and 25% give 30.
+- The local government **expects** some of it (human):
+  `expected share = 10% × (1 − stability / 100)` (tune) of the workers. So 2% at
+  stability 80, 5% at 50 and 10% at 0. At that share patronage neither adds
+  loyalty nor costs any.
+- `loyalty = 60 × (√share − √expected share) × √(richness × output under unrest)`,
+  a part of the world's [loyalty](politics.md#loyalty). At richness 1 and
+  stability 80, no patronage costs 8 points, 5% of the workers give 5, 10% give 10
+  and 25% give 22.
+- The better it is paid, the rarer are [coups](politics.md#coups), and the less often
+  they succeed (human).
 - It works the same in the capital, for the local government there (human).
-- Under uprights it takes the same amount off instead (human), and the automation pays
-  none.
+- Uprights expect none, and any takes loyalty off (human); the automation pays
+  them none. Nobody expects any in an empty colony or in a habitat away from any
+  world, where everyone works in life support.
 - It counts for the world whose workers do it.
 - Neither infrastructure nor any technology adds to it.
 

@@ -7,7 +7,7 @@ import "math"
 
 // Parts of the loyalty target, points.
 const (
-	loyaltyBase      = 60
+	loyaltyBase      = 70
 	strengthLoyalty  = 40  // lost by a world as populous as the capital
 	decadenceLoyalty = 20  // lost under a completely decadent capital by a world without decadence
 	systemLoyalty    = 2   // lost away from the capital's body, in its system
@@ -20,11 +20,15 @@ const (
 	factionLoyalty   = 20  // lost with another faction in power than in the central government
 	grudgeLoyalty    = 20  // lost at first after a denied demand or a conquest
 	grudgeTime       = 10 * Year
-	patronageLoyalty = 60 // gained with all workers in patronage at richness 1; goes with the root of their share
+	patronageLoyalty = 60  // gained with all workers in patronage at richness 1 if none are expected; goes with the root of their share
+	patronageExpect  = 0.1 // share of the workers that a local government expects in patronage at stability 0; none at 100
 
 	patronageGoal = 40  // loyalty that automatic allocation keeps up with patronage
-	patronageAuto = 0.5 // most of the workers left over from the needs that it takes for that
+	patronageAuto = 0.5 // most of the workers left over from the needs that it takes for patronage
 )
+
+// patronagePart names the part of the loyalty target that patronage gives.
+const patronagePart = "patronage"
 
 // loyaltyPull is the share of the gap to its target loyalty closes each month.
 const loyaltyPull = 0.05
@@ -64,7 +68,7 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 			fire += s.Stats.Attack
 		}
 	}
-	add("patronage", w.Patronage(c))
+	add(patronagePart, w.Patronage(c))
 	add("navy", navyLoyalty*min(1, fire/navyFull))
 	if c.Faction != w.Ruling() {
 		v := float64(factionLoyalty)
@@ -120,32 +124,44 @@ func (w *World) rivalry(c, capital *Colony, add func(string, float64)) {
 	add("natives", -natives)
 }
 
+// ExpectedPatronage returns the share of colony c's workers in patronage that
+// its local government takes for granted: the less stable the world, the more
+// (human). Uprights want none, and a habitat away from any world has nobody to
+// spare for it.
+func (w *World) ExpectedPatronage(c *Colony) float64 {
+	if c.Population() == 0 || c.Faction == Uprights || w.Adrift(c) {
+		return 0
+	}
+	return patronageExpect * (1 - c.Stability/100)
+}
+
 // Patronage returns the loyalty that colony c gains from the workers in
-// patronage, or loses under uprights.
+// patronage, or loses if they are fewer than expected or under uprights.
 func (w *World) Patronage(c *Colony) float64 {
-	v := patronageLoyalty * math.Sqrt(c.Share[JobPatronage]*w.output(c, JobPatronage))
+	v := patronageLoyalty * math.Sqrt(w.output(c, JobPatronage)) *
+		(math.Sqrt(c.Share[JobPatronage]) - math.Sqrt(w.ExpectedPatronage(c)))
 	if c.Faction == Uprights {
 		return -v
 	}
 	return v
 }
 
-// patronageNeed returns the share of colony c's workers that lifts its loyalty
-// target to what automatic allocation keeps up.
+// patronageNeed returns the share of colony c's workers that automatic
+// allocation wants in patronage: what is expected, or more if it takes more to
+// lift the loyalty target to patronageGoal.
 func (w *World) patronageNeed(c *Colony) float64 {
-	if c.Owner != 0 || c.Faction == Uprights {
-		return 0
-	}
-	lack := patronageGoal + w.Patronage(c)
-	for _, p := range w.LoyaltyBreakdown(c) {
-		lack -= p.Value
-	}
 	out := w.output(c, JobPatronage)
-	if lack <= 0 || out <= 0 {
+	if c.Owner != 0 || c.Faction == Uprights || out <= 0 {
 		return 0
 	}
-	share := lack / patronageLoyalty
-	return min(1, share*share/out)
+	lack := float64(patronageGoal)
+	for _, p := range w.LoyaltyBreakdown(c) {
+		if p.Name != patronagePart {
+			lack -= p.Value
+		}
+	}
+	root := math.Sqrt(w.ExpectedPatronage(c)) + max(0, lack)/(patronageLoyalty*math.Sqrt(out))
+	return min(1, root*root)
 }
 
 // forgetting returns how much faster than usual coups and grudges fade.

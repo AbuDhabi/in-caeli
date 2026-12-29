@@ -10,7 +10,9 @@ const (
 	coupUnrest    = 0.006 // added per point of stability below coupStability
 	coupStability = 50
 	coupSuccess   = 0.5       // chance to succeed at coupStability
-	coupPoint     = 0.005     // added per point below it, taken off per point above
+	coupPoint     = 0.005     // added per point below it, taken off per point above and per point of loyalty from patronage
+	coupBought    = 50        // loyalty from patronage that would rule out attempts
+	coupLeast     = 0.2       // but this share of the risk always stays
 	coupForts     = 0.1       // taken off by fortifications
 	coupShock     = 20        // stability lost at first after an attempt
 	coupShockTime = 2 * Year  // over which that fades
@@ -28,6 +30,7 @@ func (w *World) coupChance(c *Colony, next Time) float64 {
 		return 0
 	}
 	p := coupRisk + coupUnrest*max(0, coupStability-c.Stability)
+	p *= max(coupLeast, 1-w.Patronage(c)/coupBought)
 	if w.policyOn(PolicySurveillance) {
 		p *= surveillanceCoup
 	}
@@ -39,7 +42,7 @@ func (w *World) coupChance(c *Colony, next Time) float64 {
 
 // coupOdds returns the chance that a coup attempt at colony c succeeds.
 func (w *World) coupOdds(c *Colony) float64 {
-	p := coupSuccess + coupPoint*(coupStability-c.Stability)
+	p := coupSuccess + coupPoint*(coupStability-c.Stability-w.Patronage(c))
 	if c.Has(Fortifications) {
 		p -= coupForts
 	}

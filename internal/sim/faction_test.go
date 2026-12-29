@@ -223,6 +223,7 @@ func TestFactionLoyalty(t *testing.T) {
 	} {
 		w, c := bareColony(1e6)
 		c.Faction, w.Central.Faction = tt.faction, tt.faction
+		c.Share[JobPatronage] = w.ExpectedPatronage(c)
 		if tt.change != nil {
 			tt.change(w, c)
 		}

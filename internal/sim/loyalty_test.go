@@ -38,23 +38,23 @@ func TestLoyaltyTarget(t *testing.T) {
 		want    float64
 	}{
 		// The examples of politics.md.
-		{"Mars", nil, 24},
-		{"another faction", []change{other}, 4},
-		{"40 light-years away", []change{far}, 9},
-		{"far, another faction", []change{far, other}, -11},
-		{"far, another faction, garrison", []change{far, other, garrison}, 9},
+		{"Mars", nil, 34},
+		{"another faction", []change{other}, 14},
+		{"40 light-years away", []change{far}, 19},
+		{"far, another faction", []change{far, other}, -1},
+		{"far, another faction, garrison", []change{far, other, garrison}, 19},
 		// Each part at its limits.
-		{"no natives", []change{func(w *World, mars *Colony) { mars.Natives = 0 }}, 34},
-		{"more people than the capital", []change{func(w *World, mars *Colony) { mars.Pops[0].Size = 16e9 }}, -12},
-		{"more decadent than the capital", []change{func(w *World, mars *Colony) { w.Colonies[0].Decadence, mars.Decadence = 0.2, 0.9 }}, 44},
-		{"at the capital's body", []change{func(w *World, mars *Colony) { mars.Type, mars.Body = StandardHabitat, 1 }}, 26},
-		{"very far", []change{func(w *World, mars *Colony) { farAway(w, 1000) }}, 6},
-		{"large garrison", []change{func(w *World, mars *Colony) { garrisonMars(w, 1000) }}, 44},
-		{"small garrison", []change{func(w *World, mars *Colony) { garrisonMars(w, 50) }}, 29},
-		{"fresh grudge", []change{func(w *World, mars *Colony) { mars.GrudgeUntil = w.Time + grudgeTime }}, 4},
-		{"half forgotten grudge", []change{func(w *World, mars *Colony) { mars.GrudgeUntil = w.Time + grudgeTime/2 }}, 14},
-		{"old grudge", []change{func(w *World, mars *Colony) { w.Time, mars.GrudgeUntil = 20*Year, 15*Year }}, 24},
-		{"high unrest", []change{func(w *World, mars *Colony) { w.Unrest = 2 }}, 5},
+		{"no natives", []change{func(w *World, mars *Colony) { mars.Natives = 0 }}, 44},
+		{"more people than the capital", []change{func(w *World, mars *Colony) { mars.Pops[0].Size = 16e9 }}, -2},
+		{"more decadent than the capital", []change{func(w *World, mars *Colony) { w.Colonies[0].Decadence, mars.Decadence = 0.2, 0.9 }}, 54},
+		{"at the capital's body", []change{func(w *World, mars *Colony) { mars.Type, mars.Body = StandardHabitat, 1 }}, 36},
+		{"very far", []change{func(w *World, mars *Colony) { farAway(w, 1000) }}, 16},
+		{"large garrison", []change{func(w *World, mars *Colony) { garrisonMars(w, 1000) }}, 54},
+		{"small garrison", []change{func(w *World, mars *Colony) { garrisonMars(w, 50) }}, 39},
+		{"fresh grudge", []change{func(w *World, mars *Colony) { mars.GrudgeUntil = w.Time + grudgeTime }}, 14},
+		{"half forgotten grudge", []change{func(w *World, mars *Colony) { mars.GrudgeUntil = w.Time + grudgeTime/2 }}, 24},
+		{"old grudge", []change{func(w *World, mars *Colony) { w.Time, mars.GrudgeUntil = 20*Year, 15*Year }}, 34},
+		{"high unrest", []change{func(w *World, mars *Colony) { w.Unrest = 2 }}, 15},
 	} {
 		w, _, mars := loyaltyWorld()
 		for _, ch := range tt.changes {
@@ -78,19 +78,19 @@ func TestCapitalLoyalty(t *testing.T) {
 		change func(w *World, home *Colony)
 		want   float64
 	}{
-		{"decadent natives", func(w *World, home *Colony) { home.Natives = 1 }, 60},
-		{"another faction in the central government", func(w *World, home *Colony) { w.Central.Faction = Moralists }, 40},
-		{"another local faction", func(w *World, home *Colony) { home.Faction = Moralists }, 40},
-		{"garrison", func(w *World, home *Colony) { garrisonMars(w, 200) }, 80},
+		{"decadent natives", func(w *World, home *Colony) { home.Natives = 1 }, 70},
+		{"another faction in the central government", func(w *World, home *Colony) { w.Central.Faction = Moralists }, 50},
+		{"another local faction", func(w *World, home *Colony) { home.Faction = Moralists }, 50},
+		{"garrison", func(w *World, home *Colony) { garrisonMars(w, 200) }, 90},
 		{"patronage", func(w *World, home *Colony) {
-			home.Share[JobPatronage] = 0.25
+			home.Stability, home.Share[JobPatronage] = 100, 0.09 // they expect none
 			w.Bodies[home.Body].Richness = 1
-		}, 90},
-		{"grudge", func(w *World, home *Colony) { home.GrudgeUntil = w.Time + grudgeTime }, 40},
+		}, 88},
+		{"grudge", func(w *World, home *Colony) { home.GrudgeUntil = w.Time + grudgeTime }, 50},
 		{"surveillance", func(w *World, home *Colony) {
 			w.learn(TechSurveillanceState)
 			w.Policies[PolicySurveillance] = true
-		}, 50}, // populists reject it
+		}, 60}, // populists reject it
 	} {
 		w, home, _ := loyaltyWorld()
 		if tt.change(w, home); !near(w.LoyaltyTarget(home), tt.want) {
@@ -204,7 +204,7 @@ func TestCapitalFalls(t *testing.T) {
 		"died out":  func(home *Colony) { home.kill(home.Population()) },
 	} {
 		w, home, mars := loyaltyWorld()
-		w.Colonies = append(w.Colonies, Colony{ID: 2, Body: 2, Type: StandardHabitat, Faction: Moralists, Loyalty: 40, Natives: 1,
+		w.Colonies = append(w.Colonies, Colony{ID: 2, Body: 2, Type: StandardHabitat, Faction: Moralists, Loyalty: 40, Natives: 1, Stability: 100, // expects no patronage
 			Pops: []Pop{{Species: "human", Size: 1e6}}})
 		home, mars = &w.Colonies[0], &w.Colonies[1]
 		mars.Faction, mars.Loyalty = Moralists, 20
@@ -220,7 +220,7 @@ func TestCapitalFalls(t *testing.T) {
 		}
 		w.Central.Faction = Moralists
 		w.loyaltyStep()
-		if !near(w.LoyaltyTarget(mars), 60) || !near(mars.Loyalty, 22) || hab.Loyalty <= 40 {
+		if !near(w.LoyaltyTarget(mars), 70) || !near(mars.Loyalty, 22.5) || hab.Loyalty <= 40 {
 			t.Errorf("%s: loyalty of the new capital %g, of the habitat %g", name, mars.Loyalty, hab.Loyalty)
 		}
 	}
@@ -241,16 +241,27 @@ func TestRetakenWorld(t *testing.T) {
 	}
 }
 
-// Patronage buys loyalty with the root of its workers.
+// Patronage buys loyalty with the root of its workers, counted from the share
+// that the local government expects: the less stable, the more (human).
 func TestPatronage(t *testing.T) {
 	w, home, mars := loyaltyWorld()
-	base := w.LoyaltyTarget(mars)
-	for _, tt := range []struct{ share, richness, want float64 }{{0, 1, 0}, {0.01, 1, 6}, {0.25, 1, 30}, {0.25, 0.25, 15}, {1, 1, 60}} {
-		mars.Share = [NumJobs]float64{JobPatronage: tt.share}
+	for _, tt := range []struct{ share, stability, richness, want float64 }{
+		{0, 100, 1, 0}, {0.01, 100, 1, 6}, {0.25, 100, 1, 30}, {0.25, 100, 0.25, 15}, {1, 100, 1, 60},
+		{0.04, 60, 1, 0}, {0.04, 60, 0.25, 0}, {0, 60, 1, -12}, {0.01, 60, 1, -6}, {0.16, 60, 1, 12}, {0, 60, 0.25, -6},
+		{0.1, 0, 1, 0}, {0, 0, 1, -18.97},
+	} {
+		mars.Share, mars.Stability = [NumJobs]float64{JobPatronage: tt.share}, tt.stability
 		w.Bodies[2].Richness = tt.richness
-		if got := w.LoyaltyTarget(mars) - base; math.Abs(got-min(tt.want, 100-base)) > 1e-9 {
-			t.Errorf("share %g at richness %g: %g, want %g", tt.share, tt.richness, got, tt.want)
+		if got := loyaltyPart(w, mars, patronagePart); math.Abs(got-tt.want) > 0.01 {
+			t.Errorf("%+v: %g", tt, got)
 		}
+	}
+	mars.Share, mars.Stability = [NumJobs]float64{JobPatronage: 1}, 50
+	empty, adrift := *mars, *mars
+	empty.Pops = nil
+	adrift.Type, adrift.Body = StandardHabitat, 0
+	if w.ExpectedPatronage(&empty) != 0 || w.ExpectedPatronage(&adrift) != 0 {
+		t.Error("patronage expected in an empty colony or a habitat adrift")
 	}
 	w.Bodies[2].Richness = 1
 	made := func() float64 { return w.IndustryPoints(mars) + w.ResearchPoints(mars) }
@@ -258,11 +269,11 @@ func TestPatronage(t *testing.T) {
 		t.Errorf("%g points on Mars", made())
 	}
 
-	// Automatic allocation pays only a world that would become resentful, and
-	// as much as it takes to keep it at 40.
+	// Automatic allocation pays what is expected, and a world that would become
+	// resentful as much as it takes to keep it at 40.
 	home.Decadence = 0
 	w.startJobs(mars)
-	if mars.Target[JobPatronage] != 0 || w.AutoTarget(home)[JobPatronage] != 0 {
+	if !near(mars.Target[JobPatronage], 0.05) || !near(w.AutoTarget(home)[JobPatronage], w.ExpectedPatronage(home)) {
 		t.Errorf("patronage %g for a loyal world, %g in the capital", mars.Target[JobPatronage], w.AutoTarget(home)[JobPatronage])
 	}
 	farAway(w, 40)

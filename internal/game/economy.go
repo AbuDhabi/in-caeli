@@ -378,7 +378,7 @@ func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 	tip := jobTips[j]
 	switch n := w.JobNeed(c, j); {
 	case j == sim.JobPatronage:
-		tip += "\nHere: " + patronageText(w, c) + "."
+		tip += "\nHere: " + patronageText(w, c) + ". " + patronageExpected(w, c)
 	case j == sim.JobIndustry || j == sim.JobResearch:
 		points := w.IndustryPoints(c)
 		if j == sim.JobResearch {
@@ -398,10 +398,18 @@ func jobTip(w *sim.World, c *sim.Colony, j sim.Job) string {
 
 // patronageText says what patronage gives colony c.
 func patronageText(w *sim.World, c *sim.Colony) string {
-	if v := w.Patronage(c); v != 0 {
+	if v := w.Patronage(c); math.Abs(v) >= 0.5 {
 		return "loyalty " + mark(v)
 	}
-	return "no loyalty"
+	return "as expected"
+}
+
+// patronageExpected says how much patronage colony c's government expects.
+func patronageExpected(w *sim.World, c *sim.Colony) string {
+	if n := w.ExpectedPatronage(c); n > 0 {
+		return fmt.Sprintf("The local government expects %s of the workers here.", formatShare(n))
+	}
+	return "The local government expects none."
 }
 
 // jobTips says what each job does.
@@ -410,7 +418,7 @@ var jobTips = [sim.NumJobs]string{
 	sim.JobIndulgences: "What people want beyond survival. The need rises with decadence and falls with richness. If the need is not met, stability falls; a surplus raises stability and decadence.",
 	sim.JobIndustry:    "Industry points build ships and facilities. They grow with the square root of the workers and with richness. What the projects leave builds infrastructure, except in habitats, where it is lost.",
 	sim.JobResearch:    "Research points for the whole empire. They grow with the square root of the workers and with richness.",
-	sim.JobPatronage:   "Wealth for those who govern this world, who stay loyal to the central government for it. It grows with the square root of the share of the workers and of richness, and does nothing else. Under uprights it costs loyalty instead.",
+	sim.JobPatronage:   "Wealth for those who govern this world, who stay loyal to the central government for it. They expect some: up to 10% of the workers, less the more stable the world is. Less than that costs loyalty and makes coups likelier; more raises loyalty and makes them rarer. The effect grows with the square root of the workers and of richness. Uprights expect none, and any costs their loyalty.",
 }
 
 // formatShare formats a share of the workers with one decimal.
@@ -468,6 +476,9 @@ func (s *economyScreen) jobRows(l *rowList, c *sim.Colony) {
 			result = formatPoints(w.ResearchPoints(c)) + "/d"
 		case sim.JobPatronage:
 			result = patronageText(w, c)
+			if w.Patronage(c) <= -0.5 {
+				clr = colorHardship
+			}
 		default:
 			result = formatMet(w, c, j) + " met"
 			if w.Met(c, j) < 1 {

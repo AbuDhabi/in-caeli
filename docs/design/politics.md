@@ -114,7 +114,7 @@ elites. The target is the sum of (tune):
 ## Loyalty
 
 How loyal the local government of a world is to the central government. The
-target is 60 plus (tune), so that most worlds need patronage or warships to stay
+target is 70 plus (tune), so that most worlds need patronage or warships to stay
 in line (human):
 
 | Part | Points |
@@ -125,7 +125,7 @@ in line (human):
 | Distance, same system | −2 |
 | Distance, other system | −5 − 0.3 per light-year, at most −20 |
 | Navy: the player's armed ships in the system | +20 × firepower / 200, at most +20 |
-| [Patronage](economy.md#patronage) | +60 × √(share of the workers × richness), under uprights −60 × |
+| [Patronage](economy.md#patronage) | +60 × (√share of the workers − √share they expect) × √richness, so below 0 if they get less than they expect; under uprights −60 × √(share × richness) |
 | Natives | −10 × share of people born there |
 | Another faction in power than in the central government | −20 |
 | What its faction in power wants and rejects | see [Factions](#factions) |
@@ -135,8 +135,8 @@ in line (human):
 
 - In the capital strength, decadence, distance and natives do not count
   (decision, human): they compare a world with the capital. So its local
-  government settles at 60, loyal, and at 40, wavering, when another faction
-  holds the central government.
+  government settles at 70, loyal, and at 50 when another faction holds the central
+  government, if it gets the patronage it expects.
 - `difficulty.unrest` multiplies the negative parts.
 - Loyalty closes 5% of the gap to its target each month. A new colony starts
   at its target, and so does one retaken by force.
@@ -149,9 +149,10 @@ in line (human):
 
 Example: a colony on Mars with 100 million people, fully native, under a
 completely decadent capital of 8 billion while it has no decadence itself:
-60 − 4 − 20 − 2 − 10 = 24, resentful. With 10% of its workers in patronage 43,
-wavering. With another faction in power 4, rebellious. The same colony 40
-light-years away: 9, and with a garrison of 200 firepower 29.
+70 − 4 − 20 − 2 − 10 = 34, wavering, if it gets the patronage it expects. At
+stability 50 and richness 1 that is 5% of its workers; with none it is at 20,
+resentful, and with 10% at 39. With another faction in power 14, rebellious. The
+same colony 40 light-years away: 19, and with a garrison of 200 firepower 39.
 
 ### Independence
 
@@ -298,6 +299,11 @@ civil war, also the capital, and once more for the central government (tune).
 - **Chance:** 1% a year, plus 0.6% for each point of stability below 50, so
   up to 31%. Policies lower it. None within ten years of the last attempt
   on that world.
+- **Patronage** (human): the chance is multiplied by 1 − L / 50, but at least by
+  0.2, where L is the loyalty that [patronage](economy.md#patronage) gives. So
+  +10 makes attempts a fifth rarer, and −13, a world at stability 50 that gets
+  none, a quarter more frequent. Under uprights any patronage makes them more
+  frequent.
 - **Who:** one of the factions that exist and are not in power, drawn by weight. This is how
   the player influences what comes next:
 
@@ -316,7 +322,9 @@ civil war, also the capital, and once more for the central government (tune).
 
 - **Success:** 50% plus half a percent per point of stability below 50, or
   minus half a percent per point above; 10 points less with fortifications. So
-  25% to 75%, or 15% to 65% with them.
+  25% to 75%, or 15% to 65% with them. Each point of loyalty from patronage
+  takes off another half a percent, and each point lost to it adds as much
+  (human).
 - **If it succeeds**, the faction takes power, and its limits apply at once.
   The world stays in the polity. Its loyalty changes through the part for
   another faction in power: down if it left the central government's faction, up if
@@ -324,7 +332,7 @@ civil war, also the capital, and once more for the central government (tune).
 - **If it fails**, the old faction stays and the attempt is over for ten years.
 - Either way stability takes the coup part of its table.
 - **In the central government** coups follow the same rules with the numbers of the
-  capital: its stability, living conditions, decadence, blockade and
+  capital: its stability, patronage, living conditions, decadence, blockade and
   fortifications. They have their own pause of ten years, and are against the
   faction in the central government. A success changes the loyalty target of every
   world at once and switches off the policies the new faction forbids. The local
@@ -447,6 +455,13 @@ no policies, and denied every demand:
   allocation, had no demand for independence: worlds with the capital's faction
   paid 0 to 2% of their workers in patronage and settled at 40 to 47; those with
   another faction paid up to 26%, and the largest, Venus, still settled at 34.
+- **Expected patronage** came later, with 10 more points at the start of the sum,
+  because a world at stability 80 without patronage loses 8 to it. Four runs of 50
+  years from a real game with 24 worlds, all on automatic allocation: the middle
+  world paid 2% of its workers and settled at 42, the most expensive one paid 20%.
+  There were 0 to 4 demands for independence and 4 or 5 coup attempts. Before the change
+  such runs, 60 years long, had 4 to 8 demands. Without the 10 points the middle
+  world paid 11%, and there were 10 to 22 demands.
 - No relay was lost for good, so no world left by losing contact.
 - **Central government:** in 6 passive games of 200 years with two worlds, all on
   automatic, it had 2 coups that left it with another faction than at the start. The

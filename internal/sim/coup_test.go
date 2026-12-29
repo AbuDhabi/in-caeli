@@ -23,11 +23,15 @@ func TestCoupChance(t *testing.T) {
 		}, 0.0775},
 		{"machine uprising", 0, func(w *World, c *Colony) { c.Uprising = &Uprising{} }, 0},
 		{"nobody left", 0, func(w *World, c *Colony) { c.Pops = nil }, 0},
+		{"no patronage", 60, func(w *World, c *Colony) { c.Share[JobPatronage] = 0 }, 0.0124},
+		{"generous patronage", 60, func(w *World, c *Colony) { c.Share[JobPatronage] = 0.16 }, 0.0076},
+		{"all for patronage", 100, func(w *World, c *Colony) { c.Share[JobPatronage] = 1 }, 0.002},
 		{"soon after the last", 0, func(w *World, c *Colony) { c.NextCoup = w.Time + 1 }, 0},
 		{"ten years after it", 0, func(w *World, c *Colony) { c.NextCoup = w.Time }, 0.31},
 	} {
 		w, c := bareColony(1e6)
-		c.Stability = tt.stability
+		c.Stability, w.Bodies[0].Richness = tt.stability, 1
+		c.Share[JobPatronage] = w.ExpectedPatronage(c)
 		if tt.change != nil {
 			tt.change(w, c)
 		}
@@ -43,11 +47,19 @@ func TestCoupOdds(t *testing.T) {
 		plain, fort float64
 	}{{50, 0.5, 0.4}, {80, 0.35, 0.25}, {100, 0.25, 0.15}, {20, 0.65, 0.55}, {0, 0.75, 0.65}} {
 		w, c := bareColony(1e6)
-		c.Stability = tt.stability
+		c.Stability, w.Bodies[0].Richness = tt.stability, 1
+		c.Share[JobPatronage] = w.ExpectedPatronage(c)
 		plain := w.coupOdds(c)
 		only(c, Fortifications)
 		if fort := w.coupOdds(c); !near(plain, tt.plain) || !near(fort, tt.fort) {
 			t.Errorf("stability %g: %g, with fortifications %g; want %g and %g", tt.stability, plain, fort, tt.plain, tt.fort)
+		}
+	}
+	w, c := bareColony(1e6)
+	c.Stability, w.Bodies[0].Richness = 60, 1
+	for share, want := range map[float64]float64{0: 0.51, 0.04: 0.45, 0.16: 0.39} { // -12, 0 and +12 loyalty
+		if c.Share[JobPatronage] = share; !near(w.coupOdds(c), want) {
+			t.Errorf("%g of the workers in patronage: %g, want %g", share, w.coupOdds(c), want)
 		}
 	}
 }
@@ -92,7 +104,7 @@ func TestCoupWeights(t *testing.T) {
 		{Algocrats, func() { only(c, AutomatedMine, AutomatedFactory) }, 3},
 	} {
 		w, c = bareColony(1e6)
-		c.Share[JobResearch] = 0
+		c.Share[JobResearch], c.Share[JobPatronage] = 0, 0
 		if w.coupWeights(c, c.Faction)[tt.f] != 0 {
 			t.Errorf("%v attempt coups before they exist", tt.f)
 		}

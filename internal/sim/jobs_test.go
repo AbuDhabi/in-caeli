@@ -283,6 +283,7 @@ func TestNeedsFirst(t *testing.T) {
 func TestAutoTarget(t *testing.T) {
 	w, c := bareColony(1e6)
 	c.IndustryWeight, c.ResearchWeight = 3, 1
+	c.Stability = 100 // no patronage expected
 	got := w.AutoTarget(c)
 	left := 1 - got[JobLifeSupport] - got[JobIndulgences]
 	if !near(got[JobLifeSupport], targetMargin*w.JobNeed(c, JobLifeSupport)) || !near(got[JobIndulgences], w.JobNeed(c, JobIndulgences)) ||

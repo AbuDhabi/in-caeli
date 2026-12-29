@@ -56,7 +56,7 @@ func (s *politicsScreen) government(l *rowList) {
 	}
 	l.head("Central government", "Above the local governments of all worlds. They are loyal to it or not.")
 	text("In power: "+w.Ruling().String(), fmt.Sprintf("Local governments of another faction are less loyal.\nThe likeliest to attempt a coup: the %v.", w.LikelyCoup(c, w.Ruling())))
-	text("Seat: "+c.Name, "The capital: the home world, or our most populous world if that is lost. How stable it is decides how likely a coup against the central government is.")
+	text("Seat: "+c.Name, "The capital: the home world, or our most populous world if that is lost. How stable it is, and how much patronage its local government gets, decide how likely a coup against the central government is.")
 	text("Local government there: "+c.Faction.String(), "The capital has a local government like every world, with its own faction and loyalty.\n"+factionTipOf(w, c))
 	var banned []string
 	for id := range sim.NumPolicies {
