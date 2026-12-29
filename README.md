@@ -5,9 +5,9 @@
 
 In Caeli is a space exploration and colonization sim.
 
-Version: **0.1**
+Version: **0.2**
 
-Status: Rough draft.
+Status: Still rough.
 
 ## Download
 
