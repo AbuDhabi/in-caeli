@@ -164,6 +164,8 @@ name it, see the derived numbers and why it cannot be saved. Changes:
   without ships is deleted (human): at once, or on the day after its last ship
   or order is gone. Orders count because they become ships. A deleted design is
   not suggested again.
+- It warns of a warp drive without a relay (human), since such a ship is often
+  out of [contact](#contact). The class can still be saved.
 - Costs show as industry points and as the build time at the chosen colony.
 - Suggestions swap each module for the best known one of its line. Lines:
   sublight drives; warp drives; colony, passenger and troop modules to their

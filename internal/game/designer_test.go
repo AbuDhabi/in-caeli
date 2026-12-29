@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -57,6 +58,34 @@ func TestClassLines(t *testing.T) {
 	for _, want := range []string{"Dry mass", "Delta-v", "Crew", "Colonists", "Price"} {
 		if !strings.Contains(ls, want) {
 			t.Errorf("no %q in\n%s", want, ls)
+		}
+	}
+}
+
+// The designer warns of a warp drive without a relay, and still saves it.
+func TestNoRelayWarning(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	s := g.screens[navFleets].(*fleetsScreen)
+	for _, tt := range []struct {
+		warp, relay int
+		want        bool
+	}{{0, 0, false}, {0, 1, false}, {1, 1, false}, {1, 0, true}} {
+		s.design(sim.ShipClass{Name: "Probe", Parts: []sim.Part{{Component: sim.CompThermalRocket, Count: 1}, {Component: sim.CompTank, Count: 1},
+			{Component: sim.CompWarpTank, Count: 1}, {Component: sim.CompReactor, Count: 1}, {Component: sim.CompAutomation, Count: 1}}})
+		s.setModule(sim.CompWarpDrive, tt.warp)
+		s.setModule(sim.CompRelay, tt.relay)
+		its, _ := s.designItems()
+		i := slices.IndexFunc(its, func(it item) bool { return it.text == noRelay })
+		if (i >= 0) != tt.want {
+			t.Errorf("%d warp drives, %d relays: warning %v", tt.warp, tt.relay, i >= 0)
+		}
+		if i >= 0 && g.fitText(its[i]) != noRelay {
+			t.Errorf("cut to %q", g.fitText(its[i]))
+		}
+		if err := g.world.ValidateClass(s.draft); err != nil {
+			t.Error(err)
 		}
 	}
 }

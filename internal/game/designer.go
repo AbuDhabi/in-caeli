@@ -108,6 +108,9 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 			}
 		}
 	}
+	if st := d.Stats(); st.WarpSpeed > 0 && !st.Relay {
+		its = append(its, item{r: row(), text: noRelay, clr: colorHardship, dim: true, tip: noRelayTip})
+	}
 	if err := w.ValidateClass(d); err != nil {
 		text("Cannot save: " + err.Error())
 	} else if i := w.ClassIndex(d.Name); i >= 0 {
@@ -123,6 +126,12 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 	its = append(its, item{r: row(), text: "Close designer", do: func() { s.draft, s.naming = nil, false }})
 	return its, top
 }
+
+// noRelay warns about a warp ship that will be out of contact on its own.
+const (
+	noRelay    = "Warning: warp drive, but no relay"
+	noRelayTip = "In warp, and in systems without a relay of ours, the ship is out of contact and takes no orders. An entanglement relay module keeps it in contact while another relay of ours is in range: 25 ly, more with technology. The class can be saved without one."
+)
 
 // Tooltips of the class designer.
 const designAutoTip = "Suggests a \"Mk N\" of each class with every module swapped for the best known one in its line.\nManual: none. Advised: listed here. Automatic: added as classes monthly."
