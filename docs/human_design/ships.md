@@ -62,6 +62,7 @@ worlds (since surfaceless worlds cannot be colonized otherwise) with a fuel refi
 44. Hull, necessary superstructure, bigger ships need more.
 45. Supply store, stores supplies for crew, more crew needs more supplies.
 46. Crew quarters, provides living space for crew, various modules require crew to operate.
+47. Cargo hold, provides space to move trade goods around.
 
 ## Orbital habitats
 

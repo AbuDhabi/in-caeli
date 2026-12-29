@@ -30,6 +30,7 @@ At start of game, the following modules can be built without having to unlock th
 12. Supply store.
 13. Crew quarters.
 14. Kinetic interceptor.
+15. Cargo hold.
 
 ## Starting world facilities
 

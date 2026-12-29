@@ -86,6 +86,20 @@ and/or liquid resources to fuel spacefaring economies. Icy worlds are poor, but 
 supporting industry to a lesser extent. Richer worlds provide more output of every job allocated,
 it's much the same kind of effect that technologies have (but technologies only improve things).
 
+## Trade Goods
+
+Economies naturally generate trade goods in proportion to their size. This represents refined
+resources, consumer goods, utility machines, components, electronics, etc. Trade goods are 
+useless on the world they were created on, but boost output on other worlds.
+
+The maximum amount of their own generated trade goods, in tons, that a world can store is equal
+to the current population. Similarly, foreign trade goods can be stored up to that same amount,
+but are a separate capacity.
+
+When a world has trade goods from another world in storage, it uses them to boost output. One
+ton of foreign trade goods doubles the output of 1 worker for 100 days, and gets used up
+gradually.
+
 ## Facilities
 
 Facilities are a binary distinction; either a world has something, or it doesn't. Industry output
