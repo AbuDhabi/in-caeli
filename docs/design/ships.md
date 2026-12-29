@@ -159,6 +159,11 @@ name it, see the derived numbers and why it cannot be saved. Changes:
 - - and + change a count by 10 with Shift held and by 100 with Ctrl, for tanks
   and troop bays.
 - Setting hulls or automation to 0 hands them back to the designer.
+- A class can be **retired**: it is no longer offered for building, but its
+  ships and the orders for it stay, and it can be restored. A retired class
+  without ships is deleted (human): at once, or on the day after its last ship
+  or order is gone. Orders count because they become ships. A deleted design is
+  not suggested again.
 - Costs show as industry points and as the build time at the chosen colony.
 - Suggestions swap each module for the best known one of its line. Lines:
   sublight drives; warp drives; colony, passenger and troop modules to their

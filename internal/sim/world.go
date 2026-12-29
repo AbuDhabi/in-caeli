@@ -18,6 +18,7 @@ type World struct {
 	Research Research
 
 	Classes  []ShipClass // the player's ship designs
+	Dropped  [][]Part    // parts of deleted designs, not to be suggested again
 	Ships    []Ship      // sorted by ID
 	NextShip ShipID      // last ship ID given out
 	Surveys  []Survey    // the player's knowledge, indexed by BodyID
@@ -88,6 +89,7 @@ func (w *World) Tick() {
 		w.tradeAutomation(false)
 		w.refuelIdle()
 		w.terraformStep()
+		w.dropRetired()
 	}
 	if w.Time.IsMonthStart() {
 		for i := range w.Colonies {

@@ -47,15 +47,17 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 		r := row()
 		bw := r.W * 0.3
 		name, parts := cl.Name, slices.Clone(cl.Parts)
-		retire := "Retire"
+		retire, tip := "Retire", "Hide it from build lists. Ships of the class keep flying, and orders for it stay. Once there are none, the design is deleted."
 		if cl.Retired {
-			retire = "Restore"
+			retire, tip = "Restore", "Show it in build lists again. Otherwise the design is deleted once it has no ships and no orders."
+		} else if !w.ClassInUse(i) {
+			retire, tip = "Delete", "Delete the design. It has no ships and no orders."
 		}
 		its = append(its,
 			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - bw - p.Pad()/2, H: r.H}, text: name, dim: cl.Retired,
 				do: func() { s.design(sim.ShipClass{Name: name + " variant", Parts: parts}) }, tip: "Start a new design from a copy of it."},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: retire,
-				cmd: sim.RetireClass{Class: i, Retired: !cl.Retired}, tip: retireTip(cl.Retired)})
+				cmd: sim.RetireClass{Class: i, Retired: !cl.Retired}, tip: tip})
 	}
 	next := (w.DesignAuto + 1) % 3
 	its = append(its, item{r: row(), text: "Design automation: " + w.DesignAuto.String(), cmd: sim.SetDesignMode{Mode: next}, tip: designAutoTip})
@@ -134,13 +136,6 @@ var classLineTips = map[string]string{
 	"Warp":     "Light-years a day between systems, burning helium-3 from the warp fuel tanks: 1 t to start and 0.5 t per light-year. Only giants supply it, to fuel scoops or to a refinery of ours in orbit.",
 	"Power":    "Kilowatts the modules use, and what nuclear reactors (anywhere) and solar reactors (at 1 AU from a Sun-like star) make. Farther out, solar reactors make less, and survey instruments, fuel scoops, construction modules, weapons and defenses slow down.",
 	"Price":    "Industry points to build one. In-orbit additive manufacturing and other technologies make each point count for more.",
-}
-
-func retireTip(retired bool) string {
-	if retired {
-		return "Show it in build lists again."
-	}
-	return "Hide it from build lists. Ships of the class keep flying."
 }
 
 // componentTip lists what a ship module adds to a ship.

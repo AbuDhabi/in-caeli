@@ -18,7 +18,7 @@ func (w *World) ValidateClass(c *ShipClass) error {
 	if n := len([]rune(c.Name)); n > maxClassName {
 		return fmt.Errorf("class name is longer than %d characters", maxClassName)
 	}
-	if i := w.ClassIndex(c.Name); i >= 0 && w.classInUse(i) {
+	if i := w.ClassIndex(c.Name); i >= 0 && w.ClassInUse(i) {
 		return fmt.Errorf("a class named %s has ships built or queued", c.Name)
 	}
 	return c.validate(w)
@@ -29,19 +29,53 @@ func (w *World) ClassIndex(name string) int {
 	return slices.IndexFunc(w.Classes, func(o ShipClass) bool { return strings.EqualFold(o.Name, name) })
 }
 
-// classInUse reports whether class i has ships, shipyard orders, or
-// shipyard orders in transit.
-func (w *World) classInUse(i int) bool {
+// ClassInUse reports whether class i has ships or orders to build some, also
+// in what is known of a queue out of contact.
+func (w *World) ClassInUse(i int) bool {
 	name := w.Classes[i].Name
 	if slices.ContainsFunc(w.Ships, func(s Ship) bool { return s.Class == name }) {
 		return true
 	}
-	builds := func(it BuildItem) bool { return it.Ship && it.Class == i }
-	if slices.ContainsFunc(w.Colonies, func(c Colony) bool { return slices.ContainsFunc(c.Queue, builds) }) ||
-		slices.ContainsFunc(w.Ships, func(s Ship) bool { return slices.ContainsFunc(s.Queue, builds) }) {
-		return true
+	return slices.ContainsFunc(w.queues(), func(q []BuildItem) bool {
+		return slices.ContainsFunc(q, func(it BuildItem) bool { return it.Ship && it.Class == i })
+	})
+}
+
+// queues returns every project queue, with those last known of ships and
+// colonies out of contact.
+func (w *World) queues() (qs [][]BuildItem) {
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if qs = append(qs, c.Queue); c.Silent != nil {
+			qs = append(qs, c.Silent.Known.Queue)
+		}
 	}
-	return false
+	for i := range w.Ships {
+		s := &w.Ships[i]
+		if qs = append(qs, s.Queue); s.Silent != nil {
+			qs = append(qs, s.Silent.Known.Queue)
+		}
+	}
+	return qs
+}
+
+// dropRetired deletes the retired classes that are not in use (human). It runs
+// daily and when a class is retired.
+func (w *World) dropRetired() {
+	for i := len(w.Classes) - 1; i >= 0; i-- {
+		if !w.Classes[i].Retired || w.ClassInUse(i) {
+			continue
+		}
+		w.Dropped = append(w.Dropped, w.Classes[i].Parts)
+		w.Classes = slices.Delete(w.Classes, i, i+1)
+		for _, q := range w.queues() {
+			for j := range q {
+				if q[j].Ship && q[j].Class > i {
+					q[j].Class--
+				}
+			}
+		}
+	}
 }
 
 // AddClass saves a ship class design, overwriting an unused class of the
@@ -61,8 +95,8 @@ func (c AddClass) apply(w *World) error {
 	return nil
 }
 
-// RetireClass hides a class from the shipyard list, or brings it back.
-// Classes are never deleted: shipyard queues refer to them by index.
+// RetireClass hides a class from the shipyard list, or brings it back. One
+// that is not in use is deleted, see dropRetired.
 type RetireClass struct {
 	Class   int
 	Retired bool
@@ -73,6 +107,7 @@ func (c RetireClass) apply(w *World) error {
 		return fmt.Errorf("no ship class %d", c.Class)
 	}
 	w.Classes[c.Class].Retired = c.Retired
+	w.dropRetired()
 	return nil
 }
 
@@ -106,7 +141,7 @@ func (w *World) best(t ComponentType) ComponentType {
 
 // SuggestedClasses returns upgraded versions of the player's active
 // classes: each module swapped for the best known one in its line.
-// Only designs that differ from every existing class and are valid are
+// Only designs that differ from every existing or deleted class and are valid are
 // returned. This is the class design automation.
 func (w *World) SuggestedClasses() []ShipClass {
 	var out []ShipClass
@@ -155,9 +190,10 @@ func (w *World) fit(c *ShipClass) {
 	}
 }
 
-// hasParts reports whether an existing class has exactly these parts.
+// hasParts reports whether an existing or deleted class has exactly these parts.
 func (w *World) hasParts(parts []Part) bool {
-	return slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return samePart(c.Parts, parts) })
+	return slices.ContainsFunc(w.Dropped, func(p []Part) bool { return samePart(p, parts) }) ||
+		slices.ContainsFunc(w.Classes, func(c ShipClass) bool { return samePart(c.Parts, parts) })
 }
 
 func samePart(a, b []Part) bool {
