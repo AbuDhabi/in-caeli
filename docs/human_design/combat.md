@@ -34,11 +34,11 @@ actions of enemy spacecraft (including most habitats) and perhaps small colonies
 armies, they can be transported (in relatively small troop transports), have their own
 life support. Each marine battalion is 1k people. 
 
-### Robotic armies
+### Robotic armies and robotic marines
 
 If unlocked by technology, robot armies become a possibility. They are built with 
 industry and take no manpower. They consume no supplies when loaded on space craft, 
-but are otherwise the same as normal armies.
+but are otherwise the same as normal armies or marines.
 
 ## Ship combat
 
@@ -58,6 +58,15 @@ Acceleration and maximum speed is determined by the owner's best sublight drive
 technology (including any bonuses), but much higher due to not needing to avoid 
 injuring passengers or delicate equipment inside like ships. Accuracy is increased
 by acceleration and speed, and decreased by jamming and interception defenses.
+
+### Boarding
+
+A ship equipped with a troop bay and loaded with marines can execute boarding actions
+of hostile vessels in combat. If successful, the enemy ship comes under player control
+but might be damaged (also due to boarding action). Marines stay on board of the 
+captured craft and function as its temporary crew until reassigned elsewhere, eg. back
+to the troop bay-equipped ship. If there are a lot of surviving marines, and the ship
+is small, this may complicate matters due to supplies.
 
 ## Orbital bombardment
 
