@@ -176,11 +176,12 @@ Ships and habitats are built in two places (human):
 1. **A colony with a shipyard**, from its project queue with its industry
    (see [economy.md](economy.md#projects)).
 2. **A ship with construction modules**, in orbit of any body or in a belt.
-   It has its own queue and makes
-   `crew of its construction modules / 100` points a day, 2 per module, times
-   the industry technologies that count at colonies, without richness. That
-   is about what a colony of 100 000 on Mars makes, and far less than larger
-   ones. A ship under way does not build, nor does one with an enemy fleet at
+   It has its own queue and makes 2 points a day per construction module, with
+   a crew (200 people per module) or [automated](#losing-crew-or-automation)
+   alike, times the industry technologies that count at colonies, without
+   richness. Missing crew, automation or power lowers that in proportion. One
+   module makes about what a colony of 100 000 on Mars does, and far less than
+   larger ones. A ship under way does not build, nor does one with an enemy fleet at
   the same body. Supplies of the crew keep running
    down away from colonies.
 
@@ -189,7 +190,7 @@ Ships and habitats are built in two places (human):
    asteroid habitat takes 5. Whoever wants it faster puts more construction
    modules on the ship (decision, human): ten of them build a standard
    habitat in 20 years. The Mason carries stores for 20 years; for longer work
-   it needs a colony at the same body or an automation module.
+   it needs a colony at the same body, or enough automation modules to need no crew.
 
 - A finished ship takes its crew, and a colony ship its colonists, from the
   colony. Troop bays start empty: soldiers are [mobilized](#armed-forces)
