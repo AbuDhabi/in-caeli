@@ -130,6 +130,7 @@ in line (human):
 | Another faction in power than in the central government | −20 |
 | What its faction in power wants and rejects | see [Factions](#factions) |
 | Denied demand, or retaken by force; fades to 0 over ten years | −20 |
+| [Bombarding people](#other-deeds-with-a-political-price) anywhere; fades by 5 a year | down to −20, or −10 under xenophobes and militarists |
 | Another species: see [life.md](life.md#worlds-of-another-species) | −15, −15 without humans on their world, −5 per point of xenophobia |
 | Policies and technologies | see [below](#policies) |
 
@@ -547,7 +548,7 @@ Interstellar law and narrative warfare also apply to polities that left
 
 | Deed | Price |
 |------|-------|
-| Bombarding a world with people | 0.1 loyalty a day on every world; none on a world that machines hold |
+| Bombarding a world with people | outrage: 0.1 [loyalty](#loyalty) a day on every world, at most 20 (human: a cap); half of both on worlds that xenophobes or militarists rule (human: less, and slower); it fades by 5 a year (tune); none on a world that machines hold |
 | Scuttling a ship with people aboard, troops included | 1 stability per 10 people on every world, from 2 to 20, once |
 | Protecting a biosphere | +1 stability on every world for each, at most +3 |
 | Exploiting a biosphere | −1 stability on every world for each, at most −3; none with gene drives |

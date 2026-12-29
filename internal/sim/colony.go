@@ -90,6 +90,7 @@ type Colony struct {
 	HideBuild     bool                      // F4 shows the build buttons collapsed; a display choice kept with the save
 	HideQueue     bool                      // F4 shows the queue collapsed; a display choice kept with the save
 	Decadence     float64                   // 0 to 1; see demography.go
+	Outrage       float64                   // loyalty lost over the bombardment of people, points; fades
 	GrudgeUntil   Time                      // a denied demand or a conquest costs loyalty until then, less and less
 	DemandUntil   Time                      // its demand for independence must be answered by then; 0 without one
 	NextDemand    Time                      // no demand before

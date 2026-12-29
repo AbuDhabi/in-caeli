@@ -89,6 +89,7 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 		since := float64(w.Time - (c.GrudgeUntil - grudgeTime))
 		add("grudge", -grudgeLoyalty*max(0, 1-w.forgetting()*since/float64(grudgeTime)))
 	}
+	add("bombarding people", -c.Outrage)
 	for p := range NumPolicies {
 		if w.policyOn(p) {
 			add(p.String(), Policies[p].Loyalty)
@@ -176,10 +177,12 @@ func (w *World) forgetting() float64 {
 func (w *World) LoyaltyTarget(c *Colony) float64 { return target(w.LoyaltyBreakdown(c)) }
 
 // loyaltyStep runs monthly: it moves the loyalty of the player's colonies
-// toward its target. That of a colony without people is always there.
+// toward its target, and outrage fades. That of a colony without people is
+// always there.
 func (w *World) loyaltyStep() {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
+		c.Outrage = max(0, c.Outrage-outrageFade/12.0)
 		if c.Owner != 0 {
 			continue
 		}

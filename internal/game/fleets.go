@@ -731,7 +731,7 @@ const (
 const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, its weapons hit the colony every day. That lays waste to a share of the world: soldiers, infrastructure, facilities (defenses three times as likely), and a tenth of that share of the people. It takes 200,000 firepower points for a day to ruin a world like Earth, but each point kills at least 10 militia and 100 civilians. Kinetic bombardment doubles it all.\n" +
 	"A small habitat takes a tenth of that. It also loses living space, and is destroyed once all of it is gone.\n" +
 	"A defense laser there fires at the ship. That does not stop the bombardment.\n" +
-	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; if there are people, every world of ours becomes a little less loyal.\n" +
+	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; if there are people, the loyalty of every world of ours falls. That adds up over months, to a limit, and fades over years. Worlds ruled by xenophobes or militarists mind half as much.\n" +
 	"In a machine uprising at our own colony each point kills 10 machines and 100 of our civilians instead, and destroys a facility with a chance of 1% a day per 1,000 firepower. A world that machines hold can be bombarded without any political price."
 
 const towHabitatTip = "Couples this habitat of %s t to the ship. Then send the ship to another body in this system; it lets go there. The ship's drive moves the whole mass, so the trip can take years.\nUnder way everybody in the habitat works in life support: it makes no indulgences, industry or research, and no ship can reach it."

@@ -60,7 +60,7 @@ func TestBiospherePrices(t *testing.T) {
 	}
 }
 
-// TestBombardmentPrice checks the loyalty a day of bombardment costs.
+// TestBombardmentPrice checks the outrage over a day of bombardment.
 func TestBombardmentPrice(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
@@ -69,16 +69,15 @@ func TestBombardmentPrice(t *testing.T) {
 		uprising bool
 		want     float64
 	}{
-		{"people", 1e6, 0, false, 49.9},
-		{"nobody", 0, 0, false, 50},
-		{"machines", 1e6, 100, false, 50},
-		{"our own, in an uprising", 1e6, 0, true, 49.9},
+		{"people", 1e6, 0, false, 0.1},
+		{"nobody", 0, 0, false, 0},
+		{"machines", 1e6, 100, false, 0},
+		{"our own, in an uprising", 1e6, 0, true, 0.1},
 	} {
 		w, home, mars := societyWorld()
 		w.learn(TechKineticBombardment)
 		w.Colonies = append(w.Colonies, Colony{ID: 2, Body: 1, Type: StandardHabitat, Loyalty: 50, Pops: []Pop{{Species: "human", Size: 1000}}})
 		home, mars = &w.Colonies[0], &w.Colonies[1]
-		home.Loyalty = 100
 		s := w.Ship(shipAtMars(w, 0))
 		s.Bombard, s.Stats.Attack = true, 100
 		mars.Facilities[Fortifications] = true
@@ -91,8 +90,51 @@ func TestBombardmentPrice(t *testing.T) {
 			mars.Owner = 1
 			w.bombard(mars)
 		}
-		if got := w.Colonies[2].Loyalty; !near(got, tt.want) || !near(home.Loyalty, tt.want+50) {
-			t.Errorf("%s: loyalty %g, want %g; the capital's %g", tt.name, got, tt.want, home.Loyalty)
+		if got := w.Colonies[2].Outrage; !near(got, tt.want) || !near(home.Outrage, tt.want) || w.Colonies[2].Loyalty != 50 {
+			t.Errorf("%s: outrage %g, want %g; the capital's %g; loyalty %g", tt.name, got, tt.want, home.Outrage, w.Colonies[2].Loyalty)
 		}
+	}
+}
+
+// Outrage has a cap, lower and reached more slowly under xenophobes and
+// militarists (human), and fades.
+func TestOutrageCap(t *testing.T) {
+	for _, tt := range []struct {
+		f           Faction
+		month, most float64
+	}{{Populists, 3, 20}, {Technocrats, 3, 20}, {Militarists, 1.5, 10}, {Xenophobes, 1.5, 10}} {
+		w, _, mars := loyaltyWorld()
+		mars.Faction = tt.f
+		calm := w.LoyaltyTarget(mars)
+		for range 30 {
+			w.bombedPeople()
+		}
+		if got := calm - w.LoyaltyTarget(mars); !closeTo(got, tt.month) {
+			t.Errorf("%v: a month costs %g, want %g", tt.f, got, tt.month)
+		}
+		for range 1000 {
+			w.bombedPeople()
+		}
+		if got := loyaltyPart(w, mars, "bombarding people"); !closeTo(-got, tt.most) {
+			t.Errorf("%v: years cost %g, want %g", tt.f, -got, tt.most)
+		}
+		for range 12 {
+			w.loyaltyStep()
+		}
+		if !closeTo(mars.Outrage, tt.most-outrageFade) {
+			t.Errorf("%v: %g left after a year", tt.f, mars.Outrage)
+		}
+		for range 40 {
+			w.loyaltyStep()
+		}
+		if mars.Outrage != 0 || w.LoyaltyTarget(mars) != calm {
+			t.Errorf("%v: %g left in the end", tt.f, mars.Outrage)
+		}
+	}
+	// A coup by militarists calms nobody at once, and adds nothing.
+	w, _, mars := loyaltyWorld()
+	mars.Outrage, mars.Faction = 15, Militarists
+	if w.bombedPeople(); mars.Outrage != 15 {
+		t.Errorf("outrage %g after a coup, was 15", mars.Outrage)
 	}
 }

@@ -3,7 +3,10 @@ package sim
 // Deeds with a political price beside the policies. See
 // docs/design/politics.md#other-deeds-with-a-political-price.
 const (
-	bombardLoyalty  = 0.1 // loyalty lost on each world per day of bombarding people
+	bombardOutrage  = 0.1 // loyalty that outrage costs each world for a day of bombarding people
+	outrageMax      = 20  // the most it costs (human: a cap)
+	outrageHawks    = 0.5 // of both on worlds that xenophobes or militarists rule (human: less and slower)
+	outrageFade     = 5   // points a year by which it fades
 	scuttlePeople   = 10  // people aboard a scuttled ship per point of stability lost
 	scuttleMin      = 2   // points lost if anyone is aboard
 	scuttleMax      = 20
@@ -20,9 +23,23 @@ func (w *World) outrage(points float64) {
 	}
 }
 
-// bombedPeople lowers the loyalty of every world after a day of bombarding
-// people.
-func (w *World) bombedPeople() { w.disloyal(bombardLoyalty) }
+// bombedPeople outrages every world of the player's after a day of bombarding
+// people. That is a part of their loyalty target.
+func (w *World) bombedPeople() {
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if c.Owner != 0 || c.Population() == 0 {
+			continue
+		}
+		f := 1.0
+		if c.Faction == Xenophobes || c.Faction == Militarists {
+			f = outrageHawks
+		}
+		if c.Outrage < f*outrageMax { // more is from before a coup
+			c.Outrage = min(f*outrageMax, c.Outrage+f*bombardOutrage)
+		}
+	}
+}
 
 // disloyal lowers the loyalty of every world of the player's at once.
 func (w *World) disloyal(points float64) {
