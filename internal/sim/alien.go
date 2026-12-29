@@ -192,7 +192,9 @@ func (w *World) CanRule(c *Colony) error {
 		return nil
 	case s.Psych[Xenophobia] > 1:
 		return fmt.Errorf("the %s fear others too much to be ruled by them", s.Name)
-	case s.Psych[Hierarchy] < 1:
+	case s.Psych[Hierarchy] == 0: // PsychText calls it moderate
+		return fmt.Errorf("the %s have too little sense of rank to obey a foreign ruler", s.Name)
+	case s.Psych[Hierarchy] < 0:
 		return fmt.Errorf("the %s know no rank and obey no ruler", s.Name)
 	case s.Psych[Sociality] < 0:
 		return fmt.Errorf("the %s do not cooperate enough to be ruled", s.Name)

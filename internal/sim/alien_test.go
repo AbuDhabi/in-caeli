@@ -262,6 +262,19 @@ func TestUplift(t *testing.T) {
 	}
 }
 
+// The reason why a species cannot be ruled fits how its hierarchy is described.
+func TestCanRuleHierarchy(t *testing.T) {
+	w, p := civWorld(4)
+	p.Info = 1
+	for v, want := range map[int]string{-2: "know no rank", -1: "know no rank", 0: "too little sense of rank", 1: "", 2: ""} {
+		p.Species.Psych = [NumPsych]int{Hierarchy: v}
+		err := w.CanRule(w.NativeColony(p.Home))
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("hierarchy %d: %v, want %q", v, err, want)
+		}
+	}
+}
+
 func TestLimit(t *testing.T) {
 	w, p := civWorld(5)
 	if w.Limit(p) != "" {
