@@ -116,15 +116,23 @@ Occasionally, a world government may suffer a coup d'etat. When this happens, th
 part of the same polity, but may be more or less loyal, and every coup temporarily decreases
 stability of the place it affects. Not every coup is successful - if it is, the new faction rises
 to power; if it isn't, the old faction stays in power and the pretender faction is suppressed.
-Coups are increasingly more likely as stability decreases.
 
-This may even happen to the capital, changing the ruling faction (or not).
+This may even happen to the capital, changing the local government there, or to the central
+government, replacing the faction thereof.
+
+Coups are increasingly more likely as stability decreases. Patronage also affects coup chance;
+the more support the local government receives, the less likely coups are and less likely they
+are to succeed.
 
 ## Patronage
 
 Ruling elites typically expect to receive some level of patronage in exchange for loyalty. The
 Patronage job allocation does just this - the more you assign to it, the more loyalty you receive,
 but the allocation does nothing else, so it competes with actually productive allocations.
+
+Local governments demand some level of allocation at which they receive neither a bonus nor
+penalty to loyalty. This level is dependent on stability - the more stable a world, the less
+they expect.
 
 ## Civil wars
 
