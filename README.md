@@ -37,7 +37,9 @@ go run .
   [docs/human_design/politics.md](docs/human_design/politics.md) - human-written politics design,
   [docs/human_design/technology.md](docs/human_design/technology.md) - human-written technology design,
   [docs/human_design/terraforming.md](docs/human_design/terraforming.md) - human-written terraforming design,
-  [docs/human_design/ships.md](docs/human_design/ships.md) - human-written ships design.
+  [docs/human_design/ships.md](docs/human_design/ships.md) - human-written ships design,
+  [docs/human_design/combat.md](docs/human_design/combat.md) - human-written combat design,
+  [docs/human_design/aliens.md](docs/human_design/aliens.md) - human-written aliens design.
 - [docs/roadmap.md](docs/roadmap.md) - detailed implementation plan.
 - [docs/interface.md](docs/interface.md) - user interface specification.
 - [docs/settings.md](docs/settings.md) - game settings reference.
