@@ -34,6 +34,12 @@ actions of enemy spacecraft (including most habitats) and perhaps small colonies
 armies, they can be transported (in relatively small troop transports), have their own
 life support. Each marine battalion is 1k people. 
 
+### Robotic armies
+
+If unlocked by technology, robot armies become a possibility. They are built with 
+industry and take no manpower. They consume no supplies when loaded on space craft, 
+but are otherwise the same as normal armies.
+
 ## Ship combat
 
 ### Projectile and beam weapons

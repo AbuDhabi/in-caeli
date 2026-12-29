@@ -81,5 +81,5 @@ For actual resources for industry, indulgences and research, they are dependent 
 Habitats constructed out of asteroids/comets may be free in terms of resources, but not in terms of build time,
 and their build times should reflect what their cost would have been if they weren't free.
 
-Habitats can be towed, just like any other spacecraft, and en-route elsewher allocate all their people to life support. Even without
+Habitats can be towed, just like any other spacecraft, and en-route elsewhere allocate all their people to life support. Even without
 a body to provide extra resources, they are self-sufficient in transit.
