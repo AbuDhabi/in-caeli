@@ -30,8 +30,9 @@ type World struct {
 	DefenseAuto    ShipAutomation
 	TowingAuto     ShipAutomation // tugs fetching comets
 	Resettlement   ShipAutomation
-	DesignAuto     AutoMode // ship class design automation
-	PoliticsAuto   AutoMode // answers to demands for independence and offers to return
+	TradeAuto      ShipAutomation // freighters
+	DesignAuto     AutoMode       // ship class design automation
+	PoliticsAuto   AutoMode       // answers to demands for independence and offers to return
 	Central        Government
 	Risen          [NumFactions]bool // factions that came up after the start, see FactionRisen
 	Policies       [NumPolicies]bool
@@ -67,6 +68,7 @@ func (w *World) Tick() {
 			w.checkLifeSupport(c)
 			w.terraformWork(c)
 			w.build(c)
+			w.goodsStep(c)
 		}
 		for i := range w.Colonies {
 			if c := &w.Colonies[i]; !w.alienRun(c) {
@@ -83,6 +85,7 @@ func (w *World) Tick() {
 		w.defenseAutomation()
 		w.towingAutomation()
 		w.resettlement(false)
+		w.tradeAutomation(false)
 		w.refuelIdle()
 		w.terraformStep()
 	}

@@ -172,6 +172,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Intercept > 0, "Stops %g damage of missiles an hour at the body it orbits; all together at most 80%% of them. No help against projectiles and beams.", c.Intercept)
 	add(c.Jamming > 0, "Makes %g%% of the enemy's shots and missiles miss at the body it orbits; each further suite takes its share of what is left, down to half.", 100*c.Jamming)
 	add(c.Troops > 0, "Room for %g soldiers: a marine battalion, or a part of an army if there are 1,000 such bays.", c.Troops)
+	add(c.Cargo > 0, "Holds %g t of trade goods. Their mass slows the ship.", c.Cargo)
 	add(c.Tow, "Tows another ship, or an asteroid or comet out of its belt.")
 	add(c.Build > 0, "Builds ships and habitats at the body it orbits or in its belt, with %g industry points a day and a queue of its own (F7). Repairs ships there by 10%% a day.", c.Build)
 	add(c.Repair > 0, "Repairs %g%% of the ship's hull points a day, anywhere; more of them do not add up.", 100*c.Repair)
@@ -246,6 +247,8 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	}
 	add(st.Colonists > 0, "Colonists   %d", st.Colonists)
 	add(st.Passengers > 0, "Passengers  %d", st.Passengers)
+	add(st.Cargo > 0, "Cargo       %s t", formatNumber(st.Cargo))
+	add(st.Cargo > 0, "  Delta-v loaded %.1f km/s", st.DeltaV(st.Propellant, 1000*st.Cargo)/1e3)
 	add(st.Survey > 0, "Survey      %g points a day", st.Survey)
 	add(st.Attack > 0, "Firepower   %.0f", st.Attack)
 	add(st.Attack > 0, "Reach       %s km", formatNumber(st.Reach()/1000))

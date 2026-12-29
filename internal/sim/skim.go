@@ -146,7 +146,7 @@ func (w *World) refuelIdle() {
 	auto := ShipAutomation{Mode: Automatic}
 	for i := range w.Ships {
 		s := &w.Ships[i]
-		if s.Manual || s.Trip != nil || s.Task.Kind != TaskNone || !s.Flown() || s.isSurveyor() || s.isLiner() ||
+		if s.Manual || s.Trip != nil || s.Task.Kind != TaskNone || !s.Flown() || s.isSurveyor() || s.isLiner() || w.isFreighter(s) ||
 			s.Stats.Attack > 0 || s.Stats.Tow && w.Research.Known[TechAsteroidCapture] ||
 			s.Colonists > 0 && w.ownAt(s.Body, nil) == nil {
 			continue

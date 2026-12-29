@@ -140,15 +140,15 @@ func (w *World) arriveHabitat(s *Ship) {
 }
 
 // carried returns the mass s carries besides its own dry mass and
-// propellant (kg): the whole ship or habitat it tows.
+// propellant (kg): its cargo, and the whole ship or habitat it tows.
 func (w *World) carried(s *Ship) float64 {
 	if c := w.TowedHabitat(s); c != nil {
-		return Habitats[c.Type].Mass
+		return s.Cargo*tonne + Habitats[c.Type].Mass
 	}
 	if t := w.Towed(s); t != nil {
-		return t.Stats.DryMass + t.Propellant
+		return (s.Cargo+t.Cargo)*tonne + t.Stats.DryMass + t.Propellant
 	}
-	return 0
+	return s.Cargo * tonne
 }
 
 // CanTow reports whether tug can take target in tow now.

@@ -218,7 +218,7 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("In orbit of %s", w.Bodies[s.Body].Name)
 	}
 	st := &s.Stats
-	line("Delta-v     %.1f km/s", w.DriveStats(st).DeltaV(s.Propellant, 0)/1e3)
+	line("Delta-v     %.1f km/s", w.DriveStats(st).DeltaV(s.Propellant, 1000*s.Cargo)/1e3)
 	line("Propellant  %.0f of %.0f t", s.Propellant/1000, st.Propellant/1000)
 	if st.WarpFuel > 0 {
 		line("Helium-3    %.0f of %.0f t", s.WarpFuel, st.WarpFuel)
@@ -245,6 +245,12 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		line("Passengers  %d of %d", s.Colonists, st.PeopleCapacity())
 	case s.Colonists > 0:
 		line("Colonists   %d", s.Colonists)
+	}
+	if st.Cargo > 0 {
+		line("Cargo       %s of %s t", formatNumber(s.Cargo), formatNumber(st.Cargo))
+		if s.Cargo > 0 {
+			line("  goods from %s", w.Bodies[s.CargoFrom].Name)
+		}
 	}
 	if s.Asteroid != 0 {
 		line("Pushes      a rock from the %v", s.Asteroid)

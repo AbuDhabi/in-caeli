@@ -46,6 +46,7 @@ task, in order, unless a task says it can run in parallel.
 | M17 Patronage and civil wars | A fifth job for loyalty, rebels on a world, changing sides | keep the worlds in one hand |
 | M18 Bombardment and aliens | Orbital bombardment, alien worlds, information, uplift | rule another species |
 | M19 More factions | Seven factions that rise during the game, views on policies, a starting technology in each field | live with luddites |
+| M20 Trade goods | Goods of one world raise the output of others, freighters | run trade routes |
 
 **Cross-cutting rule: every management feature ships with its automation.**
 When a task adds something the player must manage, the same milestone adds
@@ -983,3 +984,19 @@ of [human_design/technology.md](human_design/technology.md), as specified in
   icons on F5 are built; they wait for a human to look at them. Decided (human): a home
   world under hedonists or luddites may forget nearly everything, see
   [design/politics.md](design/politics.md#under-hedonists-and-luddites).
+
+## M20 Trade goods
+
+Goal: the trade goods of [human_design/economy.md](human_design/economy.md) and the
+cargo hold of [human_design/ships.md](human_design/ships.md), as specified in
+[design/economy.md](design/economy.md#trade-goods) and
+[design/ships.md](design/ships.md#cargo).
+
+- [x] **M20.1 Goods and cargo.** What worlds make, store and use, the cargo hold, a
+  freighter among the starting classes, orders to load and unload. Old saves get the
+  class and automatic trade.
+  Done when: tests cover output, use, both stores, both orders and an old save.
+- [x] **M20.2 Trade automation.** Automatic, advised and manual freighters.
+  Done when: tests cover the choice of worlds, each reason to stay, and all modes.
+- [ ] **M20.3 Screens and balance.** F4, F7, F9, the details and the designer show
+  goods; they wait for a human to look at them and to run some freighters.

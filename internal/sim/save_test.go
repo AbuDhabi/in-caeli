@@ -84,6 +84,7 @@ func TestOldFactions(t *testing.T) {
 		r.Known[TechSpaceIndustry], r.Known[TechMassPolitics] = false, false
 		r.Known[TechDigitalGovernment] = true
 		w.Polities = []Polity{{ID: 1, Level: 5, Contact: Found}, {ID: 2, Level: MachineLevel}}
+		w.TradeAuto.Mode, w.Classes = Manual, nil
 		zr, err := gzip.NewReader(bytes.NewReader(encode(t, w)))
 		if err != nil {
 			t.Fatal(err)
@@ -94,6 +95,7 @@ func TestOldFactions(t *testing.T) {
 		}
 		if old {
 			data = bytes.Replace(data, []byte(`"Risen":`), []byte(`"Unknown":`), 1)
+			data = bytes.Replace(data, []byte(`"TradeAuto":`), []byte(`"Unknown2":`), 1)
 		}
 		var b bytes.Buffer
 		zw := gzip.NewWriter(&b)
@@ -107,6 +109,9 @@ func TestOldFactions(t *testing.T) {
 			if want := old && (f == Uprights || f == Xenophobes || f == Luddites); got.FactionRisen(f) != want {
 				t.Errorf("old %v: %v exist: %v", old, f, !want)
 			}
+		}
+		if auto := got.TradeAuto.Mode == Automatic; auto != old || (got.ClassIndex(freighter) >= 0) != old {
+			t.Errorf("old %v: trade automatic %v, freighter at %d", old, auto, got.ClassIndex(freighter))
 		}
 		if got.Research.Known[TechSpaceIndustry] != old || got.ComponentAvailable(CompHull) != old {
 			t.Errorf("old %v: space industry known %v", old, !old)

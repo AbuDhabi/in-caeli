@@ -790,7 +790,7 @@ var Techs = [NumTechs]Tech{
 	{ID: TechSpaceIndustry, Name: "space industry", Field: Engineering, SubArea: "spacecraft",
 		Effects: []Effect{component("survey"), component("colony"), component("passenger"), component("nuclear thermal rocket"),
 			component("propellant tank"), component("solar reactor"), component("nuclear reactor"), component("hull"),
-			component("supply store"), component("crew quarters"), facility(Shipyard), facility(Refinery), facility(Fortifications)},
+			component("supply store"), component("crew quarters"), component("cargo hold"), facility(Shipyard), facility(Refinery), facility(Fortifications)},
 		Text: "Shipyards, fuel refineries and nuclear rockets: what it takes to leave the home world. All basic ship modules can be built, and fortifications."},
 	{ID: TechMassPolitics, Name: "mass politics", Field: Society, SubArea: "administration",
 		Effects: []Effect{faction(Populists), faction(Militarists), faction(Moralists)},

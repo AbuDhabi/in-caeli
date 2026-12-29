@@ -82,7 +82,7 @@ func (w *World) raiseKnown() {
 // lifeShare returns the share of colony c's workers that its required life
 // support takes, with that of a magnetic field and the margin of automation.
 func (w *World) lifeShare(c *Colony) float64 {
-	return min(1, targetMargin*(w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c)))
+	return min(1, targetMargin*(w.lifeNeed(c)+w.fieldNeed(c)))
 }
 
 // JobLimits returns the lowest and the highest target the faction in power

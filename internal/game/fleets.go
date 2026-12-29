@@ -66,8 +66,10 @@ func shipAutomation(w *sim.World) (its []item) {
 		}
 	}
 	survey, settle, defense, towing := &w.SurveyAuto, &w.Resettlement, &w.DefenseAuto, &w.TowingAuto
+	trade := &w.TradeAuto
 	add("Survey ships", survey.Mode, surveyAutoTip, sim.SetSurveyMode{Mode: next(survey.Mode)}, len(survey.Proposals), "survey", sim.AcceptSurveyProposals{})
 	add("Resettlement", settle.Mode, resettleAutoTip, sim.SetResettlementMode{Mode: next(settle.Mode)}, len(settle.Proposals), "resettlement", sim.AcceptResettlement{})
+	add("Trade", trade.Mode, tradeAutoTip, sim.SetTradeMode{Mode: next(trade.Mode)}, len(trade.Proposals), "trade", sim.AcceptTrade{})
 	add("Defense", defense.Mode, defenseAutoTip, sim.SetDefenseMode{Mode: next(defense.Mode)}, len(defense.Proposals), "defense", sim.AcceptDefenseProposals{})
 	add("Comet towing", towing.Mode, towingAutoTip, sim.SetTowingMode{Mode: next(towing.Mode)}, len(towing.Proposals), "towing", sim.AcceptTowingProposals{})
 	return its
@@ -86,6 +88,11 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 		return fmt.Sprintf("copying itself, %.0f%%", 100*sh.CloneProgress())
 	case sim.TaskColonize:
 		return "to colonize"
+	case sim.TaskTrade:
+		if sh.Cargo == 0 {
+			return "to load goods"
+		}
+		return "trading"
 	}
 	switch {
 	case w.TowedHabitat(sh) != nil:
@@ -321,6 +328,45 @@ func (s *fleetsScreen) peopleRows(l *rowList) {
 	}
 }
 
+// goodsRows adds the buttons that unload or load trade goods, with the totals of
+// the selected ships, for each colony of ours that some of them orbit.
+func (s *fleetsScreen) goodsRows(l *rowList) {
+	w := s.g.world
+	var bodies []sim.BodyID
+	aboard, room := map[sim.BodyID]float64{}, map[sim.BodyID]float64{}
+	for _, id := range s.g.selectedShips() {
+		if sh := w.Ship(id); sh.Trip == nil && sh.Silent == nil && sh.Stats.Cargo > 0 {
+			if !slices.Contains(bodies, sh.Body) {
+				bodies = append(bodies, sh.Body)
+			}
+			aboard[sh.Body] += sh.Cargo
+			room[sh.Body] += sh.Stats.Cargo - sh.Cargo
+		}
+	}
+	for _, b := range bodies {
+		at := func(o *sim.Ship) bool { return o.Trip == nil && o.Silent == nil && o.Body == b && o.Stats.Cargo > 0 }
+		for _, c := range w.OwnColonies(b) {
+			id := c.ID
+			if n := aboard[b]; n > 0 {
+				s.orderButton(l, fmt.Sprintf("Unload %s t of goods at %s", ui.Compact(n), c.Name), "As many as it has room for. Goods made at this body are of no use there and go back into its own store.", func(o *sim.Ship) sim.Command {
+					if !at(o) || o.Cargo == 0 {
+						return nil
+					}
+					return sim.UnloadGoods{Ship: o.ID, Colony: id}
+				})
+			}
+			if n := min(room[b], c.Goods); n >= 1 {
+				s.orderButton(l, fmt.Sprintf("Load %s t of goods from %s", ui.Compact(n), c.Name), "Goods made there. A ship carries those of one world at a time.\n"+goodsTip, func(o *sim.Ship) sim.Command {
+					if !at(o) || o.Cargo >= o.Stats.Cargo {
+						return nil
+					}
+					return sim.LoadGoods{Ship: o.ID, Colony: id}
+				})
+			}
+		}
+	}
+}
+
 // troopRows adds the buttons that land or load soldiers for each colony of ours
 // that some of the selected ships with troop bays orbit.
 func (s *fleetsScreen) troopRows(l *rowList) {
@@ -412,6 +458,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		s.fleetButtons(l, sel)
 		from := len(l.its)
 		s.peopleRows(l)
+		s.goodsRows(l)
 		s.troopRows(l)
 		return from
 	}
@@ -462,6 +509,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		l.button("Found colony here", foundColonyTip, sim.FoundColony{Ship: sh.ID})
 	}
 	s.peopleRows(l)
+	s.goodsRows(l)
 	s.troopRows(l)
 	if w.CanCapture(sh) == nil {
 		l.button("Capture an asteroid", captureTip, sim.CaptureAsteroid{Ship: sh.ID})
@@ -676,6 +724,7 @@ const (
 	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system, and to a munitions factory there once half of their missiles are gone.\n" + autoModesTip
 	towingAutoTip   = "Idle ships with a tug module bring comets or asteroids, whichever gives more water for the time, to your worlds in their system that have an atmospheric processor and less than 40% water.\n" + autoModesTip
 	resettleAutoTip = "Idle passenger liners carry people from source colonies to destinations (set on F4).\n" + autoModesTip
+	tradeAutoTip    = "Idle freighters load goods at one world and take them to another where they do the most for the length of the trip: small worlds first, and those with few foreign goods. They refuel by themselves; without a refinery near their route that can take years.\n" + autoModesTip
 	scrapTip        = "Flies to the nearest shipyard it can reach and is taken apart there: half its industry points go to the project at the front of the queue."
 )
 

@@ -144,6 +144,8 @@ func TestModulesMatchDocs(t *testing.T) {
 			want = float64(c.Passengers)
 		case c.Troops > 0 && !c.Cryo:
 			want = c.Troops
+		case c.Cargo > 0:
+			want = c.Cargo
 		}
 		if does != want {
 			t.Errorf("%s: does %g, ships.md says %q", c.Name, want, r[6])

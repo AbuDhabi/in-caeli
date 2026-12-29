@@ -66,6 +66,8 @@ const (
 	CompMagneticShield
 	CompECM
 
+	CompCargo // last: saves refer to modules by their number
+
 	NumComponents
 
 	numWeapons = CompKillVehicle - CompInterceptors + 1
@@ -89,6 +91,7 @@ type Component struct {
 	Colonists       int64   // people it carries to a new colony
 	Passengers      int64   // people it carries between colonies; cannot found one
 	Troops          float64 // soldiers it carries
+	Cargo           float64 // t of trade goods it holds
 	Cryo            bool    // the people it carries sleep and use no supplies
 	Relay           bool    // FTL communication
 	Sail            bool    // propulsion lasers push the ship
@@ -177,6 +180,8 @@ var ShipComponents = [NumComponents]Component{
 	CompPointDefense:      {Name: "point defense laser", Tech: TechPointDefense, Mass: 8 * tonne, Crew: 1, Power: 500 * kilowatt, Points: 2500, Intercept: 8},
 	CompMagneticShield:    {Name: "magnetic shield", Tech: TechPlasmaMagnetospheres, Mass: 10 * tonne, Crew: 1, Power: 2000 * kilowatt, Points: 5000, Intercept: 15},
 	CompECM:               {Name: "ECM suite", Tech: TechElectronicWarfare, Mass: 5 * tonne, Crew: 1, Power: 500 * kilowatt, Points: 3000, Jamming: 0.1},
+
+	CompCargo: {Name: "cargo hold", Tech: TechSpaceIndustry, Mass: 100 * tonne, Points: 1000, Cargo: 1000},
 }
 
 // Part is a module and how many of it a class has.
@@ -207,6 +212,7 @@ type ClassStats struct {
 	Passengers      int64
 	Asleep          int64   // of the colonists and passengers it can carry, those who use no supplies
 	Troops          float64 // soldiers carried
+	Cargo           float64 // t of trade goods it can carry
 	TroopsAsleep    float64 // of the soldiers it can carry, those who use no supplies
 	Relay           bool
 	Sail            bool
@@ -264,6 +270,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Intercept += comp.Intercept * n
 		s.Jamming = 1 - (1-s.Jamming)*math.Pow(1-comp.Jamming, n)
 		s.Troops += comp.Troops * n
+		s.Cargo += comp.Cargo * n
 		s.Tow = s.Tow || comp.Tow
 		s.Scoop += comp.Scoop * n
 		s.Build += comp.Build * n
@@ -286,7 +293,7 @@ func (c *ShipClass) Stats() ClassStats {
 func (s *ClassStats) PeopleCapacity() int64 { return s.Colonists + s.Passengers }
 
 // DeltaV returns the delta-v (m/s) of a ship of these stats carrying
-// propellant and cargo (both kg; cargo is a towed ship): the rocket equation.
+// propellant and cargo (both kg; see World.carried): the rocket equation.
 func (s *ClassStats) DeltaV(propellant, cargo float64) float64 {
 	dry := s.DryMass + cargo
 	return s.ExhaustVelocity * math.Log((dry+propellant)/dry)
@@ -421,6 +428,9 @@ func (w *World) ClassAvailable(c *ShipClass) bool {
 	return true
 }
 
+// freighter is the name of the starting class with cargo holds.
+const freighter = "Carrack freighter"
+
 // StartingClasses are the ship classes every game starts with. Those whose
 // modules need unknown technologies are hidden until they are known. A test
 // compares them with the table in docs/design/ships.md.
@@ -452,5 +462,7 @@ func StartingClasses() []ShipClass {
 			{CompTug, 1}, {CompQuarters, 1}, {CompSupplies, 9}, {CompSolarReactor, 1}}},
 		{Name: "Goliath army transport", Parts: []Part{{CompHull, 1984}, {CompThermalRocket, 150}, {CompTank, 2200},
 			{CompTroopBay, 1000}, {CompQuarters, 68}, {CompSupplies, 100}, {CompReactor, 54}}},
+		{Name: freighter, Parts: []Part{{CompHull, 24}, {CompThermalRocket, 6}, {CompTank, 80},
+			{CompCargo, 10}, {CompQuarters, 1}, {CompSupplies, 6}, {CompSolarReactor, 1}}},
 	}
 }

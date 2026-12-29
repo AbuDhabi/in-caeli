@@ -232,8 +232,16 @@ func (w *World) wantsSettlers(n int64) bool {
 // everyone aboard all the way. PlanTrip lets a crew go hungry on the way to a
 // colony of ours.
 func (w *World) reachesFed(s *Ship, target BodyID) bool {
+	_, ok := w.fedDays(s, target)
+	return ok
+}
+
+// fedDays returns the days that s takes to body target, and whether it
+// reachesFed it.
+func (w *World) fedDays(s *Ship, target BodyID) (float64, bool) {
 	tr, _, err := w.PlanTrip(s, target)
-	return err == nil && (s.Eaters() == 0 || float64(tr.Arrive-tr.Depart)/float64(Day) <= s.SupplyDays())
+	days := float64(tr.Arrive-tr.Depart) / float64(Day)
+	return days, err == nil && (s.Eaters() == 0 || days <= s.SupplyDays())
 }
 
 // nearestSource returns the source nearest to s that can spare n people and

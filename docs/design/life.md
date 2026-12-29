@@ -128,7 +128,7 @@ What the player can do depends on the level:
 | 4 and 5 | Watch, talk to them, settle on their world beside them, [uplift](#uplift), conquer, ignore |
 | 6 and 7 | Watch, talk to them, make war and peace, conquer. Interstellar ones do this to the player too, possibly with far better technology |
 
-Trade and treaties are not built.
+Trade with them and treaties are not built.
 
 ### Detection
 
@@ -303,8 +303,8 @@ Code: `internal/gen/life.go` (life step), `internal/sim/life.go`
   simple growth and expansion rules. They run no economy. Since M18 their
   people live in [colonies](#alien-worlds), and their fleets are made of ships.
 - Diplomacy is **minimal**: first contact, an attitude label, war and peace.
-  Treaties and trade come later. Trade was to be barter in goods; without
-  goods it needs a new idea (open, see
+  Treaties and trade come later. Trade could be barter in
+  [trade goods](economy.md#trade-goods) (open, see
   [economy.md](economy.md#open-questions)).
 - The player **can gain technology from aliens**: by exchange, espionage or
   military means. Not all of these are built at once; none are in M9.

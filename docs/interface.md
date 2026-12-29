@@ -114,7 +114,7 @@ the details panel overlays the main view instead.
 | F6 | Politics | Demands, policies and worlds, see [Politics screen](#politics-screen-f6). |
 | F7 | Fleets | Ships, orders and ship classes. See [Fleets screen](#fleets-screen-f7). |
 | F8 | Species | Known life: biospheres, alien species, contacts, diplomacy. M8: a list of bodies with known or suspected life and the biosphere policies. M9: known civilizations with level, form, territory, attitude, description and traits; also polities that left the player, with their worlds, and when and why they left. M10: "Declare war" and "Offer peace" buttons, and the losses of a war. A world that machines took is listed without a peace button until it is retaken. M18: how much we know about a species and how to learn more; more is shown the more we know (see [design/life.md](design/life.md#information)); why there is no diplomacy, what keeps them from space, and whether they could be ruled; switches to call them and to uplift them. The list scrolls with the mouse wheel. |
-| F9 | Automation | All automation settings in one place. The first column has every empire-wide area (research focus, politics, ship design, survey, resettlement, defense, comet towing) with its mode, which a click cycles, and buttons to accept pending proposals. The second has a row per colony with its workers mode and construction mode, the proposals of each under it, and "Set" buttons above that give all colonies one mode. "Body" selects the colony's body and "Economy" also opens F4 on it. Policies stay on the screen named in each row. Built. |
+| F9 | Automation | All automation settings in one place. The first column has every empire-wide area (research focus, politics, ship design, survey, resettlement, trade, defense, comet towing) with its mode, which a click cycles, and buttons to accept pending proposals. The second has a row per colony with its workers mode and construction mode, the proposals of each under it, and "Set" buttons above that give all colonies one mode. "Body" selects the colony's body and "Economy" also opens F4 on it. Policies stay on the screen named in each row. Built. |
 | F10 | Event log | Full searchable history of events. Built: a table of every event (date, level, text with "(auto)" for automation), newest first, sortable by column, filtered by any text in the filter box, scrolled with the mouse wheel. Clicking an event about a colony selects the colony's body; double click opens it on F4. |
 
 The galaxy map exists from the start and shows everything the player has
@@ -195,7 +195,7 @@ with the whole of it; that holds for every screen with buttons and lines, and fo
 |--------|----------|
 | 1 Jobs and society | Allocation mode, and in Advised mode a button that accepts the proposed targets. Two lines per job: name, workers and the result, then the target with a slider and - and + buttons (1% each) and the actual share. The result is for life support and indulgences the share of the need met (red below 100%), for industry and research points a day, for patronage the loyalty it gives or costs as a mark, red if it costs some; its tooltip has the share that the local government expects. Moving one slider shows how the other targets would change in proportion, and letting go sets them; "lock" on a job keeps its target. Automation ignores locks. The tooltip shows how the need or output is computed; that of the target also says at which share the people settle, if they do not obey it in full. Under them: how fast workers change jobs; policy weights for industry and research; society (driven to decadent, with births below deaths); health strain with its causes; births, deaths and yearly growth; stability and loyalty in words, with their causes as tooltips; the faction in power, whose tooltip names its limits, which are also marked on the sliders; the militia, and the armies and marines with those in training, and - and + to demobilize and mobilize one (the tooltip has the reservists, and the share trained elsewhere), each with a row per day of mobilization orders: people, day ordered, day due; "Resettlement: none/source/destination". |
 | 2 Facilities and terraforming | One row per facility that is known or built: its icon, name and state (built, in the queue with progress, or a build button with price and time at the present output). Dangerous ones carry a warning mark. A built one can be torn down after a confirmation. A facility that cannot work here says why, in full in its tooltip. Under them, with an atmospheric processor or magnetic field generator: for pressure, oxygen and greenhouse strength the present value, the target with - and +, automatic or manual, the change a year and the years left; water with the comets still needed; the field on or off; and the habitability now and at the targets. |
-| 3 Projects | Construction mode and proposal. Infrastructure: on a habitable world its level and what it adds to output, on another for how many people it is, red when it is full; the tooltip has its decay and what the industry can build a year. The queue: name, points done of all, time left; buttons to move up, down and remove. "Build ships and habitats" lists the classes and habitats that can be built here, with price and time. A habitat made from a belt's rock is marked free and goes on next to the others. The time left counts the projects before it; one that waits for a shipyard or the end of a blockade says so. During a machine uprising this column starts with the share the machines hold and the button that closes the job they come from; during a civil war with the share the rebels hold, both strengths in the tooltip, and a button to side with the rebels, after a confirmation. |
+| 3 Projects | Construction mode and proposal. Infrastructure: on a habitable world its level and what it adds to output, on another for how many people it is, red when it is full; the tooltip has its decay and what the industry can build a year. [Trade goods](design/economy.md#trade-goods): its own and foreign ones in store, and what the foreign ones add to output; the tooltips have what is made and used up a day and the room for them. The queue: name, points done of all, time left; buttons to move up, down and remove. "Build ships and habitats" lists the classes and habitats that can be built here, with price and time. A habitat made from a belt's rock is marked free and goes on next to the others. The time left counts the projects before it; one that waits for a shipyard or the end of a blockade says so. During a machine uprising this column starts with the share the machines hold and the button that closes the job they come from; during a civil war with the share the rebels hold, both strengths in the tooltip, and a button to side with the rebels, after a confirmation. |
 
 ### Politics screen (F6)
 
@@ -224,10 +224,11 @@ each scrolling by itself:
    on the row selects them all; Ctrl+click adds or removes them.
 2. **Orders** of the selected ship: automatic or manual; scrap at the nearest
    shipyard; scuttle (with a confirmation); found a colony here; load and
-   settle people, with the numbers; land soldiers and load marines or an army; tow and release a ship, habitat,
+   settle people, with the numbers; load and unload
+   [trade goods](design/ships.md#cargo), in tons; land soldiers and load marines or an army; tow and release a ship, habitat,
    asteroid or comet; bombard on or off; copy itself. A ship without contact shows why
    its orders are off. With several ships selected: scrap all, all automatic,
-   all manual, and load and settle people and soldiers for all of them that orbit
+   all manual, and load and settle people, goods and soldiers for all of them that orbit
    the colony, with the totals; form a new fleet or add them to a selected one.
    Ships in a fleet can leave it, and a whole fleet can be disbanded.
 3. **Destinations**: first "Pick on system map" and, with a warp drive, "Pick
@@ -246,13 +247,13 @@ each scrolling by itself:
    habitats it can build where it is. "Design a ship class" opens the class
    designer in place of the columns.
 
-Ship details show propellant and helium-3, supplies in days, crew, people
+Ship details show propellant and helium-3, cargo and where it was made, supplies in days, crew, people
 aboard, soldiers, power share, hull, firepower with its range, missiles left,
 interception, jamming and contact. A ship
 short of [crew or automation](design/ships.md#losing-crew-or-automation) shows
 how much is left and the strength it works at. One that drifts for want of them
 shows when it is lost; the ship list says that it drifts too. Automation
-rows for survey, resettlement, defense and comet towing are at the bottom of
+rows for survey, resettlement, trade, defense and comet towing are at the bottom of
 column 1.
 
 #### Picking a destination

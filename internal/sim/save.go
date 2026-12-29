@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"slices"
 )
 
 // SaveVersion is the save file format version. Bump it on any incompatible
@@ -147,6 +148,7 @@ func Load(src io.Reader) (*World, error) {
 		World   struct {
 			Central *Government
 			Risen   *[]bool
+			Trade   *ShipAutomation `json:"TradeAuto"`
 		}
 	}
 	var f saveFile
@@ -179,6 +181,12 @@ func Load(src io.Reader) (*World, error) {
 	}
 	if head.World.Risen == nil {
 		w.oldFactions()
+	}
+	if head.World.Trade == nil { // a save from before trade goods
+		w.TradeAuto.Mode = Automatic
+		if classes := StartingClasses(); w.ClassIndex(freighter) < 0 {
+			w.Classes = append(w.Classes, classes[slices.IndexFunc(classes, func(c ShipClass) bool { return c.Name == freighter })])
+		}
 	}
 	for i := range w.Colonies {
 		for j := range w.Colonies[i].Training { // saves from before orders had a date

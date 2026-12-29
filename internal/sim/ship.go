@@ -24,6 +24,9 @@ type Ship struct {
 	Propellant            float64 // kg
 	WarpFuel              float64 // t of helium-3
 	Colonists             int64
+	Cargo                 float64     // t of trade goods aboard
+	CargoFrom             BodyID      // where they were made
+	NextTrade             Time        // when an idle freighter that found nothing to do looks again
 	HP                    float64     // points; the ship is destroyed at 0
 	Marines               float64     `json:"Troops"` // soldiers of marine battalions aboard; under its old name in saves
 	Army                  float64     // soldiers of armies aboard

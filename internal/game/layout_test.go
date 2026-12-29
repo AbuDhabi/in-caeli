@@ -36,6 +36,7 @@ func testGame(t *testing.T, w, h, scale float64) *Game {
 	c.Uprising = &sim.Uprising{Source: sim.AutomatedLab, Machines: 1e6, Held: 0.2}
 	c.CivilWar = &sim.CivilWar{Faction: sim.Militarists, Held: 0.3}
 	c.ArmyFrom = []sim.Origin{{Colony: 1, Share: 0.5}}
+	c.Goods, c.Foreign = 7.77e9, 7.77e9
 	wd.Colonies[0] = c
 	for i := range 2 {
 		o := sim.Colony{ID: sim.ColonyID(i + 1), Name: "A habitat with a rather long name", Body: c.Body, Type: sim.StandardHabitat, Pops: slices.Clone(c.Pops), Target: c.Target, Share: c.Share}
@@ -209,6 +210,43 @@ func TestGroupLoadsPeople(t *testing.T) {
 	}
 }
 
+// Freighters load and unload together, with the totals on the buttons.
+func TestGoodsRows(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	w := g.world
+	mars := slices.IndexFunc(w.Bodies, func(b sim.Body) bool { return b.ID != w.Home && b.Kind == sim.KindRocky })
+	home := w.Colonies[0].Name
+	for i := range 3 {
+		sh := &w.Ships[i]
+		sh.Stats.Cargo, sh.Cargo = 5000, 0
+	}
+	w.Ships[2].Trip = &sim.Trip{Target: w.Home}
+	w.Colonies[1].Goods, w.Colonies[2].Goods = 0, 0
+	g.setShips([]sim.ShipID{1, 2, 3})
+	press := func(text string) {
+		t.Helper()
+		l := g.rowsIn(g.frame.main)
+		g.screens[navFleets].(*fleetsScreen).ordersColumn(l)
+		i := slices.IndexFunc(l.its, func(it item) bool { return it.text == text })
+		if i < 0 {
+			t.Fatalf("no button %q", text)
+		}
+		l.its[i].do()
+	}
+	press("Load 10.0k t of goods from " + home)
+	if w.Ships[0].Cargo != 5000 || w.Ships[1].Cargo != 5000 || w.Ships[2].Cargo != 0 {
+		t.Errorf("loaded %g, %g and %g t", w.Ships[0].Cargo, w.Ships[1].Cargo, w.Ships[2].Cargo)
+	}
+	w.Ships[0].CargoFrom, w.Ships[1].CargoFrom = sim.BodyID(mars), sim.BodyID(mars)
+	before := w.Colonies[0].Foreign
+	press("Unload 10.0k t of goods at " + home)
+	if got := w.Colonies[0].Foreign - before; got != 10000 || g.notice != "" {
+		t.Errorf("unloaded %g t, notice %q", got, g.notice)
+	}
+}
+
 // In the default window the texts that matter fit without a cut.
 func TestLabelsFit(t *testing.T) {
 	g := testGame(t, 1280, 720, 1)
@@ -220,7 +258,9 @@ func TestLabelsFit(t *testing.T) {
 	s.jobsColumn(l, c)
 	m := g.rowsIn(splitShares(g.frame.main.Inset(g.p.Pad()), columnShares, 2*g.p.Pad())[1])
 	s.facilitiesColumn(m, c)
-	for _, it := range append(l.its, m.its...) {
+	n := g.rowsIn(splitShares(g.frame.main.Inset(g.p.Pad()), columnShares, 2*g.p.Pad())[2])
+	goodsRows(n, g.world, c)
+	for _, it := range slices.Concat(l.its, m.its, n.its) {
 		if got := g.fitText(it); got != it.text && !strings.HasPrefix(it.text, "Health strain") && !strings.HasPrefix(it.text, "Society") {
 			t.Errorf("%q is cut to %q", it.text, got)
 		}

@@ -52,6 +52,8 @@ type Colony struct {
 
 	Infrastructure float64 `json:"Space"` // people a surface colony has it for; under its old name in saves
 
+	Goods, Foreign float64 // t of trade goods in store: its own, and those of other worlds
+
 	TowedBy ShipID // tug that has this habitat in tow, or 0
 
 	Owner     PolityID // 0 is the player
@@ -232,6 +234,7 @@ func (w *World) FoundHomeColony() ColonyID {
 	w.DefenseAuto.Mode = Automatic
 	w.TowingAuto.Mode = Automatic
 	w.Resettlement.Mode = Automatic
+	w.TradeAuto.Mode = Automatic
 	w.DesignAuto = Advised
 	w.PoliticsAuto = Advised
 	w.startJobs(&w.Colonies[id])

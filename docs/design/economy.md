@@ -26,8 +26,9 @@ decision by the human; everything else is a proposal that they can overrule.
   on technology.
 - **Facilities** are yes or no per colony (human). There are no counts, no
   staff and no power use.
-- There are no goods, deposits, stockpiles, mines, farms, power plants,
-  freighters or logistics. Industry points cannot be stored or moved.
+- [Trade goods](#trade-goods) from other worlds raise the output of a world.
+- There are no other goods, and no deposits, stockpiles, mines, farms, power
+  plants or logistics. Industry points cannot be stored or moved.
 
 ## Colonies
 
@@ -179,7 +180,8 @@ technologies change the share (see [politics.md](politics.md)).
 Each colony has a mode (see [interface.md](../interface.md#automation)):
 
 - **Automatic** (default) sets the targets monthly: life support to its need
-  plus a 2% margin, indulgences to exactly their need, and the rest split
+  without [trade goods](#trade-goods) plus a 2% margin, indulgences to exactly
+  their need, and the rest split
   between industry and research by the policy weights (default 1 to 1). With
   a running atmospheric processor, 20% of the rest goes to life support as
   surplus first. Then [patronage](#patronage) gets what the local government
@@ -218,7 +220,8 @@ the targets, and that always covers the need.
   +50% life support output, a need of 70%
   becomes 46.7%.
 - `met = actual share × output / need`. Unrest (see
-  [politics.md](politics.md#stability)) lowers the output.
+  [politics.md](politics.md#stability)) lowers the output,
+  [trade goods](#trade-goods) raise it.
 - Below 1: people die, 50% a year times the missing share; stability and
   decadence fall.
 - Above 1: births rise by half the surplus, by at most 10%.
@@ -245,7 +248,7 @@ and for the home world, and many colonies beat one big one.
 - `industry points a day = √(industry workers / 1000) × richness × modifiers`
 - `research points a day = 2 × √(research workers / 1000) × richness × modifiers`
 - Modifiers multiply: technologies, policies, unrest, automated facilities,
-  [infrastructure](#infrastructure).
+  [infrastructure](#infrastructure), [trade goods](#trade-goods).
 
 Industry points a day with half of the workers left over from the needs in
 industry, at base technology and without infrastructure:
@@ -268,7 +271,8 @@ government for it (human). It does nothing else, so it competes with the product
   `expected share = 10% × (1 − stability / 100)` (tune) of the workers. So 2% at
   stability 80, 5% at 50 and 10% at 0. At that share patronage neither adds
   loyalty nor costs any.
-- `loyalty = 60 × (√share − √expected share) × √(richness × output under unrest)`,
+- `loyalty = 60 × (√share − √expected share) × √(richness × output)`, where only
+  unrest and [trade goods](#trade-goods) change the output,
   a part of the world's [loyalty](politics.md#loyalty). At richness 1 and
   stability 80, no patronage costs 8 points, 5% of the workers give 5, 10% give 10
   and 25% give 22.
@@ -280,6 +284,37 @@ government for it (human). It does nothing else, so it competes with the product
   world, where everyone works in life support.
 - It counts for the world whose workers do it.
 - Neither infrastructure nor any technology adds to it.
+
+## Trade goods
+
+Every economy makes goods on the side: refined resources, consumer goods, utility
+machines, components, electronics (human). They are useless on the world where
+they were made, but raise the output of others. Code: `internal/sim/trade.go`.
+
+- **Made** (human: in proportion to the size of the economy): 1 t a day for each 100
+  workers (tune), times the output under unrest. They take no workers from the jobs.
+  So two worlds of one size make just what they can use of each other's goods. A
+  habitat in open space or in tow makes none.
+- **Stored**: up to 1 t of its own goods per inhabitant, and as much again of foreign
+  ones (human). What does not fit is not made.
+- **Used**: a ton of foreign goods doubles the output of one worker for 100 days, and
+  is used up gradually (human). With
+
+  `boost = foreign goods / workers`, at most 1,
+
+  every job, patronage included, gives `1 + boost` times its output, and the world
+  uses `boost × workers / 100` t a day. So a full store lasts 150 days at full effect
+  and then fades.
+- Foreign means made at another body. A world and the habitats around it have the
+  same goods.
+- **Nobody counts on them for life support.** The automatic targets, the limits of
+  populists and what people take for themselves use the need without goods. When
+  goods run out, it would take years to bring workers back, and people would die.
+  So on a world with goods life support has a surplus, which helps births and
+  terraforming. Indulgences do count them.
+- Ships with cargo holds move them, by hand or by automation, see
+  [ships.md](ships.md#cargo). A blockade stops that.
+- Worlds of aliens neither make nor use any.
 
 ## Projects
 
@@ -443,6 +478,7 @@ Daily, per colony, in colony order:
 1. Needs, met shares, industry and research points.
 2. Terraforming effort from the life support surplus.
 3. Projects, then infrastructure: its decay, and what the projects leave.
+4. [Trade goods](#trade-goods): made and used up.
 
 Monthly, per colony: allocation automation, movement toward the targets,
 births and deaths, migration at the same body, decadence. Politics runs
@@ -452,12 +488,15 @@ after that.
 
 Removed from the code with this design: all resources and stockpiles,
 deposits, facility counts, staffing weights, facility targets, kits, power,
-construction yards, spaceports, freighters, logistics automation, cargo and
-loading time, food and biomass, compact facilities, and the shortage events
+construction yards, spaceports, logistics automation, loading time, food and biomass, compact facilities, and the shortage events
 that belong to them.
 
 ## Assumptions to confirm
 
+- "Another world" is another body, so habitats do not trade with the world they
+  orbit.
+- Trade goods also double the output of patronage, and life support does not
+  plan with them.
 - Richness varies a little between bodies of one type, so that surveys keep
   a purpose.
 - Belts count as worlds that habitats can draw on.
@@ -474,5 +513,5 @@ that belong to them.
 
 - A budget and taxes: the politics rework does not name them, so there are
   none.
-- Trade with aliens was to be barter in goods. Without goods it needs a new
-  idea, for example industry points or technologies.
+- Trade with aliens: [trade goods](#trade-goods) could be bartered, but the human
+  text does not name aliens, so there is none.

@@ -567,6 +567,20 @@ func (s *economyScreen) jobsColumn(l *rowList, c *sim.Colony) {
 	l.button("Resettlement: "+c.Migration.String(), migrationTip, sim.SetMigrationRole{Colony: c.ID, Role: sim.NextMigrationRole(c.Migration)})
 }
 
+// goodsRows adds the trade goods in store at colony c: its own, and foreign ones
+// with what they do.
+func goodsRows(l *rowList, w *sim.World, c *sim.Colony) {
+	most := ui.Compact(c.GoodsLimit())
+	l.line(fmt.Sprintf("Goods to export: %s of %s t", ui.Compact(c.Goods), most),
+		fmt.Sprintf("Made here on the side, %s t a day. Useless on this world; freighters take them to others.\n", formatPoints(w.GoodsMade(c)))+goodsTip, nil)
+	text := fmt.Sprintf("Foreign goods: %s t", ui.Compact(c.Foreign))
+	boost := w.GoodsBoost(c)
+	if boost > 0 {
+		text += fmt.Sprintf(", output +%.0f%%", 100*boost)
+	}
+	l.line(text, fmt.Sprintf("From other worlds. Used up here: %s t a day; for full effect it takes %s t in store.\nThere is room for %s t.\n", formatPoints(boost*w.Workers(c)/100), ui.Compact(w.Workers(c)), most)+goodsTip, nil)
+}
+
 // forceRows adds the armed forces of colony c, with buttons that mobilize and
 // demobilize armies and marines.
 func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
@@ -873,6 +887,7 @@ func (s *economyScreen) projectsColumn(l *rowList, c *sim.Colony) {
 		}
 		l.line(text, tip, clr)
 	}
+	goodsRows(l, w, c)
 	l.toggle(fmt.Sprintf("Projects (%d)", len(c.Queue)), queueTip, c.HideQueue, sim.ShowQueue{Colony: c.ID, Show: c.HideQueue})
 	if !c.HideQueue {
 		g.queueRows(l, c.ID, 0, c.Body, c.Queue, w.QueueDays(c))
@@ -1084,6 +1099,7 @@ func (s *economyScreen) Draw(dst *ebiten.Image) {
 
 // Tooltips of the economy screen.
 const (
+	goodsTip        = "A ton of goods from another world doubles the output of one worker, in every job, for 100 days. A world stores a ton of each kind per inhabitant. Automatic allocation and unruly people do not count on them for life support, so there they give a surplus."
 	allocationTip   = "Share of the workers wanted in each job. Workers move toward it month by month; the less stable the world, the slower, and the more they keep to what they need of life support and indulgences instead.\nAutomatic: life support first, then indulgences, then patronage where loyalty, or the stability of the capital, would fall too low, the rest to industry and research by the weights below. Advised: proposes that for you to accept. Manual: your targets; changing one changes the others in proportion."
 	lockTip         = "Locked, this target stays when another one changes. Automation ignores locks."
 	weightTip       = "How automatic targets split the workers that the needs leave over. Both 0: evenly."

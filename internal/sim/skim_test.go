@@ -149,7 +149,7 @@ func depotWorld(t *testing.T, name string) (*World, *Ship) {
 	}
 	s.Body, s.Crew, s.HP = 1, s.Stats.Crew, s.Stats.HP
 	s.Supplies, s.Propellant, s.WarpFuel = s.Stats.Supplies, s.Stats.Propellant, 0
-	for _, a := range []*ShipAutomation{&w.SurveyAuto, &w.DefenseAuto, &w.TowingAuto, &w.Resettlement} {
+	for _, a := range []*ShipAutomation{&w.SurveyAuto, &w.DefenseAuto, &w.TowingAuto, &w.Resettlement, &w.TradeAuto} {
 		a.Mode = Automatic
 	}
 	return w, s
@@ -160,6 +160,7 @@ func (w *World) shipAutomations() {
 	w.defenseAutomation()
 	w.towingAutomation()
 	w.resettlement(false)
+	w.tradeAutomation(false)
 	w.refuelIdle()
 }
 

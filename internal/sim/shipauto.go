@@ -37,6 +37,7 @@ const (
 	TaskHaul              // pushing a captured asteroid
 	TaskClone             // building a copy of itself at a belt
 	TaskColonize          // flying to a body to found a colony there
+	TaskTrade             // a freighter taking goods to Colony, or empty and going to load there
 )
 
 // Task is an automated ship's current job.

@@ -149,6 +149,7 @@ func (w *World) output(c *Colony, j Job) float64 {
 	if u != nil {
 		f *= 1 - u.Held // what the machines hold makes nothing
 	}
+	f *= 1 + w.GoodsBoost(c)
 	if j == JobPatronage { // wealth to give away: neither infrastructure nor technology adds to it
 		return f * w.Richness(c)
 	}
@@ -224,6 +225,12 @@ func (w *World) JobNeed(c *Colony, j Job) float64 {
 		return min(1, n)
 	}
 	return n
+}
+
+// lifeNeed returns JobNeed for life support without foreign goods. Allocation
+// plans with it: when goods run out, workers are too slow to take their place.
+func (w *World) lifeNeed(c *Colony) float64 {
+	return w.JobNeed(c, JobLifeSupport) * (1 + w.GoodsBoost(c))
 }
 
 // Met returns how much of the need for job j, life support or indulgences,
@@ -302,7 +309,7 @@ func (w *World) laborSpeed(c *Colony, stability float64) float64 {
 // themselves: life support, with that of a magnetic field, and indulgences as
 // far as they need them, and the rest as the targets split it.
 func (w *World) needs(c *Colony) (n [NumJobs]float64) {
-	n[JobLifeSupport] = min(1, w.JobNeed(c, JobLifeSupport)+w.fieldNeed(c))
+	n[JobLifeSupport] = min(1, w.lifeNeed(c)+w.fieldNeed(c))
 	if i := w.JobNeed(c, JobIndulgences); !math.IsInf(i, 1) {
 		n[JobIndulgences] = min(1-n[JobLifeSupport], i)
 	}

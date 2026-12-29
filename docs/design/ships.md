@@ -88,6 +88,7 @@ need none (human).
 | Survey | start | 3 | 2 | 10 | 2 500 | 1 survey point a day |
 | Construction | orbital assembly (core) | 2 000 | 200 | 1 000 | 100 000 | builds ships and habitats, see [Construction](#construction) |
 | Entanglement relay | start | 2 | | 20 | 2 500 | links the system it is in, within 25 ly, see [Contact](#contact) |
+| Cargo hold | start | 100 | | | 1 000 | 1 000 t of [trade goods](economy.md#trade-goods) |
 | Tug | asteroid capture (core) | 5 | 1 | | 1 500 | tows ships, habitats, asteroids and comets, see [Towing](#towing) |
 | Von Neumann | self-replicating machines | 50 | | 200 | 25 000 | copies the ship, see [Construction](#construction) |
 
@@ -136,6 +137,7 @@ Drives power themselves.
 | Pathfinder survey ship | survey, 1 rocket, 1 tank | 112 t | 10 300 | 15.3 km/s |
 | Ark colony ship | colony, 8 rockets, 130 tanks | 14 900 t | 214 000 | 15 km/s |
 | Caravel passenger liner | passenger, 6 rockets, 80 tanks | 9 000 t | 114 000 | 15 km/s |
+| Carrack freighter | 10 cargo holds, 6 rockets, 80 tanks | 3 180 t | 59 100 | 23.5 km/s, loaded 12.6 |
 | Mason construction ship | construction, 7 rockets, 56 tanks, stores for 20 years | 6 400 t | 299 000 | 15 km/s |
 | Wayfarer warp scout | survey, fusion drive, warp drive, relay, scoops | 266 t | 56 800 | 212 km/s |
 | Exodus warp colony ship | colony, 8 fusion drives, warp drive, relay, scoops | 12 700 t | 296 500 | 78 km/s |
@@ -409,7 +411,7 @@ capital is the player's; the others are out of contact.
 - In Advised mode a ship out of contact makes no proposals.
 - An automatic ship out of contact with nothing to do returns to the nearest
   place where it has contact, if it can. This goes for the ships that survey,
-  defense, towing and resettlement automation runs, while that automation is
+  defense, towing, resettlement and trade automation runs, while that automation is
   Automatic; a ship ordered to bombard stays.
 
 **Losing a relay:** riots, bombardment, accidents, disasters and uprisings can
@@ -486,6 +488,36 @@ it passes over a colony that it would starve on the way to or be stuck at.
   it can reach a refinery in the system, which makes the trip shorter, and
   else waits at the colony. Away from any colony of ours, a liner that is
   short of supplies restocks at one.
+
+## Cargo
+
+Cargo holds move [trade goods](economy.md#trade-goods) between worlds (human).
+Code: `internal/sim/trade.go`.
+
+- A ship at one of the player's colonies loads goods made there, and unloads
+  those of other worlds as far as the colony has room. It carries the goods of
+  one world at a time. Unloaded where they were made, they go back into the
+  world's own store.
+- Cargo has mass: a loaded ship accelerates more slowly and has less delta-v.
+  Hulls are counted for the empty ship.
+- Cargo is lost with its ship, also when the ship is scrapped or founds a colony.
+- **Trade automation** runs idle automatic ships with cargo holds that have no
+  survey, colony, passenger, construction, weapon or (once asteroid capture is
+  known) tug module:
+  1. It unloads where it is, and refuels if its tanks are low, like a survey ship.
+  2. If the world there can fill half of its holds or more, it loads and flies to
+     the world where the cargo does the most for each day of the trip:
+     `tons it has room for × free share of its store / √workers / days`. So small
+     worlds and those with few foreign goods come first.
+  3. Empty, it flies to where it can load the most tons for each day of the trip,
+     at least half of its holds, and has a world within reach to bring them to.
+  - It does not call at worlds with room for less than a tenth of its holds, at
+     those where its load would serve fewer than one worker in a thousand, or at
+     blockaded ones. It counts what other freighters are bringing or coming for.
+  - It leaves only with supplies for everyone aboard for the whole trip.
+  - A freighter that finds nothing to do looks again after ten days, because
+    planning all the possible trips takes computing time.
+  - Its trips are not in the event log: there are too many between moons.
 
 ## Towing
 
@@ -703,8 +735,8 @@ destroy a small habitat in 20 days.
 
 ## Automation of ships
 
-Survey, resettlement, defense, comet towing, ship class design. Logistics,
-freighters and helium-3 skimming rounds are gone. Each ship is automatic or
+Survey, resettlement, [trade](#cargo), defense, comet towing, ship class design.
+Logistics and helium-3 skimming rounds are gone. Each ship is automatic or
 manual, as before. Defense automation sends idle armed ships to blockaded
 colonies in their system, and to a munitions factory there once half of their
 missiles are gone. It mobilizes nobody and moves no soldiers.
@@ -715,7 +747,7 @@ refinery at a gas or ice giant (human). It stays there until it gets a job.
 
 - It goes only if its propellant takes it there and its supplies, with a margin
   of 20%, last everyone aboard who is awake. The colony must not be blockaded.
-- Ships that survey, defense, towing or resettlement automation runs follow the
+- Ships that survey, defense, towing, resettlement or trade automation runs follow the
   mode of that automation. The others, such as colony and construction ships,
   only have their own switch (automatic or manual).
 - A ship stays where it is while it builds, tows or bombards, has soldiers
@@ -726,7 +758,7 @@ refinery at a gas or ice giant (human). It stays there until it gets a job.
 
 ## What goes away
 
-Cargo bays, freighters, facility kits, spaceports, tankers, helium-3 trade,
+Freighters for deposits and stockpiles, facility kits, spaceports, tankers, helium-3 trade,
 light lag, relay lag, pending orders, compact relays, bulk tanks, survey
 telescope, fusion reactor, propellant refinery and drone swarm modules.
 
