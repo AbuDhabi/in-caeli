@@ -39,9 +39,11 @@ should be clearly shown. If this option is used, a similar procedure as above sh
 with the exception of skipping the galaxy selection step and going directly to the system
 step.
 
-## In-system ship selection
+## Galaxy and system map ship selection
 
 Ships can be selected by click-and-drag rectangle selection, and shift-clicking them in
 addition or replacement to the rectangle method. When ships are selected this way, indicate
 it with a number on the Fleet screen button label to indicate to the user that they have
 ships selected and can order them from there.
+
+Very similarly, it should be possible to select ships on the galaxy map.
