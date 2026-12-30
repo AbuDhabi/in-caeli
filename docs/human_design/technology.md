@@ -58,6 +58,7 @@ The guaranteed modules are:
 3. Construction.
 4. Tug.
 5. Fuel scoops.
+6. Waste recycling.
 
 The guaranteed facilities are:
 
