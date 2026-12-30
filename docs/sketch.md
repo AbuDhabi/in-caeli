@@ -19,6 +19,8 @@ The game has no victory condition, you can only lose (or stop playing), but the 
 
 ## User interface
 
+More detail in [docs/human_design/interface.md](docs/human_design/interface.md)
+
 2D graphics. Mouse and keyboard input. There should be plenty of options to automate almost anything, so that the player can focus
 on what they find interesting to manage, as opposed to micromanagement of everything.
 
