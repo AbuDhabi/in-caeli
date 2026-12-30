@@ -111,21 +111,23 @@ func (m *galaxyMap) Update() error {
 		c.X, c.Y = w.GalaxyPosition(w.HomeSystem())
 	}
 
-	if g.picking {
-		if id := m.systemAt(sx, sy); id >= 0 && mouseIn {
+	if g.picking && mouseIn {
+		if id := m.systemAt(sx, sy); id >= 0 {
 			g.itemTip = g.pickTip(w.Systems[id].Name, id)
-			if g.in.Pressed {
-				g.pickSystem(id, ebiten.IsKeyPressed(ebiten.KeyControl))
-			}
 		}
-	} else if g.in.Pressed && mouseIn {
+	}
+	if g.in.Pressed && mouseIn {
 		prev := g.star
 		g.star = m.systemAt(sx, sy)
 		if g.star >= 0 {
-			if g.star == prev && m.frame-m.lastClick <= doubleClickUpdates {
+			double := g.star == prev && m.frame-m.lastClick <= doubleClickUpdates
+			m.lastClick = m.frame
+			switch {
+			case double && g.picking:
+				g.pickSystem(g.star)
+			case double:
 				g.openSystem(g.star)
 			}
-			m.lastClick = m.frame
 		}
 	}
 	return nil

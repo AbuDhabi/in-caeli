@@ -27,7 +27,7 @@ func (a *ShipAutomation) propose(s *Ship, p ShipProposal) {
 	}
 }
 
-// TaskKind is what an automated ship is doing.
+// TaskKind is what a ship is doing, or is to do where it is flying to.
 type TaskKind uint8
 
 const (
@@ -38,12 +38,25 @@ const (
 	TaskClone             // building a copy of itself at a belt
 	TaskColonize          // flying to a body to found a colony there
 	TaskTrade             // a freighter taking goods to Colony, or empty and going to load there
+
+	// Orders for the arrival, see OnArrival.
+	TaskSettle     // settle the people aboard at Colony
+	TaskBoard      // load people from Colony
+	TaskUnload     // unload goods at Colony
+	TaskLoadGoods  // load goods from Colony
+	TaskLand       // land the soldiers aboard at Colony
+	TaskLoadTroops // load soldiers in units Unit from Colony
+	TaskCapture    // capture an asteroid or comet
+	TaskCopy       // start a copy of itself
+	TaskTow        // take habitat Colony in tow
+	TaskBombard    // bombard the enemy colony there
 )
 
-// Task is an automated ship's current job.
+// Task is a ship's current job.
 type Task struct {
 	Kind   TaskKind
 	Colony ColonyID
+	Unit   Unit // of soldiers to load
 }
 
 // isSurveyor reports whether s does survey work (and nothing else).

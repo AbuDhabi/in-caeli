@@ -88,64 +88,6 @@ func (w *World) CanColonize(s *Ship, b BodyID) error {
 	return nil
 }
 
-// Colonize sends a ship to body Target, where it founds a colony as soon as
-// it arrives. A ship already on its way there keeps its course. NoBody calls
-// that off: the ship flies on and waits in orbit.
-type Colonize struct {
-	Ship   ShipID
-	Target BodyID
-}
-
-func (c Colonize) apply(w *World) error {
-	s := w.Ship(c.Ship)
-	if s == nil {
-		return fmt.Errorf("no ship %d", c.Ship)
-	}
-	if c.Target == NoBody {
-		if s.Task.Kind == TaskColonize {
-			s.Task = Task{}
-		}
-		return nil
-	}
-	if err := w.CanColonize(s, c.Target); err != nil {
-		return err
-	}
-	if s.TripTarget() != c.Target || s.Trip != nil && s.Trip.Drift {
-		if err := (MoveShip{Ship: c.Ship, Target: c.Target}).apply(w); err != nil {
-			return err
-		}
-	}
-	if s.Trip == nil {
-		return FoundColony{Ship: c.Ship}.apply(w)
-	}
-	s.Task = Task{Kind: TaskColonize}
-	return nil
-}
-
-// colonizeArrived has ships that were sent to colonize a body found their
-// colony there. If one of ours was founded meanwhile, the people join it as
-// far as it has room. It runs every tick after moveShips.
-func (w *World) colonizeArrived() {
-	var ids []ShipID
-	for i := range w.Ships {
-		if s := &w.Ships[i]; s.Task.Kind == TaskColonize && s.Trip == nil {
-			ids = append(ids, s.ID)
-		}
-	}
-	for _, id := range ids {
-		s := w.Ship(id)
-		s.Task = Task{}
-		err := FoundColony{Ship: id}.apply(w)
-		if err == nil {
-			continue
-		}
-		if c := w.SurfaceColony(s.Body); c != nil && (Settle{Ship: id, Colony: c.ID}).apply(w) == nil {
-			continue
-		}
-		w.shipEvent(s, EventOrderFailed, -1, false, "%s founded no colony: %v", s.Name, err)
-	}
-}
-
 // removeShip deletes ship id.
 func (w *World) removeShip(id ShipID) {
 	w.Ships = slices.DeleteFunc(w.Ships, func(s Ship) bool { return s.ID == id })

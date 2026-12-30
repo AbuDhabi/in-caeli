@@ -115,50 +115,88 @@ func TestScreenLayouts(t *testing.T) {
 	}
 }
 
-// A colony ship is offered the bodies it can colonize here, and with a warp
-// drive in the visited system selected on the galaxy map.
-func TestColonizeButtons(t *testing.T) {
+// The third column of F7 shows where ships go, and what they can do there.
+func TestDestinationColumn(t *testing.T) {
 	g := testGame(t, 1280, 720, 1)
 	g.current = navFleets
 	g.relayout()
 	w := g.world
-	home := w.HomeSystem()
-	far := (home + 1) % sim.SystemID(len(w.Systems))
-	if err := w.EnsureSystem(far); err != nil {
-		t.Fatal(err)
-	}
-	sh := &w.Ships[0]
-	sh.Stats.Colonists = 10000
-	offered := func(star sim.SystemID, warp float64) map[sim.SystemID]int {
-		g.star, sh.Stats.WarpSpeed = star, warp
-		g.setShips([]sim.ShipID{sh.ID})
+	column := func() []item {
 		l := g.rowsIn(g.frame.main)
 		g.screens[navFleets].(*fleetsScreen).targetsColumn(l)
-		n := map[sim.SystemID]int{}
-		for _, it := range l.its {
-			if c, ok := it.cmd.(sim.Colonize); ok {
-				if w.CanColonize(sh, c.Target) != nil {
-					t.Errorf("offers %s", w.Bodies[c.Target].Name)
-				}
-				n[w.SystemOf(c.Target)]++
-			}
+		return l.its
+	}
+	find := func(text string) *item {
+		its := column()
+		if i := slices.IndexFunc(its, func(it item) bool { return it.text == text }); i >= 0 {
+			return &its[i]
 		}
-		return n
+		return nil
 	}
-	if n := offered(far, 0.1); n[home] == 0 || n[far] != 0 {
-		t.Errorf("unvisited system: %v", n)
+	press := func(text string) {
+		t.Helper()
+		switch it := find(text); {
+		case it == nil:
+			t.Fatalf("no button %q", text)
+		case it.do != nil:
+			it.do()
+		default:
+			g.apply(it.cmd)
+		}
 	}
-	w.Systems[far].Visited = true
-	solid := slices.ContainsFunc(w.Bodies, func(b sim.Body) bool { return b.System == far && w.CanColonize(sh, b.ID) == nil })
-	if n := offered(far, 0.1); n[home] == 0 || (n[far] > 0) != solid {
-		t.Errorf("visited system: %v, has a world to colonize: %v", n, solid)
+	to := sim.NoBody
+	for i := range 3 {
+		sh := &w.Ships[i]
+		sh.Stats = w.Classes[2].Stats()
+		sh.Supplies, sh.Propellant = 1e9, sh.Stats.Propellant
 	}
-	if n := offered(far, 0); n[far] != 0 {
-		t.Errorf("without a warp drive: %v", n)
+	a, b := &w.Ships[0], &w.Ships[1]
+	a.Stats.Colonists, a.Colonists = 10000, 0
+	for i := range w.Bodies {
+		if w.CanColonize(a, w.Bodies[i].ID) == nil && w.SystemOf(w.Bodies[i].ID) == w.HomeSystem() {
+			to = w.Bodies[i].ID
+			break
+		}
 	}
-	sh.Stats.Colonists = 0
-	if n := offered(-1, 0.1); len(n) != 0 {
-		t.Errorf("without a colony module: %v", n)
+	if to == sim.NoBody {
+		t.Fatal("nothing to colonize")
+	}
+	g.setShips([]sim.ShipID{a.ID})
+	if find("No destination") == nil || find("Cancel order") != nil {
+		t.Errorf("in orbit: %+v", column())
+	}
+	g.pickBody(to)
+	name := w.Bodies[to].Name
+	if it := find("Just go there"); find("Destination: "+name) == nil || it == nil || !it.on {
+		t.Fatalf("on the way: %+v, notice %q", column(), g.notice)
+	}
+	press("Found a colony")
+	if a.Task.Kind != sim.TaskColonize || !find("Found a colony").on || find("Just go there").on {
+		t.Errorf("task %+v, notice %q", a.Task, g.notice)
+	}
+	press("Just go there")
+	if a.Task.Kind != sim.TaskNone {
+		t.Errorf("task %+v", a.Task)
+	}
+
+	// A ship without a colony module goes along; only the other founds one.
+	g.setShips([]sim.ShipID{a.ID, b.ID})
+	g.apply(sim.MoveShip{Ship: b.ID, Target: to})
+	press("Found a colony")
+	if a.Task.Kind != sim.TaskColonize || b.Task.Kind != sim.TaskNone || g.notice != "" {
+		t.Errorf("tasks %+v and %+v, notice %q", a.Task, b.Task, g.notice)
+	}
+	press("Cancel order")
+	if a.Trip != nil || b.Trip != nil || a.Task.Kind != sim.TaskNone || find("No destination") == nil {
+		t.Errorf("after cancelling: %+v, %+v, notice %q", a.Trip, b.Trip, g.notice)
+	}
+
+	if got := g.navLabel(navFleets); got != "F7 Fleets (2)" {
+		t.Errorf("nav button %q", got)
+	}
+	g.setShips(nil)
+	if got := g.navLabel(navFleets); got != "F7 Fleets" {
+		t.Errorf("nav button %q", got)
 	}
 }
 

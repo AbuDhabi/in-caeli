@@ -58,7 +58,9 @@ All in-game screens share one frame:
 - **Top bar**: game date, speed control, a few key empire numbers, alert
   icons, and the game menu button. As built: date, speed, and the
   population of all the player's colonies.
-- **Nav bar**: buttons for the main screens, each with its key.
+- **Nav bar**: buttons for the main screens, each with its key. The one for
+  Fleets shows the number of selected ships, "F7 Fleets (3)": they can get
+  their orders there.
 - **Main view**: the current map or management screen.
 - **Details panel**: information about the selected object. Collapsible.
   Which selection it shows depends on the screen: F1, F2, F3, F4, F8, F9
@@ -139,6 +141,8 @@ observatories get closer.
 - Zoom spans from the whole system to a single moon system. Zoom follows the
   cursor, or the selected body while one is followed.
 - Orbit lines of moons fade out when zoomed far out.
+- Ships are selected with a click or by dragging a box around them; Shift or
+  Ctrl adds to the selection. Their number shows on the Fleets button.
 - Unsurveyed bodies show only what can be observed from afar (orbit, rough
   size, rough type).
 
@@ -152,8 +156,7 @@ observatories get closer.
   opens its system map (explored systems only).
 - As implemented (M7): explored systems have a thin ring, systems with a
   colony a green ring; names show for owned and selected systems and when
-  zoomed in. Fleets (F7) offers "send to" the system selected on the galaxy
-  map for ships with a warp drive. Systems of known civilizations have a
+  zoomed in. Systems of known civilizations have a
   purple ring (M9).
 - A "List" button at the top left (or L) swaps the map for a tree of the
   detected systems, nearest home first. Each explored system lists its
@@ -222,25 +225,27 @@ each scrolling by itself:
    range. [Fleets](design/ships.md#fleets) come first, each as one row with its
    number, size and place, and a button that shows or hides its ships. A click
    on the row selects them all; Ctrl+click adds or removes them.
-2. **Orders** of the selected ship: automatic or manual; scrap at the nearest
+2. **Orders** of the selected ship where it is: automatic or manual; refuel at the
+   nearest refinery or, with fuel scoops, giant; scrap at the nearest
    shipyard; scuttle (with a confirmation); found a colony here; load and
    settle people, with the numbers; load and unload
    [trade goods](design/ships.md#cargo), in tons; land soldiers and load marines or an army, of people or robots; send the marines of a captured ship back to troop ships, the spare ones or all; tow and release a ship, habitat,
    asteroid or comet; bombard on or off; copy itself. A ship without contact shows why
-   its orders are off. With several ships selected: scrap all, all automatic,
-   all manual, and load and settle people, goods and soldiers for all of them that orbit
+   its orders are off. With several ships selected: refuel, scrap or
+   scuttle all, all automatic, all manual, and load and settle people, goods and soldiers for all of them that orbit
    the colony, with the totals; form a new fleet or add them to a selected one.
    Ships in a fleet can leave it, and a whole fleet can be disbanded.
-3. **Destinations**: first "Pick on system map" and, with a warp drive, "Pick
-   on galaxy map"; see [Picking a destination](#picking-a-destination). For a
-   colony ship then "Go and colonize", the worlds
-   it can found a colony on as soon as it arrives: in its system, in the one
-   it is flying to and, with a warp drive, in the one selected on the galaxy
-   map, if visited. The one it is on its way to colonize is marked, and a click
-   calls it off. Then "Send to": bodies of the ship's system, home, the system selected
-   on the galaxy map; with several ships selected, "Send all to". A
-   destination out of contact, or a warp trip without a known giant to
-   refuel at, carries a warning.
+3. **Go elsewhere**: "Pick on galaxy map", then the system the ship is in, by
+   name, and "Pick on system map"; see
+   [Picking a destination](#picking-a-destination). Under them the destination,
+   the arrival and, for a warp trip, a warning if the system is out of contact or has no
+   known giant to refuel at. "Cancel order"
+   [calls the trip off](design/ships.md#cancelling-an-order). "On arrival" lists
+   [what the ship can do there](design/ships.md#orders-for-the-arrival), first
+   "Just go there"; the one it will do is marked, and the list of ships names it
+   too. With several ships selected the choice is for those that can do it, or
+   for a whole fleet; ships with different destinations can only be sent
+   somewhere together or have their orders cancelled.
 4. **Building**: for a colony with a shipyard, the classes with price and
    time there, which join its project queue, shown under them as on F4. For
    a ship with construction modules, its own queue and the classes and
@@ -263,15 +268,19 @@ column 1.
 
 #### Picking a destination
 
-The buttons open the map of the ship's system or the galaxy map. There the next
-left click sends the selected ships to what it hits, and F7 comes back. A line
-at the top of the window says so while it lasts.
+The buttons open the galaxy map or the map of the ship's system. There a
+double click sends the selected ships to what it hits, and F7 comes back with
+the destination in both the list of ships and the third column. The ships just go
+there at first. A line at the top of the window says so while it lasts.
 
-- On the system map a click picks a body or belt; ships are ignored.
-- On the galaxy map a click picks a system: the ships go to its primary star.
-  Ctrl+click on an explored system, or a click on the ships' own, opens its
-  map to pick a body there. In the list a click picks a system or a body.
-- The tooltip of a destination has the warnings of the destination column.
+- On the galaxy map a double click on an explored system opens its map, to pick
+  a body there. An unexplored system has no map yet: the ships go to its
+  primary star. In the list a click picks a body, and a double click a system,
+  in the same way.
+- On the system map a click selects a body or belt and shows its details, and a
+  double click picks it; ships are ignored. The camera does not follow the
+  selected body meanwhile.
+- The tooltip of a destination has the warnings of the third column.
 - If no ship can go, a notice says why and the map stays open for another try.
 - Escape goes back to F7; opening any screen but the two maps ends it too.
 
@@ -295,8 +304,8 @@ at the top of the window says so while it lasts.
 | Input | Action |
 |-------|--------|
 | Left click | Select object |
-| Ctrl+left click | Add a ship to the selection, or remove it (system map) |
-| Left drag | Select the ships in the box; with Ctrl, add them (system map) |
+| Shift or Ctrl+left click | Add a ship to the selection, or remove it (system map) |
+| Left drag | Select the ships in the box; with Shift or Ctrl, add them (system map) |
 | Double click | Open object (body detail, system map) |
 | Right click | Context menu: orders for selected ships, actions on target |
 | Right drag, middle drag | Pan |

@@ -269,9 +269,11 @@ func (w *World) CutOffBy(cmds ...Command) []*Colony {
 			gone(c.Ship, w.SystemOf(c.Target))
 		case SendToSystem:
 			gone(c.Ship, c.System)
-		case Colonize:
-			if c.Target != NoBody {
-				gone(c.Ship, w.SystemOf(c.Target))
+		case RefuelShip:
+			if s := w.Ship(c.Ship); s != nil {
+				if to, err := w.refuelStop(s, c.Giant); err == nil {
+					gone(c.Ship, w.SystemOf(to))
+				}
 			}
 		}
 	}
@@ -366,7 +368,9 @@ func (c AddHabitatOrder) target(*World) (ColonyID, ShipID)     { return c.Colony
 func (c MoveShip) target(*World) (ColonyID, ShipID)            { return -1, c.Ship }
 func (c SendToSystem) target(*World) (ColonyID, ShipID)        { return -1, c.Ship }
 func (c FoundColony) target(*World) (ColonyID, ShipID)         { return -1, c.Ship }
-func (c Colonize) target(*World) (ColonyID, ShipID)            { return -1, c.Ship }
+func (c OnArrival) target(*World) (ColonyID, ShipID)           { return -1, c.Ship }
+func (c CancelOrder) target(*World) (ColonyID, ShipID)         { return -1, c.Ship }
+func (c RefuelShip) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }
 func (c Settle) target(*World) (ColonyID, ShipID)              { return -1, c.Ship }
 func (c LoadColonists) target(*World) (ColonyID, ShipID)       { return -1, c.Ship }
 func (c Mobilize) target(*World) (ColonyID, ShipID)            { return c.Colony, 0 }

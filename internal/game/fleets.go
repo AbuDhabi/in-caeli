@@ -93,6 +93,26 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 			return "to load goods"
 		}
 		return "trading"
+	case sim.TaskSettle:
+		return "to settle people"
+	case sim.TaskBoard:
+		return "to load people"
+	case sim.TaskUnload:
+		return "to unload goods"
+	case sim.TaskLoadGoods:
+		return "to load goods"
+	case sim.TaskLand:
+		return "to land soldiers"
+	case sim.TaskLoadTroops:
+		return "to load " + unitName(sh.Task.Unit)
+	case sim.TaskCapture:
+		return "to capture a rock"
+	case sim.TaskCopy:
+		return "to copy itself"
+	case sim.TaskTow:
+		return "to tow a habitat"
+	case sim.TaskBombard:
+		return "to bombard"
 	}
 	switch {
 	case w.TowedHabitat(sh) != nil:
@@ -473,7 +493,8 @@ func (s *fleetsScreen) fleetButtons(l *rowList, sel []sim.ShipID) {
 
 func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	g, w := s.g, s.g.world
-	if sel := g.selectedShips(); len(sel) > 1 {
+	sel := g.selectedShips()
+	if len(sel) > 1 {
 		head := fmt.Sprintf("Orders: %d ships", len(sel))
 		if n := w.Ship(sel[0]).Fleet; len(sel) == len(w.FleetShips(n)) && slices.Contains(wholeFleets(w, sel), n) {
 			head = fmt.Sprintf("Orders: Fleet %d, %d ships", n, len(sel))
@@ -481,7 +502,9 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		l.head(head, "")
 		s.allButton(l, "All automatic", "Automation may give them jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID} })
 		s.allButton(l, "All manual", "Automation gives them no new jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: true} })
+		s.refuelRows(l, sel)
 		s.allButton(l, "Scrap all at the nearest shipyard", scrapTip, func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
+		s.scuttleButton(l, sel)
 		s.fleetButtons(l, sel)
 		from := len(l.its)
 		s.peopleRows(l)
@@ -518,16 +541,10 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	if t := w.Tug(sh); t != nil {
 		l.line("In tow by "+t.Name, "", nil)
 	} else if sh.Task.Kind != sim.TaskScrap {
+		s.refuelRows(l, sel)
 		l.button("Scrap at the nearest shipyard", scrapTip, sim.ScrapShip{Ship: sh.ID})
 	}
-	id, name, people := sh.ID, sh.Name, sh.People()
-	l.add(item{r: l.next(), text: "Scuttle", tip: scuttleTip, do: func() {
-		cmd := sim.ScuttleShip{Ship: id}
-		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", name, people)+cutWarning(w, cmd), func() {
-			g.overlay = nil
-			g.apply(cmd)
-		})
-	}})
+	s.scuttleButton(l, sel)
 	from := len(l.its)
 	if sh.Trip != nil {
 		return from
@@ -566,6 +583,38 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	return from
 }
 
+// refuelRows adds the buttons that send the selected ships sel to refuel.
+func (s *fleetsScreen) refuelRows(l *rowList, sel []sim.ShipID) {
+	s.orderButton(l, "Refuel at the nearest refinery", refineryTip, func(o *sim.Ship) sim.Command { return sim.RefuelShip{Ship: o.ID} })
+	if slices.ContainsFunc(sel, func(id sim.ShipID) bool { return s.g.world.Ship(id).Stats.Scoop > 0 }) {
+		s.orderButton(l, "Refuel at the nearest giant", giantTip, func(o *sim.Ship) sim.Command { return sim.RefuelShip{Ship: o.ID, Giant: true} })
+	}
+}
+
+// scuttleButton adds the button that scuttles the selected ships sel after a
+// confirmation.
+func (s *fleetsScreen) scuttleButton(l *rowList, sel []sim.ShipID) {
+	g, w := s.g, s.g.world
+	text, who := "Scuttle", w.Ship(sel[0]).Name
+	if len(sel) > 1 {
+		text, who = "Scuttle all", fmt.Sprintf("%d ships", len(sel))
+	}
+	people := int64(0)
+	var cmds []sim.Command
+	for _, id := range sel {
+		people += w.Ship(id).People()
+		cmds = append(cmds, sim.ScuttleShip{Ship: id})
+	}
+	l.add(item{r: l.next(), text: text, tip: scuttleTip, do: func() {
+		g.confirm(fmt.Sprintf("Scuttle %s with %d aboard?", who, people)+cutWarning(w, cmds...), func() {
+			g.overlay = nil
+			if _, msg := orderAll(w, sel, func(o *sim.Ship) sim.Command { return sim.ScuttleShip{Ship: o.ID} }); msg != "" {
+				g.notify(msg)
+			}
+		})
+	}})
+}
+
 // warpWarning returns the marks and the tooltip lines about a warp trip of
 // ship sh to system sys.
 func warpWarning(w *sim.World, sh *sim.Ship, sys sim.SystemID) (mark, tip string) {
@@ -579,111 +628,145 @@ func warpWarning(w *sim.World, sh *sim.Ship, sys sim.SystemID) (mark, tip string
 	return mark, tip
 }
 
+// targetsColumn picks where the selected ships go, and shows that and what they
+// can do there.
 func (s *fleetsScreen) targetsColumn(l *rowList) int {
 	g, w := s.g, s.g.world
 	sel := g.selectedShips()
-	sh := w.Ship(g.ship)
-	many := len(sel) > 1
-	switch {
-	case many && sh == nil:
-		sh = w.Ship(sel[0])
-	case sh == nil || !many && sh.Silent != nil:
+	if len(sel) == 0 || len(sel) == 1 && w.Ship(sel[0]).Silent != nil {
 		return len(l.its)
 	}
-	// With several ships selected each plans its own trip, in the system of
-	// the last one picked.
-	known, age := w.KnownShip(sh)
-	here := w.ShipPlace(known, w.Time-age).System
-	sys := here
-	if sys < 0 { // in warp: the system it flies to
-		sys = w.SystemOf(known.TripTarget())
-	}
-	if w.Systems[sys].Visited {
+	l.head("Go elsewhere", "")
+	sys := g.shipsSystem()
+	l.add(item{r: l.next(), text: "Pick on galaxy map", tip: pickSystemTip, do: func() { g.pickOn(navGalaxy, sys) }})
+	switch {
+	case sys < 0:
+		l.line("In warp: no system map", "", nil)
+	case w.Systems[sys].Visited:
+		l.line("Now in "+w.Systems[sys].Name+":", "", nil)
 		l.add(item{r: l.next(), text: "Pick on system map", tip: pickBodyTip, do: func() { g.pickOn(navSystem, sys) }})
 	}
-	if known.Stats.WarpSpeed > 0 || many {
-		l.add(item{r: l.next(), text: "Pick on galaxy map", tip: pickSystemTip, do: func() { g.pickOn(navGalaxy, sys) }})
+
+	var flying []*sim.Ship // those in contact
+	same := true           // they fly to the same place
+	for _, id := range sel {
+		if o := w.Ship(id); o.Silent == nil && o.Trip != nil && !o.Trip.Drift {
+			flying = append(flying, o)
+			same = same && o.Trip.Target == flying[0].Trip.Target
+		}
 	}
-	head, colonize := "Send to", 0
-	if many {
-		head = "Send all to"
+	if len(flying) == 0 {
+		l.line("No destination", "", nil)
+		return len(l.its)
+	}
+	to := flying[0].Trip.Target
+	if same {
+		l.head("Destination: "+w.Bodies[to].Name, "")
+		s.tripLines(l, flying)
 	} else {
-		colonize = g.colonizeRows(l, known, here)
+		l.head("Several destinations", "")
 	}
-	l.head(head, "Bodies in the ship's system. The trip is planned from its delta-v and supplies; a refusal says why.")
-	if known.Stats.WarpSpeed > 0 || many {
-		if star := g.star; star >= 0 && star != here {
-			mark, tip := warpWarning(w, known, star)
-			s.orderButton(l, w.Systems[star].Name+mark, "Warps to the system selected on F2."+tip, func(o *sim.Ship) sim.Command {
-				return sim.SendToSystem{Ship: o.ID, System: star}
-			})
+	s.orderButton(l, "Cancel order", cancelTip, func(o *sim.Ship) sim.Command {
+		if o.Trip == nil || o.Trip.Drift || w.Tug(o) != nil {
+			return nil
 		}
-		if here != w.HomeSystem() {
-			s.orderButton(l, "Home: "+w.Bodies[w.Home].Name, "", moveTo(w.Home, many))
+		return sim.CancelOrder{Ship: o.ID}
+	})
+	if !same {
+		return len(l.its)
+	}
+	var tasks []sim.Task
+	doing := map[sim.Task]int{} // ships by what they will do
+	for _, o := range flying {
+		doing[o.Task]++
+		for _, t := range w.ArrivalTasks(o) {
+			if !slices.Contains(tasks, t) {
+				tasks = append(tasks, t)
+			}
 		}
 	}
-	from := len(l.its)
-	for _, b := range w.Bodies {
-		// Only construction ships have business at a star: habitats in open space.
-		if b.System != here || b.Kind == sim.KindStar && (many || known.Stats.Build == 0) || !many && b.ID == known.Body {
-			continue
-		}
-		mark, tip := "", ""
-		if b.Kind != sim.KindStar && !w.Surveyed(b.ID) {
-			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
-		}
-		s.orderButton(l, b.Name+mark, tip, moveTo(b.ID, many))
+	if len(tasks) == 0 {
+		return len(l.its)
 	}
-	if colonize > 0 {
-		return colonize // a long list: all under its heading scrolls
-	}
-	return from
-}
-
-// colonizeRows lists the bodies that colony ship sh can be sent to colonize,
-// and returns the index of the first, or 0 if there are none.
-func (g *Game) colonizeRows(l *rowList, sh *sim.Ship, here sim.SystemID) int {
-	w := g.world
-	from := 0
-	systems := colonySystems(w, sh, here, g.star)
-	for _, b := range w.Bodies {
-		if !slices.Contains(systems, b.System) || b.ID == sh.Body || w.CanColonize(sh, b.ID) != nil {
-			continue
-		}
-		if from == 0 {
-			l.head("Go and colonize", colonizeTip)
-			from = len(l.its)
-		}
-		mark, tip := "", ""
-		if !w.Surveyed(b.ID) {
-			mark, tip = " (unsurveyed)", "Richness unknown until an orbital survey."
-		}
-		if b.System != here {
-			warn, more := warpWarning(w, sh, b.System)
-			mark, tip = mark+warn, strings.TrimPrefix(tip+more, "\n")
-		}
-		it := item{r: l.next(), text: b.Name + mark, tip: tip, cmd: sim.Colonize{Ship: sh.ID, Target: b.ID}}
-		if sh.Task.Kind == sim.TaskColonize && sh.TripTarget() == b.ID {
-			it.on, it.cmd = true, sim.Colonize{Ship: sh.ID, Target: sim.NoBody}
-			it.tip = "Founds a colony on arrival. Click to call it off: the ship flies on and waits in orbit."
-		}
-		l.add(it)
+	l.head("On arrival", "What to do there. A new destination starts with just going there.")
+	from, fleets := len(l.its), wholeFleets(w, sel)
+	for _, t := range tasks {
+		text, tip := taskText(w, t)
+		s.orderButton(l, text, tip, func(o *sim.Ship) sim.Command {
+			if o.Trip == nil {
+				return nil
+			}
+			// A fleet does it together or not at all, but for those that have
+			// done it already.
+			if work, err := w.ArrivalWork(o, t); err == nil && !work || err != nil && !slices.Contains(fleets, o.Fleet) {
+				return nil
+			}
+			return sim.OnArrival{Ship: o.ID, Task: t}
+		})
+		l.its[len(l.its)-1].on = doing[t] > 0
 	}
 	return from
 }
 
-// colonySystems returns the systems whose bodies colony ship sh can be sent to:
-// here, and if they have been visited, the one it is flying to and, with a warp
-// drive, star, the one selected on the galaxy map.
-func colonySystems(w *sim.World, sh *sim.Ship, here, star sim.SystemID) []sim.SystemID {
-	ids := []sim.SystemID{here}
-	if to := w.SystemOf(sh.TripTarget()); w.Systems[to].Visited {
-		ids = append(ids, to)
+// tripLines adds when ships ss, which fly to the same body, arrive, and the
+// warnings about that place.
+func (s *fleetsScreen) tripLines(l *rowList, ss []*sim.Ship) {
+	w := s.g.world
+	last := ss[0]
+	for _, o := range ss {
+		if o.Trip.Arrive > last.Trip.Arrive {
+			last = o
+		}
 	}
-	if sh.Stats.WarpSpeed > 0 && star >= 0 && w.Systems[star].Visited {
-		ids = append(ids, star)
+	text := "Arrives "
+	if len(ss) > 1 {
+		text = "All there on "
 	}
-	return ids
+	l.line(text+last.Trip.Arrive.String(), "", nil)
+	if sys := w.SystemOf(last.Trip.Target); sys != w.ShipPlace(last, w.Time).System {
+		if mark, tip := warpWarning(w, last, sys); mark != "" {
+			l.line("Warning"+strings.Replace(mark, ",", ":", 1), strings.TrimPrefix(tip, "\n"), colorHardship)
+		}
+	}
+}
+
+// unitName names a load of units u.
+func unitName(u sim.Unit) string {
+	return [...]string{"marines", "an army", "robot marines", "a robot army"}[u]
+}
+
+// taskText returns the button and tooltip of task t for the arrival.
+func taskText(w *sim.World, t sim.Task) (text, tip string) {
+	switch t.Kind {
+	case sim.TaskColonize:
+		return "Found a colony", colonizeTip
+	case sim.TaskCapture:
+		return "Capture an asteroid", captureTip
+	case sim.TaskCopy:
+		return "Copy itself", cloneTip
+	case sim.TaskBombard:
+		return "Bombard the enemy", bombardTip
+	case sim.TaskNone:
+		return "Just go there", goThereTip
+	}
+	c := &w.Colonies[t.Colony]
+	switch t.Kind {
+	case sim.TaskSettle:
+		return "Settle people at " + c.Name, "Moves the people aboard into this colony, if it has room for all of them. The ship stays."
+	case sim.TaskBoard:
+		return "Load people from " + c.Name, "Fills the free berths, if this colony has twice as many people then."
+	case sim.TaskUnload:
+		return "Unload goods at " + c.Name, "As many as it has room for."
+	case sim.TaskLoadGoods:
+		return "Load goods from " + c.Name, "As many as it has then. " + goodsTip
+	case sim.TaskLand:
+		return "Land soldiers at " + c.Name, "Stations them there to defend it."
+	case sim.TaskLoadTroops:
+		return "Load " + unitName(t.Unit) + " from " + c.Name, "As many as fit of those that are there then."
+	case sim.TaskTow:
+		return "Tow " + c.Name, fmt.Sprintf(towHabitatTip, formatNumber(sim.Habitats[c.Type].Mass/1000))
+	}
+	return "Be scrapped at " + c.Name, scrapTip
 }
 
 func (s *fleetsScreen) buildColumn(l *rowList) int {
@@ -738,13 +821,17 @@ func habitatTip(w *sim.World, t sim.ColonyType, b sim.BodyID) string {
 
 // Tooltips of the fleets screen.
 const (
-	pickBodyTip     = "Opens the system map: the next click on a body or belt sends the selected ships there."
-	pickSystemTip   = "Opens the galaxy map: the next click on a system sends the selected ships there."
+	pickBodyTip     = "Opens the map of the system where the ship is now: a double click on a body or belt sends the selected ships there."
+	pickSystemTip   = "Opens the galaxy map. A double click on a system opens its map, where a double click on a body sends the selected ships there; an unexplored system is a destination itself. In the list, click a body."
+	goThereTip      = "The ship waits there for orders. It surveys, refuels and restocks by itself if it can."
+	cancelTip       = "Calls off the trip and what the ship was to do there. A ship that got its order within this hour has not left yet; one under way turns back to where it came from, on its own propellant."
+	refineryTip     = "Flies to the colony of ours with a fuel refinery that it reaches first, for propellant and, at a giant, helium-3."
+	giantTip        = "Flies to the gas or ice giant that it reaches first, where its fuel scoops fill its tanks with propellant and helium-3 day by day."
 	fleetOrderTip   = "With all its ships selected, a fleet carries out an order only if every ship can. If they are all at the same place they travel together, as fast as the slowest."
 	shipSilentTip   = "Outside the capital's system a ship needs a relay in its system, a colony's or another ship's, or a relay module of its own. Ships' relays need the capital, a colony's relay or another ship's relay in range. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
-	colonizeTip     = "Sends the ship there, where it founds a colony as soon as it arrives. A ship already on its way there keeps its course. Uses up the ship.\nBodies in this system, and with a warp drive in the visited system selected on F2."
+	colonizeTip     = "Founds a colony as soon as it arrives. Uses up the ship."
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip

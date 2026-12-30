@@ -1010,3 +1010,19 @@ cargo hold of [human_design/ships.md](human_design/ships.md), as specified in
   Done when: tests cover the choice of worlds, each reason to stay, and all modes.
 - [ ] **M20.3 Screens and balance.** F4, F7, F9, the details and the designer show
   goods; they wait for a human to look at them and to run some freighters.
+
+## M21 Ship orders
+
+Goal: the ship selection and orders of
+[human_design/interface.md](human_design/interface.md), as specified in
+[interface.md](interface.md#fleets-screen-f7) and
+[design/ships.md](design/ships.md#orders-for-a-ship).
+
+- [x] **M21.1 Orders.** What to do on arrival, cancelling, refuelling at the nearest
+  refinery or giant, for single ships and fleets.
+  Done when: tests cover each order for the arrival, a refused and a failed one,
+  cancelling before and after leaving, and a fleet that turns back.
+- [x] **M21.2 F7 and maps.** The columns for orders here and elsewhere, picking by
+  double click, Shift on the system map, the number of selected ships on the button.
+  Done when: tests pick destinations on both maps and give and cancel an order.
+- [ ] **M21.3 Screens.** They wait for a human to look at them.

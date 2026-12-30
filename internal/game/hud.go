@@ -43,7 +43,7 @@ var navItems = [...]navItem{
 	{ebiten.KeyF4, "Economy", "Jobs, society, facilities and construction"},
 	{ebiten.KeyF5, "Research", "Research focus and known technologies"},
 	{ebiten.KeyF6, "Politics", "Policies, factions in power, stability and loyalty"},
-	{ebiten.KeyF7, "Fleets", "Ships, fleets and orders"},
+	{ebiten.KeyF7, "Fleets", "Ships, fleets and orders; in brackets the number of ships selected"},
 	{ebiten.KeyF8, "Species", "Known life and alien species"},
 	{ebiten.KeyF9, "Automation", "All automation settings"},
 	{ebiten.KeyF10, "Events", "Full history of events"},
@@ -53,6 +53,16 @@ func (g *Game) navButton(i int) ui.Rect {
 	n := g.frame.nav.Inset(g.p.Pad())
 	h := g.p.RowHeight() + 4*g.scale
 	return ui.Rect{X: n.X, Y: n.Y + float64(i)*(h+2*g.scale), W: n.W, H: h}
+}
+
+// navLabel returns the text of button i of the nav bar; that of F7 has the
+// number of selected ships (human).
+func (g *Game) navLabel(i int) string {
+	label := fmt.Sprintf("F%d %s", i+1, navItems[i].name)
+	if n := len(g.selectedShips()); i == navFleets && n > 0 {
+		label += fmt.Sprintf(" (%d)", n)
+	}
+	return label
 }
 
 // drawFrame draws the top bar, nav bar, details panel, event log, the
@@ -86,9 +96,8 @@ func (g *Game) drawFrame(dst *ebiten.Image) {
 	p.Panel(dst, f.nav)
 	for i, n := range navItems {
 		r := g.navButton(i)
-		label := fmt.Sprintf("F%d %s", i+1, n.name)
 		hover := r.Contains(in.X, in.Y)
-		p.Button(dst, r, label, hover, i == g.current)
+		p.Button(dst, r, g.navLabel(i), hover, i == g.current)
 		if hover {
 			tip = n.tooltip
 		}

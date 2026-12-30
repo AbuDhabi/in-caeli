@@ -68,20 +68,36 @@ func (c FleetOrder) apply(w *World) error {
 			}
 			o = MoveShip{Ship: to.Ship, Target: w.Systems[to.System].FirstBody}
 		}
-		if m, ok := o.(MoveShip); ok {
-			if s := w.Ship(m.Ship); s != nil {
-				if t := w.Tug(s); t != nil && t.Fleet == c.Fleet {
-					continue // its tug brings it along
-				}
+		if r, ok := o.(RefuelShip); ok && w.Ship(r.Ship) != nil {
+			to, err := w.refuelStop(w.Ship(r.Ship), r.Giant)
+			if err != nil {
+				return err
+			}
+			o = MoveShip{Ship: r.Ship, Target: to}
+		}
+		id := ShipID(0)
+		switch o := o.(type) {
+		case MoveShip:
+			id = o.Ship
+		case CancelOrder:
+			id = o.Ship
+		}
+		if s := w.Ship(id); s != nil {
+			if t := w.Tug(s); t != nil && t.Fleet == c.Fleet {
+				continue // its tug brings it along
 			}
 		}
 		orders = append(orders, o)
 	}
 	if p := w.fleetPace(c.Fleet); p != nil {
 		for i, o := range orders {
-			if m, ok := o.(MoveShip); ok {
-				m.pace = p
-				orders[i] = m
+			switch o := o.(type) {
+			case MoveShip:
+				o.pace = p
+				orders[i] = o
+			case CancelOrder:
+				o.pace = p
+				orders[i] = o
 			}
 		}
 	}
@@ -126,7 +142,7 @@ func (w *World) fleetPace(n int) *pace {
 		if w.Tug(s) != nil || s.Propellant <= 0 {
 			continue
 		}
-		a, dv := w.drive(s)
+		a, dv := w.drive(w.parked(s))
 		p.accel, p.deltaV = min(p.accel, a), min(p.deltaV, dv)
 		if s.Stats.WarpSpeed > 0 {
 			p.warp = min(p.warp, s.Stats.WarpSpeed)

@@ -27,6 +27,7 @@ type Trip struct {
 	Cruise         float64 // m/s, top speed
 	Drift          bool    // nobody can brake: it ends where the ship leaves the system; Target is then only a body of that system
 	FTL            *FTL    // set for a trip to another system; then the fields above span the whole trip
+	Start          *Start  // where the ship came from; nil on the legs of FTL trips and in old saves
 }
 
 // profile returns the brachistochrone trip over distance d (m) with
@@ -336,8 +337,9 @@ func (w *World) sailLaserAt(b BodyID) bool {
 	return w.ownAt(b, func(c *Colony) bool { return !c.Blockaded && c.Has(PropulsionLaser) }) != nil
 }
 
-// MoveShip sends a ship to a body. A new course calls off colonizing or being
-// scrapped at the old target.
+// MoveShip sends a ship to a body. A new course calls off what it was to do at
+// the old target. A ship that has not left yet starts from where it is, as if
+// it had not got the old order.
 type MoveShip struct {
 	Ship   ShipID
 	Target BodyID
@@ -353,17 +355,26 @@ func (c MoveShip) apply(w *World) error {
 	if !s.Flown() {
 		return fmt.Errorf("%s has no crew or automation left to fly it", s.Name)
 	}
-	tr, dv, err := w.planTrip(s, c.Target, c.pace)
+	from := w.parked(s)
+	if from != s && c.Target == from.Body {
+		return CancelOrder{Ship: s.ID}.apply(w)
+	}
+	tr, dv, err := w.planTrip(from, c.Target, c.pace)
 	if err != nil {
 		return err
 	}
-	s.WarpFuel += w.unusedWarpFuel(s)
-	s.Propellant -= w.tripBurn(s, &tr, dv)
+	if from.Trip == nil {
+		tr.Start = &Start{Body: from.Body, Propellant: from.Propellant, WarpFuel: from.WarpFuel}
+	} else if from.Trip.Start != nil {
+		tr.Start = &Start{Body: from.Trip.Start.Body}
+	}
+	s.WarpFuel = from.WarpFuel + w.unusedWarpFuel(from)
+	s.Propellant = from.Propellant - w.tripBurn(from, &tr, dv)
 	if tr.FTL != nil {
 		s.WarpFuel -= tr.FTL.Fuel
 	}
 	w.departHabitat(s)
-	if s.Task.Kind == TaskColonize || s.Task.Kind == TaskScrap {
+	if s.Task.Kind == TaskScrap || s.deed() != nil {
 		s.Task = Task{}
 	}
 	s.Body, s.Trip = NoBody, &tr

@@ -59,10 +59,15 @@ func TestFleetPace(t *testing.T) {
 	if err := applyNow(w, moves(ids, 2)); err != nil {
 		t.Fatal(err)
 	}
-	first := w.Ship(ids[0]).Trip
+	trip := func(id ShipID) Trip { // but for where each one started
+		tr := *w.Ship(id).Trip
+		tr.Start = nil
+		return tr
+	}
+	first := trip(ids[0])
 	for _, id := range ids {
 		s := w.Ship(id)
-		if *s.Trip != *first || s.Trip.Accel != slices.Min(accel) || s.Trip.Arrive < last {
+		if trip(id) != first || s.Trip.Accel != slices.Min(accel) || s.Trip.Arrive < last {
 			t.Errorf("%s flies %+v, want acceleration %g and arrival not before %v", s.Name, *s.Trip, slices.Min(accel), last)
 		}
 		if s.Propellant <= 0 || s.Propellant >= s.Stats.Propellant {
@@ -73,8 +78,21 @@ func TestFleetPace(t *testing.T) {
 	if err := applyNow(w, moves(ids, 1)); err != nil {
 		t.Fatalf("new course: %v", err)
 	}
-	if a, b := w.Ship(ids[0]).Trip, w.Ship(ids[2]).Trip; *a != *b {
+	if trip(ids[0]) != trip(ids[2]) {
 		t.Error("a new course under way split the fleet")
+	}
+
+	w, ids = fleetWorld()
+	if err := applyNow(w, moves(ids, 2)); err != nil {
+		t.Fatal(err)
+	}
+	runDays(w, 5)
+	var cancel []Command
+	for _, id := range ids {
+		cancel = append(cancel, CancelOrder{Ship: id})
+	}
+	if err := applyNow(w, FleetOrder{Fleet: 1, Orders: cancel}); err != nil || trip(ids[0]) != trip(ids[2]) || trip(ids[0]).Target != 1 {
+		t.Errorf("cancelling split the fleet: %v", err)
 	}
 
 	w, ids = fleetWorld()

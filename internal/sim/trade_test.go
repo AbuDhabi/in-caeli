@@ -132,7 +132,7 @@ func TestTradeAutomation(t *testing.T) {
 	if p := w.TradeAuto.Proposals; len(p) != 1 || p[0].Target != mars.Body || s.Trip != nil || s.Cargo != 0 {
 		t.Fatalf("advised: %v, %g t aboard", p, s.Cargo)
 	}
-	if applyNow(w, AcceptTrade{}); s.Trip == nil || s.Cargo != 10000 || s.Task != (Task{TaskTrade, mars.ID}) || w.TradeAuto.Mode != Advised {
+	if applyNow(w, AcceptTrade{}); s.Trip == nil || s.Cargo != 10000 || s.Task != (Task{Kind: TaskTrade, Colony: mars.ID}) || w.TradeAuto.Mode != Advised {
 		t.Fatalf("accepted: %g t aboard, task %v", s.Cargo, s.Task)
 	}
 	w.TradeAuto.Mode = Automatic
@@ -148,7 +148,7 @@ func TestTradeAutomation(t *testing.T) {
 		t.Errorf("%g t unloaded, %g aboard", mars.Foreign, s.Cargo)
 	}
 	// Mars wants more: back home for them.
-	if s.Trip == nil || s.Trip.Target != w.Home || s.Task != (Task{TaskTrade, home.ID}) {
+	if s.Trip == nil || s.Trip.Target != w.Home || s.Task != (Task{Kind: TaskTrade, Colony: home.ID}) {
 		t.Errorf("trip %+v, task %v", s.Trip, s.Task)
 	}
 	if _, claimed := w.underWay(home.ID); claimed != 10000 {
@@ -162,7 +162,7 @@ func TestTradeAutomation(t *testing.T) {
 		{"Mars is full", func() { mars.Foreign = 999500 }},
 		{"enough is coming", func() {
 			other := *s
-			other.ID, other.Cargo, other.Task = 2, 1e6, Task{TaskTrade, mars.ID}
+			other.ID, other.Cargo, other.Task = 2, 1e6, Task{Kind: TaskTrade, Colony: mars.ID}
 			w.Ships = append(w.Ships, other)
 			s = &w.Ships[0]
 		}},

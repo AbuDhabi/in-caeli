@@ -241,8 +241,8 @@ func (m *galaxyMap) updateList(mouseIn bool) {
 			}
 			m.collapsed[row.sys] = !m.collapsed[row.sys]
 			m.lastClick = -doubleClickUpdates
-		case g.picking:
-			g.pickSystem(row.sys, ebiten.IsKeyPressed(ebiten.KeyControl))
+		case double && g.picking:
+			g.pickSystem(row.sys)
 		case double:
 			g.openSystem(row.sys)
 		default:

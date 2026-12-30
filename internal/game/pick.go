@@ -6,7 +6,7 @@ import (
 	"github.com/AbuDhabi/in-caeli/internal/sim"
 )
 
-// Picking a destination: F7 opens a map on which the next click sends the
+// Picking a destination: F7 opens a map on which a double click sends the
 // selected ships to what it hits. Game.picking is set meanwhile.
 
 // pickOn starts picking on screen, navGalaxy or navSystem; the system map
@@ -28,7 +28,7 @@ func (g *Game) checkPicking() {
 }
 
 // stopPicking goes back to the ships.
-func (g *Game) stopPicking() { g.picking, g.current = false, navFleets }
+func (g *Game) stopPicking() { g.picking, g.selected, g.current = false, sim.NoBody, navFleets }
 
 // pickHint is the message shown while picking.
 func (g *Game) pickHint() string {
@@ -41,15 +41,15 @@ func (g *Game) pickHint() string {
 		who = fmt.Sprintf("%d ships", len(sel))
 	}
 	if g.current == navGalaxy {
-		return "Click a system to send " + who + " there; Ctrl+click an explored one to pick a body on its map. Esc cancels."
+		return "Where to send " + who + ": double click a system, or click a body in the list. Esc cancels."
 	}
-	return "Click a body to send " + who + " there. Esc cancels."
+	return "Where to send " + who + ": double click a body of " + g.world.Systems[g.system].Name + ". Esc cancels."
 }
 
-// pickSystem sends the selected ships to system id. With body, or if they are
-// there, it opens the map of the system to pick a body on.
-func (g *Game) pickSystem(id sim.SystemID, body bool) {
-	if body || id == g.shipsSystem() {
+// pickSystem opens the map of system id to pick a body on or, if nobody has been
+// there, sends the selected ships to the system.
+func (g *Game) pickSystem(id sim.SystemID) {
+	if g.world.Systems[id].Visited {
 		g.openSystem(id)
 		return
 	}

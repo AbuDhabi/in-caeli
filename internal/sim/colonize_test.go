@@ -189,6 +189,17 @@ func arrive(t *testing.T, w *World, id ShipID) {
 	}
 }
 
+// sendTo sends ship id to colonize body target. One on its way there keeps its
+// course.
+func sendTo(w *World, id ShipID, target BodyID) error {
+	if s := w.Ship(id); s == nil || s.TripTarget() != target {
+		if err := w.Apply(MoveShip{Ship: id, Target: target}); err != nil {
+			return err
+		}
+	}
+	return w.Apply(OnArrival{Ship: id, Task: Task{Kind: TaskColonize}})
+}
+
 // TestColonize checks that a ship sent to colonize founds the colony in the
 // hour it arrives, that a second one joins it or says why not, and that the
 // order can be given and called off under way.
@@ -202,7 +213,7 @@ func TestColonize(t *testing.T) {
 
 	w, s := setup()
 	id, people := s.ID, s.People()
-	if err := w.Apply(Colonize{Ship: id, Target: 2}); err != nil || s.Trip == nil || s.Trip.Target != 2 {
+	if err := sendTo(w, id, 2); err != nil || s.Trip == nil || s.Trip.Target != 2 {
 		t.Fatalf("not sent: %v, trip %+v", err, s.Trip)
 	}
 	due := s.Trip.Arrive
@@ -211,7 +222,7 @@ func TestColonize(t *testing.T) {
 	if c == nil || c.Population() != people || w.Ship(id) != nil || w.Time-due >= Hour {
 		t.Fatalf("at %v, due %v: colony %+v", w.Time, due, c)
 	}
-	if w.Apply(Colonize{Ship: id, Target: 2}) == nil {
+	if sendTo(w, id, 2) == nil {
 		t.Error("a used up ship took an order")
 	}
 
@@ -221,23 +232,22 @@ func TestColonize(t *testing.T) {
 	id = s.ID
 	applyNow(w, MoveShip{Ship: id, Target: 2})
 	trip, left := s.Trip, s.Propellant
-	for _, target := range []BodyID{2, NoBody} {
-		if err := w.Apply(Colonize{Ship: id, Target: target}); err != nil || s.Trip != trip || s.Propellant != left || (s.Task.Kind == TaskColonize) != (target == 2) {
-			t.Errorf("target %d: %v, task %+v, trip changed %v", target, err, s.Task, s.Trip != trip)
+	for _, k := range []TaskKind{TaskColonize, TaskNone} {
+		if err := w.Apply(OnArrival{Ship: id, Task: Task{Kind: k}}); err != nil || s.Trip != trip || s.Propellant != left || s.Task.Kind != k {
+			t.Errorf("task %d: %v, task %+v, trip changed %v", k, err, s.Task, s.Trip != trip)
 		}
 	}
 	if arrive(t, w, id); w.Ship(id) == nil || w.SurfaceColony(2) != nil {
 		t.Error("founded a colony after the order was called off")
 	}
-	// In orbit already: at once.
-	if err := w.Apply(Colonize{Ship: id, Target: 2}); err != nil || w.SurfaceColony(2) == nil {
-		t.Errorf("in orbit: %v", err)
+	if sendTo(w, id, 2) == nil {
+		t.Error("an order for the arrival of a ship in orbit")
 	}
 
 	// A new course calls it off too.
 	w, s = setup()
 	id = s.ID
-	applyNow(w, Colonize{Ship: id, Target: 2})
+	sendTo(w, id, 2)
 	w.Tick()
 	if err := applyNow(w, MoveShip{Ship: id, Target: 1}); err != nil || s.Task.Kind != TaskNone {
 		t.Errorf("sent home: %v, task %+v", err, s.Task)
@@ -255,7 +265,7 @@ func TestColonize(t *testing.T) {
 	for _, room := range []bool{true, false} {
 		w, s = setup()
 		id = s.ID
-		applyNow(w, Colonize{Ship: id, Target: 2})
+		sendTo(w, id, 2)
 		applyNow(w, FoundColony{Ship: shipAtMars(w, ark)})
 		c := w.SurfaceColony(2)
 		if room {
@@ -276,12 +286,12 @@ func TestColonize(t *testing.T) {
 	// Refused: no solid surface, a colony there, no colony module.
 	w, s = setup()
 	for _, target := range []BodyID{0, 1, 99} {
-		if w.Apply(Colonize{Ship: s.ID, Target: target}) == nil {
+		if sendTo(w, s.ID, target) == nil {
 			t.Errorf("colonizing body %d accepted", target)
 		}
 	}
 	w.launch(&w.Colonies[0], &w.Classes[0], w.Classes[0].Stats())
-	if w.Apply(Colonize{Ship: w.Ships[len(w.Ships)-1].ID, Target: 2}) == nil || s.Trip != nil {
+	if sendTo(w, w.Ships[len(w.Ships)-1].ID, 2) == nil {
 		t.Error("a ship without a colony module took the order")
 	}
 }

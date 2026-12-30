@@ -55,6 +55,8 @@ type systemMap struct {
 	boxing       bool    // the left button is held after a press on the map
 	boxX0, boxY0 float64 // where the press was, px
 	boxX1, boxY1 float64 // the cursor now, px
+
+	clickedAt uint64 // Update count at the last click while picking a destination
 }
 
 // boxed reports whether the held left button has dragged a selection box.
@@ -138,6 +140,9 @@ func (m *systemMap) Update() error {
 	cx, cy := ebiten.CursorPosition()
 	sx, sy := g.in.X, g.in.Y
 	overDetails := g.frame.overlay && g.selected != sim.NoBody && g.frame.details.Contains(sx, sy)
+	if g.picking && g.updates-m.clickedAt <= doubleClickUpdates {
+		overDetails = false // the first click of a double click may have opened the panel over the body
+	}
 	mouseIn := main.Contains(sx, sy) && !overDetails
 
 	if _, wy := ebiten.Wheel(); wy != 0 && mouseIn {
@@ -160,29 +165,34 @@ func (m *systemMap) Update() error {
 	}
 	m.dragging, m.lastX, m.lastY = drag, cx, cy
 
-	// Click selects a ship or body; Ctrl+click adds or removes a ship; a
-	// left drag selects the ships in its box (Ctrl: adds them).
-	ctrl := ebiten.IsKeyPressed(ebiten.KeyControl)
+	// Click selects a ship or body; Ctrl or Shift+click adds or removes a
+	// ship; a left drag selects the ships in its box (with either: adds them).
+	add := ebiten.IsKeyPressed(ebiten.KeyControl) || ebiten.IsKeyPressed(ebiten.KeyShift)
 	if g.picking {
-		if id := m.bodyAt(sx, sy); id != sim.NoBody && mouseIn {
+		id := m.bodyAt(sx, sy)
+		if id != sim.NoBody && mouseIn {
 			g.itemTip = g.pickTip(w.Bodies[id].Name, g.system)
-			if g.in.Pressed {
+		}
+		if g.in.Pressed && mouseIn {
+			double := id != sim.NoBody && id == g.selected && g.updates-m.clickedAt <= doubleClickUpdates
+			g.selected, m.clickedAt = id, g.updates // the ships stay selected
+			if double {
 				g.pickBody(id)
 			}
 		}
 	} else if g.in.Pressed && mouseIn {
 		m.boxing, m.boxX0, m.boxY0 = true, sx, sy
 		if id := m.shipAt(sx, sy, 8*g.scale); id != 0 {
-			g.setShips(pickShips(nil, g.selectedShips(), g.ship, id, ctrl, false))
+			g.setShips(pickShips(nil, g.selectedShips(), g.ship, id, add, false))
 			g.selected = sim.NoBody
-		} else if !ctrl {
+		} else if !add {
 			g.selected, g.ship, g.ships = m.bodyAt(sx, sy), 0, nil
 		}
 	}
 	m.boxX1, m.boxY1 = sx, sy
 	if m.boxing && !g.in.Held {
 		if ids := shipsInBox(m.shipViews(), m.boxX0, m.boxY0, m.boxX1, m.boxY1); m.boxed() && len(ids) > 0 {
-			if ctrl {
+			if add {
 				sel := g.selectedShips()
 				for _, id := range ids {
 					if !slices.Contains(sel, id) {
@@ -201,8 +211,9 @@ func (m *systemMap) Update() error {
 		m.handleKeys()
 	}
 	// The camera follows the selected body; panning only moves it while
-	// nothing in this system is selected.
-	if follows(w, g.system, g.selected) {
+	// nothing in this system is selected. While a destination is picked it
+	// stays put, or the second click of a double click would miss.
+	if !g.picking && follows(w, g.system, g.selected) {
 		c.X, c.Y = m.focus(g.selected)
 	}
 	return nil

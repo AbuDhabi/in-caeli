@@ -391,6 +391,47 @@ A ship in tow goes along with a tug of its fleet. Orders to some of a fleet's
 ships are orders to single ships, and automation, too, sends each automatic
 ship on its own. A fleet without ships is gone, and its number is free again.
 
+## Orders for a ship
+
+A ship is told what to do where it is, or where to go and what to do there
+(human).
+
+### Orders for the arrival
+
+A ship ordered to a body just goes there until told otherwise. While it is under
+way, in contact, it can be given one thing to do in the hour it arrives:
+
+- found a colony, see [Colonization](#colonization);
+- settle its people at a colony, or load people from it;
+- unload or load [trade goods](#cargo);
+- land its soldiers, or load marines or an army, of people or robots;
+- take a habitat [in tow](#towing), or capture an asteroid or comet;
+- bombard the enemy, copy itself, or be scrapped at a shipyard.
+
+Only what the ship could do there now is offered. It carries the order out also
+without contact, on what it finds then: it loads what the colony can spare at that
+time. If it cannot, it waits in orbit and a message says why. A new course calls
+the order off. A ship that brings an asteroid or comet has no other choice.
+Surveying, skimming and refuelling need no order.
+
+### Cancelling an order
+
+- **Within the hour of the order** the ship has not left yet: it stays where it is,
+  with all of its propellant and helium-3. A different destination chosen in that
+  hour also counts from there. So orders given while the game is paused cost
+  nothing until it runs.
+- **Later** the ship turns back to the body it came from, which takes propellant
+  like any new course. It is refused if the ship has too little.
+
+A [fleet](#fleets) that travels together also turns back together.
+
+### Refuelling on order
+
+"Refuel at the nearest refinery" sends a ship to the colony of the player's with a
+fuel refinery that it reaches soonest, and "refuel at the nearest giant" a ship with
+fuel scoops to the known gas or ice giant that it reaches soonest, in any system
+it can get to.
+
 ## Contact
 
 There is no light lag (human). A ship or colony is either **in contact**, seen
@@ -487,9 +528,9 @@ it passes over a colony that it would starve on the way to or be stuck at.
   colonize** a world: it founds the colony in the hour it arrives, so its
   people do not live on its supplies in orbit until someone notices (human).
   It leaves only with supplies for the whole trip, or with none left at all
-  (see [Supplies](#supplies)). The order can also be given to a ship already
-  on its way there, at no cost, and called off again; a new course calls it
-  off too.
+  (see [Supplies](#supplies)). The order can be given and called off at any
+  time on the way, at no cost; see
+  [Orders for the arrival](#orders-for-the-arrival).
 - If another ship of ours was faster, the people join that colony if it has
   room for all of them. If not, or if the world turns out to be the home of a
   civilization, the ship waits in orbit and a message says why.
