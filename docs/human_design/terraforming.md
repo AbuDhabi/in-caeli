@@ -67,3 +67,12 @@ Technology eventually unlocks the ability to terraform worlds for suitability to
     - Affected by lack or presence of magnetic field.
     - Facility responsible: Magnetic field generator (requires extra life support output).
 
+### Terraforming modules
+
+Ships equipped with terraforming modules can deploy (similar to founding a colony) into an an atmospheric 
+processor (and a relay facility if the ship has a relay module) on a world. This creates an empty colony
+with no infrastructure or population, but the atmospheric processor is automated and can function as though
+it had 50k people running it. To upgrade the colony to a proper one, one needs to send an actual colony
+ship, in which case the colony gains infrastructure (and population if it was loaded) and retains the 
+atmospheric processor (it is converted to a regular one).
+

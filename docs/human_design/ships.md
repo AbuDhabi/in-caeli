@@ -64,6 +64,7 @@ worlds (since surfaceless worlds cannot be colonized otherwise) with a fuel refi
 46. Crew quarters, provides living space for crew, various modules require crew to operate.
 47. Cargo hold, provides space to move trade goods around.
 48. Waste recycling, reduces supply consumption; possibly to zero with enough of them.
+49. Terraformer, allows deploying the ship on a world into an automated atmospheric processor; very large.
 
 ## Orbital habitats
 
