@@ -3,7 +3,6 @@ package game
 import (
 	"image/color"
 	"math"
-	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -52,17 +51,9 @@ type systemMap struct {
 	dragging     bool
 	lastX, lastY int // cursor position at the previous Update while dragging
 
-	boxing       bool    // the left button is held after a press on the map
-	boxX0, boxY0 float64 // where the press was, px
-	boxX1, boxY1 float64 // the cursor now, px
+	box selectBox
 
 	clickedAt uint64 // Update count at the last click while picking a destination
-}
-
-// boxed reports whether the held left button has dragged a selection box.
-func (m *systemMap) boxed() bool {
-	min := boxMin * m.g.scale
-	return m.boxing && (math.Abs(m.boxX1-m.boxX0) > min || math.Abs(m.boxY1-m.boxY0) > min)
 }
 
 func newSystemMap(g *Game) *systemMap {
@@ -181,7 +172,7 @@ func (m *systemMap) Update() error {
 			}
 		}
 	} else if g.in.Pressed && mouseIn {
-		m.boxing, m.boxX0, m.boxY0 = true, sx, sy
+		m.box = selectBox{on: true, x0: sx, y0: sy, seen: g.updates}
 		if id := m.shipAt(sx, sy, 8*g.scale); id != 0 {
 			g.setShips(pickShips(nil, g.selectedShips(), g.ship, id, add, false))
 			g.selected = sim.NoBody
@@ -189,23 +180,7 @@ func (m *systemMap) Update() error {
 			g.selected, g.ship, g.ships = m.bodyAt(sx, sy), 0, nil
 		}
 	}
-	m.boxX1, m.boxY1 = sx, sy
-	if m.boxing && !g.in.Held {
-		if ids := shipsInBox(m.shipViews(), m.boxX0, m.boxY0, m.boxX1, m.boxY1); m.boxed() && len(ids) > 0 {
-			if add {
-				sel := g.selectedShips()
-				for _, id := range ids {
-					if !slices.Contains(sel, id) {
-						sel = append(sel, id)
-					}
-				}
-				ids = sel
-			}
-			g.setShips(ids)
-			g.selected = sim.NoBody
-		}
-		m.boxing = false
-	}
+	g.updateBox(&m.box, m.shipViews, add)
 
 	if !ebiten.IsKeyPressed(ebiten.KeyControl) && !g.typing {
 		m.handleKeys()
@@ -323,11 +298,7 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	}
 
 	m.drawShips(dst)
-	if m.boxed() {
-		x0, y0 := float32(min(m.boxX0, m.boxX1)), float32(min(m.boxY0, m.boxY1))
-		vector.StrokeRect(dst, x0, y0, float32(math.Abs(m.boxX1-m.boxX0)), float32(math.Abs(m.boxY1-m.boxY0)),
-			float32(m.g.scale), colorSelection, false)
-	}
+	m.box.draw(dst, m.g.scale)
 	m.drawFleets(dst, vs)
 
 	// Labels: selected body first, then in ID order (star, planets, moons).

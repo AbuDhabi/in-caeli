@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -34,6 +35,78 @@ func TestShipsInBox(t *testing.T) {
 	vs := []shipView{{id: 1, x: 10, y: 10}, {id: 2, x: 50, y: 20}, {id: 3, x: 30, y: 80}}
 	if got := shipsInBox(vs, 60, 0, 0, 40); !slices.Equal(got, []sim.ShipID{1, 2}) {
 		t.Errorf("got %v, want [1 2]", got)
+	}
+}
+
+// On the galaxy map a click or a box selects the ships at a star and those in
+// warp, and the button of F7 counts them.
+func TestSelectShipsOnGalaxyMap(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navGalaxy
+	g.relayout()
+	w, m := g.world, g.screens[navGalaxy].(*galaxyMap)
+	mouse := func(x, y float64, pressed, held bool) {
+		t.Helper()
+		g.updates++
+		g.in.X, g.in.Y, g.in.Pressed, g.in.Held = x, y, pressed, held
+		if err := m.Update(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mouse(-1, -1, false, false) // lays the map out
+	home := w.HomeSystem()
+	hx, hy := w.GalaxyPosition(home)
+	for i := range w.Ships[:2] { // half way through warp together
+		w.Ships[i].Trip = &sim.Trip{Target: w.Home, Arrive: 1000, FTL: &sim.FTL{From: home, To: home, FromX: hx, FromY: hy, ToX: hx + 4, ToY: hy,
+			Out: sim.Trip{Arrive: w.Time - 100}, In: sim.Trip{Depart: w.Time + 100, Arrive: w.Time + 200}}}
+	}
+	m.cam.X, m.cam.Y, m.cam.Zoom = hx, hy, 0.01
+	vs := m.shipViews()
+	warp, orbit := vs[0], vs[2]
+	if warp.x == orbit.x || vs[1] != (shipView{2, warp.x, warp.y, warp.tx, warp.ty}) || len(shipsAt(vs, orbit.x, orbit.y, 1)) != len(vs)-2 {
+		t.Fatalf("ships at %+v", vs)
+	}
+	check := func(name string, want int, label string) {
+		t.Helper()
+		if got := len(g.selectedShips()); got != want || g.navLabel(navFleets) != label {
+			t.Errorf("%s: %d ships, want %d; button %q", name, got, want, g.navLabel(navFleets))
+		}
+	}
+	mouse(warp.x, warp.y, true, true)
+	mouse(warp.x, warp.y, false, false)
+	check("click", 2, "F7 Fleets (2)")
+
+	mouse(orbit.x+200, orbit.y-100, true, true)
+	check("press on empty space", 0, "F7 Fleets")
+	mouse(orbit.x-20, orbit.y+5, false, true)
+	mouse(orbit.x-20, orbit.y+5, false, false)
+	check("box around the home ships", len(vs)-2, fmt.Sprintf("F7 Fleets (%d)", len(vs)-2))
+
+	// A double click on the star opens its map; the box does not go on after.
+	sx, sy := m.cam.WorldToScreen(hx, hy)
+	mouse(sx, sy, true, true)
+	mouse(sx, sy, false, false)
+	if g.star != home {
+		t.Errorf("star %d selected", g.star)
+	}
+	mouse(sx, sy, true, true)
+	if g.current != navSystem {
+		t.Errorf("on screen %d", g.current)
+	}
+	g.updates += 100
+	mouse(sx+300, sy-300, false, false)
+	check("back on the map", 0, "F7 Fleets")
+}
+
+func TestToggleShips(t *testing.T) {
+	for _, tt := range []struct{ sel, ids, want []sim.ShipID }{
+		{nil, []sim.ShipID{1, 2}, []sim.ShipID{1, 2}},
+		{[]sim.ShipID{3, 1}, []sim.ShipID{1, 2}, []sim.ShipID{3, 1, 2}},
+		{[]sim.ShipID{3, 1, 2}, []sim.ShipID{1, 2}, []sim.ShipID{3}},
+	} {
+		if got := toggleShips(tt.sel, tt.ids); !slices.Equal(got, tt.want) {
+			t.Errorf("%v with %v: %v, want %v", tt.sel, tt.ids, got, tt.want)
+		}
 	}
 }
 

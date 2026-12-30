@@ -1025,4 +1025,7 @@ Goal: the ship selection and orders of
 - [x] **M21.2 F7 and maps.** The columns for orders here and elsewhere, picking by
   double click, Shift on the system map, the number of selected ships on the button.
   Done when: tests pick destinations on both maps and give and cancel an order.
-- [ ] **M21.3 Screens.** They wait for a human to look at them.
+- [x] **M21.3 Ships on the galaxy map.** A mark for the ships in each system, selected
+  by click, box and Shift.
+  Done when: tests select ships in orbit and in warp, and count them on the button.
+- [ ] **M21.4 Screens.** They wait for a human to look at them.

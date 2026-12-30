@@ -109,7 +109,7 @@ the details panel overlays the main view instead.
 | Key | Screen | Purpose |
 |-----|--------|---------|
 | F1 | System map | Orbits, bodies, ships and stations of one star system; enemy fleets are red diamonds below their body |
-| F2 | Galaxy map | Star systems, known routes, territory, fleets in FTL transit |
+| F2 | Galaxy map | Star systems, known routes, territory, our ships in systems and in warp |
 | F3 | Colonies | Table of our colonies and those that left us, not of alien worlds: name, kind (surface or habitat type), population and limit, habitability, richness, workers in each job, industry and research points, the faction in power, stability and loyalty in words with their causes as tooltips, contact. The jobs' columns are headed by their icons. A habitat shows no habitability. Click a row to select the colony's body; double click opens the colony on F4. Built. |
 | F4 | Economy | One colony: its jobs, society, facilities and projects. See [Economy screen](#economy-screen-f4). |
 | F5 | Research | One column per field: the field's label with a focus switch, and its progress bar, above its technologies in line order: a filled slot with its icon for each known one (tooltip: field, sub-area, core or start, effect), an empty slot for each one not known, missed or not reached yet; the column header gives known of all; each column scrolls. The focus switch is on for at most one field; its tooltip says that focus doubles this field, halves the others and loses a quarter of all points. The top shows research points a day, the mode of the focus automation and, in Advised mode, a button that accepts its proposal. Built. |
@@ -152,6 +152,13 @@ observatories get closer.
   M red), sized by brightness. An unresolved binary shows as one star.
 - Shows explored status, owned systems, known alien territory, and ships in
   warp at their current positions with their course lines.
+- Our other ships are one mark above the star of their system, with their
+  number if there is more than one; so are ships that travel through warp
+  together. If only some of them are selected, it says how many, "2 of 7".
+- Ships are selected as on the system map: a click on a mark selects all its
+  ships, and a box all ships of the marks in it; Shift or Ctrl adds them, and a
+  click with either on a mark that is selected already removes its ships. A plain click
+  elsewhere clears the selection.
 - Selecting a system shows its summary in the details panel; double click
   opens its system map (explored systems only).
 - As implemented (M7): explored systems have a thin ring, systems with a
@@ -304,8 +311,8 @@ there at first. A line at the top of the window says so while it lasts.
 | Input | Action |
 |-------|--------|
 | Left click | Select object |
-| Shift or Ctrl+left click | Add a ship to the selection, or remove it (system map) |
-| Left drag | Select the ships in the box; with Shift or Ctrl, add them (system map) |
+| Shift or Ctrl+left click | Add a ship to the selection, or remove it (system map); all ships of a mark (galaxy map) |
+| Left drag | Select the ships in the box; with Shift or Ctrl, add them (both maps) |
 | Double click | Open object (body detail, system map) |
 | Right click | Context menu: orders for selected ships, actions on target |
 | Right drag, middle drag | Pan |

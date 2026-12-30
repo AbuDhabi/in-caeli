@@ -16,7 +16,6 @@ import (
 
 var (
 	colorVisited = color.RGBA{0x50, 0x60, 0x80, 0xff}
-	colorWarp    = color.RGBA{0x6a, 0x5c, 0x30, 0xff}
 	colorAlien   = color.RGBA{0xc0, 0x50, 0xd0, 0xff}
 )
 
@@ -24,13 +23,14 @@ var (
 // double click (0.4 s).
 const doubleClickUpdates = 24
 
-// galaxyMap (F2) shows the detected star systems and ships in warp. Its
+// galaxyMap (F2) shows the detected star systems and our ships. Its
 // camera works in light-years.
 type galaxyMap struct {
 	g            *Game
 	cam          Camera
 	dragging     bool
 	lastX, lastY int
+	box          selectBox
 	frame        int           // Updates so far
 	lastClick    int           // frame of the last click on a system
 	labels       []galaxyLabel // Draw's reused label buffer
@@ -116,7 +116,25 @@ func (m *galaxyMap) Update() error {
 			g.itemTip = g.pickTip(w.Systems[id].Name, id)
 		}
 	}
-	if g.in.Pressed && mouseIn {
+	// The left button works on ships as on the system map.
+	add := ebiten.IsKeyPressed(ebiten.KeyControl) || ebiten.IsKeyPressed(ebiten.KeyShift)
+	onStar := g.in.Pressed && mouseIn // the click is for a system or none
+	if onStar && !g.picking {
+		m.box = selectBox{on: true, x0: sx, y0: sy, seen: g.updates}
+		if ids := shipsAt(m.shipViews(), sx, sy, 8*g.scale); len(ids) > 0 {
+			if add {
+				ids = toggleShips(g.selectedShips(), ids)
+			}
+			g.setShips(ids)
+			g.selected, g.star, onStar = sim.NoBody, -1, false
+		} else if add {
+			onStar = false
+		} else {
+			g.setShips(nil)
+		}
+	}
+	g.updateBox(&m.box, m.shipViews, add)
+	if onStar {
 		prev := g.star
 		g.star = m.systemAt(sx, sy)
 		if g.star >= 0 {
@@ -214,28 +232,8 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 			labels = append(labels, galaxyLabel{s.Name, x + r + 3*scale, y - size/2})
 		}
 	}
-	// Ships in warp at their last known positions, with course lines.
-	for i := range w.Ships {
-		sh, age := w.KnownShip(&w.Ships[i])
-		t := w.Time - age
-		p := w.ShipPlace(sh, t)
-		if !p.Warp {
-			continue
-		}
-		x, y := c.WorldToScreen(p.GX, p.GY)
-		f := sh.Trip.FTL
-		tx, ty := c.WorldToScreen(f.ToX, f.ToY)
-		vector.StrokeLine(dst, float32(x), float32(y), float32(tx), float32(ty), float32(scale), colorWarp, true)
-		var tri vector.Path
-		s := 4 * float32(scale)
-		tri.MoveTo(float32(x), float32(y)-s)
-		tri.LineTo(float32(x)+s, float32(y)+s)
-		tri.LineTo(float32(x)-s, float32(y)+s)
-		tri.Close()
-		op := &vector.DrawPathOptions{AntiAlias: true}
-		op.ColorScale.ScaleWithColor(colorShip)
-		vector.FillPath(dst, &tri, &vector.FillOptions{}, op)
-	}
+	labels = m.drawShips(dst, labels)
+	m.box.draw(dst, scale)
 	for _, l := range labels {
 		ui.DrawText(dst, l.text, g.p.Fonts.Regular, l.x, l.y, size, colorLabel)
 	}
