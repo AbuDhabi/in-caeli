@@ -75,7 +75,11 @@ its size alone, except at habitability 0: there it takes
   [infrastructure](economy.md#infrastructure), which raises output instead.
   There are no other thresholds: colonies do not change type, and life support
   needs fall evenly.
-- The bands belong to the species. Humans are the only one so far.
+- The bands belong to the species. The numbers here are for humans. For
+  [another species](life.md#subject-species) the gravity, temperature and pressure of
+  its home world take the place of 1 g, 288 K and 1 atm: the limits of gravity
+  and pressure and the oxygen it needs scale with them. Body details give the
+  habitability for humans, and below it that for each species in our polity.
 - Body details list what lowers habitability, worst first, with what fixing
   each one alone would gain. If starlight keeps an atmospheric processor from a mild
   temperature, they say how close it can get, and count only that. A world at 0
@@ -125,6 +129,9 @@ Changes the air toward three targets the player sets:
   strength that brings the world closest to 288 K. While its water is frozen
   the greenhouse target is at least what melts the ice. The player can set
   each by hand.
+- On a world with people of [another species](life.md#subject-species) the automatic
+  pressure and temperature are those of the species of our most populous colony there.
+  All processors on the world follow it, so that they do not undo each other's work.
 - With automatic allocation, a fifth of the workers that the needs leave over
   become surplus while there is work (see
   [economy.md](economy.md#allocation-automation)). An unstable world gives

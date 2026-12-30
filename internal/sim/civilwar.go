@@ -56,14 +56,14 @@ func (c *Colony) rebels() float64 {
 // rebelMilitia returns the strength of the militia of the rebels at c without
 // losses. Both sides hold fortifications.
 func (w *World) rebelMilitia(c *Colony) float64 {
-	return garrisonPeople * c.rebels() * float64(c.Population()) * w.fort(c)
+	return garrisonPeople * c.rebels() * float64(c.Population()) * w.citizen(c)
 }
 
 // RebelStrength returns the strength of the rebels at c with technology, which
 // they have in common with us.
 func (w *World) RebelStrength(c *Colony) float64 {
-	cw := c.CivilWar
-	return (max(0, w.rebelMilitia(c)-cw.Loss) + landing(c, cw.Army+cw.RobotArmy, cw.Marines+cw.RobotMarines)*w.fort(c)) * w.defenderFactor(c)
+	cw, own := c.CivilWar, w.Prowess(c.Species) // they were trained here
+	return (max(0, w.rebelMilitia(c)-cw.Loss) + landing(c, cw.Army*own+cw.RobotArmy, cw.Marines*own+cw.RobotMarines)*w.fort(c)) * w.defenderFactor(c)
 }
 
 // lowStability returns how far colony c is below civilWarBelow, 0 to 1.

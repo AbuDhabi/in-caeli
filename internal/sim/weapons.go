@@ -374,7 +374,7 @@ func (w *World) boarders(ships []*Ship) float64 {
 	n := 0.0
 	for _, s := range ships {
 		if s.boards() {
-			n += s.Marines + s.RobotMarines
+			n += s.Marines*w.skill(s.force(UnitMarines)) + s.RobotMarines
 		}
 	}
 	return n * marineSpace * w.troopFactor()
@@ -430,7 +430,8 @@ func (c ReturnMarines) apply(w *World) error {
 
 // fleetGuard returns the strength that defends the last warship of f.
 func (w *World) fleetGuard(f *Fleet) float64 {
-	return (fleetCrew + min(f.Marines, fleetGuard)*marineSpace) * alienFactor(w.polity(f.Polity))
+	p := w.polity(f.Polity)
+	return (fleetCrew + min(f.Marines, fleetGuard)*marineSpace) * p.Species.prowess() * alienFactor(p)
 }
 
 // boarded has the marines of fleet f take our ship s if it is crippled and
@@ -438,8 +439,9 @@ func (w *World) fleetGuard(f *Fleet) float64 {
 func (w *World) boarded(s *Ship, f *Fleet) bool {
 	p := w.polity(f.Polity)
 	n := min(f.Marines, fleetGuard)
-	theirs := n * marineSpace * alienFactor(p)
-	ours := (float64(s.Crew) + (s.Marines+s.RobotMarines)*marineSpace + (s.Army+s.RobotArmy)*armyStrength) * w.PlayerFactor()
+	theirs := n * marineSpace * p.Species.prowess() * alienFactor(p)
+	ours := (float64(s.Crew)*w.Prowess(s.Species) + (s.Marines*w.skill(s.force(UnitMarines))+s.RobotMarines)*marineSpace +
+		(s.Army*w.skill(s.force(UnitArmy))+s.RobotArmy)*armyStrength) * w.PlayerFactor()
 	if s.HP <= 0 || s.HP > crippled*s.Stats.HP || theirs <= ours {
 		return false
 	}

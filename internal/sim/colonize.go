@@ -11,7 +11,8 @@ import (
 // colonists leaves its crew, and an automated ship without colonists founds an
 // empty colony that people can join later. The colony module leaves an
 // entanglement relay (human), and the ship is used up. A terraformer deployed
-// there before becomes part of the colony (human).
+// there before becomes part of the colony (human). Each species has its own
+// colony on a world.
 type FoundColony struct {
 	Ship ShipID
 }
@@ -32,15 +33,19 @@ func (c FoundColony) apply(w *World) error {
 	}
 	w.land(s.Body, "our colonists settled on their world")
 	body := &w.Bodies[s.Body]
-	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
 	col := Colony{ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: Surface, Construction: Automatic}
-	old := w.SurfaceColony(s.Body) // a deployed terraformer, or nil
+	old := w.outpost(s.Body) // a deployed terraformer, or nil
+	stranded := int64(0)
 	if old != nil {
+		stranded = old.Population()
 		col = *old
 		col.Outpost, col.Silent, col.Pops = false, nil, slices.Clone(old.Pops)
 	}
-	col.addPeople(people)
-	people = col.Population() // with the crew of the terraformer
+	if people := s.Colonists + int64(s.Crew); people > 0 { // the crew stays: the ship is used up
+		w.adopt(&col, s.Founders())
+		col.addPeople(people + stranded - col.Population())
+	}
+	people := col.Population()
 	col.Faction = w.Ruling()
 	col.Milestone = milestoneBelow(people)
 	col.Infrastructure = infraMargin * float64(s.Stats.PeopleCapacity()+int64(s.Stats.Crew))
@@ -84,16 +89,22 @@ func (w *World) CanColonize(s *Ship, b BodyID) error {
 	if !w.Bodies[b].Kind.IsSolid() {
 		return fmt.Errorf("%s has no solid surface: only habitats can be built there", w.Bodies[b].Name)
 	}
-	if c := w.SurfaceColony(b); c != nil && !(c.Outpost && c.Owner == 0) {
+	if w.surfaceOf(b, s.Founders()) != nil && w.outpost(b) == nil {
 		return fmt.Errorf("%s already has a colony", w.Bodies[b].Name)
 	}
 	return w.knownNatives(b)
 }
 
+// outpost returns the deployed terraformer of ours on body b that no colony ship
+// has reached yet, or nil.
+func (w *World) outpost(b BodyID) *Colony {
+	return w.ownAt(b, func(c *Colony) bool { return c.Outpost })
+}
+
 // knownNatives returns why the player cannot land anything that stays on body
 // b, as far as they know who lives there, or nil.
 func (w *World) knownNatives(b BodyID) error {
-	if n := w.NativeColony(b); n != nil && n.Owner != 0 && w.polity(n.Owner).Contact != NoContact {
+	if n := w.strangers(b); n != nil && w.polity(n.Owner).Contact != NoContact {
 		return w.sharesNot(b)
 	}
 	return nil
@@ -102,7 +113,7 @@ func (w *World) knownNatives(b BodyID) error {
 // land notes what those who come to stay on body b find: the lay of the land,
 // and who lives there. how tells of a first contact.
 func (w *World) land(b BodyID, how string) {
-	if n := w.NativeColony(b); n != nil && n.Owner != 0 {
+	if n := w.strangers(b); n != nil {
 		w.meet(w.polity(n.Owner), how)
 	}
 	if int(b) < len(w.Surveys) && w.Surveys[b].Level < LandedSurvey {
@@ -142,13 +153,13 @@ func (c DeployTerraformer) apply(w *World) error {
 		w.Colonies = append(w.Colonies, Colony{ID: id, Name: w.Bodies[s.Body].Name, Body: s.Body, Type: Surface, Outpost: true,
 			Construction: Automatic, Faction: w.Ruling(), Milestone: milestoneBelow(int64(s.Crew))})
 		col = &w.Colonies[id]
-		col.addPeople(int64(s.Crew))
+		w.settle(col, int64(s.Crew), s.Species)
 		w.startSociety(col)
 		w.event(EventColonyFounded, col.ID, false, "Deployed an atmospheric processor on %s", col.Name)
 	} else if col.Owner != 0 { // it left while out of contact
 		return fmt.Errorf("%s is not ours any more", col.Name)
 	} else {
-		col.addPeople(int64(s.Crew))
+		w.settle(col, int64(s.Crew), s.Species)
 		col.Queue = slices.DeleteFunc(col.Queue, func(it BuildItem) bool { return it.Builds(Processor) || s.Stats.Relay && it.Builds(Relay) })
 		w.event(EventConstructionDone, col.ID, false, "%s: %s became its atmospheric processor", col.Name, s.Name)
 	}
@@ -163,8 +174,8 @@ func (c DeployTerraformer) apply(w *World) error {
 // species in our polity.
 func (w *World) DeploySite(b BodyID) *Colony {
 	c := w.SurfaceColony(b)
-	if n := w.NativeColony(b); c == nil && n != nil && n.Owner == 0 {
-		return n
+	if c == nil {
+		return w.ownAt(b, func(c *Colony) bool { return c.Type == Surface })
 	}
 	return c
 }
@@ -216,17 +227,17 @@ func (c Settle) apply(w *World) error {
 	if err != nil {
 		return err
 	}
-	if err := w.humansOnly(col); err != nil {
-		return err
-	}
 	n := s.Colonists
 	if n == 0 {
 		return fmt.Errorf("%s carries no colonists", s.Name)
 	}
-	if float64(col.Population()+n) > col.capacity(w) {
+	if err := w.Accepts(col, s.Settlers); err != nil {
+		return err
+	}
+	if float64(col.Population()+n) > w.roomFor(col, s.Settlers) {
 		return fmt.Errorf("%s has no room for %s more", col.Name, formatPeople(n))
 	}
-	col.addPeople(n)
+	w.settle(col, n, s.Settlers)
 	s.Colonists = 0
 	w.event(EventColonyFounded, col.ID, false, "%s: %s brought %s colonists", col.Name, s.Name, formatPeople(n))
 	return nil
@@ -244,7 +255,7 @@ func (w *World) docked(s *Ship, id ColonyID) (*Colony, error) {
 	return col, nil
 }
 
-// addPeople adds n people who come from elsewhere to colony c. Humans who end up
+// addPeople adds n people who come from elsewhere to colony c. Those who end up
 // in a colony of another species, such as a crew, are too few to matter there.
 func (c *Colony) addPeople(n int64) {
 	if n <= 0 {
@@ -278,8 +289,8 @@ func (c LoadColonists) apply(w *World) error {
 	if err != nil {
 		return err
 	}
-	if err := w.humansOnly(col); err != nil {
-		return err
+	if s.Colonists > 0 && s.Settlers != col.Species {
+		return fmt.Errorf("%s carries people of another species than those of %s", s.Name, col.Name)
 	}
 	room := s.Stats.PeopleCapacity() - s.Colonists
 	if room <= 0 {
@@ -289,5 +300,6 @@ func (c LoadColonists) apply(w *World) error {
 		return fmt.Errorf("%s has too few people to spare %s", col.Name, formatPeople(room))
 	}
 	s.Colonists += col.takePeople(room)
+	s.Settlers = col.Species
 	return nil
 }

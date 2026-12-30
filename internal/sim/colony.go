@@ -59,6 +59,7 @@ type Colony struct {
 
 	Owner     PolityID // 0 is the player
 	Species   PolityID // the polity whose species lives here; 0 for humans
+	Settled   bool     // people of that species came here on our ships; we did not conquer or uplift them
 	Stability float64  // 0 to 100
 	Unrest    UnrestStage
 	Faction   Faction // in power here

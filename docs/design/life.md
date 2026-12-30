@@ -192,7 +192,8 @@ to process them, and the right minds (human). F8 names what is missing at levels
 The people of alien polities live in colonies like ours.
 
 - Each system that a polity holds has **one colony** (decision, human): the home
-  world, or in a claimed system the most habitable solid world that nobody has.
+  world, or in a claimed system the solid world that nobody has and that suits
+  [their needs](#subject-species) best.
   It appears when the bodies of the system do. A claim starts with 100 million
   people.
 - They follow the same [population limit](economy.md#population-limit) as ours
@@ -222,26 +223,64 @@ Alien worlds are bombarded and invaded like human ones, see
 
 - **Mixed worlds** (human): a world can have a colony of humans and one of its
   natives, each with its own people, limit, facilities and government. Nobody
-  moves between them. A colony ship founds the human one, also on the world of a
+  moves between them. There can be more, one for each species. A colony ship founds the human one, also on the world of a
   species of level 4 or 5 that is still independent, unless we are at war.
-- Their colony is run like any other, with these differences: its habitability on
-  their home world is 90 and nothing there strains their health; it trains no
-  armies or marines, though it can build robots, and gives no colonists; no
-  processor can change their world.
+- Their colony is run like any other. What its people do elsewhere is in
+  [Subject species](#subject-species).
 - With a colony of humans on the same world it
   [exchanges trade goods](economy.md#trade-goods), without ships (human).
 - Its loyalty loses 15 for being ruled by another species, and 15 more until a
-  colony of humans lives on the same world (human).
+  colony of humans lives on the same world (human). The second does not count where
+  they came as our colonists: nobody conquered them there.
 - Each point of a trait changes something there (tune):
 
 | Trait | Per point |
 |-------|-----------|
 | Sociality | industry +10% |
-| Hierarchy | stability +5 |
-| Risk | strength of the militia +25% |
+| Hierarchy | stability +5; strength of militia and soldiers +10% |
+| Risk | strength of militia and soldiers +25% |
 | Xenophobia | loyalty −5 |
 | Time horizon | research +10% |
 | Expansion | births +20% |
+
+### Subject species
+
+People of a species that is part of our polity serve and settle like humans
+(human). Code: `internal/sim/species.go`.
+
+- **Ships** take their people from the colony with the shipyard: crew, colonists
+  and passengers are of its species (human). Ship details name them if they are
+  not human. Missing crew is replaced by the same species if a colony of it is at
+  the body, else by whoever lives there; the crew counts as the species of
+  most of it.
+- **Colonists and passengers** aboard one ship are of one species. A liner built
+  by humans can load others, once it is empty.
+- **Species live apart**, one colony for each on a world (human). People
+  join only colonies of their own species. An empty colony or habitat is for the
+  first who come, and open to all again once the last of them has gone. The
+  few in a crew who join a colony of others blend in.
+- A colony ship founds a colony of its colonists' species, or of its crew's without
+  colonists, also on a world where others of ours live. It is named after both:
+  "Mars (Farfolk)". An empty colony counts as one of humans.
+- **Resettlement**, with and without ships, works for their colonies, too. Each
+  species goes only where it is accepted.
+- **Soldiers** are of the species of the colony that trained them, wherever they
+  serve (human). Boldness and discipline make them stronger or weaker (human:
+  bonuses and penalties), from ×0.4 to ×1.8: `(1 + 0.25 × risk) × (1 + 0.1 ×
+  hierarchy)` (tune). The same goes for their militia, their crews in a boarding,
+  and the troops of alien polities. Robots are the same whoever builds them.
+  Demobilized away from their own people, they go back to the colony that
+  trained them.
+- **Needs**: a species is made for the gravity, temperature and air pressure of its
+  home world, which take the place of 1 g, 288 K and 1 atm in the
+  [habitability](terraforming.md#habitability) and
+  [health](terraforming.md#health) of its colonies. Water and radiation
+  count as for humans. As long as nobody has seen the home world, the needs of
+  humans stand in for them.
+- [Terraforming](terraforming.md#atmospheric-processor) aims at the needs of the
+  species with the most people on the world.
+- Their home world is no exception any more: it is about 95 to 100 for them, and
+  terraforming it for others harms them.
 
 ### Uplift
 
@@ -356,4 +395,7 @@ Code: `internal/gen/galaxy.go` (placement, species), `internal/sim/civ.go`
 ## Open questions
 
 - Should ruled aliens have factions of their own? Now they have ours.
+- Home worlds of aliens are drawn like an Earth-like one of the player (273 to 302 K,
+  0.8 to 1.2 g, 0.7 to 1.5 atm), so their needs are close to ours. Should there be
+  stranger ones?
 - Disease and contamination events from compatible life: how often, how bad?

@@ -55,14 +55,14 @@ func (w *World) chooseBuild(c *Colony) (FacilityType, bool) {
 		wants bool
 	}{
 		{Relay, w.lacksRelay(c)},
-		{Processor, b.Biosphere < Microbial && w.HabitabilityAtTargets(c) > b.Habitability},
+		{Processor, b.Biosphere < Microbial && w.HabitabilityAtTargets(c) > w.Habitability(c)},
 		{Shipyard, true},
 		{Refinery, true},
 		{AutomatedMine, true},
 		{Fortifications, true},
 		{DefenseLaser, true},
 		{Munitions, true},
-		{FieldGenerator, w.radiationHurts(b)},
+		{FieldGenerator, w.radiationHurts(b, w.speciesNeeds(c.Species))},
 	} {
 		if x.wants && w.FacilityAvailable(x.t) && w.SuitsSite(c, x.t) == nil && w.BuildDays(c, x.t) <= maxAutoBuild {
 			return x.t, true
@@ -84,9 +84,9 @@ func (w *World) lacksRelay(c *Colony) bool {
 	})
 }
 
-// radiationHurts reports whether radiation costs b habitability that a
-// magnetic field would save.
-func (w *World) radiationHurts(b *Body) bool {
-	c := w.Conditions(b)
+// radiationHurts reports whether radiation costs b habitability for a species
+// with needs n that a magnetic field would save.
+func (w *World) radiationHurts(b *Body, n Needs) bool {
+	c := w.conditions(b, n)
 	return !b.Shielded() && c.Radiation > 0 && c.Habitability() > 0
 }

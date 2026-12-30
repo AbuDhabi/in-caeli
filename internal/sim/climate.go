@@ -85,27 +85,29 @@ type Conditions struct {
 	Gates                   []string // why nobody can live in the open there; empty if they can
 }
 
-// Conditions returns b's conditions under starlight light (Earth's is 1)
-// from a star of the given activity. hardy people bear more.
-func (b *Body) Conditions(light, activity float64, hardy bool) Conditions {
+// Conditions returns b's conditions for a species with needs n under starlight
+// light (Earth's is 1) from a star of the given activity. hardy people bear
+// more.
+func (b *Body) Conditions(n Needs, light, activity float64, hardy bool) Conditions {
 	var c Conditions
 	minG, maxG, minAtm, maxAtm := 0.05, 2.5, 0.1, 5.0
 	if hardy {
 		minG, maxG, minAtm, maxAtm = 0.03, 3, 0.05, 8
 	}
+	minG, maxG, minAtm, maxAtm = minG*n.Gravity, maxG*n.Gravity, minAtm*n.Pressure, maxAtm*n.Pressure
 	g, atm := b.Gravity(), b.atm()
 	if !b.Kind.IsSolid() {
 		c.Gates = append(c.Gates, "no solid surface")
 	} else {
 		if !(g >= minG && g <= maxG) {
-			c.Gates = append(c.Gates, fmt.Sprintf("gravity %.2g g, not %g to %g g", g, minG, maxG))
+			c.Gates = append(c.Gates, fmt.Sprintf("gravity %.2g g, not %.2g to %.2g g", g, minG, maxG))
 		}
 		if atm < minAtm || atm > maxAtm {
-			c.Gates = append(c.Gates, fmt.Sprintf("pressure %.2g atm, not %g to %g atm", atm, minAtm, maxAtm))
+			c.Gates = append(c.Gates, fmt.Sprintf("pressure %.2g atm, not %.2g to %.2g atm", atm, minAtm, maxAtm))
 		}
 	}
-	c.Temperature = warmth(b.Temperature)
-	if o := earthOxygen * b.Oxygen * atm; o <= oxygenToxic {
+	c.Temperature = warmth(b.Temperature, n.Temperature)
+	if o := earthOxygen * b.Oxygen * atm / n.Pressure; o <= oxygenToxic {
 		c.Air = clamp01((o - oxygenNone) / (oxygenEnough - oxygenNone))
 	}
 	c.Water = 0.5
@@ -120,9 +122,10 @@ func (b *Body) Conditions(light, activity float64, hardy bool) Conditions {
 	return c
 }
 
-// warmth returns how well people bear a temperature of t K, 0 to 1.
-func warmth(t float64) float64 {
-	return clamp01((coldestBand - math.Abs(t-idealTemp)) / (coldestBand - idealBand))
+// warmth returns how well people for whom ideal is best bear a temperature of t,
+// both in K, from 0 to 1.
+func warmth(t, ideal float64) float64 {
+	return clamp01((coldestBand - math.Abs(t-ideal)) / (coldestBand - idealBand))
 }
 
 func clamp01(x float64) float64 { return max(0, min(1, x)) }
@@ -157,13 +160,16 @@ func (c *Conditions) strain() []StrainPart {
 		{"lack of water", 0.1 * (1 - water)}, {"radiation", 0.15 * c.Radiation}}
 }
 
-// Conditions returns body b's conditions for people with today's technology.
-func (w *World) Conditions(b *Body) Conditions {
+// Conditions returns body b's conditions for humans with today's technology.
+func (w *World) Conditions(b *Body) Conditions { return w.conditions(b, Humans) }
+
+// conditions returns body b's conditions for a species with needs n.
+func (w *World) conditions(b *Body, n Needs) Conditions {
 	activity := 1.0
 	if s, _ := w.sun(b.ID); s != nil {
 		activity = s.Activity()
 	}
-	c := b.Conditions(w.Starlight(b.ID), activity, w.Research.Known[TechPantropy])
+	c := b.Conditions(n, w.Starlight(b.ID), activity, w.Research.Known[TechPantropy])
 	if w.Research.Known[TechRadioprotectiveGenes] {
 		c.Radiation = 0
 	}
@@ -216,18 +222,15 @@ func (w *World) HealthStrain(c *Colony) float64 {
 func (w *World) StrainParts(c *Colony) []StrainPart {
 	gravity := 0.0
 	var rest []StrainPart
-	if c.Species != 0 && w.Bodies[c.Body].Biosphere > Complex {
-		return nil // they evolved there
-	}
 	switch c.Type {
 	case StandardHabitat:
 		gravity = habitatGravity
 	case Surface:
-		b := &w.Bodies[c.Body]
+		b, n := &w.Bodies[c.Body], w.speciesNeeds(c.Species)
 		if g := b.Gravity(); g > 0 {
-			gravity = 0.15 * math.Abs(math.Log2(g))
+			gravity = 0.15 * math.Abs(math.Log2(g/n.Gravity))
 		}
-		cond := w.Conditions(b)
+		cond := w.conditions(b, n)
 		rest = cond.strain()
 	}
 	return append([]StrainPart{{"gravity", gravity * max(0, w.Modifier(ModGravityStrain))}}, rest...)
@@ -241,8 +244,8 @@ type HabitabilityProblem struct {
 	worst float64
 }
 
-// HabitabilityProblems lists what keeps body b's habitability below 100,
-// worst first.
+// HabitabilityProblems lists what keeps body b's habitability for humans below
+// 100, worst first.
 func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
 	var ps []HabitabilityProblem
 	c := w.Conditions(b)
@@ -263,9 +266,9 @@ func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
 	if b.Temperature < idealTemp {
 		text = fmt.Sprintf("cold, %.0f K", b.Temperature)
 	}
-	if best, ok := w.mildest(b.ID); ok && warmth(best.Temperature) < 1 {
+	if best, ok := w.mildest(b.ID); ok && warmth(best.Temperature, idealTemp) < 1 {
 		t := best.Temperature
-		f.Temperature = max(c.Temperature, warmth(t))
+		f.Temperature = max(c.Temperature, warmth(t, idealTemp))
 		if math.Abs(t-idealTemp) < math.Abs(b.Temperature-idealTemp)-1 {
 			text += fmt.Sprintf(", at best %.0f K", t)
 		}

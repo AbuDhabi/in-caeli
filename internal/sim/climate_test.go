@@ -104,7 +104,7 @@ func TestGates(t *testing.T) {
 	}
 	for _, k := range []BodyKind{KindGasGiant, KindIceGiant, KindSubNeptune} {
 		b := Body{Kind: k, Mass: EarthMass, Radius: EarthRadius, Pressure: StandardAtmosphere, Temperature: 288}
-		if c := b.Conditions(1, 1, true); c.Habitability() != 0 || len(c.Gates) != 1 {
+		if c := b.Conditions(Humans, 1, 1, true); c.Habitability() != 0 || len(c.Gates) != 1 {
 			t.Errorf("%v: %+v", k, c)
 		}
 	}

@@ -308,15 +308,15 @@ func (s *fleetsScreen) peopleRows(l *rowList) {
 	w := s.g.world
 	fleets := wholeFleets(w, s.g.selectedShips())
 	var bodies []sim.BodyID
-	aboard, room := map[sim.BodyID]int64{}, map[sim.BodyID]int64{}
 	for _, id := range s.g.selectedShips() {
-		if sh := w.Ship(id); sh.Trip == nil && sh.Silent == nil {
-			if !slices.Contains(bodies, sh.Body) {
-				bodies = append(bodies, sh.Body)
-			}
-			aboard[sh.Body] += sh.Colonists
-			room[sh.Body] += max(0, sh.Stats.PeopleCapacity()-sh.Colonists)
+		if sh := w.Ship(id); sh.Trip == nil && sh.Silent == nil && !slices.Contains(bodies, sh.Body) {
+			bodies = append(bodies, sh.Body)
 		}
+	}
+	// Species live apart: ships with others aboard have nothing to do there.
+	settles := func(o *sim.Ship, c *sim.Colony) bool { return o.Colonists > 0 && w.Accepts(c, o.Settlers) == nil }
+	loads := func(o *sim.Ship, c *sim.Colony) bool {
+		return o.Stats.PeopleCapacity() > o.Colonists && (o.Colonists == 0 || o.Settlers == c.Species)
 	}
 	for _, b := range bodies {
 		// skip leaves ships out that have nothing to do. A fleet leaves out only
@@ -330,17 +330,30 @@ func (s *fleetsScreen) peopleRows(l *rowList) {
 		}
 		for _, c := range w.OwnColonies(b) {
 			id := c.ID
-			if n := aboard[b]; n > 0 {
+			aboard, room := int64(0), int64(0)
+			for _, sid := range s.g.selectedShips() {
+				sh := w.Ship(sid)
+				if sh.Trip != nil || sh.Silent != nil || sh.Body != b {
+					continue
+				}
+				if settles(sh, c) {
+					aboard += sh.Colonists
+				}
+				if loads(sh, c) {
+					room += sh.Stats.PeopleCapacity() - sh.Colonists
+				}
+			}
+			if n := aboard; n > 0 {
 				s.orderButton(l, fmt.Sprintf("Settle %s people at %s", formatPeople(n), c.Name), "Moves the people into this colony. The ship stays.", func(o *sim.Ship) sim.Command {
-					if skip(o, o.Colonists == 0) {
+					if skip(o, !settles(o, &w.Colonies[id])) {
 						return nil
 					}
 					return sim.Settle{Ship: o.ID, Colony: id}
 				})
 			}
-			if n := room[b]; n > 0 {
+			if n := room; n > 0 {
 				s.orderButton(l, fmt.Sprintf("Load %s people from %s", formatPeople(n), c.Name), "Fills the free berths, if this colony has twice as many people.", func(o *sim.Ship) sim.Command {
-					if skip(o, o.Stats.PeopleCapacity() <= o.Colonists) {
+					if skip(o, !loads(o, &w.Colonies[id])) {
 						return nil
 					}
 					return sim.LoadColonists{Ship: o.ID, Colony: id}
@@ -551,8 +564,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	if sh.Trip != nil {
 		return from
 	}
-	here := w.SurfaceColony(sh.Body)
-	if (here == nil || here.Outpost) && w.Bodies[sh.Body].Kind.IsSolid() && sh.Stats.Colonists > 0 { // only colony modules found colonies
+	if w.CanColonize(sh, sh.Body) == nil {
 		l.button("Found colony here", foundColonyTip, sim.FoundColony{Ship: sh.ID})
 	}
 	if w.CanDeploy(sh, sh.Body) == nil {
@@ -844,7 +856,7 @@ const (
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
 	colonizeTip     = "Founds a colony as soon as it arrives. Uses up the ship."
-	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony. A terraformer deployed here before becomes the atmospheric processor of the colony."
+	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Each species has its own colony on a world. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony. A terraformer deployed here before becomes the atmospheric processor of the colony."
 	deployTip       = "Uses up the ship, which becomes an atmospheric processor, with an entanglement relay if it has one. A colony of ours there gets both, and the crew joins its people.\nOn an empty world it runs by itself, as if 50,000 people worked at it, toward the targets on F4. Nobody can live there until a colony ship founds a colony, which keeps the processor: a crew would be stranded and die. Native life dies when its world changes too much."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip

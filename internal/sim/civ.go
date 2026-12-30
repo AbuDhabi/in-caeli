@@ -44,6 +44,7 @@ type Species struct {
 	Ecology     string // the niche its ancestors filled
 	Psych       [NumPsych]int
 	Limit       string // what keeps it from reaching space on its own, or ""
+	Needs       Needs  // the conditions it is made for; zero until its home world exists
 }
 
 // ContactState is what the player and a polity know of each other.

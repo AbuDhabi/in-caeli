@@ -82,8 +82,8 @@ func TestConquest(t *testing.T) {
 	if partLoyal(w, c, "no humans on their world") != 0 {
 		t.Error("they still miss humans")
 	}
-	if applyNow(w, Mobilize{Colony: c.ID, Army: true}) == nil {
-		t.Error("aliens mobilized into human armies")
+	if err := applyNow(w, Mobilize{Colony: c.ID}); err != nil {
+		t.Errorf("no soldiers of theirs: %v", err)
 	}
 	for range 400 {
 		w.Tick()

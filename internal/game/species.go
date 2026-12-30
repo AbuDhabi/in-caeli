@@ -203,6 +203,10 @@ func polityLines(w *sim.World, p *sim.Polity) []string {
 	if w.TraitsKnown(p) {
 		lines = append(lines, fmt.Sprintf("  Psychology: %s. Ruled by %v.", traitText(p), p.Faction))
 	}
+	if w.TraitsKnown(p) && p.Species.Needs != (sim.Needs{}) {
+		n := p.Species.Needs
+		lines = append(lines, fmt.Sprintf("  They are at home at %.0f K, %.2g g and %.2g atm, and fight ×%.2g as well as humans.", n.Temperature, n.Gravity, n.Pressure, w.Prowess(p.ID)))
+	}
 	if limit := w.Limit(p); limit != "" && p.Info >= sim.InfoTraits {
 		lines = append(lines, "  They will never reach space on their own: "+limit+".")
 	}

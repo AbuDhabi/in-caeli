@@ -225,7 +225,7 @@ func TestInvade(t *testing.T) {
 		var ts []troops
 		for range n {
 			m, a := each, 0.0
-			ts = append(ts, troops{&a, &m})
+			ts = append(ts, troops{&a, &m, 1, 1})
 		}
 		return ts
 	}
@@ -252,10 +252,10 @@ func TestInvade(t *testing.T) {
 
 	c.Type = StandardHabitat
 	army, none := 1e6, 0.0
-	if strength(c, []troops{{&army, &none}}) != 0 {
+	if strength(c, []troops{{&army, &none, 1, 1}}) != 0 {
 		t.Error("an army storms a small habitat")
 	}
-	if a, m := 0.0, 1.0; strength(c, []troops{{&a, &m}}) != marineSpace {
+	if a, m := 0.0, 1.0; strength(c, []troops{{&a, &m, 1, 1}}) != marineSpace {
 		t.Error("marines are not at their best in a habitat")
 	}
 }

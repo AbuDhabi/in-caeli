@@ -20,10 +20,12 @@ type Ship struct {
 	Trip                  *Trip      // current trip, or nil
 	Task                  Task       // automated job
 	Crew                  int
-	Supplies              float64 // person-days
-	Propellant            float64 // kg
-	WarpFuel              float64 // t of helium-3
+	Species               PolityID // of the crew; 0 for humans
+	Supplies              float64  // person-days
+	Propellant            float64  // kg
+	WarpFuel              float64  // t of helium-3
 	Colonists             int64
+	Settlers              PolityID    // the species of the colonists; 0 for humans
 	Cargo                 float64     // t of trade goods aboard
 	CargoFrom             BodyID      // where they were made
 	NextTrade             Time        // when an idle freighter that found nothing to do looks again
@@ -74,9 +76,8 @@ func (w *World) launchAt(b BodyID, c *Colony, cl *ShipClass, s ClassStats, build
 	if c != nil {
 		id = c.ID
 		sh.Crew = int(c.takePeople(int64(s.Crew)))
-		if c.Species == 0 {
-			sh.Colonists = c.takePeople(s.Colonists)
-		}
+		sh.Colonists = c.takePeople(s.Colonists)
+		sh.Species, sh.Settlers = c.Species, c.Species // people of the species there (human)
 	}
 	sh.Supplies = s.Supplies
 	w.service(&sh)
@@ -91,7 +92,8 @@ func shipName(class string, id ShipID) string {
 }
 
 // service resupplies ship s, for free, if it is at a colony of ours that is
-// not blockaded, replaces missing crew if one there has twice as many people,
+// not blockaded, replaces missing crew if one there has twice as many people, if
+// possible of the same species,
 // and fills its tanks if one there has a fuel refinery: with propellant, and at
 // a gas or ice giant also with helium-3, which comes from nowhere else (human).
 // One with a munitions factory fills its magazines (human).
@@ -100,7 +102,15 @@ func (w *World) service(s *Ship) {
 		return
 	}
 	if n := int64(s.Stats.Crew - s.Crew); n > 0 {
-		if c := w.ownAt(s.Body, func(c *Colony) bool { return !c.Blockaded && c.Population() >= 2*n }); c != nil {
+		spares := func(c *Colony) bool { return !c.Blockaded && c.Population() >= 2*n }
+		c := w.ownAt(s.Body, func(c *Colony) bool { return c.Species == s.Species && spares(c) })
+		if c == nil {
+			c = w.ownAt(s.Body, spares)
+		}
+		if c != nil {
+			if n > int64(s.Crew) {
+				s.Species = c.Species // that of most of the crew
+			}
 			s.Crew += int(c.takePeople(n))
 		}
 	}

@@ -275,13 +275,14 @@ func (w *World) groundStep() {
 			continue
 		}
 		at, fire := map[BodyID][]troops{}, map[BodyID]float64{}
+		skill := p.Species.prowess()
 		var bodies []BodyID
 		for j := range w.Fleets {
 			if f := &w.Fleets[j]; f.Polity == p.ID && f.Body != NoBody {
 				if at[f.Body] == nil {
 					bodies = append(bodies, f.Body)
 				}
-				at[f.Body] = append(at[f.Body], troops{&f.Army, &f.Marines})
+				at[f.Body] = append(at[f.Body], troops{&f.Army, &f.Marines, skill, skill})
 				fire[f.Body] += f.Attack() * alienFactor(p)
 			}
 		}
@@ -313,7 +314,7 @@ func (w *World) groundStep() {
 			if at[s.Body] == nil {
 				bodies = append(bodies, s.Body)
 			}
-			at[s.Body] = append(at[s.Body], troops{&s.Army, &s.Marines}, troops{&s.RobotArmy, &s.RobotMarines})
+			at[s.Body] = append(at[s.Body], troops{&s.Army, &s.Marines, w.skill(s.force(UnitArmy)), w.skill(s.force(UnitMarines))}, troops{&s.RobotArmy, &s.RobotMarines, 1, 1})
 		}
 	}
 	for _, b := range bodies {
@@ -332,7 +333,11 @@ func (w *World) groundStep() {
 			c.GarrisonLoss = max(0, c.GarrisonLoss-garrisonRegain*w.fullMilitia(c))
 		}
 		if c.Species != 0 && c.Owner != noOwner && c.Population() == 0 {
-			w.extinct(c)
+			if c.Settled && c.Owner == 0 {
+				w.deserted(c)
+			} else {
+				w.extinct(c)
+			}
 		}
 		if full, _ := w.LaserHP(c); full > 0 && (c.Owner == 0 && !w.hostileAt(c.Body) || c.Owner != 0 && !w.armedAt(c.Body)) {
 			c.LaserDamage = min(max(0, c.LaserDamage-laserRegain*full), full)
@@ -340,15 +345,19 @@ func (w *World) groundStep() {
 	}
 }
 
-// troops are soldiers of a ship or alien fleet that lands.
-type troops struct{ army, marines *float64 }
+// troops are soldiers of a ship or alien fleet that lands, with what their
+// species multiplies their strength by.
+type troops struct {
+	army, marines           *float64
+	armySkill, marinesSkill float64
+}
 
 // strength returns the strength of landing troops ts at colony c, before
 // technology.
 func strength(c *Colony, ts []troops) float64 {
 	sum := 0.0
 	for _, t := range ts {
-		sum += landing(c, *t.army, *t.marines)
+		sum += landing(c, *t.army*t.armySkill, *t.marines*t.marinesSkill)
 	}
 	return sum
 }

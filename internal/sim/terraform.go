@@ -162,30 +162,36 @@ func (b *Body) setAir(t AirTarget, v float64) {
 }
 
 // AirGoal returns the target for t that colony c's atmospheric processor
-// works toward.
-func (w *World) AirGoal(c *Colony, t AirTarget) float64 { return w.airGoal(c, &w.Bodies[c.Body], t) }
+// works toward: that of the player, or what suits worldNeeds.
+func (w *World) AirGoal(c *Colony, t AirTarget) float64 {
+	return w.airGoal(c, &w.Bodies[c.Body], w.worldNeeds(c), t)
+}
 
-func (w *World) airGoal(c *Colony, b *Body, t AirTarget) float64 {
+// airGoal returns the target for t at colony c with world b, for a species with
+// needs n.
+func (w *World) airGoal(c *Colony, b *Body, n Needs, t AirTarget) float64 {
 	switch {
 	case c.Air[t].Manual:
 		return c.Air[t].Value
+	case t == AirPressure:
+		return min(n.Pressure, AirTargets[AirPressure].Max)
 	case t == AirGreenhouse:
-		return w.idealGreenhouse(b, w.airGoal(c, b, AirPressure))
+		return w.idealGreenhouse(b, n, w.airGoal(c, b, n, AirPressure))
 	}
 	return 1
 }
 
-// idealGreenhouse returns the greenhouse strength that brings b closest to
-// idealTemp at a pressure of atm. While its water is frozen it is at least
+// idealGreenhouse returns the greenhouse strength that brings b closest to the
+// temperature that needs n name at a pressure of atm. While its water is frozen it is at least
 // what melts the ice, which reflects sunlight; after that b stays warm with
 // less.
-func (w *World) idealGreenhouse(b *Body, atm float64) float64 {
+func (w *World) idealGreenhouse(b *Body, n Needs, atm float64) float64 {
 	air := greenhouseWarm * math.Pow(atm, greenhousePow)
 	if air == 0 {
 		return 1
 	}
 	light := w.Starlight(b.ID)
-	g := (idealTemp - EquilibriumTemperature(light, bareAlbedo)) / air
+	g := (n.Temperature - EquilibriumTemperature(light, bareAlbedo)) / air
 	if b.Water > 0 && b.frozen() {
 		g = max(g, (freezing+1-EquilibriumTemperature(light, bareAlbedo+iceAlbedo*b.Water))/air)
 	}
@@ -295,20 +301,22 @@ func (w *World) Terraforming(c *Colony) bool {
 	return false
 }
 
-// HabitabilityAtTargets returns the habitability of colony c's world once
+// HabitabilityAtTargets returns the habitability of colony c's world for its
+// people once
 // its air is at the targets, with the water and magnetic field of today.
 func (w *World) HabitabilityAtTargets(c *Colony) int {
-	b := w.atTargets(c)
-	cond := w.Conditions(&b)
+	b := w.atTargets(c, w.worldNeeds(c))
+	cond := w.conditions(&b, w.speciesNeeds(c.Species))
 	return cond.Habitability()
 }
 
-// atTargets returns the world of colony c as it will be then.
-func (w *World) atTargets(c *Colony) Body {
+// atTargets returns the world of colony c as it will be then, with automatic
+// targets for a species with needs n.
+func (w *World) atTargets(c *Colony, n Needs) Body {
 	b := w.Bodies[c.Body]
 	for range 2 { // the greenhouse target changes when the ice melts
 		for t := range NumAirTargets {
-			if goal := w.airGoal(c, &b, t); b.canChange(t, goal) == nil {
+			if goal := w.airGoal(c, &b, n, t); b.canChange(t, goal) == nil {
 				b.setAir(t, goal)
 			}
 		}
@@ -318,7 +326,7 @@ func (w *World) atTargets(c *Colony) Body {
 }
 
 // Improvable reports whether an atmospheric processor could raise the
-// habitability of body id above 0 with some targets that a player can set. What
+// habitability of body id for humans above 0 with some targets that a player can set. What
 // water and a magnetic field would add makes no difference to that.
 func (w *World) Improvable(id BodyID) bool {
 	b, ok := w.mildest(id)
@@ -346,10 +354,10 @@ func (w *World) mildest(id BodyID) (best Body, ok bool) {
 	for _, atm := range []float64{1, 5, 0.101} {
 		c := Colony{Body: id}
 		c.Air[AirPressure] = AirSetting{Manual: true, Value: atm}
-		if b := w.atTargets(&c); !ok || math.Abs(b.Temperature-idealTemp) < math.Abs(best.Temperature-idealTemp) {
+		if b := w.atTargets(&c, Humans); !ok || math.Abs(b.Temperature-idealTemp) < math.Abs(best.Temperature-idealTemp) {
 			best, ok = b, true
 		}
-		if warmth(best.Temperature) == 1 {
+		if warmth(best.Temperature, idealTemp) == 1 {
 			break
 		}
 	}

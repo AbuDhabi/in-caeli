@@ -517,9 +517,10 @@ it passes over a colony that it would starve on the way to or be stuck at.
 ## Colonization
 
 - A ship with a colony module founds a surface colony on any world with a
-  solid surface that has none of humans, whatever its habitability. Not at giants,
+  solid surface that has none of the same species, whatever its habitability. Not at giants,
   stars or belts: those take habitats. Which worlds of aliens are open is in
   [life.md](life.md#worlds-of-another-species).
+- The colony is of the [species](life.md#subject-species) of its colonists (human).
 - The ship is used up (human). Its colonists and crew become the people. The
   colony gets an entanglement relay, whose price is part of the colony
   module's, whether or not the ship had a relay module (human). It has
@@ -567,8 +568,8 @@ A ship with a terraformer module can deploy on a world and become an
 
 - A passenger or colony ship at a player colony loads up to its capacity, at
   most half of the colony's people, and settles them at another player
-  colony below its population limit, or its infrastructure on a world without
-  habitability.
+  colony of [their species](life.md#subject-species), or an empty one, below its
+  population limit, or its infrastructure on a world without habitability.
 - **Resettlement automation**: idle passenger ships carry people from
   colonies marked as sources to destinations that can take them, the one
   with the fewest people first (see [economy.md](economy.md#moving-people)).
@@ -652,7 +653,8 @@ factor for their technology in its place.
 ### Armed forces
 
 There are militia, armies, marines and robot armies (human). All but the robots
-are people of a colony.
+are people of a colony, and [other species](life.md#subject-species) fight better or
+worse than humans (human).
 
 | | Size | Strength each | Works | Moves |
 |---|------|---------------|-------|-------|

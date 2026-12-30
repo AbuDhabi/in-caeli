@@ -1049,3 +1049,17 @@ Goal: the terraformer module of [human_design/ships.md](human_design/ships.md) a
   can settle there, what the colony keeps, and the warning of the designer.
 - [ ] **M22.2 Screens and balance.** The buttons on F7, F4 and F2 and the price and
   mass of the module wait for a human to look at them.
+
+## M23 Subject species
+
+Goal: aliens in our polity as crews, colonists and soldiers, with their own idea of
+what is habitable, after [human_design/aliens.md](human_design/aliens.md) and as
+specified in [design/life.md](design/life.md#subject-species).
+
+- [x] **M23.1 People of other species.** The species of crews, colonists, passengers
+  and soldiers; colonies that they found or join; resettlement; their strength;
+  their needs in habitability, health and terraforming.
+  Done when: tests cover who can join which colony, empty colonies, liners, mixed
+  forces, demobilizing, and habitability and targets for both species.
+- [ ] **M23.2 Screens and balance.** The lines on the sidebar, F4, F7 and F8 and the
+  numbers of the traits wait for a human to look at them.

@@ -259,14 +259,21 @@ func (w *World) scrapyard(b BodyID) *Colony {
 }
 
 // scrap takes s apart at the shipyard it orbits: half its points go to the
-// project at the front of the queue, and its people join the colony. An army
+// project at the front of the queue, and its people join the colony, or one of
+// their species there. An army
 // that has no room there goes home as reservists, and one of robots is scrapped.
 func (w *World) scrap(s *Ship) {
 	c := w.scrapyard(s.Body)
 	c.credit(scrapReturn * s.Stats.Points)
-	if n := int64(s.Crew) + s.Colonists; n > 0 {
-		c.addPeople(n)
+	join := func(n int64, id PolityID) {
+		to := w.ownAt(s.Body, func(o *Colony) bool { return o.Species == id && !o.Outpost && o.Population() > 0 })
+		if to == nil {
+			to = c
+		}
+		w.settle(to, n, id)
 	}
+	join(int64(s.Crew), s.Species)
+	join(s.Colonists, s.Settlers)
 	for u := range numUnits {
 		if !u.army() || c.Type.TakesArmies() {
 			c.force(u).add(s.force(u).people())

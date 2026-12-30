@@ -139,7 +139,7 @@ func TestRadioprotectiveGenes(t *testing.T) {
 	if b.Habitability <= bare || radiation() {
 		t.Errorf("habitability %d, was %d", b.Habitability, bare)
 	}
-	if w.radiationHurts(b) {
+	if w.radiationHurts(b, Humans) {
 		t.Error("automation still wants a magnetic field")
 	}
 	if w.forget(TechRadioprotectiveGenes); b.Habitability != bare {

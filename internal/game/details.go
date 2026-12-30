@@ -88,6 +88,11 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	default:
 		line("Habitability 0, cannot be improved")
 	}
+	if b.Kind.IsSolid() {
+		for _, p := range w.Subjects() {
+			line("  %d for the %s", w.HabitabilityFor(p.ID, b), p.Species.Name)
+		}
+	}
 	for _, pr := range w.HabitabilityProblems(b) {
 		if pr.Gain > 0 {
 			line("  %s (fixed: +%d)", pr.Text, pr.Gain)
@@ -234,22 +239,32 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 		left, _ := s.Automation()
 		line("Automation  %d of %d modules left", left, left+s.AutomationLost)
 	}
+	of := func(id sim.PolityID) string { // whose people they are, if not human
+		if id == 0 {
+			return ""
+		}
+		return ", " + w.SpeciesName(id)
+	}
+	settlers := ""
+	if s.Colonists > 0 {
+		settlers = of(s.Settlers)
+	}
 	switch {
 	case st.Automated:
 		line("Crew        0, automated")
 	case s.Crew >= st.Crew:
-		line("Crew        %d", s.Crew)
+		line("Crew        %d%s", s.Crew, of(s.Species))
 	default:
-		line("Crew        %d of %d", s.Crew, st.Crew)
+		line("Crew        %d of %d%s", s.Crew, st.Crew, of(s.Species))
 	}
 	if staff := s.Staff(); staff < 1 {
 		line("Works at    %.0f%% of full strength", 100*staff)
 	}
 	switch {
 	case st.Passengers > 0:
-		line("Passengers  %d of %d", s.Colonists, st.PeopleCapacity())
+		line("Passengers  %d of %d%s", s.Colonists, st.PeopleCapacity(), settlers)
 	case st.Colonists > 0:
-		line("Colonists   %d of %d", s.Colonists, st.Colonists)
+		line("Colonists   %d of %d%s", s.Colonists, st.Colonists, settlers)
 	}
 	if st.Troops > 0 {
 		line("Soldiers    %s of %s", formatNumber(s.Soldiers()), formatNumber(st.Troops))

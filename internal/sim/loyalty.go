@@ -80,7 +80,7 @@ func (w *World) LoyaltyBreakdown(c *Colony) []Cause {
 	w.ideology(c, add)
 	if c.Species != 0 {
 		add("ruled by another species", -foreignRule)
-		if h := w.SurfaceColony(c.Body); h == nil || h.Owner != 0 || h.Population() == 0 {
+		if h := w.SurfaceColony(c.Body); !c.Settled && (h == nil || h.Owner != 0 || h.Population() == 0) {
 			add("no humans on their world", -noHumans)
 		}
 		add("how they see strangers", -xenophobiaLoyal*w.trait(c, Xenophobia))

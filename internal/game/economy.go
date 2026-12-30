@@ -613,6 +613,9 @@ func forceRows(l *rowList, w *sim.World, c *sim.Colony) {
 		if n := c.InTraining(army); n > 0 {
 			text += ", " + ui.Compact(n) + " in training"
 		}
+		if v := w.Prowess(c.Species); v != 1 {
+			tip = fmt.Sprintf("The %s fight ×%.2g as well as humans, for their boldness and discipline.\n", w.SpeciesName(c.Species), v) + tip
+		}
 		if n := c.Reservists(army); n > 0 {
 			tip = "Reservists: " + formatPeople(int64(n)) + ".\n" + tip
 		}
@@ -882,7 +885,7 @@ func (s *economyScreen) terraformRows(l *rowList, c *sim.Colony) {
 			tip = "It runs by itself, as if 50,000 people worked at it."
 		}
 		l.line(left, tip, nil)
-		l.line(fmt.Sprintf("Habitability %d, at targets %d", b.Habitability, w.HabitabilityAtTargets(c)), "With the water and magnetic field of today.", nil)
+		l.line(fmt.Sprintf("Habitability %d, at targets %d", w.Habitability(c), w.HabitabilityAtTargets(c)), "For the people here, with the water and magnetic field of today. Automatic targets suit the species of the biggest colony of ours on this world.", nil)
 	}
 	water := fmt.Sprintf("Water %.0f%%", 100*b.Water)
 	if n := sim.CometsNeeded(b); n > 0 {
@@ -1185,7 +1188,7 @@ const (
 	robotMarineTip  = "1,000 robots, as strong as a battalion of marines, also aboard ships. They take industry points instead of people, and use no supplies aboard ships. A battalion fits into a troop bay."
 	robotArmyTip    = "1 million robots, as strong as an army of people. They take industry points instead of people, and use no supplies aboard ships. It takes 1,000 troop bays on one ship to move one."
 	marineTip       = "A battalion is 1,000 people, each as strong as 5 militia, or 10 aboard ships and in small habitats, where armies cannot fight. One fits into a troop bay. Aboard ships they capture crippled enemy warships.\n+ trains one for two years, however many train at the same time, or first fills up one with losses. - sends one home at once, those in training first." + reserveTip
-	migrationTip    = "People leave sources for destinations that have room, life support and order. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
+	migrationTip    = "People leave sources for destinations that have room, life support and order. Each species has its own colonies; an empty one goes to the first who come. Between colonies at the same body up to 0.5% a month move, without ships; others need passenger liners."
 	terraformTip    = "The atmospheric processor changes the air toward these targets with the life support workers the colony does not need; automatic allocation gives it a fifth of the workers left over from the needs. The change is permanent. 10 K, melting or freezing water, or another class of air kill native life."
 	spaceTip        = "Nobody can live in the open here, so the colony holds only as many people as it has infrastructure for. Full, it has no births and takes no one in.\nIndustry points that the projects leave over build more, up to what the world can hold. What the people use does not decay. The limit ends once habitability is above 0."
 	infraTip        = "Raises life support, indulgences, industry and research, by 25% if it is enough for all the people the world can hold. Industry points that the projects leave over build it. It decays: slowly while there is little of it, fast near 100%."

@@ -104,8 +104,8 @@ func (w *World) habitability(c *Colony) float64 {
 	if c.Type != Surface {
 		return 0
 	}
-	if c.Species != 0 && w.Bodies[c.Body].Biosphere > Complex {
-		return nativeWorld
+	if c.Species != 0 {
+		return float64(w.HabitabilityFor(c.Species, &w.Bodies[c.Body])) / 100
 	}
 	return float64(w.Bodies[c.Body].Habitability) / 100
 }

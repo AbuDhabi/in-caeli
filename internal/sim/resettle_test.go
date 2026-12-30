@@ -37,7 +37,7 @@ func TestCanTake(t *testing.T) {
 	for _, tt := range tests {
 		w, mars, _ := resettleWorld()
 		tt.edit(mars)
-		if got := w.canTake(mars, 10000); got != tt.want {
+		if got := w.canTake(mars, 10000, 0); got != tt.want {
 			t.Errorf("%s: %v", tt.name, got)
 		}
 	}
@@ -84,7 +84,7 @@ func TestResettlement(t *testing.T) {
 		other.ID, other.Body, other.Pops = 2, 3, slices.Clone(mars.Pops)
 		other.Pops[0].Size = tt.people
 		w.Colonies = append(w.Colonies, other)
-		if !w.canTake(&w.Colonies[2], 10000) {
+		if !w.canTake(&w.Colonies[2], 10000, 0) {
 			t.Fatalf("%s: cannot take settlers", tt.name)
 		}
 		if w.resettlement(false); s.Trip == nil || s.Trip.Target != tt.want || s.Colonists != 10000 {

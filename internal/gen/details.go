@@ -76,7 +76,7 @@ func (p *planet) climate(s *Star, a float64) {
 	b := sim.Body{Kind: p.kind, Mass: p.mass * sim.EarthMass, Radius: p.radius * sim.EarthRadius, Temperature: p.temperature,
 		Pressure: p.pressure * sim.StandardAtmosphere, Oxygen: p.oxygen, Hydrosphere: p.hydro, Water: p.water, MagneticField: p.field()}
 	star := sim.Star{Stage: s.Stage, Class: s.Class, Age: s.Age * gyr}
-	c := b.Conditions(light, star.Activity(), false)
+	c := b.Conditions(sim.Humans, light, star.Activity(), false)
 	p.hab = c.Habitability()
 }
 

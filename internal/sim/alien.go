@@ -13,7 +13,6 @@ const (
 	noOwner PolityID = -1 // Colony.Owner of one that is gone: its ID stays taken
 
 	outpostPeople = 1e8 // people of a new colony of interstellar aliens
-	nativeWorld   = 0.9 // habitability that a species finds on its home world
 
 	foreignRule = 15 // loyalty lost by a world of another species
 	noHumans    = 15 // the same as long as no colony of ours of humans is on that world
@@ -23,7 +22,7 @@ const (
 	socialIndustry  = 0.1  // sociality: share of industry
 	horizonResearch = 0.1  // time horizon: share of research
 	expansionBirths = 0.2  // expansion: share of births
-	riskStrength    = 0.25 // risk: share of the strength of those who defend it
+	riskStrength    = 0.25 // risk: share of the strength of soldiers and militia
 	hierarchyOrder  = 5    // hierarchy: stability
 	xenophobiaLoyal = 5    // xenophobia: loyalty lost
 	ruledStability  = 50   // most stability of a world just conquered
@@ -61,26 +60,23 @@ func (w *World) trait(c *Colony, i int) float64 {
 	return 0
 }
 
-// humansOnly returns an error if another species lives at colony c. Species
-// live apart (human): no one moves between their colonies.
-func (w *World) humansOnly(c *Colony) error {
-	if s := w.speciesOf(c); s != nil {
-		return fmt.Errorf("%s is a world of the %s, not of humans", c.Name, s.Name)
-	}
-	return nil
-}
-
 // NativeColony returns the colony of another species on the surface of body b,
 // or nil.
 func (w *World) NativeColony(b BodyID) *Colony {
 	return w.biggest(b, func(c *Colony) bool { return c.Type == Surface && c.Species != 0 })
 }
 
-// sharesNot returns why humans cannot settle on body b, which other species
+// strangers returns the colony of another species on the surface of body b that is
+// not in our polity, or nil.
+func (w *World) strangers(b BodyID) *Colony {
+	return w.biggest(b, func(c *Colony) bool { return c.Type == Surface && c.Species != 0 && c.Owner != 0 })
+}
+
+// sharesNot returns why we cannot settle on body b, which other species
 // hold, or nil. Only those without spaceflight cannot keep them away.
 func (w *World) sharesNot(b BodyID) error {
-	c := w.NativeColony(b)
-	if c == nil || c.Owner == 0 {
+	c := w.strangers(b)
+	if c == nil {
 		return nil
 	}
 	if p := w.polity(c.Owner); p.Level != 4 && p.Level != 5 || p.War {
@@ -90,9 +86,10 @@ func (w *World) sharesNot(b BodyID) error {
 }
 
 // settleAliens gives alien polity p its colony in system id once the bodies
-// there exist: on its home world, or on the most habitable world that nobody
-// has. It does nothing if there is one already.
+// there exist: on its home world, or on the world that nobody has and that suits
+// its species best. It does nothing if there is one already.
 func (w *World) settleAliens(p *Polity, id SystemID) {
+	w.setNeeds(p)
 	for i := range w.Colonies {
 		if c := &w.Colonies[i]; c.Owner == p.ID && w.SystemOf(c.Body) == id {
 			return
@@ -102,10 +99,13 @@ func (w *World) settleAliens(p *Polity, id SystemID) {
 	at := p.Home
 	if !home {
 		at = NoBody
+		best := -1
 		for b := sys.FirstBody; b < sys.FirstBody+BodyID(sys.NumBodies); b++ {
-			if w.Bodies[b].Kind.IsSolid() && w.SurfaceColony(b) == nil && w.NativeColony(b) == nil &&
-				(at == NoBody || w.Bodies[b].Habitability > w.Bodies[at].Habitability) {
-				at = b
+			if !w.Bodies[b].Kind.IsSolid() || w.SurfaceColony(b) != nil || w.NativeColony(b) != nil {
+				continue
+			}
+			if h := w.HabitabilityFor(p.ID, &w.Bodies[b]); h > best {
+				at, best = b, h
 			}
 		}
 	}
@@ -140,6 +140,7 @@ func (w *World) settleAll() {
 		if p.Level < 4 {
 			continue
 		}
+		w.setNeeds(p) // also of those who have lost their home world
 		for _, s := range p.Systems {
 			if w.Systems[s].Generated {
 				w.settleAliens(p, s)
@@ -332,7 +333,7 @@ func (w *World) join(p *Polity) {
 	ps := &p.Species.Psych
 	ps[Xenophobia], ps[Hierarchy], ps[Sociality] = min(ps[Xenophobia], 1), max(ps[Hierarchy], 1), max(ps[Sociality], 0)
 	p.Uplifting = false
-	c := w.NativeColony(p.Home)
+	c := w.surfaceOf(p.Home, p.ID)
 	c.Owner, c.Faction, c.Stability = 0, w.Ruling(), 100
 	w.subdue(c)
 	c.Loyalty = w.LoyaltyTarget(c)

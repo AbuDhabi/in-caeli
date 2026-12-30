@@ -120,7 +120,7 @@ func TestUpgradeTerraformer(t *testing.T) {
 		id := shipAtMars(w, ark)
 		s = w.Ship(id)
 		w.Bodies[2].Habitability = 50
-		if (Settle{Ship: id, Colony: 1}).apply(w) == nil || w.canTake(&w.Colonies[1], 1) {
+		if (Settle{Ship: id, Colony: 1}).apply(w) == nil || w.canTake(&w.Colonies[1], 1, 0) {
 			t.Error("people settled at a terraformer")
 		}
 		w.Bodies[2].Habitability = 0

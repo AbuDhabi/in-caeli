@@ -105,7 +105,7 @@ func (w *World) troopsInOrbit(c *Colony) []*Ship {
 func (w *World) GroundDefense(c *Colony) float64 {
 	sum := w.garrison(c) * w.defenderFactor(c)
 	for _, s := range w.troopsInOrbit(c) {
-		sum += landing(c, s.Army+s.RobotArmy, s.Marines+s.RobotMarines) * w.troopFactor()
+		sum += w.landed(c, s.force) * w.troopFactor()
 	}
 	return sum
 }

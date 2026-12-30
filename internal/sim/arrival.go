@@ -66,9 +66,9 @@ func (w *World) ArrivalWork(s *Ship, t Task) (work bool, err error) {
 			return false, fmt.Errorf("%s carries no passengers or colonists", s.Name)
 		}
 		if t.Kind == TaskSettle {
-			return s.Colonists > 0, w.humansOnly(c)
+			return s.Colonists > 0, w.Accepts(c, s.Settlers)
 		}
-		return s.Colonists < s.Stats.PeopleCapacity(), w.humansOnly(c)
+		return s.Colonists < s.Stats.PeopleCapacity() && (s.Colonists == 0 || s.Settlers == c.Species), nil
 	case TaskUnload, TaskLoadGoods:
 		if s.Stats.Cargo == 0 {
 			return false, fmt.Errorf("%s has no cargo hold", s.Name)
@@ -185,7 +185,7 @@ func (w *World) doArrived() {
 			continue
 		}
 		if kind == TaskColonize {
-			if c := w.SurfaceColony(s.Body); c != nil && (Settle{Ship: id, Colony: c.ID}).apply(w) == nil {
+			if c := w.surfaceOf(s.Body, s.Founders()); c != nil && (Settle{Ship: id, Colony: c.ID}).apply(w) == nil {
 				continue
 			}
 			w.shipEvent(s, EventOrderFailed, -1, false, "%s founded no colony: %v", s.Name, err)

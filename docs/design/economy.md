@@ -421,6 +421,8 @@ net population sink (human).
   goes to the destination with the fewest people, counting those already on
   their way there (human); the nearest wins a tie. It skips those it cannot
   reach, such as other systems without a warp drive.
+- [Each species](life.md#subject-species) moves only to colonies of its own, or to
+  empty ones.
 
 ## Decadence
 

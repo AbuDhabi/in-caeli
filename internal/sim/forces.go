@@ -62,20 +62,23 @@ func (s *Ship) loseSoldiers(share float64) {
 func fallen(n, share float64) float64 { return math.Floor(n*(1-min(1, share)) + 1e-6) }
 
 // fort multiplies the strength of the defenders of colony c with
-// fortifications, their decadence and the boldness of their species.
+// fortifications and their decadence.
 func (w *World) fort(c *Colony) float64 {
-	f := w.moraleFactor(c) * (1 + riskStrength*w.trait(c, Risk))
+	f := w.moraleFactor(c)
 	if c.Has(Fortifications) {
 		f *= garrisonFort
 	}
 	return f
 }
 
+// citizen returns the strength of one of the people of colony c in its militia.
+func (w *World) citizen(c *Colony) float64 { return w.fort(c) * w.Prowess(c.Species) }
+
 // fullMilitia returns the strength of the militia of colony c without losses,
 // in a civil war that of the government,
 // or of the machines that hold it.
 func (w *World) fullMilitia(c *Colony) float64 {
-	return garrisonPeople*(1-c.rebels())*float64(c.Population())*w.fort(c) + c.Machines
+	return garrisonPeople*(1-c.rebels())*float64(c.Population())*w.citizen(c) + c.Machines
 }
 
 // militia returns what is left of fullMilitia.
@@ -84,7 +87,7 @@ func (w *World) militia(c *Colony) float64 { return max(0, w.fullMilitia(c)-c.Ga
 // garrison returns the strength that defends colony c, before technology: its
 // militia, and the armies, robots and marines stationed there.
 func (w *World) garrison(c *Colony) float64 {
-	return w.militia(c) + landing(c, c.Army+c.RobotArmy, c.Marines+c.RobotMarines)*w.fort(c)
+	return w.militia(c) + w.landed(c, c.force)*w.fort(c)
 }
 
 // Garrison returns the strength of the forces that hold colony c, before
@@ -92,7 +95,7 @@ func (w *World) garrison(c *Colony) float64 {
 func (w *World) Garrison(c *Colony) float64 { return w.garrison(c) }
 
 // Militia returns how many people of colony c fight in its militia now.
-func (w *World) Militia(c *Colony) float64 { return (w.militia(c) - c.Machines) / w.fort(c) }
+func (w *World) Militia(c *Colony) float64 { return (w.militia(c) - c.Machines) / w.citizen(c) }
 
 // loseGarrison takes d points of strength from the defenders of colony c, each
 // kind the same share. Fallen militia are taken from the colony's people.
@@ -368,9 +371,6 @@ func (c Mobilize) apply(w *World) error {
 	if err != nil {
 		return err
 	}
-	if err := w.humansOnly(col); err != nil {
-		return err
-	}
 	have, size := col.units(c.Army)
 	training := col.InTraining(c.Army)
 	n := size - math.Mod(*have+training, size)
@@ -419,9 +419,6 @@ func (c Demobilize) apply(w *World) error {
 	if err != nil {
 		return err
 	}
-	if err := w.humansOnly(col); err != nil {
-		return err
-	}
 	have, size := col.units(c.Army)
 	training := col.InTraining(c.Army)
 	if *have+training == 0 {
@@ -449,9 +446,14 @@ func (c Demobilize) apply(w *World) error {
 			col.Training = slices.Delete(col.Training, last, last+1)
 		}
 	}
-	col.comeHome(n)
-	col.force(unitOf(c.Army)).take(n)
-	*col.reserve(c.Army) += n
+	for _, o := range col.force(unitOf(c.Army)).take(n) {
+		to := col
+		if from := &w.Colonies[o.Colony]; from.Species != col.Species && !from.Gone() {
+			to = from // species live apart: they go back to their own people
+		}
+		to.comeHome(o.Share)
+		*to.reserve(c.Army) += o.Share
+	}
 	return nil
 }
 
