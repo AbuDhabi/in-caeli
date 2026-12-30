@@ -76,3 +76,8 @@ it had 50k people running it. To upgrade the colony to a proper one, one needs t
 ship, in which case the colony gains infrastructure (and population if it was loaded) and retains the 
 atmospheric processor (it is converted to a regular one).
 
+Terraforming modules are meant for automated ships, since a crewed ship would leave its crew without means
+to live. The designer should warn about this, but not prevent it because terraforming modules can also be 
+used to instantly add an atmospheric processor facility to an existing colony. Crew goes to colony 
+population; if it has no place to live, it could die.
+
