@@ -104,7 +104,7 @@ func (b *Body) Conditions(light, activity float64, hardy bool) Conditions {
 			c.Gates = append(c.Gates, fmt.Sprintf("pressure %.2g atm, not %g to %g atm", atm, minAtm, maxAtm))
 		}
 	}
-	c.Temperature = clamp01((coldestBand - math.Abs(b.Temperature-idealTemp)) / (coldestBand - idealBand))
+	c.Temperature = warmth(b.Temperature)
 	if o := earthOxygen * b.Oxygen * atm; o <= oxygenToxic {
 		c.Air = clamp01((o - oxygenNone) / (oxygenEnough - oxygenNone))
 	}
@@ -118,6 +118,11 @@ func (b *Body) Conditions(light, activity float64, hardy bool) Conditions {
 	}
 	c.Radiation = clamp01((dose - harmlessDose) / (1 - harmlessDose))
 	return c
+}
+
+// warmth returns how well people bear a temperature of t K, 0 to 1.
+func warmth(t float64) float64 {
+	return clamp01((coldestBand - math.Abs(t-idealTemp)) / (coldestBand - idealBand))
 }
 
 func clamp01(x float64) float64 { return max(0, min(1, x)) }
@@ -232,7 +237,7 @@ func (w *World) StrainParts(c *Colony) []StrainPart {
 type HabitabilityProblem struct {
 	Text  string // what is wrong, with the value
 	Gate  bool   // nobody can live in the open there while it lasts
-	Gain  int    // points that fixing it alone would gain
+	Gain  int    // points that fixing it alone would gain, as far as that is possible for a temperature
 	worst float64
 }
 
@@ -254,11 +259,23 @@ func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
 	}
 	f := c
 	f.Temperature = 1
+	text := fmt.Sprintf("hot, %.0f K", b.Temperature)
 	if b.Temperature < idealTemp {
-		add(c.Temperature, f, fmt.Sprintf("cold, %.0f K", b.Temperature))
-	} else {
-		add(c.Temperature, f, fmt.Sprintf("hot, %.0f K", b.Temperature))
+		text = fmt.Sprintf("cold, %.0f K", b.Temperature)
 	}
+	if best, ok := w.mildest(b.ID); ok && warmth(best.Temperature) < 1 {
+		t := best.Temperature
+		f.Temperature = max(c.Temperature, warmth(t))
+		if math.Abs(t-idealTemp) < math.Abs(b.Temperature-idealTemp)-1 {
+			text += fmt.Sprintf(", at best %.0f K", t)
+		}
+		if t > idealTemp {
+			text += ": too much starlight"
+		} else {
+			text += ": too little starlight"
+		}
+	}
+	add(c.Temperature, f, text)
 	f = c
 	f.Air = 1
 	switch o := earthOxygen * b.Oxygen * b.atm(); {

@@ -170,8 +170,19 @@ observatories get closer.
   bodies: stars, planets, then moons and belts under their parent, with
   kind, survey level, habitability and richness ("?" before an
   orbital survey). Unexplored systems are rows without bodies. Buttons
-  cycle three filters: survey (any, unsurveyed, orbital+, landed),
-  habitability (any, ≥1, ≥30) and richness (any, ≥0.5, ≥0.9); a text box filters by body name, or by system name for a
+  cycle four filters (human):
+  - Survey: any, unsurveyed, orbital only, orbital or landed, landed.
+  - Habitability: any, unimprovable 0, improvable 0, ≥1. A 0 is improvable if an
+    [atmospheric processor](design/terraforming.md#atmospheric-processor) could raise
+    it with some targets, automatic or set by hand, whether or not the technology is
+    known. Giants, belts, scorched worlds, those with too little or too much gravity and those that
+    cannot hold air are not.
+  - Richness: any, ≥0.5, ≥0.9.
+  - Colonies, on the surface and in orbit: any, none, has any, has ours. Those of
+    aliens count once we have found their polity.
+
+  A star matches a filter only if a habitat is adrift in its system. A text box
+  filters by body name, or by system name for a
   whole system. Parents of matching bodies stay as dim rows; systems
   without a match, and unexplored systems while a filter is set, hide.
   Click a system's arrow to collapse it. Click selects a system or body;

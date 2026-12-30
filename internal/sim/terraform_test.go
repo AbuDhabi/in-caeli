@@ -389,3 +389,35 @@ func TestShowTerraform(t *testing.T) {
 		t.Errorf("show: %v, hidden %v", err, c.HideTerraform)
 	}
 }
+
+// A world counts as improvable if some target can bring it above 0.
+func TestImprovable(t *testing.T) {
+	w := solarWorld()
+	base := w.Bodies[2]
+	for _, tt := range []struct {
+		name  string
+		setup func(b *Body)
+		want  bool
+	}{
+		{"Mars", func(b *Body) {}, true},
+		{"a giant", func(b *Body) { b.Kind = KindGasGiant }, false},
+		{"too light", func(b *Body) { b.Mass /= 100 }, false},
+		{"far out, but thick air warms it", func(b *Body) { b.Orbit.A = 9 * AU }, true},
+		{"too hot to hold air", func(b *Body) { b.Orbit.A, b.Mass, b.Radius = 0.3*AU, 0.01*EarthMass, 0.3*EarthRadius }, false},
+		{"scorched", func(b *Body) { b.Orbit.A = 0.1 * AU }, false},
+	} {
+		w.Bodies[2] = base
+		b := &w.Bodies[2]
+		b.Mass, b.Radius, b.Pressure = 0.8*EarthMass, 0.9*EarthRadius, 0.006*StandardAtmosphere
+		tt.setup(b)
+		w.updateClimate(b)
+		w.rateBody(b)
+		before := *b
+		if got := w.Improvable(2); got != tt.want || b.Habitability != 0 {
+			t.Errorf("%s: improvable %v at habitability %d, %.0f K", tt.name, got, b.Habitability, b.Temperature)
+		}
+		if *b != before {
+			t.Errorf("%s: asking changed the world", tt.name)
+		}
+	}
+}

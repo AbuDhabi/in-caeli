@@ -293,6 +293,13 @@ func (w *World) Terraforming(c *Colony) bool {
 // HabitabilityAtTargets returns the habitability of colony c's world once
 // its air is at the targets, with the water and magnetic field of today.
 func (w *World) HabitabilityAtTargets(c *Colony) int {
+	b := w.atTargets(c)
+	cond := w.Conditions(&b)
+	return cond.Habitability()
+}
+
+// atTargets returns the world of colony c as it will be then.
+func (w *World) atTargets(c *Colony) Body {
 	b := w.Bodies[c.Body]
 	for range 2 { // the greenhouse target changes when the ice melts
 		for t := range NumAirTargets {
@@ -302,8 +309,46 @@ func (w *World) HabitabilityAtTargets(c *Colony) int {
 		}
 		w.updateClimate(&b)
 	}
-	cond := w.Conditions(&b)
-	return cond.Habitability()
+	return b
+}
+
+// Improvable reports whether an atmospheric processor could raise the
+// habitability of body id above 0 with some targets that a player can set. What
+// water and a magnetic field would add makes no difference to that.
+func (w *World) Improvable(id BodyID) bool {
+	b, ok := w.mildest(id)
+	c := w.Conditions(&b)
+	return ok && c.Habitability() > 0
+}
+
+// mildest returns body id as an atmospheric processor would bring it closest to
+// the ideal temperature with air that people can live in, or false if it cannot
+// have such air.
+func (w *World) mildest(id BodyID) (best Body, ok bool) {
+	b := w.Bodies[id]
+	if !b.Kind.IsSolid() {
+		return b, false
+	}
+	// Most worlds fail for their gravity, or for air that they cannot hold.
+	if b.Pressure = min(b.Pressure, StandardAtmosphere); b.HoldsAir() {
+		b.Pressure = StandardAtmosphere
+	}
+	if c := w.Conditions(&b); len(c.Gates) > 0 {
+		return b, false
+	}
+	// With the best greenhouse strength for each, these pressures cover all
+	// the warming there can be.
+	for _, atm := range []float64{1, 5, 0.101} {
+		c := Colony{Body: id}
+		c.Air[AirPressure] = AirSetting{Manual: true, Value: atm}
+		if b := w.atTargets(&c); !ok || math.Abs(b.Temperature-idealTemp) < math.Abs(best.Temperature-idealTemp) {
+			best, ok = b, true
+		}
+		if warmth(best.Temperature) == 1 {
+			break
+		}
+	}
+	return best, true
 }
 
 // CometsNeeded returns how many comets bring b's water to the best range.

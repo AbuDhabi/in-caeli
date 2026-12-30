@@ -77,7 +77,11 @@ its size alone, except at habitability 0: there it takes
   needs fall evenly.
 - The bands belong to the species. Humans are the only one so far.
 - Body details list what lowers habitability, worst first, with what fixing
-  each one alone would gain.
+  each one alone would gain. If starlight keeps an atmospheric processor from a mild
+  temperature, they say how close it can get, and count only that. A world at 0
+  says whether it can be improved: whether a processor could raise it above 0 with
+  some targets, automatic or set by hand. The filter of the
+  [galaxy list](../interface.md#galaxy-map) uses the same rule.
 
 ## Health
 

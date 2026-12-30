@@ -2,6 +2,8 @@ package sim
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -290,5 +292,37 @@ func TestHabitabilityProblems(t *testing.T) {
 	w, _ = exampleWorld(1, 1, 1, 1, 1, 1, 0.71, true, ClassG)
 	if ps := w.HabitabilityProblems(&w.Bodies[1]); len(ps) != 1 || ps[0].Text != "radiation 1%" {
 		t.Errorf("Earth: %q", texts(ps))
+	}
+}
+
+// Where the starlight does not allow a mild temperature, the problem says what
+// is possible and counts only that much as a gain.
+func TestTemperatureOutOfReach(t *testing.T) {
+	for _, tt := range []struct {
+		orbit float64 // AU
+		want  string
+		gain  bool
+	}{
+		{0.03, " K: too much starlight", false},
+		{0.6, " K: too much starlight", true},
+		{0.9, " K", true}, // any temperature is possible
+	} {
+		w := solarWorld()
+		b := &w.Bodies[2]
+		b.Mass, b.Radius, b.Pressure, b.Oxygen, b.Water, b.Greenhouse = EarthMass, EarthRadius, StandardAtmosphere, 0, 0, 2
+		b.Orbit.A = tt.orbit * AU
+		w.updateClimate(b)
+		w.rateBody(b)
+		ps := w.HabitabilityProblems(b)
+		i := slices.IndexFunc(ps, func(p HabitabilityProblem) bool { return strings.HasPrefix(p.Text, "hot") })
+		if i < 0 {
+			t.Fatalf("%g AU: not hot at %.0f K", tt.orbit, b.Temperature)
+		}
+		if p := ps[i]; !strings.HasSuffix(p.Text, tt.want) || strings.Contains(p.Text, "at best") != (tt.want != " K") || (p.Gain > 0) != tt.gain {
+			t.Errorf("%g AU: %q, gain %d", tt.orbit, p.Text, p.Gain)
+		}
+		if got := w.Improvable(2); got != tt.gain {
+			t.Errorf("%g AU: improvable %v", tt.orbit, got)
+		}
 	}
 }

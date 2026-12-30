@@ -41,7 +41,9 @@ type galaxyMap struct {
 	filter    listFilter
 	focused   bool // the text filter has keyboard focus
 	rows      []treeRow
-	scroll    int // rows scrolled past at the top
+	rowsFrom  listSource
+	folded    bool // a system was collapsed or expanded since rows was made
+	scroll    int  // rows scrolled past at the top
 	collapsed map[sim.SystemID]bool
 	lastRow   treeRow // the row clicked last, for double clicks
 }

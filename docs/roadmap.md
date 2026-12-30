@@ -1031,4 +1031,7 @@ Goal: the ship selection and orders of
 - [x] **M21.3 Ships on the galaxy map.** A mark for the ships in each system, selected
   by click, box and Shift.
   Done when: tests select ships in orbit and in warp, and count them on the button.
+- [x] **M21.5 Filters of the galaxy list.** Survey, habitability that can be improved or
+  not, richness, colonies.
+  Done when: tests cover each choice, and which worlds can be improved.
 - [ ] **M21.4 Screens.** They wait for a human to look at them.

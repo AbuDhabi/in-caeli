@@ -80,7 +80,14 @@ func bodyDetails(w *sim.World, id sim.BodyID) string {
 	if b.Kind.IsSolid() && !b.HoldsAir() {
 		line("Too small or hot to hold air")
 	}
-	line("Habitability %d", b.Habitability)
+	switch {
+	case b.Habitability > 0:
+		line("Habitability %d", b.Habitability)
+	case w.Improvable(id):
+		line("Habitability 0, can be improved")
+	default:
+		line("Habitability 0, cannot be improved")
+	}
 	for _, pr := range w.HabitabilityProblems(b) {
 		if pr.Gain > 0 {
 			line("  %s (fixed: +%d)", pr.Text, pr.Gain)
