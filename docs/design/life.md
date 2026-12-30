@@ -228,6 +228,8 @@ Alien worlds are bombarded and invaded like human ones, see
   their home world is 90 and nothing there strains their health; it trains no
   armies or marines, though it can build robots, and gives no colonists; no
   processor can change their world.
+- With a colony of humans on the same world it
+  [exchanges trade goods](economy.md#trade-goods), without ships (human).
 - Its loyalty loses 15 for being ruled by another species, and 15 more until a
   colony of humans lives on the same world (human).
 - Each point of a trait changes something there (tune):

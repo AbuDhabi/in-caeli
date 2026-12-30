@@ -1008,6 +1008,9 @@ cargo hold of [human_design/ships.md](human_design/ships.md), as specified in
   Done when: tests cover output, use, both stores, both orders and an old save.
 - [x] **M20.2 Trade automation.** Automatic, advised and manual freighters.
   Done when: tests cover the choice of worlds, each reason to stay, and all modes.
+- [x] **M20.4 Exchange on one world.** Two colonies of ours on one world, of humans and
+  of another species, exchange goods without freighters.
+  Done when: tests cover who takes part, how much moves, and what stays for export.
 - [ ] **M20.3 Screens and balance.** F4, F7, F9, the details and the designer show
   goods; they wait for a human to look at them and to run some freighters.
 

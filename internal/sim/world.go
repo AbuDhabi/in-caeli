@@ -71,6 +71,7 @@ func (w *World) Tick() {
 			w.build(c)
 			w.goodsStep(c)
 		}
+		w.exchangeGoods()
 		for i := range w.Colonies {
 			if c := &w.Colonies[i]; !w.alienRun(c) {
 				w.automate(c)

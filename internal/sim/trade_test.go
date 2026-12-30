@@ -81,6 +81,46 @@ func TestGoodsMade(t *testing.T) {
 	}
 }
 
+// Two colonies of ours on one world, of humans and of another species, give each
+// other what they need of goods (human), and keep the rest for export.
+func TestExchangeGoods(t *testing.T) {
+	w, _, mars, _ := tradeWorld()
+	w.Polities = append(w.Polities, Polity{ID: 1, Name: "Martians", Level: 5, Species: Species{Name: "Martian"}})
+	mars.Goods, mars.Foreign = 1e5, 0
+	w.Colonies = append(w.Colonies, Colony{ID: 2, Body: mars.Body, Type: Surface, Species: 1, Owner: 1, Goods: 1e6, Pops: []Pop{{Species: "Martian", Size: 5e6}}},
+		Colony{ID: 3, Body: mars.Body, Type: StandardHabitat, Goods: 1e6, Pops: []Pop{{Species: "human", Size: 1e6}}})
+	mars, alien, habitat := &w.Colonies[1], &w.Colonies[2], &w.Colonies[3]
+	if w.exchangeGoods(); w.GoodsPartner(mars) != nil || w.GoodsPartner(alien) != nil || mars.Goods != 1e5 || alien.Goods != 1e6 {
+		t.Error("exchange with a world that is not ours")
+	}
+	alien.Owner = 0
+	if w.GoodsPartner(mars) != alien || w.GoodsPartner(alien) != mars || w.GoodsPartner(habitat) != nil {
+		t.Error("wrong partners")
+	}
+	w.exchangeGoods()
+	if n := w.Workers(mars); !near(mars.Foreign, n) || !near(alien.Goods, 1e6-n) || w.GoodsBoost(mars) != 1 {
+		t.Errorf("Mars has %g t of foreign goods, wants %g; %g left", mars.Foreign, n, alien.Goods)
+	}
+	if alien.Foreign != 1e5 || mars.Goods != 0 { // all there is
+		t.Errorf("the aliens have %g t of foreign goods, %g left on Mars", alien.Foreign, mars.Goods)
+	}
+	if habitat.Goods != 1e6 || habitat.Foreign != 0 {
+		t.Error("the habitat took part")
+	}
+	// More than enough from elsewhere: nothing moves.
+	mars.Foreign = 9e5
+	before := alien.Goods
+	if w.exchangeGoods(); alien.Goods != before || mars.Foreign != 9e5 {
+		t.Error("goods moved to a world that has enough")
+	}
+	// It goes on by itself, day by day.
+	mars.Foreign, alien.Foreign = 0, 0
+	runDays(w, 1)
+	if mars, alien := &w.Colonies[1], &w.Colonies[2]; mars.Foreign == 0 || alien.Foreign == 0 {
+		t.Errorf("after a day %g and %g t", mars.Foreign, alien.Foreign)
+	}
+}
+
 func TestCargo(t *testing.T) {
 	w, home, mars, s := tradeWorld()
 	load, unload := LoadGoods{Ship: s.ID}, UnloadGoods{Ship: s.ID, Colony: mars.ID}

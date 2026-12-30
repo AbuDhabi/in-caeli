@@ -305,8 +305,12 @@ they were made, but raise the output of others. Code: `internal/sim/trade.go`.
   every job, patronage included, gives `1 + boost` times its output, and the world
   uses `boost × workers / 100` t a day. So a full store lasts 150 days at full effect
   and then fades.
-- Foreign means made at another body. A world and the habitats around it have the
-  same goods.
+- Foreign means made at another body, or by the other species on the same world.
+  A world and the habitats around it have the same goods.
+- **Two colonies on one world**, one of humans and one of another species after its
+  conquest or uplift, exchange goods every day without freighters (human). Each gives
+  the other as many as make up the full effect, one ton per worker; the rest stays
+  for export. Both must be under the same government. A blockade does not stop it.
 - **Nobody counts on them for life support.** The automatic targets, the limits of
   populists and what people take for themselves use the need without goods. When
   goods run out, it would take years to bring workers back, and people would die.
@@ -314,7 +318,7 @@ they were made, but raise the output of others. Code: `internal/sim/trade.go`.
   terraforming. Indulgences do count them.
 - Ships with cargo holds move them, by hand or by automation, see
   [ships.md](ships.md#cargo). A blockade stops that.
-- Worlds of aliens neither make nor use any.
+- Worlds that aliens rule neither make nor use any.
 
 ## Projects
 
@@ -479,7 +483,8 @@ Daily, per colony, in colony order:
 1. Needs, met shares, industry and research points.
 2. Terraforming effort from the life support surplus.
 3. Projects, then infrastructure: its decay, and what the projects leave.
-4. [Trade goods](#trade-goods): made and used up.
+4. [Trade goods](#trade-goods): made and used up, then exchanged on worlds with two
+   colonies.
 
 Monthly, per colony: allocation automation, movement toward the targets,
 births and deaths, migration at the same body, decadence. Politics runs
@@ -514,5 +519,6 @@ that belong to them.
 
 - A budget and taxes: the politics rework does not name them, so there are
   none.
-- Trade with aliens: [trade goods](#trade-goods) could be bartered, but the human
-  text does not name aliens, so there is none.
+- Trade with aliens who rule themselves: [trade goods](#trade-goods) could be
+  bartered, but the human text names only conquest and uplift, so there is none,
+  not even with natives beside a colony of ours.

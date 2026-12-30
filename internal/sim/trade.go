@@ -52,6 +52,29 @@ func (w *World) goodsStep(c *Colony) {
 	c.Foreign = min(c.Foreign-min(c.Foreign, w.Workers(c))/goodsDays, most)
 }
 
+// GoodsPartner returns the colony that shares the surface of its world with c and
+// exchanges goods with it, or nil: one of another species under the same
+// government (human: due to conquest or uplift).
+func (w *World) GoodsPartner(c *Colony) *Colony {
+	if c.Type != Surface || w.alienRun(c) {
+		return nil
+	}
+	return w.biggest(c.Body, func(o *Colony) bool { return o.Type == Surface && o.Owner == c.Owner && o.Species != c.Species })
+}
+
+// exchangeGoods runs daily: each of two colonies on one world gives the other
+// goods of its own, as many as make up its full boost. The rest is for export.
+func (w *World) exchangeGoods() {
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if o := w.GoodsPartner(c); o != nil {
+			n := min(c.Goods, max(0, w.Workers(o)-o.Foreign))
+			c.Goods -= n
+			o.Foreign += n
+		}
+	}
+}
+
 // LoadGoods fills the cargo holds of a ship with goods made in player colony
 // Colony at the same body. A ship carries the goods of one world at a time.
 type LoadGoods struct {
