@@ -1035,3 +1035,17 @@ Goal: the ship selection and orders of
   not, richness, colonies.
   Done when: tests cover each choice, and which worlds can be improved.
 - [ ] **M21.4 Screens.** They wait for a human to look at them.
+
+## M22 Terraformers
+
+Goal: the terraformer module of [human_design/ships.md](human_design/ships.md) and
+[human_design/terraforming.md](human_design/terraforming.md), as specified in
+[design/ships.md](design/ships.md#terraformers) and
+[design/terraforming.md](design/terraforming.md#deployed-terraformers).
+
+- [x] **M22.1 Module and deployment.** The module, deploying in orbit or on arrival, the
+  processor without people, and a colony ship that makes it a proper colony.
+  Done when: tests cover where it can deploy, its speed, a stranded crew, that nobody
+  can settle there, what the colony keeps, and the warning of the designer.
+- [ ] **M22.2 Screens and balance.** The buttons on F7, F4 and F2 and the price and
+  mass of the module wait for a human to look at them.

@@ -88,6 +88,8 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 		return fmt.Sprintf("copying itself, %.0f%%", 100*sh.CloneProgress())
 	case sim.TaskColonize:
 		return "to colonize"
+	case sim.TaskDeploy:
+		return "to deploy its terraformer"
 	case sim.TaskTrade:
 		if sh.Cargo == 0 {
 			return "to load goods"
@@ -549,8 +551,16 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	if sh.Trip != nil {
 		return from
 	}
-	if w.SurfaceColony(sh.Body) == nil && w.Bodies[sh.Body].Kind.IsSolid() && sh.Stats.Colonists > 0 { // only colony modules found colonies
+	here := w.SurfaceColony(sh.Body)
+	if (here == nil || here.Outpost) && w.Bodies[sh.Body].Kind.IsSolid() && sh.Stats.Colonists > 0 { // only colony modules found colonies
 		l.button("Found colony here", foundColonyTip, sim.FoundColony{Ship: sh.ID})
+	}
+	if w.CanDeploy(sh, sh.Body) == nil {
+		text := "Deploy the terraformer here"
+		if c := w.DeploySite(sh.Body); c != nil {
+			text = "Give " + c.Name + " an atmospheric processor"
+		}
+		l.button(text, deployTip, sim.DeployTerraformer{Ship: sh.ID})
 	}
 	s.peopleRows(l)
 	s.goodsRows(l)
@@ -740,6 +750,8 @@ func taskText(w *sim.World, t sim.Task) (text, tip string) {
 	switch t.Kind {
 	case sim.TaskColonize:
 		return "Found a colony", colonizeTip
+	case sim.TaskDeploy:
+		return "Deploy the terraformer", deployTip
 	case sim.TaskCapture:
 		return "Capture an asteroid", captureTip
 	case sim.TaskCopy:
@@ -832,7 +844,8 @@ const (
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
 	colonizeTip     = "Founds a colony as soon as it arrives. Uses up the ship."
-	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony."
+	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony. A terraformer deployed here before becomes the atmospheric processor of the colony."
+	deployTip       = "Uses up the ship, which becomes an atmospheric processor, with an entanglement relay if it has one. A colony of ours there gets both, and the crew joins its people.\nOn an empty world it runs by itself, as if 50,000 people worked at it, toward the targets on F4. Nobody can live there until a colony ship founds a colony, which keeps the processor: a crew would be stranded and die. Native life dies when its world changes too much."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."
 	surveyAutoTip   = "Idle survey ships fly to the nearest unsurveyed body they can reach, restocking at a colony when low, and refuelling at a refinery or, with fuel scoops, at a giant. Warp scouts fill up on helium-3 first. FTL scouts then scout detected systems they can survey and get back from.\n" + autoModesTip
 	defenseAutoTip  = "Idle armed ships fly to the nearest blockaded colony in their system, and to a munitions factory there once half of their missiles are gone. Automatic also sends marines whom a captured ship does not need as crew back to troop ships beside it.\n" + autoModesTip

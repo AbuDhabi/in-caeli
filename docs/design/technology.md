@@ -92,7 +92,7 @@ Only what the game cannot do without (human). Everything else can be missed:
 | Orbital assembly | Engineering 2 | construction module |
 | Closed-loop life support | Engineering 3 | standard habitat, waste recycling |
 | Asteroid capture | Engineering 8 | tug |
-| Atmospheric processors | Biology 6 | atmospheric processor |
+| Atmospheric processors | Biology 6 | atmospheric processor, terraformer |
 
 No longer core: fusion reactor, fusion drive, automated mining, rotating
 habitats, industrial robotics, automated power generation, vertical farming,

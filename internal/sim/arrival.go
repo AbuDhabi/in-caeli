@@ -44,6 +44,8 @@ func (w *World) ArrivalWork(s *Ship, t Task) (work bool, err error) {
 		return true, nil
 	case TaskColonize:
 		return true, w.CanColonize(&at, at.Body)
+	case TaskDeploy:
+		return true, w.CanDeploy(&at, at.Body)
 	case TaskCapture:
 		return true, w.CanCapture(&at)
 	case TaskCopy:
@@ -111,7 +113,7 @@ func (w *World) ArrivalTasks(s *Ship) []Task {
 			ts = append(ts, t)
 		}
 	}
-	for _, k := range []TaskKind{TaskNone, TaskColonize, TaskCapture, TaskCopy, TaskBombard} {
+	for _, k := range []TaskKind{TaskNone, TaskColonize, TaskDeploy, TaskCapture, TaskCopy, TaskBombard} {
 		add(Task{Kind: k})
 	}
 	for _, c := range w.OwnColonies(s.Trip.Target) {
@@ -137,6 +139,8 @@ func (s *Ship) deed() Command {
 	switch s.Task.Kind {
 	case TaskColonize:
 		return FoundColony{Ship: id}
+	case TaskDeploy:
+		return DeployTerraformer{Ship: id}
 	case TaskCapture:
 		return CaptureAsteroid{Ship: id}
 	case TaskCopy:

@@ -43,7 +43,8 @@ A colony founded on a world that nobody can live on in the open is still a
 surface colony. The old "settlement" and "habitat" colony types are gone.
 
 An empty colony (nobody in it) makes nothing, needs nothing and stays the
-player's.
+player's. A [deployed terraformer](ships.md#terraformers) is one with a working
+atmospheric processor and no room for people.
 
 ### Population limit
 

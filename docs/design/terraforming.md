@@ -147,6 +147,21 @@ of breathable, warm air:
 So terraforming is a matter of centuries for small colonies and decades for
 large, advanced ones: both kinds the sketch asks for.
 
+### Deployed terraformers
+
+A ship with a [terraformer module](ships.md#terraformers) gives a colony an
+atmospheric processor at once. On an empty world it becomes one that needs no people. It works as if 50 000 workers were its surplus
+(human): `effort = 7.1 × terraforming technologies / area`. Its targets are set like
+those of any other, on F4, and automatic towing brings its world water. On Mars it
+takes about 520 years to 1 atm of breathable, warm air, and a third of that with
+terraforming technologies (×3).
+
+- When a colony ship founds a proper colony there, the processor becomes a regular
+  one, with the same targets: from then on it works with the surplus of the
+  colony, so it stops if nobody was aboard (human).
+- Unlike construction automation, the player can deploy one on a world with native life,
+  which [dies](#native-life) of it.
+
 ### Magnetic field generator
 
 A field while it runs. It takes life support work of 5% of the workers, before
@@ -201,7 +216,7 @@ boundary (0.001, 0.01, 0.5, 2 and 10 atm) or the oxygen pressure across one
 
 | Technology | Effect |
 |------------|--------|
-| Atmospheric processors (guaranteed) | atmospheric processor facility |
+| Atmospheric processors (guaranteed) | atmospheric processor facility, terraformer module |
 | Room-temperature superconductors | magnetic field generator facility |
 | Asteroid capture (guaranteed) | tug module, so comets can be towed |
 | Pioneer microbes, biosphere design | effort +50%, +100% |

@@ -69,6 +69,7 @@ const (
 	// Added later: saves refer to modules by their number.
 	CompCargo
 	CompRecycling
+	CompTerraformer
 
 	NumComponents
 
@@ -91,6 +92,7 @@ type Component struct {
 	Recycles        int64   // people aboard it feeds from their waste, who use no supplies
 	Automates       float64 // kg of dry ship mass it flies without a crew
 	Survey          float64 // survey points per day
+	Terraforms      bool    // can deploy as an atmospheric processor
 	Colonists       int64   // people it carries to a new colony
 	Passengers      int64   // people it carries between colonies; cannot found one
 	Troops          float64 // soldiers it carries
@@ -187,6 +189,8 @@ var ShipComponents = [NumComponents]Component{
 	CompCargo: {Name: "cargo hold", Tech: TechSpaceIndustry, Mass: 100 * tonne, Points: 1000, Cargo: 1000},
 
 	CompRecycling: {Name: "waste recycling", Tech: TechLifeSupport, Mass: 4 * tonne, Power: 20 * kilowatt, Points: 500, Recycles: 20},
+
+	CompTerraformer: {Name: "terraformer", Tech: TechAtmosphericProcessors, Mass: 20000 * tonne, Power: 1000 * kilowatt, Points: 200000, Terraforms: true},
 }
 
 // Part is a module and how many of it a class has.
@@ -221,6 +225,7 @@ type ClassStats struct {
 	Cargo           float64 // t of trade goods it can carry
 	TroopsAsleep    float64 // of the soldiers it can carry, those who use no supplies
 	Relay           bool
+	Terraforms      bool
 	Sail            bool
 	WarpSpeed       float64         // ly/day; 0 without a warp drive
 	WarpFuel        float64         // t of helium-3 capacity
@@ -266,6 +271,7 @@ func (c *ShipClass) Stats() ClassStats {
 			s.TroopsAsleep += comp.Troops * n
 		}
 		s.Relay = s.Relay || comp.Relay
+		s.Terraforms = s.Terraforms || comp.Terraforms
 		s.Sail = s.Sail || comp.Sail
 		s.WarpSpeed = max(s.WarpSpeed, comp.WarpSpeed)
 		s.WarpFuel += comp.WarpFuel * n

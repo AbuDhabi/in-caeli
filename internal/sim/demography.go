@@ -68,7 +68,7 @@ func (w *World) Growth(c *Colony) (births, deaths float64) {
 	strain := w.HealthStrain(c)
 	births = birthRate * w.Fertility(c) * (1 + expansionBirths*w.trait(c, Expansion)) * surplus / strain * max(0, 1-crowding)
 	deaths = deathRate*w.deathFactor()*strain + starveRate*max(0, 1-met)
-	if people > 0 && w.NeedsSpace(c) { // no more than what the infrastructure is for, in a month
+	if people > 0 && (w.NeedsSpace(c) || c.Outpost) { // no more than what the infrastructure is for, in a month
 		births = min(births, max(0, deaths+12*(c.capacity(w)/people-1)))
 	}
 	return births, deaths

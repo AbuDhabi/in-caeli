@@ -84,7 +84,7 @@ func (w *World) reveal(p *Polity) {
 // system or through relays on ships, form one polity.
 func (w *World) secessionStep() {
 	lost := func(c *Colony) bool {
-		return c.Owner == 0 && c.Silent != nil && c.Silent.Since < w.Time && c.Population() > 0 && c.Uprising == nil && c.CivilWar == nil
+		return c.Owner == 0 && c.Silent != nil && c.Silent.Since < w.Time && c.Population() > 0 && !c.Outpost && c.Uprising == nil && c.CivilWar == nil
 	}
 	for i := range w.Colonies {
 		if !lost(&w.Colonies[i]) {

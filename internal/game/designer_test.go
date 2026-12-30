@@ -166,3 +166,33 @@ func TestRecyclingLines(t *testing.T) {
 		}
 	}
 }
+
+// The designer warns of a terraformer with a crew, and still saves it.
+func TestStrandedWarning(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	s := g.screens[navFleets].(*fleetsScreen)
+	g.world.Research.Known[sim.TechAtmosphericProcessors] = true
+	g.world.Research.Known[sim.TechAutonomousProbes] = true
+	for _, tt := range []struct {
+		terraformers, automation int
+		want                     bool
+	}{{0, 0, false}, {1, 0, true}, {1, 1, false}} {
+		s.design(sim.ShipClass{Name: "Gardener", Parts: []sim.Part{{Component: sim.CompThermalRocket, Count: 1}, {Component: sim.CompTank, Count: 1},
+			{Component: sim.CompReactor, Count: 2}, {Component: sim.CompQuarters, Count: 1}, {Component: sim.CompSupplies, Count: 1}}})
+		s.setModule(sim.CompAutomation, tt.automation)
+		s.setModule(sim.CompTerraformer, tt.terraformers)
+		its, _ := s.designItems()
+		i := slices.IndexFunc(its, func(it item) bool { return it.text == stranded })
+		if (i >= 0) != tt.want {
+			t.Errorf("%d terraformers, %d automation: warning %v", tt.terraformers, tt.automation, i >= 0)
+		}
+		if i >= 0 && g.fitText(its[i]) != stranded {
+			t.Errorf("cut to %q", g.fitText(its[i]))
+		}
+		if err := g.world.ValidateClass(s.draft); err != nil {
+			t.Error(err)
+		}
+	}
+}

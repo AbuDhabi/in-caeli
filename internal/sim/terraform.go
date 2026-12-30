@@ -47,6 +47,7 @@ const (
 	oxygenMinAtm    = 0.1    // atm, the least air that oxygen can be made in
 	fieldLife       = 0.05   // share of the workers a magnetic field generator takes, at life support output 1
 	terraformShare  = 0.2    // of the workers the needs leave over, that automatic targets give to terraforming
+	autoProcessor   = 50e3   // workers that a deployed terraformer does without (human)
 	atTarget        = 0.01   // share of a target that counts as reached for automatic allocation
 	lifeKillWarming = 10     // K of change that kills native life
 	daysPerYear     = 365.25 // for yearly rates
@@ -231,13 +232,17 @@ func (w *World) fieldNeed(c *Colony) float64 {
 
 // TerraformEffort returns the effort of colony c's atmospheric processor: the
 // square root of the thousands of life support workers that neither the
-// people nor the magnetic field need, over the world's area.
+// people nor the magnetic field need, over the world's area. A deployed
+// terraformer works as if it had autoProcessor of them.
 func (w *World) TerraformEffort(c *Colony) float64 {
 	if !c.Has(Processor) || c.Owner != 0 {
 		return 0
 	}
-	surplus := c.Share[JobLifeSupport] - w.JobNeed(c, JobLifeSupport) - w.fieldNeed(c)
-	return math.Sqrt(max(0, surplus)*w.Workers(c)/crowd) * w.Modifier(ModTerraforming) / w.Bodies[c.Body].area()
+	workers := autoProcessor
+	if !c.Outpost {
+		workers = max(0, c.Share[JobLifeSupport]-w.JobNeed(c, JobLifeSupport)-w.fieldNeed(c)) * w.Workers(c)
+	}
+	return math.Sqrt(workers/crowd) * w.Modifier(ModTerraforming) / w.Bodies[c.Body].area()
 }
 
 // AirRate returns how much t changes in a year at colony c at the present

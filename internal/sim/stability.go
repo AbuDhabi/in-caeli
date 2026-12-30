@@ -155,8 +155,8 @@ func (w *World) stabilityStep() {
 	restorative := w.Research.Known[TechRestorativeJustice]
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
-		if c.Owner != 0 || c.Population() == 0 {
-			continue // empty: no stability to lose
+		if c.Owner != 0 || c.Population() == 0 || c.Outpost {
+			continue // empty, or a stranded crew: no stability to lose
 		}
 		change := stabilityPull * (w.StabilityTarget(c) - c.Stability)
 		if change > 0 && restorative {

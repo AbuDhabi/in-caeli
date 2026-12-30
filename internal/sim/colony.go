@@ -40,6 +40,7 @@ type Colony struct {
 	Body       BodyID
 	Type       ColonyType
 	Facilities [NumFacilityTypes]bool // which ones stand here
+	Outpost    bool                   // a deployed terraformer: its processor needs no people, and only a colony ship makes room for some
 	Pops       []Pop
 	Queue      []BuildItem // facilities and ships, built in this order
 
@@ -169,6 +170,9 @@ func (w *World) InfrastructureBuilt(c *Colony) float64 {
 // industry points that its projects left over build more. A habitat has none:
 // they repair what bombardment destroyed.
 func (w *World) buildInfrastructure(c *Colony, points float64) {
+	if c.Outpost {
+		return // only a colony ship brings any (human)
+	}
 	if c.Type != Surface {
 		c.Damage = max(0, c.Damage-points/Habitats[c.Type].Points)
 		return
@@ -181,8 +185,11 @@ func (w *World) buildInfrastructure(c *Colony, points float64) {
 }
 
 // capacity returns how many people the colony holds: maxPeople, or those it
-// has infrastructure for if it needs that.
+// has infrastructure for if it needs that. A deployed terraformer has no room.
 func (c *Colony) capacity(w *World) float64 {
+	if c.Outpost {
+		return 0
+	}
 	if w.NeedsSpace(c) {
 		return min(c.Infrastructure, c.maxPeople(w))
 	}

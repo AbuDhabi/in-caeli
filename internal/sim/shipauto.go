@@ -50,6 +50,7 @@ const (
 	TaskCopy       // start a copy of itself
 	TaskTow        // take habitat Colony in tow
 	TaskBombard    // bombard the enemy colony there
+	TaskDeploy     // deploy as an atmospheric processor
 )
 
 // Task is a ship's current job.

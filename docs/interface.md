@@ -245,7 +245,7 @@ each scrolling by itself:
    on the row selects them all; Ctrl+click adds or removes them.
 2. **Orders** of the selected ship where it is: automatic or manual; refuel at the
    nearest refinery or, with fuel scoops, giant; scrap at the nearest
-   shipyard; scuttle (with a confirmation); found a colony here; load and
+   shipyard; scuttle (with a confirmation); found a colony or deploy a terraformer here, on an empty world or at a colony; load and
    settle people, with the numbers; load and unload
    [trade goods](design/ships.md#cargo), in tons; land soldiers and load marines or an army, of people or robots; send the marines of a captured ship back to troop ships, the spare ones or all; tow and release a ship, habitat,
    asteroid or comet; bombard on or off; copy itself. A ship without contact shows why

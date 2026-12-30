@@ -111,6 +111,9 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 	if st := d.Stats(); st.WarpSpeed > 0 && !st.Relay {
 		its = append(its, item{r: row(), text: noRelay, clr: colorHardship, dim: true, tip: noRelayTip})
 	}
+	if st := d.Stats(); st.Terraforms && st.Crew > 0 {
+		its = append(its, item{r: row(), text: stranded, clr: colorHardship, dim: true, tip: strandedTip})
+	}
 	if err := w.ValidateClass(d); err != nil {
 		text("Cannot save: " + err.Error())
 	} else if i := w.ClassIndex(d.Name); i >= 0 {
@@ -127,10 +130,13 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 	return its, top
 }
 
-// noRelay warns about a warp ship that will be out of contact on its own.
+// noRelay warns about a warp ship that will be out of contact on its own, and
+// stranded about a terraformer with a crew.
 const (
-	noRelay    = "Warning: warp drive, but no relay"
-	noRelayTip = "In warp, and in systems without a relay of ours, the ship is out of contact and takes no orders. An entanglement relay module keeps it in contact while another relay of ours is in range: 25 ly, more with technology. The class can be saved without one."
+	noRelay     = "Warning: warp drive, but no relay"
+	noRelayTip  = "In warp, and in systems without a relay of ours, the ship is out of contact and takes no orders. An entanglement relay module keeps it in contact while another relay of ours is in range: 25 ly, more with technology. The class can be saved without one."
+	stranded    = "Warning: terraformer strands its crew"
+	strandedTip = "Deployed on an empty world, it leaves the crew without means to live. Enough automation modules make a crew needless. At a colony of ours the crew joins the people there. The class can be saved like this."
 )
 
 // Tooltips of the class designer.
@@ -166,6 +172,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Automates > 0, "Flies %g t of dry ship mass without a crew. The designer adds as many as the ship needs.", c.Automates/1000)
 	add(c.Survey > 0, "Survey %g points a day.", c.Survey)
 	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
+	add(c.Terraforms, "Deploys the ship on an empty world as an atmospheric processor that needs no people, or gives a colony one at once.")
 	add(c.Passengers > 0, "Passengers %d, between colonies only.", c.Passengers)
 	add(c.Cryo, "They sleep and use no supplies.")
 	add(c.Relay, "Keeps its system in contact with the capital, also through other relays.")

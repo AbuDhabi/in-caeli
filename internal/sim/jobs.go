@@ -138,6 +138,9 @@ func (w *World) need(c *Colony, j Job) float64 {
 // output returns what multiplies the work of colony c in job j, apart from
 // what applies to research in the whole empire (ResearchModifier).
 func (w *World) output(c *Colony, j Job) float64 {
+	if c.Outpost && w.NeedsSpace(c) {
+		return 0 // a stranded crew has no means to live (human)
+	}
 	u := c.Uprising
 	if u != nil && u.Shutdown && u.Job() == j {
 		return 0

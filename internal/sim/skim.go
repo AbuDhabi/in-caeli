@@ -188,15 +188,16 @@ func (w *World) topUp(s *Ship, a *ShipAutomation) bool {
 }
 
 // refuelIdle runs daily: ships that no other automation runs, such as colony
-// and construction ships, top up their helium-3. People aboard may be meant for
-// the world they orbit, so a ship with colonists leaves only a colony of ours.
+// and construction ships, top up their helium-3. People or a terraformer aboard
+// may be meant for the world they orbit, so such a ship leaves only a colony of
+// ours.
 func (w *World) refuelIdle() {
 	auto := ShipAutomation{Mode: Automatic}
 	for i := range w.Ships {
 		s := &w.Ships[i]
 		if s.Manual || s.Trip != nil || s.Task.Kind != TaskNone || !s.Flown() || s.isSurveyor() || s.isLiner() || w.isFreighter(s) ||
 			s.Stats.Attack > 0 || s.Stats.Tow && w.Research.Known[TechAsteroidCapture] ||
-			s.Colonists > 0 && w.ownAt(s.Body, nil) == nil {
+			(s.Colonists > 0 || s.Stats.Terraforms) && w.ownAt(s.Body, nil) == nil {
 			continue
 		}
 		w.topUp(s, &auto)

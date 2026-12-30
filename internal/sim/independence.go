@@ -24,7 +24,7 @@ const (
 // restless reports whether colony c may demand or declare independence if it
 // is disloyal enough. The capital may too (human), but not our last world.
 func (w *World) restless(c *Colony) bool {
-	return c.Owner == 0 && c.Silent == nil && c.Uprising == nil && c.CivilWar == nil && c.Population() > 0 && w.governed() > 1
+	return c.Owner == 0 && c.Silent == nil && c.Uprising == nil && c.CivilWar == nil && c.Population() > 0 && !c.Outpost && w.governed() > 1
 }
 
 // governed returns how many worlds with people the player has in contact.

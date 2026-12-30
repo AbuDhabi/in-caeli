@@ -175,7 +175,7 @@ func (w *World) updateContact() {
 				cw := *c.CivilWar
 				known.CivilWar = &cw
 			}
-			if c.Population() > 0 {
+			if c.Population() > 0 && !c.Outpost {
 				w.event(EventContact, c.ID, false, "Contact with %s is lost. Without a relay in its system it will govern itself from next month on", c.Name)
 			}
 			c.Silent = &Silence[Colony]{Since: w.Time, Known: known}
@@ -368,6 +368,7 @@ func (c AddHabitatOrder) target(*World) (ColonyID, ShipID)     { return c.Colony
 func (c MoveShip) target(*World) (ColonyID, ShipID)            { return -1, c.Ship }
 func (c SendToSystem) target(*World) (ColonyID, ShipID)        { return -1, c.Ship }
 func (c FoundColony) target(*World) (ColonyID, ShipID)         { return -1, c.Ship }
+func (c DeployTerraformer) target(*World) (ColonyID, ShipID)   { return -1, c.Ship }
 func (c OnArrival) target(*World) (ColonyID, ShipID)           { return -1, c.Ship }
 func (c CancelOrder) target(*World) (ColonyID, ShipID)         { return -1, c.Ship }
 func (c RefuelShip) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }

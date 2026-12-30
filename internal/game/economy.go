@@ -62,7 +62,7 @@ func (s *coloniesScreen) tableData() ui.Table {
 		} else if age > 0 {
 			contact = "no, " + formatAge(age)
 		}
-		row := []string{c.Name, strings.TrimSuffix(c.Type.String(), " colony"), ui.Compact(float64(c.Population())), ui.Compact(w.Housing(c)),
+		row := []string{c.Name, colonyKind(c), ui.Compact(float64(c.Population())), ui.Compact(w.Housing(c)),
 			"", colonyRichness(w, c)}
 		if c.Type == sim.Surface {
 			row[4] = strconv.Itoa(w.Habitability(c))
@@ -76,6 +76,14 @@ func (s *coloniesScreen) tableData() ui.Table {
 		t.SortBy[n+4] = append(t.SortBy[n+4], c.Loyalty)
 	}
 	return t
+}
+
+// colonyKind returns the type of colony c for the table.
+func colonyKind(c *sim.Colony) string {
+	if c.Outpost {
+		return "terraformer"
+	}
+	return strings.TrimSuffix(c.Type.String(), " colony")
 }
 
 // worldWords returns the faction in power, stability and loyalty of colony c as
@@ -869,7 +877,11 @@ func (s *economyScreen) terraformRows(l *rowList, c *sim.Colony) {
 				left = "Reached in " + formatBuildTime(y*365.25)
 			}
 		}
-		l.line(left, "At the present surplus of life support workers. Four times the surplus: twice as fast.", nil)
+		tip := "At the present surplus of life support workers. Four times the surplus: twice as fast."
+		if c.Outpost {
+			tip = "It runs by itself, as if 50,000 people worked at it."
+		}
+		l.line(left, tip, nil)
 		l.line(fmt.Sprintf("Habitability %d, at targets %d", b.Habitability, w.HabitabilityAtTargets(c)), "With the water and magnetic field of today.", nil)
 	}
 	water := fmt.Sprintf("Water %.0f%%", 100*b.Water)
@@ -963,6 +975,9 @@ func (s *economyScreen) projectsColumn(l *rowList, c *sim.Colony) {
 // infrastructureText returns the line about the infrastructure of surface
 // colony c, and its tooltip.
 func infrastructureText(w *sim.World, c *sim.Colony) (text, tip string) {
+	if c.Outpost {
+		return "No infrastructure or room for people", "A terraformer was deployed here. Anyone here is stranded without life support unless the world is habitable. A colony ship makes this a proper colony and keeps the atmospheric processor."
+	}
 	people := func(v float64) string { return formatPeople(int64(v)) }
 	if w.NeedsSpace(c) {
 		text, tip = "Infrastructure for "+people(w.Housing(c)), spaceTip

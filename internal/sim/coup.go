@@ -26,7 +26,7 @@ const (
 // a government that is safe until next: the one of c or, in the capital, the
 // central one.
 func (w *World) coupChance(c *Colony, next Time) float64 {
-	if c.Population() == 0 || c.Uprising != nil || c.CivilWar != nil || w.Time < next {
+	if c.Population() == 0 || c.Outpost || c.Uprising != nil || c.CivilWar != nil || w.Time < next {
 		return 0
 	}
 	p := coupRisk + coupUnrest*max(0, coupStability-c.Stability)

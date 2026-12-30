@@ -105,7 +105,7 @@ central government. See
 3. Cryogenic suspension: cryo colony, cryo passenger and cryo troop bay modules.
 4. Gene therapy: −15% deaths.
 5. Precision fermentation: +10% life support output; volcanic winters do not lower life support.
-6. Atmospheric processors (core): atmospheric processor facility.
+6. Atmospheric processors (core): atmospheric processor facility; terraformer module.
 7. Synthetic photosynthesis: +20% life support output.
 8. Tailored crops: +10% life support output.
 9. Gravity adaptation: −50% gravity strain.

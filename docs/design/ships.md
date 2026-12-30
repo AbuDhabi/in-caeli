@@ -92,6 +92,7 @@ need none (human).
 | Entanglement relay | start | 2 | | 20 | 2 500 | links the system it is in, within 25 ly, see [Contact](#contact) |
 | Cargo hold | start | 100 | | | 1 000 | 1 000 t of [trade goods](economy.md#trade-goods) |
 | Tug | asteroid capture (core) | 5 | 1 | | 1 500 | tows ships, habitats, asteroids and comets, see [Towing](#towing) |
+| Terraformer | atmospheric processors (core) | 20 000 | | 1 000 | 200 000 | deploys as an atmospheric processor, see [Terraformers](#terraformers) |
 | Von Neumann | self-replicating machines | 50 | | 200 | 25 000 | copies the ship, see [Construction](#construction) |
 
 **Weapons and defenses**
@@ -167,7 +168,8 @@ name it, see the derived numbers and why it cannot be saved. Changes:
   or order is gone. Orders count because they become ships. A deleted design is
   not suggested again.
 - It warns of a warp drive without a relay (human), since such a ship is often
-  out of [contact](#contact). The class can still be saved.
+  out of [contact](#contact), and of a [terraformer](#terraformers) with a crew
+  (human). The class can still be saved.
 - Costs show as industry points and as the build time at the chosen colony.
 - Suggestions swap each module for the best known one of its line. Lines:
   sublight drives; warp drives; colony, passenger and troop modules to their
@@ -401,7 +403,8 @@ A ship is told what to do where it is, or where to go and what to do there
 A ship ordered to a body just goes there until told otherwise. While it is under
 way, in contact, it can be given one thing to do in the hour it arrives:
 
-- found a colony, see [Colonization](#colonization);
+- found a colony, see [Colonization](#colonization), or deploy a
+  [terraformer](#terraformers);
 - settle its people at a colony, or load people from it;
 - unload or load [trade goods](#cargo);
 - land its soldiers, or load marines or an army, of people or robots;
@@ -534,6 +537,31 @@ it passes over a colony that it would starve on the way to or be stuck at.
 - If another ship of ours was faster, the people join that colony if it has
   room for all of them. If not, or if the world turns out to be the home of a
   civilization, the ship waits in orbit and a message says why.
+
+### Terraformers
+
+A ship with a terraformer module can deploy on a world and become an
+[atmospheric processor](terraforming.md#deployed-terraformers) that runs by itself
+(human).
+
+- It takes a world with a solid surface, under the same rules for worlds of aliens as
+  founding a colony. It can deploy where it orbits, or be sent to deploy in the hour
+  it arrives. A world has at most one processor.
+- The ship is used up. If it has a relay module, an entanglement relay stands there
+  too (human). It does not deploy with colonists, passengers or soldiers aboard.
+- **At a colony of ours**, humans or not, the processor and the relay join its
+  facilities at once, and the crew its people (human). The processor needs workers
+  like any other. If it was in the queue, it leaves it.
+- **On an empty world** the place becomes a colony without infrastructure (human). It
+  has no room for people: liners and resettlement pass it by, and no children are born.
+  Only a ship with a colony module makes it a proper colony, by founding one there as
+  anywhere else. That colony keeps the processor, which then needs workers (human).
+- The module is meant for automated ships. On an empty world a crew becomes the
+  population (human). At habitability 0 they have no life support at all and
+  mostly die within a few years, half of them a year. They take no part in
+  politics, so they neither riot nor leave with the processor. The [designer](#class-designer) warns of
+  a terraformer with a crew, but the class can still be saved (human).
+- If a ship with both modules founds a colony, the colony gets the processor as well.
 
 ## Passengers
 

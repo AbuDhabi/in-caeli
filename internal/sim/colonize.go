@@ -10,7 +10,8 @@ import (
 // (decision, human). Its colonists and crew settle there; a ship without
 // colonists leaves its crew, and an automated ship without colonists founds an
 // empty colony that people can join later. The colony module leaves an
-// entanglement relay (human), and the ship is used up.
+// entanglement relay (human), and the ship is used up. A terraformer deployed
+// there before becomes part of the colony (human).
 type FoundColony struct {
 	Ship ShipID
 }
@@ -29,33 +30,27 @@ func (c FoundColony) apply(w *World) error {
 	if err := w.sharesNot(s.Body); err != nil {
 		return err
 	}
-	if n := w.NativeColony(s.Body); n != nil && n.Owner != 0 {
-		w.meet(w.polity(n.Owner), "our colonists settled on their world")
-	}
+	w.land(s.Body, "our colonists settled on their world")
 	body := &w.Bodies[s.Body]
 	people := s.Colonists + int64(s.Crew) // the crew stays: the ship is used up
-	col := Colony{
-		ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: Surface,
-		Construction:   Automatic,
-		Faction:        w.Ruling(),
-		Milestone:      milestoneBelow(people),
-		Infrastructure: infraMargin * float64(s.Stats.PeopleCapacity()+int64(s.Stats.Crew)),
+	col := Colony{ID: ColonyID(len(w.Colonies)), Name: body.Name, Body: s.Body, Type: Surface, Construction: Automatic}
+	old := w.SurfaceColony(s.Body) // a deployed terraformer, or nil
+	if old != nil {
+		col = *old
+		col.Outpost, col.Silent, col.Pops = false, nil, slices.Clone(old.Pops)
 	}
-	if people > 0 {
-		col.Pops = []Pop{{Species: "human", Size: people}}
-	} else {
-		col.Stability = 100 // empty: no one to grow discontent
-	}
+	col.addPeople(people)
+	people = col.Population() // with the crew of the terraformer
+	col.Faction = w.Ruling()
+	col.Milestone = milestoneBelow(people)
+	col.Infrastructure = infraMargin * float64(s.Stats.PeopleCapacity()+int64(s.Stats.Crew))
 	col.Facilities[Relay] = true // part of the colony module
-	w.startJobs(&col)
-	if people > 0 {
-		col.Stability = w.StabilityTarget(&col)
-	}
-	col.Loyalty = w.LoyaltyTarget(&col)
-	w.Colonies = append(w.Colonies, col)
-	if int(col.Body) < len(w.Surveys) && w.Surveys[col.Body].Level < LandedSurvey {
-		w.Surveys[col.Body].Level = LandedSurvey // the colonists see for themselves
-		w.updateLife(col.Body)
+	col.Facilities[Processor] = col.Has(Processor) || s.Stats.Terraforms
+	w.startSociety(&col)
+	if old != nil {
+		*old = col
+	} else {
+		w.Colonies = append(w.Colonies, col)
 	}
 	w.removeShip(s.ID)
 	if people == 0 {
@@ -65,6 +60,16 @@ func (c FoundColony) apply(w *World) error {
 			body.Name, formatPeople(people))
 	}
 	return nil
+}
+
+// startSociety sets the jobs, stability and loyalty of new colony c.
+func (w *World) startSociety(c *Colony) {
+	w.startJobs(c)
+	c.Stability = 100 // empty: no one to grow discontent
+	if c.Population() > 0 {
+		c.Stability = w.StabilityTarget(c)
+	}
+	c.Loyalty = w.LoyaltyTarget(c)
 }
 
 // CanColonize reports why ship s cannot found a colony on body b, or nil. It
@@ -79,13 +84,114 @@ func (w *World) CanColonize(s *Ship, b BodyID) error {
 	if !w.Bodies[b].Kind.IsSolid() {
 		return fmt.Errorf("%s has no solid surface: only habitats can be built there", w.Bodies[b].Name)
 	}
-	if w.SurfaceColony(b) != nil {
+	if c := w.SurfaceColony(b); c != nil && !(c.Outpost && c.Owner == 0) {
 		return fmt.Errorf("%s already has a colony", w.Bodies[b].Name)
 	}
+	return w.knownNatives(b)
+}
+
+// knownNatives returns why the player cannot land anything that stays on body
+// b, as far as they know who lives there, or nil.
+func (w *World) knownNatives(b BodyID) error {
 	if n := w.NativeColony(b); n != nil && n.Owner != 0 && w.polity(n.Owner).Contact != NoContact {
 		return w.sharesNot(b)
 	}
 	return nil
+}
+
+// land notes what those who come to stay on body b find: the lay of the land,
+// and who lives there. how tells of a first contact.
+func (w *World) land(b BodyID, how string) {
+	if n := w.NativeColony(b); n != nil && n.Owner != 0 {
+		w.meet(w.polity(n.Owner), how)
+	}
+	if int(b) < len(w.Surveys) && w.Surveys[b].Level < LandedSurvey {
+		w.Surveys[b].Level = LandedSurvey
+		w.updateLife(b)
+	}
+}
+
+// DeployTerraformer turns a ship with a terraformer module that orbits a world
+// into an atmospheric processor there, with an entanglement relay if the ship
+// has one (human). A colony of ours there gets them and the crew. Elsewhere the
+// processor runs by itself, in a colony without infrastructure or room for
+// people until a colony ship founds a proper one there; a crew is stranded
+// (human).
+type DeployTerraformer struct {
+	Ship ShipID
+}
+
+func (c DeployTerraformer) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	if s.Trip != nil {
+		return fmt.Errorf("%s is travelling", s.Name)
+	}
+	if err := w.CanDeploy(s, s.Body); err != nil {
+		return err
+	}
+	if err := w.sharesNot(s.Body); err != nil {
+		return err
+	}
+	col := w.DeploySite(s.Body)
+	if col == nil {
+		w.land(s.Body, "our terraformer landed on their world")
+		id := ColonyID(len(w.Colonies))
+		w.Colonies = append(w.Colonies, Colony{ID: id, Name: w.Bodies[s.Body].Name, Body: s.Body, Type: Surface, Outpost: true,
+			Construction: Automatic, Faction: w.Ruling(), Milestone: milestoneBelow(int64(s.Crew))})
+		col = &w.Colonies[id]
+		col.addPeople(int64(s.Crew))
+		w.startSociety(col)
+		w.event(EventColonyFounded, col.ID, false, "Deployed an atmospheric processor on %s", col.Name)
+	} else if col.Owner != 0 { // it left while out of contact
+		return fmt.Errorf("%s is not ours any more", col.Name)
+	} else {
+		col.addPeople(int64(s.Crew))
+		col.Queue = slices.DeleteFunc(col.Queue, func(it BuildItem) bool { return it.Builds(Processor) || s.Stats.Relay && it.Builds(Relay) })
+		w.event(EventConstructionDone, col.ID, false, "%s: %s became its atmospheric processor", col.Name, s.Name)
+	}
+	col.Facilities[Processor] = true
+	col.Facilities[Relay] = col.Has(Relay) || s.Stats.Relay
+	w.dropShip(s)
+	return nil
+}
+
+// DeploySite returns the colony on the surface of body b that a terraformer
+// there joins, or nil if it would be on its own: one of humans, or of another
+// species in our polity.
+func (w *World) DeploySite(b BodyID) *Colony {
+	c := w.SurfaceColony(b)
+	if n := w.NativeColony(b); c == nil && n != nil && n.Owner == 0 {
+		return n
+	}
+	return c
+}
+
+// CanDeploy reports why ship s cannot deploy as an atmospheric processor on
+// body b, or nil. It tells no more than the player knows.
+func (w *World) CanDeploy(s *Ship, b BodyID) error {
+	switch {
+	case b < 0 || int(b) >= len(w.Bodies):
+		return fmt.Errorf("no body %d", b)
+	case !s.Stats.Terraforms:
+		return fmt.Errorf("%s has no terraformer module", s.Name)
+	case s.Colonists > 0 || s.Soldiers() > 0:
+		return fmt.Errorf("%s has people or soldiers aboard, who have to leave it first", s.Name)
+	case !w.Bodies[b].Kind.IsSolid():
+		return fmt.Errorf("%s has no solid surface", w.Bodies[b].Name)
+	}
+	if c := w.DeploySite(b); c != nil {
+		switch {
+		case !c.Ours():
+			return fmt.Errorf("%s has a colony that is not ours", c.Name)
+		case c.Has(Processor):
+			return fmt.Errorf("%s has an %v already", c.Name, Processor)
+		}
+		return nil
+	}
+	return w.knownNatives(b)
 }
 
 // removeShip deletes ship id.
@@ -141,10 +247,11 @@ func (w *World) docked(s *Ship, id ColonyID) (*Colony, error) {
 // addPeople adds n people who come from elsewhere to colony c. Humans who end up
 // in a colony of another species, such as a crew, are too few to matter there.
 func (c *Colony) addPeople(n int64) {
-	if n > 0 {
-		there := float64(c.Population())
-		c.Natives *= there / (there + float64(n))
+	if n <= 0 {
+		return
 	}
+	there := float64(c.Population())
+	c.Natives *= there / (there + float64(n))
 	for i := range c.Pops {
 		if c.Pops[i].Species == "human" || c.Species != 0 {
 			c.Pops[i].Size += n
