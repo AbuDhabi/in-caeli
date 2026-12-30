@@ -1,5 +1,15 @@
 # Interface
 
+## Galaxy screen
+
+### List Mode
+
+In list mode, filtering bodies should be possible by:
+- Survey (any, unsurveyed, orbital only, orbital or landed, landed)
+- Habitability (any, unimprovable 0, improvable 0, >=1)
+- Richness
+- Colonization (any, no colonies, has any colony, has our colony)
+
 ## Ship selection
 
 Ships listed on Fleet screen can be selected singly, or more than one with Ctrl or Shift (as
