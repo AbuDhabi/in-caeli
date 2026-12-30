@@ -74,6 +74,12 @@ world; one for each species. Each have their own population and facilities and s
 their own internal leadership which the humans interface with. Until a human colony exists on a conquered
 world, it will have additional loyalty penalties above and beyond those for being ruled by another species.
 
+Once a population is a subject of the player's polity, usage of their populations is possible, for instance
+as colonists or crew. Ships built at shipyards there use these aliens as crew, colonists, liner passengers,
+etc. Similarly for ground units - they are of the alien species, which may have bonuses and/or penalties
+depending on factors. Aliens, of course, have their own preferences with regards to what "habitable" means,
+which terraforming should take into account.
+
 ### Uplift
 
 Another way of subjugating a species is their technological uplift, which applies only to species who haven't
