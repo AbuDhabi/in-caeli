@@ -100,6 +100,9 @@ When a world has trade goods from another world in storage, it uses them to boos
 ton of foreign trade goods doubles the output of 1 worker for 100 days, and gets used up
 gradually.
 
+If there are two colonies on a world, for instance due to conquest or uplift of another species,
+the two colonies automatically exchange trade goods without need for freighters.
+
 ## Facilities
 
 Facilities are a binary distinction; either a world has something, or it doesn't. Industry output
