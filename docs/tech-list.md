@@ -45,7 +45,7 @@ central government. See
 
 1. Space industry (start): survey, colony, passenger, nuclear thermal rocket, propellant tank, solar reactor, nuclear reactor, hull, supply store, crew quarters and cargo hold modules; shipyard facility; fuel refinery facility; fortifications facility.
 2. Orbital assembly (core): construction module.
-3. Closed-loop life support (core): standard habitat; +10% life support output.
+3. Closed-loop life support (core): waste recycling module; standard habitat; +10% life support output.
 4. Automated mining: automated mine facility.
 5. Modular construction: facilities cost 20% less.
 6. Carbon nanotube production: +10% industry.

@@ -195,7 +195,7 @@ func (w *World) haulTime(s *Ship, belt, to BodyID) (Time, bool) {
 		return 0, false
 	}
 	d := haul.Arrive - w.Time
-	return d, s.Crew == 0 || float64(d)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
+	return d, s.lasts(d)
 }
 
 // haul has s, at a belt, capture a rock and leave with it for body to.

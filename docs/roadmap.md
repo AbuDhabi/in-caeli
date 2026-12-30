@@ -758,6 +758,8 @@ Rules for this milestone:
   Done when: tests check every module against the table in ships.md, all
   starting classes are valid with the delta-v given there, and a warp scout
   refuels at a giant and comes home.
+  Added later (human): the waste recycling module, which feeds people aboard
+  without supplies.
 - [x] **M14.6 Habitats and construction ships.** Several colonies per body,
   the six habitat types, building by shipyard, by construction ship and in
   belts, moving people at a body, von Neumann copies in points. A colony is

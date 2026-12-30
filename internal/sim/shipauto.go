@@ -177,12 +177,11 @@ func (w *World) refuel(s *Ship, base *Colony, a *ShipAutomation) bool {
 // the trip to target. A ship may set out for a colony of ours without them,
 // but automation must not starve a crew that another colony could feed.
 func (w *World) feedsTrip(s *Ship, target BodyID) bool {
-	eat := s.Eaters()
-	if eat == 0 || s.Body == target {
+	if s.Eaters() == 0 || s.Body == target {
 		return true
 	}
 	tr, _, err := w.PlanTrip(s, target)
-	return err == nil && float64(tr.Arrive-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(eat)
+	return err == nil && s.lasts(tr.Arrive-w.Time)
 }
 
 // wellSupplied reports whether s can go to colony c without starving on the
@@ -266,8 +265,8 @@ const supplyMargin = 1.2
 // A trip may use half of a ship's remaining delta-v, so a ship that flies
 // from survey to survey slows down with every trip. Survey automation sends
 // a ship to restock once its delta-v falls below refuelDeltaV of a full
-// tank's, and does not send a ship without crew (which has no supplies to
-// limit it) on a trip longer than maxUncrewedSurvey.
+// tank's, and does not send a ship that uses no supplies, which would limit
+// it, on a trip longer than maxUncrewedSurvey.
 const (
 	refuelDeltaV      = 0.4
 	maxUncrewedSurvey = Year
@@ -330,13 +329,13 @@ func (w *World) tripFrom(s *Ship, from BodyID, t0 Time, to BodyID) (Trip, error)
 }
 
 // canSurvey reports whether s can fly to target, survey it and fly on to
-// home before its crew runs out of supplies. Ships without crew only need
-// to reach target.
+// home before its crew runs out of supplies. Ships that use none, without crew
+// or with enough waste recycling, only need to reach target.
 func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 	t := *s
 	t.Crew = 0 // supplies are checked here, for the whole round trip
 	out, dv, err := w.PlanTrip(&t, target)
-	if err != nil || s.Crew == 0 {
+	if err != nil || s.Eaters() == 0 {
 		return err == nil && out.Arrive-out.Depart <= maxUncrewedSurvey
 	}
 	t.Propellant -= w.tripBurn(&t, &out, dv) // what is left for the way back
@@ -358,14 +357,14 @@ func (w *World) canSurvey(s *Ship, target BodyID, home *Colony) bool {
 		}
 		end = back.Arrive
 	}
-	return float64(end-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
+	return s.lasts(end - w.Time)
 }
 
 // canSurveyFTL reports whether s can fly by FTL to target in another
 // system, survey it and fly back to base. The return leg departs after
 // the survey work, on the propellant and warp fuel the outbound leg leaves:
-// what fuel scoops could take abroad does not count. A ship without
-// crew must be able to get back too, not just reach the target, and takes no
+// what fuel scoops could take abroad does not count. A ship that uses
+// no supplies must be able to get back too, not just reach the target, and takes no
 // outbound trip longer than maxUncrewedSurvey.
 func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 	t := *s
@@ -375,7 +374,7 @@ func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 		return false
 	}
 	t.Propellant -= w.tripBurn(&t, &out, dv)
-	if s.Crew == 0 && out.Arrive-out.Depart > maxUncrewedSurvey {
+	if s.Eaters() == 0 && out.Arrive-out.Depart > maxUncrewedSurvey {
 		return false
 	}
 	if out.FTL != nil {
@@ -397,10 +396,7 @@ func (w *World) canSurveyFTL(s *Ship, target BodyID, base *Colony) bool {
 		}
 		end = back.Arrive
 	}
-	if s.Crew == 0 {
-		return true
-	}
-	return float64(end-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
+	return s.lasts(end - w.Time)
 }
 
 // planReturnFTL plans s's FTL trip from target to base.Body, departing at
@@ -446,14 +442,14 @@ func (w *World) nearestFTLTarget(s *Ship, claimed map[BodyID]bool, base *Colony,
 		}
 		// Warp alone takes this long each way; supplies must cover it
 		// (with the margin) before sublight legs and survey time count.
-		if s.Crew > 0 && 2*math.Ceil(d/s.Stats.WarpSpeed)*supplyMargin > s.Supplies/float64(s.Crew) {
+		if !s.lasts(2 * Time(math.Ceil(d/s.Stats.WarpSpeed)) * Day) {
 			continue
 		}
-		// Without crew, the outbound leg may not exceed maxUncrewedSurvey,
+		// Without use of supplies, the outbound leg may not exceed maxUncrewedSurvey,
 		// and flying to the warp limit and the warp itself take this long.
 		// Checked here so that systems out of reach are skipped without
 		// planning a trip to each of their bodies.
-		if s.Crew == 0 && d > 0 {
+		if s.Eaters() == 0 && d > 0 {
 			x, y := w.GalaxyPosition(id)
 			out, _ := w.leaveSystem(p, (x-p.GX)/d, (y-p.GY)/d, a, dv, w.Time)
 			if out.Arrive-w.Time+Time(math.Ceil(d/s.Stats.WarpSpeed*float64(Day))) > maxUncrewedSurvey {
@@ -484,6 +480,7 @@ type ftlKey struct {
 	body, target, base             BodyID
 	stats                          ClassStats
 	crew, automationLost           int
+	eaters                         int64
 	supplies, propellant, warpFuel float64
 }
 
@@ -492,7 +489,7 @@ func (w *World) canSurveyFTLMemo(s *Ship, target BodyID, base *Colony, ftl map[f
 	if s.Towing != 0 || s.TowedBy != 0 || w.TowedHabitat(s) != nil {
 		return w.canSurveyFTL(s, target, base)
 	}
-	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.AutomationLost, s.Supplies, s.Propellant, s.WarpFuel}
+	k := ftlKey{s.Body, target, base.Body, s.Stats, s.Crew, s.AutomationLost, s.Eaters(), s.Supplies, s.Propellant, s.WarpFuel}
 	ok, seen := ftl[k]
 	if !seen {
 		ok = w.canSurveyFTL(s, target, base)

@@ -24,7 +24,8 @@ decision by the human; everything else is a proposal that they can overrule.
 - A class is valid when it has:
   - exactly one kind of sublight drive, and a propellant tank
   - hulls: one per 125 t of its other modules, all of them counted
-  - berths for its crew and a supply store, or enough automation: one
+  - berths for its crew and a supply store, or waste recycling for all of the
+    crew instead of the store; or enough automation: one
     automation module per 1 000 t of dry mass, hulls included
   - enough power: nuclear reactors plus solar reactors, counted at 1 AU from
     a Sun-like star, cover the power use of all modules
@@ -44,6 +45,7 @@ industry points (see [economy.md](economy.md#projects)).
 | Hull | start | 20 | | | 500 | carries 125 t of modules, 50 hit points |
 | Crew quarters | start | 15 | | 40 | 500 | 20 berths |
 | Supply store | start | 4 | | | 250 | 3 000 person-days of supplies |
+| Waste recycling | closed-loop life support (core) | 4 | | 20 | 500 | 20 people fed, see [Supplies](#supplies) |
 | Automation | start | 1 | | 1 | 1 000 | replaces the crew of 1 000 t of ship |
 | Solar reactor | start | 1 | | | 100 | 100 kW at 1 AU |
 | Nuclear reactor | start | 20 | 1 | | 2 500 | 1 MW anywhere |
@@ -270,8 +272,16 @@ A habitat is built like a ship but is a colony (see
 - People awake aboard use one person-day of supplies a day, 0.5 kg, while
   the ship is not at a player colony. Every player colony refills supplies
   for free, on arrival and then daily.
+- **Waste recycling** reduces that use, to nothing with enough modules (human).
+  Each feeds 20 people awake, of any kind, who then use no supplies. It has the
+  mass of one supply store and saves more than that after 150 days. It works
+  wherever the ship is, also where solar reactors make little power. A ship that
+  uses no supplies is planned for like one without people awake: supplies never
+  limit its trips, and survey automation keeps to the longest trip of ships
+  without crew.
 - Out of supplies, a ship loses 5% of its crew, passengers and soldiers who
-  are awake per day, at least one person. See
+  are awake per day, at least one person of each; less if recycling feeds a part
+  of them, and nobody once it feeds all who are left. See
   [Losing crew or automation](#losing-crew-or-automation).
 - Automated ships need supplies only for the people they carry. Their stores
   are filled like any other ship's, also while nobody is aboard.

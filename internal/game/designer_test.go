@@ -139,3 +139,30 @@ func TestNoRelayWarning(t *testing.T) {
 		}
 	}
 }
+
+// TestRecyclingLines checks what the designer and the details say about people
+// whom waste recycling feeds.
+func TestRecyclingLines(t *testing.T) {
+	w := testGame(t, 1280, 720, 1).world
+	for _, tt := range []struct {
+		modules int
+		class   string
+		ship    string
+	}{
+		{100, "Supplies    912 days for 10000 awake\n  Recycling feeds 2000 of them", "Supplies    2433 days for 5000 awake\n  Recycling feeds 2000 of them"},
+		{250, "Supplies    1460 days for 10000 awake\n  Recycling feeds 5000 of them", "Supplies    unused, recycling feeds all 5000 awake"},
+		{500, "Supplies    unused, recycling feeds all 10000 awake", "Supplies    unused, recycling feeds all 5000 awake"},
+	} {
+		cl := sim.ShipClass{Name: "Probe", Parts: []sim.Part{{Component: sim.CompThermalRocket, Count: 1}, {Component: sim.CompTank, Count: 1},
+			{Component: sim.CompAutomation, Count: 1}, {Component: sim.CompPassenger, Count: 1}, {Component: sim.CompRecycling, Count: tt.modules}}}
+		w.FitStructure(&cl, true, true)
+		if ls := strings.Join(classLines(w, &cl), "\n"); !strings.Contains(ls, tt.class) {
+			t.Errorf("%d modules, class: no %q in\n%s", tt.modules, tt.class, ls)
+		}
+		s := sim.Ship{Stats: cl.Stats(), Colonists: 5000}
+		s.Supplies = s.Stats.Supplies
+		if ls := shipDetails(w, &s); !strings.Contains(ls, tt.ship) || strings.Contains(ls, "cryo") {
+			t.Errorf("%d modules, ship: no %q in\n%s", tt.modules, tt.ship, ls)
+		}
+	}
+}

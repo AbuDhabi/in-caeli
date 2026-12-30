@@ -213,6 +213,64 @@ func TestPassengersEat(t *testing.T) {
 	}
 }
 
+// TestWasteRecycling checks the use of supplies and the losses without them, with
+// recycling for none, some and all of 100 crew and 900 passengers.
+func TestWasteRecycling(t *testing.T) {
+	for _, tt := range []struct {
+		modules  int
+		eaters   int64
+		crew     int   // left after a day without supplies
+		aboard   int64 // passengers left then
+		farAllow bool  // may fly on almost no supplies
+	}{
+		{0, 1000, 95, 855, false},
+		{30, 400, 98, 882, false},
+		{49, 20, 99, 899, false},
+		{50, 0, 100, 900, true},
+		{80, 0, 100, 900, true},
+	} {
+		w := solarWorld()
+		cl := fitted(w, Part{CompFusionDrive, 1}, Part{CompTank, 5}, Part{CompPassenger, 1}, Part{CompRecycling, tt.modules})
+		s := &Ship{ID: 1, Name: "Test 1", Stats: cl.Stats(), Body: 2, Crew: 100, Colonists: 900, Supplies: 5000}
+		s.Propellant = s.Stats.Propellant
+		w.Ships = []Ship{*s}
+		s = &w.Ships[0]
+		if s.Eaters() != tt.eaters || s.AwakeAboard() != 1000 {
+			t.Errorf("%d modules: %d of %d use supplies, want %d", tt.modules, s.Eaters(), s.AwakeAboard(), tt.eaters)
+		}
+		w.supplyShips()
+		if s.Supplies != 5000-float64(tt.eaters) {
+			t.Errorf("%d modules: %g of 5000 supplies left", tt.modules, s.Supplies)
+		}
+		s.Supplies = 1.5 * float64(tt.eaters) // more than a day, so nobody starves yet
+		if _, _, err := w.PlanTrip(s, 1); (err == nil) != tt.farAllow {
+			t.Errorf("%d modules: trip without supplies for it: %v", tt.modules, err)
+		}
+		s.Supplies = 0
+		w.supplyShips()
+		if s.Crew != tt.crew || s.Colonists != tt.aboard {
+			t.Errorf("%d modules: %d crew and %d passengers left, want %d and %d", tt.modules, s.Crew, s.Colonists, tt.crew, tt.aboard)
+		}
+	}
+}
+
+// A crew that recycling feeds needs no supply store, a larger one does.
+func TestRecyclingReplacesStore(t *testing.T) {
+	w := solarWorld()
+	w.learn(TechLifeSupport)
+	for _, tt := range []struct {
+		quarters, rockets, modules int
+		ok                         bool
+	}{{1, 9, 0, false}, {1, 9, 1, true}, {2, 14, 1, false}, {2, 14, 2, true}} {
+		cl := fitted(w, Part{CompThermalRocket, tt.rockets}, Part{CompTank, 1}, Part{CompQuarters, tt.quarters}, Part{CompReactor, 1})
+		cl.Set(CompRecycling, tt.modules)
+		w.FitStructure(&cl, true, true)
+		if err := w.ValidateClass(&cl); (err == nil) != tt.ok {
+			t.Errorf("%d crew, %d modules: %v", cl.Stats().Crew, tt.modules, err)
+		}
+	}
+}
+
 // Passengers may not set out on a trip their supplies do not last, even to
 // a colony, unless the supplies are gone and they starve where they are.
 func TestHungryPassengersStay(t *testing.T) {

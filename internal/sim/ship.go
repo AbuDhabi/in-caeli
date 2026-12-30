@@ -241,12 +241,13 @@ func (w *World) queue(col ColonyID, ship ShipID) (*[]BuildItem, error) {
 const repairPerDay = 0.1
 
 // crewLossPerDay is the share of the crew, and of the colonists, passengers
-// and soldiers awake, lost each day without supplies.
+// and soldiers awake, lost each day without supplies. Waste recycling lowers
+// it by the share of them that it feeds.
 const crewLossPerDay = 0.05
 
 // supplyShips runs the daily supply step: ships at a colony of ours that is
 // not blockaded are serviced; ships away from our colonies use a person-day
-// for everyone aboard who is awake, and lose people when supplies run out.
+// for everyone awake aboard whom waste recycling does not feed, and lose people when supplies run out.
 // Shipyards and construction ships repair the ships at their body and replace
 // automation modules, self-healing hulls repair themselves anywhere, and fuel
 // scoops fill the tanks of ships at a giant.
@@ -283,13 +284,14 @@ func (w *World) supplyShips() {
 				continue // today still
 			}
 		}
-		s.Crew -= max(1, int(float64(s.Crew)*crewLossPerDay))
+		loss := crewLossPerDay * eat / float64(s.AwakeAboard())
+		s.Crew -= max(1, int(float64(s.Crew)*loss))
 		s.Crew = max(s.Crew, 0)
 		if n := s.awake(); n > 0 {
-			s.Colonists -= max(1, int64(float64(n)*crewLossPerDay))
+			s.Colonists -= max(1, int64(float64(n)*loss))
 		}
 		if n := s.awakeTroops(); n > 0 {
-			share := max(1, n*crewLossPerDay) / s.troops()
+			share := max(1, n*loss) / s.troops()
 			s.Army, s.Marines = fallen(s.Army, share), fallen(s.Marines, share)
 		}
 	}

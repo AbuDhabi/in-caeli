@@ -24,13 +24,13 @@ func (w *World) harvest(s *Ship, dry bool) (tanks float64) {
 // refuelling reports whether s should stay at its giant to fill its tanks:
 // tomorrow's harvest still puts a tonne or more into them, and its supplies,
 // with supplyMargin, cover one more day and the trip to base on full tanks.
-// Without a base, only an uncrewed ship stays: a crewed ship's supplies
+// Without a base, only a ship that uses no supplies stays: those of others
 // cannot be planned without one.
 func (w *World) refuelling(s *Ship, base *Colony) bool {
 	if base != nil && s.Body == base.Body || w.harvest(s, true) < 1 {
 		return false
 	}
-	return s.Crew == 0 || w.suppliesReach(s, s.Body, w.Time+Day, base) ||
+	return s.Eaters() == 0 || w.suppliesReach(s, s.Body, w.Time+Day, base) ||
 		base != nil && !w.feedsTrip(s, w.haven(s, base, false).Body) // on its way it would starve; more fuel makes it faster
 }
 
@@ -45,7 +45,7 @@ func (w *World) suppliesReach(s *Ship, from BodyID, t Time, base *Colony) bool {
 	c.Propellant, c.WarpFuel = s.Stats.Propellant, s.Stats.WarpFuel
 	// PlanTrip departs now, so the wait until t is added to its flight time.
 	back, _, err := w.PlanTrip(&c, base.Body)
-	return err == nil && float64(back.Arrive-w.Time+t-w.Time)/float64(Day)*supplyMargin <= s.Supplies/float64(s.Crew)
+	return err == nil && s.lasts(back.Arrive-w.Time+t-w.Time)
 }
 
 // heliumReserve returns the warp fuel, t, that takes s from base's system to
@@ -99,7 +99,7 @@ func (w *World) returns(s *Ship, tr *Trip, c *Colony) bool {
 // tanks: in its system if it can, else to another. It reports whether s should
 // go. Nobody but the crew may be awake aboard, since scooping takes time.
 func (w *World) heliumForWork(s *Ship, base *Colony, a *ShipAutomation, work func(*Ship) bool) bool {
-	if s.Stats.WarpFuel-s.WarpFuel < 1 || s.Eaters() > int64(s.Crew) {
+	if s.Stats.WarpFuel-s.WarpFuel < 1 || s.AwakeAboard() > int64(s.Crew) {
 		return false
 	}
 	full := *s
@@ -155,7 +155,7 @@ func (w *World) fuelStop(s *Ship, base *Colony, helium, abroad bool) (BodyID, bo
 			}
 			end += Time(math.Ceil(need/rate)) * Day
 		}
-		if end >= soonest || !depot && s.Crew > 0 && !w.suppliesReach(s, b.ID, end, base) {
+		if end >= soonest || !depot && s.Eaters() > 0 && !w.suppliesReach(s, b.ID, end, base) {
 			continue
 		}
 		best, soonest = b.ID, end

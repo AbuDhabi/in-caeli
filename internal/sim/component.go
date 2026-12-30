@@ -66,7 +66,9 @@ const (
 	CompMagneticShield
 	CompECM
 
-	CompCargo // last: saves refer to modules by their number
+	// Added later: saves refer to modules by their number.
+	CompCargo
+	CompRecycling
 
 	NumComponents
 
@@ -86,6 +88,7 @@ type Component struct {
 	ExhaustVelocity float64 // m/s
 	Propellant      float64 // kg of propellant it holds
 	Supplies        float64 // person-days of supplies it holds
+	Recycles        int64   // people aboard it feeds from their waste, who use no supplies
 	Automates       float64 // kg of dry ship mass it flies without a crew
 	Survey          float64 // survey points per day
 	Colonists       int64   // people it carries to a new colony
@@ -182,6 +185,8 @@ var ShipComponents = [NumComponents]Component{
 	CompECM:               {Name: "ECM suite", Tech: TechElectronicWarfare, Mass: 5 * tonne, Crew: 1, Power: 500 * kilowatt, Points: 3000, Jamming: 0.1},
 
 	CompCargo: {Name: "cargo hold", Tech: TechSpaceIndustry, Mass: 100 * tonne, Points: 1000, Cargo: 1000},
+
+	CompRecycling: {Name: "waste recycling", Tech: TechLifeSupport, Mass: 4 * tonne, Power: 20 * kilowatt, Points: 500, Recycles: 20},
 }
 
 // Part is a module and how many of it a class has.
@@ -204,6 +209,7 @@ type ClassStats struct {
 	ExhaustVelocity float64 // m/s
 	Propellant      float64 // kg capacity
 	Supplies        float64 // person-days capacity
+	Recycles        int64   // people fed by waste recycling, who use no supplies
 	Crew, Berths    int
 	Automated       bool    // needs no crew: enough automation for its mass
 	Automation      int     // automation modules
@@ -248,6 +254,7 @@ func (c *ShipClass) Stats() ClassStats {
 		}
 		s.Propellant += comp.Propellant * n
 		s.Supplies += comp.Supplies * n
+		s.Recycles += comp.Recycles * int64(p.Count)
 		s.Crew += comp.Crew * p.Count
 		s.Berths += comp.Berths * p.Count
 		automates += comp.Automates * n
@@ -341,7 +348,7 @@ func (c *ShipClass) validate(w *World) error {
 		return fmt.Errorf("%s needs %d automation modules for its mass, has %d", c.Name, c.automationNeeded(), c.Count(CompAutomation))
 	case !s.Automated && s.Berths < s.Crew:
 		return fmt.Errorf("%s needs berths for %d crew, has %d", c.Name, s.Crew, s.Berths)
-	case !s.Automated && s.Supplies == 0:
+	case !s.Automated && s.Supplies == 0 && s.Recycles < int64(s.Crew):
 		return fmt.Errorf("%s needs supplies for its crew", c.Name)
 	}
 	if use, nuclear, solar := w.Power(&s); nuclear+solar < use {

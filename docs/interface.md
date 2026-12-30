@@ -254,7 +254,8 @@ short of [crew or automation](design/ships.md#losing-crew-or-automation) shows
 how much is left and the strength it works at. One that drifts for want of them
 shows when it is lost; the ship list says that it drifts too. An automated ship
 shows a crew of 0, but still its colonists, passengers and soldiers, how full
-its stores are when nobody aboard is awake, and how many sleep in cryo. The class
+its stores are when nobody aboard is awake, how many sleep in cryo, and how many
+of those awake live on waste recycling. The class
 designer shows the same for a full ship, with the crew that automation replaces
 and any berths that it leaves unused. Automation
 rows for survey, resettlement, trade, defense and comet towing are at the bottom of

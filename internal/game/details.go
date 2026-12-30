@@ -252,12 +252,19 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	if s.Soldiers() > 0 {
 		line("  %s", forcesText(s.Army, s.Marines, s.RobotArmy, s.RobotMarines))
 	}
-	if n := s.Eaters(); n > 0 {
-		line("Supplies    %.0f days for %d awake", s.SupplyDays(), n)
-	} else if st.Supplies > 0 {
+	awake := s.AwakeAboard()
+	switch {
+	case s.Eaters() > 0:
+		line("Supplies    %.0f days for %d awake", s.SupplyDays(), awake)
+		if st.Recycles > 0 {
+			line("  Recycling feeds %d of them", st.Recycles)
+		}
+	case awake > 0:
+		line("Supplies    unused, recycling feeds all %d awake", awake)
+	case st.Supplies > 0:
 		line("Supplies    %.0f%% full, nobody aboard is awake", 100*s.Supplies/st.Supplies)
 	}
-	if n := s.People() - s.Eaters(); n > 0 {
+	if n := s.People() - awake; n > 0 {
 		line("  %d in cryo use none", n)
 	}
 	if st.Cargo > 0 {

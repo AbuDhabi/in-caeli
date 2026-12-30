@@ -126,6 +126,8 @@ func TestModulesMatchDocs(t *testing.T) {
 			want = float64(c.Berths)
 		case c.Supplies > 0 && c.Troops+float64(c.Colonists+c.Passengers) == 0:
 			want = c.Supplies
+		case c.Recycles > 0:
+			want = float64(c.Recycles)
 		case c.Propellant > 0:
 			want = c.Propellant / tonne
 		case c.WarpSpeed > 0:

@@ -142,7 +142,7 @@ var classLineTips = map[string]string{
 	"Delta-v":  "Total speed change the propellant allows: with full tanks. A trip may use half of it.",
 	"Accel.":   "Acceleration with full tanks; sets trip times.",
 	"Crew":     "The people who run the ship and its modules, construction modules too. With enough automation modules it has none, and crew quarters do nothing. Colonists, passengers and soldiers come aboard all the same; their modules house them.",
-	"Supplies": "Days the crew and a full load of colonists, passengers and soldiers can go before restocking at a colony of ours. People in cryo modules use none.",
+	"Supplies": "Days the crew and a full load of colonists, passengers and soldiers can go before restocking at a colony of ours. People in cryo modules use none, and neither do those whom waste recycling feeds.",
 	"Warp":     "Light-years a day between systems, burning helium-3 from the warp fuel tanks: 1 t to start and 0.5 t per light-year. Only giants supply it, to fuel scoops or to a refinery of ours in orbit.",
 	"Power":    "Kilowatts the modules use, and what nuclear reactors (anywhere) and solar reactors (at 1 AU from a Sun-like star) make. Farther out, solar reactors make less, and survey instruments, fuel scoops, construction modules, weapons and defenses slow down.",
 	"Price":    "Industry points to build one. In-orbit additive manufacturing and other technologies make each point count for more.",
@@ -162,6 +162,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Crew > 0, "Crew %d, or none on an automated ship.", c.Crew)
 	add(c.Berths > 0, "Berths for %d crew. An automated ship has no use for them.", c.Berths)
 	add(c.Supplies > 0, "Supplies %g person-days.", c.Supplies)
+	add(c.Recycles > 0, "Feeds %d people awake aboard from their own waste, so they use no supplies.", c.Recycles)
 	add(c.Automates > 0, "Flies %g t of dry ship mass without a crew. The designer adds as many as the ship needs.", c.Automates/1000)
 	add(c.Survey > 0, "Survey %g points a day.", c.Survey)
 	add(c.Colonists > 0, "Colonists %d, who can found a colony.", c.Colonists)
@@ -252,9 +253,13 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	add(st.Colonists > 0, "Colonists   up to %d", st.Colonists)
 	add(st.Passengers > 0, "Passengers  up to %d", st.Passengers)
 	add(st.Troops > 0, "Soldiers    up to %.0f", st.Troops)
-	if n := st.Eaters(); n > 0 {
+	switch n := st.AwakeAboard(); {
+	case st.Eaters() > 0:
 		add(true, "Supplies    %.0f days for %d awake", st.SupplyDays(), n)
-	} else {
+		add(st.Recycles > 0, "  Recycling feeds %d of them", st.Recycles)
+	case n > 0:
+		add(true, "Supplies    unused, recycling feeds all %d awake", n)
+	default:
 		add(st.Supplies > 0, "Supplies    unused, nobody aboard is awake")
 	}
 	asleep := st.Asleep + int64(st.TroopsAsleep)

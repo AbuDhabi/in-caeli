@@ -67,18 +67,33 @@ func (s *Ship) awake() int64 { return max(0, s.Colonists-s.Stats.Asleep) }
 // awakeTroops returns the soldiers aboard s who use supplies.
 func (s *Ship) awakeTroops() float64 { return max(0, s.troops()-s.Stats.TroopsAsleep) }
 
-// Eaters returns how many people aboard s use supplies. An automated ship
-// has some too when it carries people awake.
-func (s *Ship) Eaters() int64 { return int64(s.Crew) + s.awake() + int64(math.Ceil(s.awakeTroops())) }
+// AwakeAboard returns how many people aboard s are awake. An automated ship
+// has some too when it carries people outside cryo modules.
+func (s *Ship) AwakeAboard() int64 {
+	return int64(s.Crew) + s.awake() + int64(math.Ceil(s.awakeTroops()))
+}
+
+// Eaters returns how many people aboard s use supplies: those awake whom its
+// waste recycling does not feed.
+func (s *Ship) Eaters() int64 { return max(0, s.AwakeAboard()-s.Stats.Recycles) }
+
+// lasts reports whether the supplies of s, with supplyMargin, last the people
+// aboard for time d.
+func (s *Ship) lasts(d Time) bool {
+	return s.Eaters() == 0 || float64(d)/float64(Day)*supplyMargin <= s.SupplyDays()
+}
 
 // SupplyDays returns how many days s's supplies last the people aboard.
 // The ship must have eaters.
 func (s *Ship) SupplyDays() float64 { return s.Supplies / float64(s.Eaters()) }
 
-// Eaters returns how many people use supplies on a full ship.
-func (s *ClassStats) Eaters() int64 {
+// AwakeAboard returns how many people are awake on a full ship.
+func (s *ClassStats) AwakeAboard() int64 {
 	return int64(s.Crew) + s.PeopleCapacity() - s.Asleep + int64(s.Troops-s.TroopsAsleep)
 }
+
+// Eaters returns how many people use supplies on a full ship.
+func (s *ClassStats) Eaters() int64 { return max(0, s.AwakeAboard()-s.Recycles) }
 
 // SupplyDays returns how many days full supplies last a full ship, which
 // must have eaters.

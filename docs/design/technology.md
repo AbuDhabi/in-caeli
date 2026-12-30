@@ -90,7 +90,7 @@ Only what the game cannot do without (human). Everything else can be missed:
 | Warp drive | Physics 5 | warp drive, warp fuel tank |
 | Gas giant harvesting | Physics 6 | fuel scoops |
 | Orbital assembly | Engineering 2 | construction module |
-| Closed-loop life support | Engineering 3 | standard habitat |
+| Closed-loop life support | Engineering 3 | standard habitat, waste recycling |
 | Asteroid capture | Engineering 8 | tug |
 | Atmospheric processors | Biology 6 | atmospheric processor |
 
