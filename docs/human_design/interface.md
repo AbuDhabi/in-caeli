@@ -2,6 +2,15 @@
 
 ## Galaxy screen
 
+Systems should be indicated with halos depending on polities with colonies there. Different
+colors for own colonies, neutral human colonies, neutral alien colonies and hostile colonies
+of any race.
+
+## System screen
+
+The same halo color coding as in the galaxy screen should apply to bodies in the system
+view, so the player has a clear idea where important things are.
+
 ### List Mode
 
 In list mode, filtering bodies should be possible by:
