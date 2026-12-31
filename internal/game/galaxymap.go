@@ -196,12 +196,7 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 		return
 	}
 	scale := g.scale
-	owned := map[sim.SystemID]bool{}
-	for i := range w.Colonies {
-		if w.Colonies[i].Ours() {
-			owned[w.SystemOf(w.Colonies[i].Body)] = true
-		}
-	}
+	halos := systemHalos(w)
 	size := labelSize * scale
 	// Shapes first, labels after: a text draw between vector fills breaks
 	// Ebitengine's batching of the fills (11 FPS with 2000 systems).
@@ -217,21 +212,23 @@ func (m *galaxyMap) Draw(dst *ebiten.Image) {
 		}
 		r := starRadius(s) * scale
 		m.circle(dst, x, y, r, 0, starColor(&s.Star))
-		if pol := w.PolityAt(s.ID); pol != nil && pol.Contact != sim.NoContact {
-			m.circle(dst, x, y, r+5*scale, 1.5*scale, colorAlien)
+		ring, owned := r+3*scale, halos[s.ID]&haloOwn != 0
+		if s.Visited && !owned {
+			m.circle(dst, x, y, ring, scale, colorVisited)
+			ring += haloStep * scale
 		}
-		switch {
-		case owned[s.ID]:
-			m.circle(dst, x, y, r+3*scale, 1.5*scale, colorHome)
-		case s.Visited:
-			m.circle(dst, x, y, r+3*scale, scale, colorVisited)
+		for _, clr := range halos[s.ID].colors() {
+			m.circle(dst, x, y, ring, haloWidth*scale, clr)
+			ring += haloStep * scale
 		}
 		if s.ID == g.star {
-			m.circle(dst, x, y, r+6*scale, 1.5*scale, colorSelection)
+			ring = max(ring, r+6*scale)
+			m.circle(dst, x, y, ring, 1.5*scale, colorSelection)
+			ring += haloStep * scale
 		}
 		// Names only when zoomed in enough, and always for owned systems.
-		if owned[s.ID] || s.ID == g.star || c.Zoom < 0.15/scale {
-			labels = append(labels, galaxyLabel{s.Name, x + r + 3*scale, y - size/2})
+		if owned || s.ID == g.star || c.Zoom < 0.15/scale {
+			labels = append(labels, galaxyLabel{s.Name, x + ring, y - size/2})
 		}
 	}
 	labels = m.drawShips(dst, labels)
@@ -293,8 +290,12 @@ func systemDetails(w *sim.World, id sim.SystemID) string {
 		line("Companion   %.2f M☉ at %.3g AU", s.Companion.Mass/sim.SolarMass, s.Separation/sim.AU)
 	}
 	line("Distance    %.1f ly from home", w.SystemDistance(id, w.HomeSystem()))
-	if pol := w.PolityAt(id); pol != nil && pol.Contact != sim.NoContact {
-		line("Held by     %s", pol.Name)
+	for _, p := range holders(w, id) {
+		if hostile(p) {
+			line("Held by     %s, hostile", p.Name)
+		} else {
+			line("Held by     %s", p.Name)
+		}
 	}
 	switch {
 	case s.Visited:

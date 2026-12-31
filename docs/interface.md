@@ -133,6 +133,9 @@ observatories get closer.
 - Asteroid and comet belts draw as faint rings. Clicking on or near a ring
   selects the belt (a body drawn over it wins) and outlines its edges;
   centering on a belt (Home, the galaxy list) centers on its star.
+- Bodies with colonies, habitats included, have the same [halos](#galaxy-map) as
+  systems (human); those of a belt run outside it. A moon that is too close to its
+  planet to show gives its halo to the planet.
 - The camera follows the selected body (a belt: its star) as it moves,
   checked every update. Panning does nothing while a body of the shown
   system is selected; to look at a fixed point, deselect it (click empty
@@ -161,10 +164,14 @@ observatories get closer.
   elsewhere clears the selection.
 - Selecting a system shows its summary in the details panel; double click
   opens its system map (explored systems only).
-- As implemented (M7): explored systems have a thin ring, systems with a
-  colony a green ring; names show for owned and selected systems and when
-  zoomed in. Systems of known civilizations have a
-  purple ring (M9).
+- **Halos** (human): rings around a star show whose colonies are in its system, one
+  for each kind there is, from the inside: green for ours, yellow for neutral human
+  states, purple for neutral aliens, red for hostile ones of any species.
+  Hostile is who is at war with us, or in contact and hostile toward us (decision).
+  Only polities we know of count; of aliens we know their territory. The details
+  panel names all who hold the system and says who is hostile.
+- Explored systems without a colony of ours have a thin gray ring inside the
+  halos; names show for owned and selected systems and when zoomed in.
 - A "List" button at the top left (or L) swaps the map for a tree of the
   detected systems, nearest home first. Each explored system lists its
   bodies: stars, planets, then moons and belts under their parent, with

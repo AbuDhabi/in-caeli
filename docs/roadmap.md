@@ -1067,3 +1067,12 @@ specified in [design/life.md](design/life.md#subject-species).
   the same world fight on the ground at once, militia included, until one falls.
   Done when: tests cover both outcomes, peace, soldiers who land there, habitats, people
   who cannot be ruled, and the texts.
+
+## M24 Halos
+
+Goal: the halos of [human_design/interface.md](human_design/interface.md), as specified
+in [interface.md](interface.md#galaxy-map).
+
+- [x] **M24.1 Halos on both maps.** Rings by whose colonies are there.
+  Done when: tests cover each kind, unknown polities, and several at one place.
+- [ ] **M24.2 Screens.** The colors and widths wait for a human to look at them.

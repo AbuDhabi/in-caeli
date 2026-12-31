@@ -272,6 +272,8 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 		shown[v.id] = true
 	}
 
+	halos := bodyHalos(w, shown)
+
 	// Belts and orbits first, bodies on top.
 	for i := range w.Bodies {
 		b := &w.Bodies[i]
@@ -281,6 +283,9 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 		if b.Kind.IsBelt() {
 			r := m.beltRing(b)
 			vector.StrokeCircle(dst, float32(r.x), float32(r.y), float32(r.r), float32(2*r.half), colorBelt, true)
+			for k, clr := range halos[b.ID].colors() {
+				vector.StrokeCircle(dst, float32(r.x), float32(r.y), float32(r.r+r.half+(3+haloStep*float64(k))*scale), float32(haloWidth*scale), clr, true)
+			}
 			if b.ID == m.g.selected {
 				for _, e := range []float64{r.r - r.half, r.r + r.half} {
 					vector.StrokeCircle(dst, float32(r.x), float32(r.y), float32(e), float32(1.5*scale), colorSelection, true)
@@ -292,8 +297,13 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	}
 	for _, v := range vs {
 		vector.FillCircle(dst, float32(v.x), float32(v.y), float32(v.r), bodyColor(w, v.id), true)
+		ring := v.r + 3*scale
+		for _, clr := range halos[v.id].colors() {
+			vector.StrokeCircle(dst, float32(v.x), float32(v.y), float32(ring), float32(haloWidth*scale), clr, true)
+			ring += haloStep * scale
+		}
 		if v.id == m.g.selected {
-			vector.StrokeCircle(dst, float32(v.x), float32(v.y), float32(v.r+4*scale), float32(1.5*scale), colorSelection, true)
+			vector.StrokeCircle(dst, float32(v.x), float32(v.y), float32(max(ring, v.r+4*scale)), float32(1.5*scale), colorSelection, true)
 		}
 	}
 
@@ -317,7 +327,11 @@ func (m *systemMap) Draw(dst *ebiten.Image) {
 	rs := make([]rect, len(order))
 	for i, v := range order {
 		tw, th := ui.MeasureText(w.Bodies[v.id].Name, m.g.p.Fonts.Regular, size)
-		rs[i] = rect{v.x + v.r + 3*scale, v.y - th/2, tw, th}
+		rings := len(halos[v.id].colors())
+		if v.id == m.g.selected {
+			rings++
+		}
+		rs[i] = rect{v.x + v.r + (3+haloStep*float64(rings))*scale, v.y - th/2, tw, th}
 	}
 	for i, ok := range placeLabels(rs) {
 		if ok {

@@ -111,22 +111,6 @@ type Polity struct {
 	Inflicted float64 // points of the player's forces they destroyed in this war
 }
 
-// PolityAt returns the polity that holds system id, or nil.
-func (w *World) PolityAt(id SystemID) *Polity {
-	for i := range w.Polities {
-		p := &w.Polities[i]
-		if p.Level < 4 {
-			continue
-		}
-		for _, s := range p.Systems {
-			if s == id {
-				return p
-			}
-		}
-	}
-	return nil
-}
-
 // Alien AI and contact rules.
 const (
 	popGrowth        = 0.001 // per month for industrial and later civilizations
