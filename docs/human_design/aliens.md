@@ -55,6 +55,10 @@ used by the player. Space combat happens broadly along the same rules as with ot
 combat follows similar mechanics as with human enemies, too. A laser or projectile weapon, or an armor plate
 is roughly the same, regardless of the mind who made it.
 
+If two polities at war share the same world (two or more colonies, which can happen if there are multiple
+species there), hostilities begin immediately between the colonies, until there is a winner. Even militia
+take part, since they're already there on the planet.
+
 ### Alien worlds
 
 Alien worlds can be bombarded and invaded as a human world. If communication has been established, then 
