@@ -45,6 +45,7 @@ type Ship struct {
 	Bombard               bool        // it bombards enemy colonies it orbits
 	Queue                 []BuildItem // ships and habitats its construction modules build, in this order
 	Fleet                 int         // number of the player's fleet it is in, or 0
+	NextSearch            Time        // when survey automation searches other systems for it again, after a search in vain
 
 	AutomationLost int             // automation modules destroyed and not yet replaced
 	Fired          [numWeapons]int // salvos of each missile weapon used up since it was last restocked

@@ -46,6 +46,7 @@ type World struct {
 
 	rngSrc *rand.PCG // the running simulation's random source; see rand()
 	rng    *rand.Rand
+	places []place // by body: its position at the last time it was asked for as it is now
 
 	Events         []Event
 	AutoPause      map[EventKind]bool // per-kind overrides of the default auto-pause
@@ -130,6 +131,29 @@ func (w *World) Tick() {
 // BodyPosition returns the position of body id at time t in the system
 // frame, in m. Moons add their parent's position.
 func (w *World) BodyPosition(id BodyID, t Time) (x, y float64) {
+	if t != w.Time {
+		return w.bodyPosition(id, t)
+	}
+	if len(w.places) < len(w.Bodies) {
+		w.places = append(w.places, make([]place, len(w.Bodies)-len(w.places))...)
+	}
+	p := &w.places[id]
+	if !p.known || p.t != t {
+		x, y := w.bodyPosition(id, t)
+		*p = place{true, t, x, y}
+	}
+	return p.x, p.y
+}
+
+// place is where a body is at time t. Finding it takes solving Kepler's equation,
+// and automation asks for the same few bodies over and over.
+type place struct {
+	known bool
+	t     Time
+	x, y  float64 // m
+}
+
+func (w *World) bodyPosition(id BodyID, t Time) (x, y float64) {
 	b := &w.Bodies[id]
 	x, y = b.Orbit.Position(t)
 	if b.Parent != NoBody {

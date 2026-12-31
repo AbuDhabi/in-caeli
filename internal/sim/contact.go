@@ -85,7 +85,7 @@ func (c *Colony) Ours() bool { return c.Owner == 0 || c.Silent != nil }
 // network is a piece of what relays connect. A relay links the whole system
 // it is in.
 type network struct {
-	hubs    []Place // relays, and the capital in its piece
+	hubs    []Place // relays, and the capital in its piece; which system they are in or where in warp, not where in the system
 	systems map[SystemID]bool
 	ships   []bool // by index in World.Ships
 }
@@ -108,7 +108,12 @@ func (w *World) spread(n *network, gone func(*Ship) bool) {
 		return s.Stats.Relay && !n.ships[i] && (gone == nil || !gone(s))
 	}
 	for i := range w.Ships {
-		if places[i] = w.ShipPlace(&w.Ships[i], w.Time); relay(i) && n.systems[places[i].System] {
+		if s := &w.Ships[i]; s.Trip == nil {
+			places[i] = w.systemPlace(w.SystemOf(s.Body))
+		} else {
+			places[i] = w.ShipPlace(s, w.Time)
+		}
+		if relay(i) && n.systems[places[i].System] {
 			add(i)
 		}
 	}
@@ -130,11 +135,9 @@ func (w *World) spread(n *network, gone func(*Ship) bool) {
 func (w *World) contactNetwork(gone func(*Ship) bool, torn ColonyID) *network {
 	n := &network{systems: map[SystemID]bool{}}
 	add := func(b BodyID) {
-		if n.systems[w.SystemOf(b)] {
-			return // one relay does for a system; finding its place is slow
+		if sys := w.SystemOf(b); !n.systems[sys] { // one relay does for a system
+			n.hubs, n.systems[sys] = append(n.hubs, w.systemPlace(sys)), true
 		}
-		p := w.bodyPlace(b, w.Time)
-		n.hubs, n.systems[p.System] = append(n.hubs, p), true
 	}
 	if capital := w.Capital(); capital != nil {
 		add(capital.Body)
@@ -207,8 +210,7 @@ func (w *World) ContactAt(s *Ship, sys SystemID) bool {
 	if !s.Stats.Relay {
 		return false
 	}
-	var p Place
-	p.GX, p.GY = w.GalaxyPosition(sys)
+	p := w.systemPlace(sys)
 	reach := w.shipRelayReach()
 	return slices.ContainsFunc(n.hubs, func(h Place) bool { return h.lightYears(p) <= reach })
 }
@@ -216,15 +218,34 @@ func (w *World) ContactAt(s *Ship, sys SystemID) bool {
 // CutOff returns the player's colonies with people that lose contact when
 // ships ss leave their systems. Ships already on their way out do not help.
 func (w *World) CutOff(ss ...*Ship) []*Colony {
-	links := slices.ContainsFunc(ss, func(s *Ship) bool { return s.Stats.Relay && s.Silent == nil })
-	if !links {
-		return nil
-	}
 	others := func(o *Ship) bool {
 		return !slices.Contains(ss, o) && o.Trip != nil && (o.Trip.Drift || w.SystemOf(o.Trip.Target) != w.ShipPlace(o, w.Time).System)
 	}
+	if !slices.ContainsFunc(ss, func(s *Ship) bool { return s.Stats.Relay && s.Silent == nil && !w.replaced(s, ss) }) {
+		return nil // quick to see, and finding the networks is slow
+	}
 	return w.cut(w.contactNetwork(others, -1),
 		w.contactNetwork(func(o *Ship) bool { return slices.Contains(ss, o) || others(o) }, -1))
+}
+
+// replaced reports whether a relay other than those of ships ss stays in the
+// system where s is in orbit, so that nothing changes when s leaves.
+func (w *World) replaced(s *Ship, ss []*Ship) bool {
+	if s.Trip != nil {
+		return false
+	}
+	sys := w.SystemOf(s.Body)
+	for i := range w.Ships {
+		if o := &w.Ships[i]; o.Stats.Relay && o.Trip == nil && w.SystemOf(o.Body) == sys && !slices.Contains(ss, o) {
+			return true
+		}
+	}
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Owner == 0 && c.Has(Relay) && w.SystemOf(c.Body) == sys {
+			return true
+		}
+	}
+	return false
 }
 
 // cut returns the player's colonies with people that are in contact with
@@ -284,6 +305,13 @@ func (w *World) CutOffBy(cmds ...Command) []*Colony {
 // because its relay is the last one of a system that it would leave.
 func (w *World) keepsLink(s *Ship, target BodyID) bool {
 	return w.SystemOf(target) != w.SystemOf(s.Body) && len(w.CutOff(s)) > 0
+}
+
+// systemPlace returns the place of system sys as a whole: its star's.
+func (w *World) systemPlace(sys SystemID) Place {
+	p := Place{System: sys}
+	p.GX, p.GY = w.GalaxyPosition(sys)
+	return p
 }
 
 // lightYears returns the distance between the systems of p and q, or their

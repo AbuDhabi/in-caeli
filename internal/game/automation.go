@@ -143,7 +143,5 @@ func (s *eventsScreen) Update() error {
 }
 
 func (s *eventsScreen) Draw(dst *ebiten.Image) {
-	// ponytail: the table filters and sorts every frame; cache the view if
-	// long games make F10 slow.
 	s.g.p.Table(dst, s.area(), s.rows, &s.table)
 }

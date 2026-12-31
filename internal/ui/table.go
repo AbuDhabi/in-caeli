@@ -139,17 +139,27 @@ func digits(a float64) int {
 // SortRows sorts rows by column col, numerically when both cells are
 // numbers and by text otherwise. The sort is stable.
 func SortRows(rows [][]string, col int, desc bool) {
-	slices.SortStableFunc(rows, func(a, b []string) int { return compareRows(a, b, col, desc) })
+	slices.SortStableFunc(rows, func(a, b []string) int { return compareKeys(keyOf(a[col]), keyOf(b[col]), desc) })
 }
 
-func compareRows(a, b []string, col int, desc bool) int {
+// sortKey is what a cell is sorted by. Making it is much slower than comparing.
+type sortKey struct {
+	num   float64
+	isNum bool
+	text  string
+}
+
+func keyOf(cell string) sortKey {
+	v, ok := number(cell)
+	return sortKey{v, ok, strings.ToLower(cell)}
+}
+
+func compareKeys(a, b sortKey, desc bool) int {
 	var c int
-	x, xok := number(a[col])
-	y, yok := number(b[col])
-	if xok && yok {
-		c = cmp.Compare(x, y)
+	if a.isNum && b.isNum {
+		c = cmp.Compare(a.num, b.num)
 	} else {
-		c = cmp.Compare(strings.ToLower(a[col]), strings.ToLower(b[col]))
+		c = cmp.Compare(a.text, b.text)
 	}
 	if desc {
 		return -c
@@ -184,6 +194,8 @@ type TableView struct {
 	Focused bool    // the filter box has keyboard focus
 	Scroll  float64 // rows scrolled past at the top
 	edit    TextEdit
+	orderOf orderOf // what order is the answer for, see Painter.order
+	order   []int
 }
 
 // Layout returns the filter box, header and body rectangles of a table in r.
@@ -231,6 +243,23 @@ func ScrollStart(scroll float64, n, fit int) int {
 // scrolled: their indices into t.Rows and their rectangles.
 func (p *Painter) Shown(r Rect, t *Table, v *TableView) ([]int, []Rect) {
 	_, _, body := p.tableLayout(r)
+	idx := p.order(t, v)
+	shown := VList(body, len(idx), p.RowHeight())
+	idx = idx[ScrollStart(v.Scroll, len(idx), len(shown)):]
+	return idx[:len(shown)], shown
+}
+
+// order returns the indices of the rows of t that v lets through, sorted. For
+// the same rows as the last time it returns the same answer again: a table that
+// keeps its rows from frame to frame can be long.
+func (p *Painter) order(t *Table, v *TableView) []int {
+	if len(t.Rows) == 0 {
+		return nil
+	}
+	of := orderOf{&t.Rows[0], len(t.Rows), v.Filter, v.SortCol, v.Desc}
+	if v.orderOf == of {
+		return v.order
+	}
 	idx := make([]int, len(t.Rows))
 	for i := range idx {
 		idx[i] = i
@@ -241,6 +270,13 @@ func (p *Painter) Shown(r Rect, t *Table, v *TableView) ([]int, []Rect) {
 	}
 	if v.SortCol < len(t.Columns) {
 		by := t.SortBy[v.SortCol]
+		var keys []sortKey
+		if by == nil {
+			keys = make([]sortKey, len(t.Rows))
+			for _, i := range idx {
+				keys[i] = keyOf(t.Rows[i][v.SortCol])
+			}
+		}
 		slices.SortStableFunc(idx, func(a, b int) int {
 			switch {
 			case by != nil && v.Desc:
@@ -248,12 +284,20 @@ func (p *Painter) Shown(r Rect, t *Table, v *TableView) ([]int, []Rect) {
 			case by != nil:
 				return cmp.Compare(by[a], by[b])
 			}
-			return compareRows(t.Rows[a], t.Rows[b], v.SortCol, v.Desc)
+			return compareKeys(keys[a], keys[b], v.Desc)
 		})
 	}
-	shown := VList(body, len(idx), p.RowHeight())
-	idx = idx[ScrollStart(v.Scroll, len(idx), len(shown)):]
-	return idx[:len(shown)], shown
+	v.orderOf, v.order = of, idx
+	return idx
+}
+
+// orderOf is what the order of a table's rows depends on.
+type orderOf struct {
+	rows   *[]string // the first row
+	n      int
+	filter string
+	col    int
+	desc   bool
 }
 
 // Cells splits a row rectangle of t into its cells.

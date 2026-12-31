@@ -69,7 +69,7 @@ func (s *Ship) isSurveyor() bool {
 // surveyed goes to the nearest unsurveyed body no other survey ship is
 // heading for, in its own system first; an FTL surveyor with no unsurveyed
 // body left there scouts a detected system it can survey and get back from,
-// which it looks for every ftlSearchDays while it is at its base.
+// which it looks for only every ftlSearchDays after a search in vain if it can wait.
 // The ship's own automation acts, so it needs no contact.
 func (w *World) surveyAutomation() {
 	a := &w.SurveyAuto
@@ -112,18 +112,20 @@ func (w *World) surveyAutomation() {
 			w.send(s, target, a, "to survey")
 			continue
 		}
-		if s.Stats.WarpSpeed > 0 && len(w.CutOff(s)) == 0 {
-			if s.Stats.WarpFuel-s.WarpFuel >= 1 {
+		// Planning trips to every body in reach is slow. After a search in vain, a
+		// ship at its base, or one that uses no supplies, loses nothing by waiting.
+		// ponytail: Advised still searches daily, as proposals are made anew each day.
+		patient := a.Mode == Automatic && (base != nil && s.Body == base.Body || s.Eaters() == 0)
+		search := base != nil && !(patient && w.Time < s.NextSearch)
+		thirsty := s.Stats.WarpFuel-s.WarpFuel >= 1
+		if s.Stats.WarpSpeed > 0 && (search || thirsty) && len(w.CutOff(s)) == 0 {
+			if thirsty {
 				if to, ok := w.fuelStop(s, base, true, false); ok {
 					w.send(s, to, a, "to take on helium-3 at")
 					continue
 				}
 			}
-			// Planning trips to every body in reach is slow, and a ship at its
-			// base loses nothing by waiting.
-			// ponytail: Advised still searches daily, as proposals are made anew each day.
-			wait := base != nil && s.Body == base.Body && a.Mode == Automatic && w.Time/Day%ftlSearchDays != 0
-			if base != nil && !wait {
+			if search {
 				if target, ok := w.nearestFTLTarget(s, claimed, base, ftl); ok {
 					claimed[target] = true
 					w.send(s, target, a, "to survey")
@@ -132,6 +134,8 @@ func (w *World) surveyAutomation() {
 				if w.heliumAbroad(s, claimed, base, a, ftl) {
 					continue
 				}
+				// Each system has its own day, so that not all ships search at once.
+				s.NextSearch = w.Time + (ftlSearchDays-(w.Time/Day+Time(w.SystemOf(s.Body)))%ftlSearchDays)*Day
 			}
 		}
 		w.restock(s, base, a) // nothing to survey
@@ -141,16 +145,16 @@ func (w *World) surveyAutomation() {
 // heliumAbroad sends s to another system for helium-3, and reports whether it
 // did. It stays if even full tanks would bring nothing to survey into reach.
 func (w *World) heliumAbroad(s *Ship, claimed map[BodyID]bool, base *Colony, a *ShipAutomation, ftl map[ftlKey]bool) bool {
-	if s.Stats.WarpFuel-s.WarpFuel < 1 {
-		return false
-	}
-	to, ok := w.fuelStop(s, base, true, true)
-	if !ok {
+	if s.Stats.WarpFuel-s.WarpFuel < 1 || math.IsInf(w.heliumFrom(s, w.SystemOf(s.Body)), 1) {
 		return false
 	}
 	full := *s
 	full.WarpFuel = s.Stats.WarpFuel
 	if _, ok := w.nearestFTLTarget(&full, claimed, base, ftl); !ok {
+		return false // first, as ftl knows the answer for others with full tanks
+	}
+	to, ok := w.fuelStop(s, base, true, true)
+	if !ok {
 		return false
 	}
 	w.send(s, to, a, "to take on helium-3 at")
@@ -284,7 +288,7 @@ const supplyMargin = 1.2
 const (
 	refuelDeltaV      = 0.4
 	maxUncrewedSurvey = Year
-	ftlSearchDays     = 10 // days between searches of other systems by a ship at its base
+	ftlSearchDays     = 10 // days between searches of other systems by a ship that can wait
 )
 
 // lowFuel reports whether s should refuel before its next survey.
@@ -517,8 +521,10 @@ func (w *World) canSurveyFTLMemo(s *Ship, target BodyID, base *Colony, ftl map[f
 func (w *World) nearestUnsurveyed(s *Ship, claimed map[BodyID]bool, home *Colony) (BodyID, bool) {
 	sx, sy := w.ShipPosition(s, w.Time)
 	best, bestD := NoBody, math.Inf(1)
-	for _, b := range w.Bodies {
-		if b.Kind == KindStar || b.System != w.SystemOf(s.Body) || w.surveyDone(b.ID) || claimed[b.ID] {
+	here := w.SystemOf(s.Body)
+	for i := range w.Bodies {
+		b := &w.Bodies[i]
+		if b.System != here || b.Kind == KindStar || w.surveyDone(b.ID) || claimed[b.ID] {
 			continue
 		}
 		x, y := w.BodyPosition(b.ID, w.Time)

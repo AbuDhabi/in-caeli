@@ -228,22 +228,39 @@ func TestSurveyFTL(t *testing.T) {
 	}
 }
 
-// TestSurveyFTLSearchDays checks that a ship at its base looks for work in
-// other systems only every ftlSearchDays, and one elsewhere at once.
+// TestSurveyFTLSearchDays checks that a ship that found no work in other
+// systems looks again only after up to ftlSearchDays if it can wait: at its
+// base, or anywhere without use of supplies. Others look daily.
 func TestSurveyFTLSearchDays(t *testing.T) {
-	w, s := ftlWorld(t, Automatic)
-	w.Time = Day
-	if w.surveyAutomation(); s.Trip != nil {
-		t.Errorf("left its base on day 1: %+v", s.Trip)
-	}
-	w.Time = ftlSearchDays * Day
-	if w.surveyAutomation(); s.Trip == nil || s.Trip.FTL == nil {
-		t.Errorf("did not leave on day %d: %+v", ftlSearchDays, s.Trip)
-	}
-	w, s = ftlWorld(t, Automatic)
-	w.Time, s.Body = Day, 2 // Mars, without a colony
-	if w.surveyAutomation(); s.Trip == nil || s.Trip.FTL == nil {
-		t.Errorf("away from its base, did not leave at once: %+v", s.Trip)
+	for _, tt := range []struct {
+		name     string
+		body     BodyID
+		crewless bool
+		wait     Time // days
+	}{
+		{"at its base", 1, false, ftlSearchDays},
+		{"at Mars, where it eats its supplies", 2, false, 1},
+		{"at Mars without a crew", 2, true, ftlSearchDays},
+	} {
+		w, s := ftlWorld(t, Automatic)
+		s.Body = tt.body
+		if tt.crewless {
+			s.Crew, s.Stats.Automated = 0, true
+			s.Stats.WarpSpeed *= 4 // it takes no trips over maxUncrewedSurvey
+		}
+		fuel := s.WarpFuel
+		s.WarpFuel = 3.5 // too little for the way back
+		if w.surveyAutomation(); s.Trip != nil {
+			t.Fatalf("%s: left without fuel for the way back: %+v", tt.name, s.Trip)
+		}
+		s.WarpFuel = fuel
+		for s.Trip == nil && w.Time < 2*ftlSearchDays*Day {
+			w.Time += Day
+			w.surveyAutomation()
+		}
+		if s.Trip == nil || s.Trip.FTL == nil || w.Time != tt.wait*Day {
+			t.Errorf("%s: left after %d days, want %d: %+v", tt.name, w.Time/Day, tt.wait, s.Trip)
+		}
 	}
 }
 
