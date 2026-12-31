@@ -358,7 +358,7 @@ func (w *World) board(ships []*Ship, f *Fleet) *Ship {
 	if prize.Eaters() > 0 {
 		crew += fmt.Sprintf(", with supplies for %.0f days", prize.SupplyDays())
 	}
-	w.event(EventCombat, -1, false, "Our marines captured a warship of the %s at %s; %s", p.Name, w.Bodies[f.Body].Name, crew)
+	w.event(EventWarNews, -1, false, "Our marines captured a warship of the %s at %s; %s", p.Name, w.Bodies[f.Body].Name, crew)
 	return prize
 }
 
@@ -448,6 +448,6 @@ func (w *World) boarded(s *Ship, f *Fleet) bool {
 	f.Marines -= n * (1 - math.Sqrt(1-ours*ours/(theirs*theirs)))
 	p.Inflicted += s.HP
 	s.HP = 0
-	w.event(EventCombat, -1, false, "Marines of the %s boarded and took %s at %s", p.Name, s.Name, w.Bodies[f.Body].Name)
+	w.event(EventWarNews, -1, false, "Marines of the %s boarded and took %s at %s", p.Name, s.Name, w.Bodies[f.Body].Name)
 	return true
 }

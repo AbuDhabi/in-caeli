@@ -25,10 +25,10 @@ func (w *World) secede(cs ...*Colony) *Polity {
 	}
 	w.Polities = append(w.Polities, p)
 	w.Seceded += len(cs)
-	w.event(EventSecession, main.ID, false, "%s has seceded and declared itself the %s", main.Name, p.Name)
+	w.event(EventRegimeChange, main.ID, false, "%s has seceded and declared itself the %s", main.Name, p.Name)
 	for _, c := range cs {
 		if c != main {
-			w.event(EventSecession, c.ID, false, "%s has seceded and joined the %s", c.Name, p.Name)
+			w.event(EventRegimeChange, c.ID, false, "%s has seceded and joined the %s", c.Name, p.Name)
 		}
 	}
 	if now := w.Capital(); now != nil && now != seat {

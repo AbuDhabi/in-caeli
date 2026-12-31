@@ -229,8 +229,8 @@ each scrolling by itself.
 | 2 Policies | The toggles: those whose technology is known, total mobilization only in a war. A forbidden one is off, dimmed, and says who forbids it. The tooltip names the factions that forbid it and those that want it, as far as they exist, and gives effects in numbers, but the price in stability and loyalty with marks. |
 | 3 Worlds | A sortable table: name, faction in power, stability, loyalty, contact. Tooltips on stability and loyalty list the causes; the one on the faction gives its limits, the policies it wants and rejects, and which faction would be the likeliest to try a coup. Click selects the body, double click opens F4. |
 
-A demand for independence, a declaration, a coup, a civil war, lost contact, an offer of peace and a polity that
-wants to rejoin are events that pause the game like other important ones.
+A demand for independence, a war with rebels, a civil war, lost contact, an offer of peace and a polity that
+wants to rejoin are [urgent events](#time-and-alerts) and pause the game. A coup does not.
 
 ### Fleets screen (F7)
 
@@ -359,7 +359,18 @@ and digits. There is no clipboard: Ebitengine has no clipboard API.
 ## Time and alerts
 
 - The top bar shows speed as a number (0 = paused, 1 to 4).
-- Events have a severity: **info**, **notable**, **urgent**.
+- Events have a severity: **info**, **notable**, **urgent**. Urgent is what has
+  begun or is about to happen and what the player can still act on. What is
+  over and done is notable at most, however bad (human).
+  - Urgent: life support below the need, a ship out of supplies, growing
+    unrest, a demand for independence or an offer that waits for an answer, a
+    colony about to govern itself for lack of contact, the start of a war or
+    civil war, an enemy fleet that is coming or has arrived, a blockade, the
+    start of a bombardment of our worlds, a machine uprising, the end of the game.
+  - Notable: accidents, natural disasters, damage by riots, how battles, wars and
+    uprisings went, coups and other changes of government, worlds that left,
+    first contact and news of other polities, discoveries of life,
+    breakthroughs and forgotten technologies.
 - Each event type has an auto-pause setting. Defaults: urgent events pause,
   notable and info do not. The player changes this per event type. Built (M13): Settings, then "Auto-pause: Open" lists every
   event type with a toggle.

@@ -72,7 +72,7 @@ func (w *World) hit(s *Ship, damage float64) {
 		s.RobotMarines -= float64(w.losses(int(s.RobotMarines), share))
 	}
 	if flown && !s.Flown() {
-		w.event(EventCombat, -1, false, "%s has no crew or automation left to fly it", s.Name)
+		w.event(EventWarNews, -1, false, "%s has no crew or automation left to fly it", s.Name)
 	}
 }
 
@@ -114,7 +114,7 @@ func (w *World) drift(s *Ship) (lost bool) {
 	tr.Drift = true
 	s.Trip, s.Task = &tr, Task{}
 
-	left := ""
+	kind, left := EventWarNews, ""
 	if t := w.Towed(s); t != nil {
 		trip := tr
 		t.Trip, t.TowedBy, s.Towing = &trip, 0, 0
@@ -123,7 +123,10 @@ func (w *World) drift(s *Ship) (lost bool) {
 		c.TowedBy = 0
 		left = fmt.Sprintf(". It let go of %s", c.Name)
 	}
-	w.shipEvent(s, EventOutOfSupplies, -1, false, "%s has no crew or automation left to fly it and cannot brake. It will drift out of the system and be lost on %v%s",
+	if left != "" {
+		kind = EventOutOfSupplies // that can still be saved
+	}
+	w.shipEvent(s, kind, -1, false, "%s has no crew or automation left to fly it and cannot brake. It will drift out of the system and be lost on %v%s",
 		s.Name, tr.Arrive, left)
 	return false
 }

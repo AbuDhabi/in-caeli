@@ -120,9 +120,9 @@ func (w *World) mineFleet(f *Fleet) {
 	f.HP -= dealt
 	w.polity(f.Polity).Lost += dealt
 	if f.HP <= 0 {
-		w.event(EventCombat, c.ID, false, "%s: mines destroyed a %s", c.Name, f.Name)
+		w.event(EventWarNews, c.ID, false, "%s: mines destroyed a %s", c.Name, f.Name)
 	} else {
-		w.event(EventCombat, c.ID, false, "%s: mines dealt %.0f damage to a %s", c.Name, dealt, f.Name)
+		w.event(EventWarNews, c.ID, false, "%s: mines dealt %.0f damage to a %s", c.Name, dealt, f.Name)
 	}
 }
 
@@ -219,7 +219,11 @@ func (w *World) strike(c *Colony, fire float64, who string) {
 		return
 	}
 	if w.Time-c.Bombarded > Day || c.Bombarded == 0 {
-		w.event(EventCombat, c.ID, false, "%s is bombarded by %s", c.Name, who)
+		kind := EventCombat
+		if c.Owner != 0 {
+			kind = EventWarNews // we do that
+		}
+		w.event(kind, c.ID, false, "%s is bombarded by %s", c.Name, who)
 	}
 	c.Bombarded = w.Time
 	c.battle()
@@ -247,14 +251,14 @@ func (w *World) strike(c *Colony, fire float64, who string) {
 		}
 		if has && w.breakable(t) && r.Float64() < chance {
 			c.Facilities[t] = false
-			w.event(EventCombat, c.ID, false, "%s: bombardment destroyed the %s", c.Name, Facilities[t].Name)
+			w.event(EventWarNews, c.ID, false, "%s: bombardment destroyed the %s", c.Name, Facilities[t].Name)
 		}
 	}
 	if c.Type == Surface {
 		return
 	}
 	if c.Damage >= 1 {
-		w.event(EventCombat, c.ID, false, "Bombardment destroyed %s", c.Name)
+		w.event(EventWarNews, c.ID, false, "Bombardment destroyed %s", c.Name)
 		w.remove(c)
 		return
 	}

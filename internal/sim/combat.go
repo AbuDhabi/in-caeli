@@ -74,7 +74,11 @@ func (w *World) combatStep() {
 		f := &w.Fleets[i]
 		if f.Target != NoBody && w.Time >= f.Arrive {
 			f.Body, f.Target = f.Target, NoBody
-			w.event(EventCombat, -1, false, "A %s arrived at %s", f.Name, w.Bodies[f.Body].Name)
+			kind := EventCombat
+			if !w.atWar(f) {
+				kind = EventWarNews
+			}
+			w.event(kind, -1, false, "A %s arrived at %s", f.Name, w.Bodies[f.Body].Name)
 			w.mineFleet(f)
 		}
 	}
@@ -183,7 +187,7 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 		d -= take
 		dealt += take
 		if s.HP <= 0 {
-			w.event(EventCombat, -1, false, "%s was destroyed at %s", s.Name, w.Bodies[b].Name)
+			w.event(EventWarNews, -1, false, "%s was destroyed at %s", s.Name, w.Bodies[b].Name)
 		}
 	}
 	if alien > 0 {
@@ -210,7 +214,7 @@ func (w *World) battle(b BodyID, battles []Battle, prizes []Ship) ([]Battle, []S
 		ours -= take
 		w.polity(f.Polity).Lost += take
 		if f.HP <= 0 {
-			w.event(EventCombat, -1, false, "We destroyed a %s at %s", f.Name, w.Bodies[b].Name)
+			w.event(EventWarNews, -1, false, "We destroyed a %s at %s", f.Name, w.Bodies[b].Name)
 		}
 	}
 	if now.Distance > 0 {
@@ -238,7 +242,7 @@ func (w *World) hitLaser(c *Colony, d float64) float64 {
 	take := min(d, left)
 	c.LaserDamage = full - left + take
 	if take == left {
-		w.event(EventCombat, c.ID, false, "%s: the defense laser was silenced", c.Name)
+		w.event(EventWarNews, c.ID, false, "%s: the defense laser was silenced", c.Name)
 	}
 	return take
 }
@@ -410,7 +414,7 @@ func (w *World) capture(c *Colony, owner PolityID) {
 			c.Faction, c.GrudgeUntil = ruling, w.Time+grudgeTime
 		}
 		c.Loyalty = w.LoyaltyTarget(c)
-		w.event(EventCombat, c.ID, false, "Our troops took %s from the %s", c.Name, loser.Name)
+		w.event(EventWarNews, c.ID, false, "Our troops took %s from the %s", c.Name, loser.Name)
 		return
 	}
 	p := w.polity(owner)
@@ -418,5 +422,5 @@ func (w *World) capture(c *Colony, owner PolityID) {
 	if sys := w.SystemOf(c.Body); !slices.Contains(p.Systems, sys) {
 		p.Systems = append(p.Systems, sys)
 	}
-	w.event(EventCombat, c.ID, false, "The %s captured %s", p.Name, c.Name)
+	w.event(EventWarNews, c.ID, false, "The %s captured %s", p.Name, c.Name)
 }

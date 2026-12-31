@@ -211,7 +211,7 @@ func (w *World) defy(c *Colony, why error) {
 	c.GarrisonLoss = 0
 	c.standDown()
 	if !c.Defiant {
-		w.event(EventCombat, c.ID, false, "Our troops beat the defenders of %s, but new ones rise: %v. As long as they live there, the world will not be ours", c.Name, why)
+		w.event(EventWarNews, c.ID, false, "Our troops beat the defenders of %s, but new ones rise: %v. As long as they live there, the world will not be ours", c.Name, why)
 	}
 	c.Defiant = true
 }

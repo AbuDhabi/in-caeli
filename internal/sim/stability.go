@@ -177,6 +177,6 @@ func (w *World) stabilityStep() {
 // riotDamage has rioters destroy a random facility of c now and then.
 func (w *World) riotDamage(c *Colony) {
 	if t, ok := w.wreckOne(c, riotWreck); ok {
-		w.event(EventUnrest, c.ID, false, "%s: rioters destroyed the %v", c.Name, t)
+		w.event(EventDisaster, c.ID, false, "%s: rioters destroyed the %v", c.Name, t)
 	}
 }

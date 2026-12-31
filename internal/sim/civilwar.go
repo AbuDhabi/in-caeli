@@ -176,7 +176,7 @@ func (w *World) rebelsLose(c *Colony) {
 		x.ours.add([]Origin{{c.ID, *x.rebels}})
 	}
 	c.GarrisonLoss += cw.Loss
-	w.event(EventWar, c.ID, false, "%s: the government won the civil war after %d days; the %v stay in power. %s dead",
+	w.event(EventWarNews, c.ID, false, "%s: the government won the civil war after %d days; the %v stay in power. %s dead",
 		c.Name, cw.Days, c.Faction, formatPeople(max(0, cw.People-c.Population())))
 }
 
@@ -185,7 +185,7 @@ func (w *World) rebelsLose(c *Colony) {
 // scrapped.
 func (w *World) rebelsWin(c *Colony) {
 	cw := c.CivilWar
-	w.event(EventWar, c.ID, false, "%s: the %v won the civil war after %d days. %s dead",
+	w.event(EventWarNews, c.ID, false, "%s: the %v won the civil war after %d days. %s dead",
 		c.Name, cw.Faction, cw.Days, formatPeople(max(0, cw.People-c.Population())))
 	c.comeHome(c.Army + c.Marines)
 	c.standDown()

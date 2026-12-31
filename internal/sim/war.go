@@ -125,7 +125,7 @@ func (w *World) endWar(p *Polity) {
 	w.Fleets = kept
 	if w.Wars() == 0 && w.Policies[PolicyMobilization] {
 		w.Policies[PolicyMobilization] = false
-		w.event(EventWar, -1, false, "The last war is over: total mobilization ends")
+		w.event(EventWarNews, -1, false, "The last war is over: total mobilization ends")
 	}
 }
 
@@ -145,7 +145,7 @@ func (c DeclareWar) apply(w *World) error {
 	w.startWar(p)
 	p.Relation = max(-100, p.Relation-w.WarCost())
 	p.Attitude = attitudeFor(p.Relation)
-	w.event(EventWar, -1, false, "We declared war on the %s", p.Name)
+	w.event(EventWarNews, -1, false, "We declared war on the %s", p.Name)
 	return nil
 }
 
@@ -166,7 +166,7 @@ func (c OfferPeace) apply(w *World) error {
 		return fmt.Errorf("the %s refuse peace", p.Name)
 	}
 	w.endWar(p)
-	w.event(EventWar, -1, false, "The %s accepted peace", p.Name)
+	w.event(EventWarNews, -1, false, "The %s accepted peace", p.Name)
 	return nil
 }
 
@@ -204,7 +204,7 @@ func (c AnswerPeace) apply(w *World) error {
 // acceptPeace ends the war with p, which offered it.
 func (w *World) acceptPeace(p *Polity, auto bool) {
 	w.endWar(p)
-	w.event(EventWar, -1, auto, "We accepted the peace that the %s offered", p.Name)
+	w.event(EventWarNews, -1, auto, "We accepted the peace that the %s offered", p.Name)
 }
 
 // seekPeace has p, at war, offer peace if it wants that, or withdraw its offer.
@@ -218,7 +218,7 @@ func (w *World) seekPeace(p *Polity) bool {
 			return false
 		}
 		w.endWar(p)
-		w.event(EventWar, -1, false, "The %s no longer attack us, though we cannot ask them why", p.Name)
+		w.event(EventWarNews, -1, false, "The %s no longer attack us, though we cannot ask them why", p.Name)
 		return true
 	}
 	wants := !fear && (calm || warScore(p) > peaceScore)

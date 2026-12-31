@@ -176,7 +176,7 @@ func (w *World) updateContact() {
 				known.CivilWar = &cw
 			}
 			if c.Population() > 0 && !c.Outpost {
-				w.event(EventContact, c.ID, false, "Contact with %s is lost. Without a relay in its system it will govern itself from next month on", c.Name)
+				w.event(EventContactLost, c.ID, false, "Contact with %s is lost. Without a relay in its system it will govern itself from next month on", c.Name)
 			}
 			c.Silent = &Silence[Colony]{Since: w.Time, Known: known}
 		}

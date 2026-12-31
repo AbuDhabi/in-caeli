@@ -122,12 +122,17 @@ func TestStabilityWord(t *testing.T) {
 	}
 }
 
-// The political events that need the player's attention pause the game.
-func TestPoliticalEventsPause(t *testing.T) {
+// What the player can still act on pauses the game; what is over does not.
+func TestEventsPause(t *testing.T) {
 	w := &World{}
-	for _, k := range []EventKind{EventSecession, EventRegimeChange, EventContact, EventWar} {
+	for _, k := range []EventKind{EventLifeSupport, EventOutOfSupplies, EventUnrest, EventSecession, EventContactLost, EventWar, EventCombat, EventUprising} {
 		if !w.Pauses(k) {
 			t.Errorf("%s does not pause", k.Key())
+		}
+	}
+	for _, k := range []EventKind{EventDisaster, EventRegimeChange, EventContact, EventLifeFound, EventForgotten, EventWarNews} {
+		if w.Pauses(k) {
+			t.Errorf("%s pauses", k.Key())
 		}
 	}
 }

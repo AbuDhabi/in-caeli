@@ -35,21 +35,26 @@ const (
 	EventLogistics
 	EventOrderFailed
 	EventUnrest
-	EventRegimeChange
-	EventSecession
+	EventRegimeChange // coups, new factions, worlds that left
+	EventSecession    // demands and offers that wait for an answer
 	EventGameLost
 	EventSystemVisited
 	EventLifeFound
 	EventContact
-	EventWar       // war and peace
-	EventCombat    // battles, blockades, invasions
-	EventDisaster  // accidents and natural disasters
-	EventForgotten // a technology was forgotten
+	EventWar         // a war begins, or an enemy offers peace
+	EventCombat      // an attack that is coming or going on
+	EventDisaster    // accidents, natural disasters and what riots and uprisings left
+	EventForgotten   // a technology was forgotten
+	EventUprising    // machines rose
+	EventContactLost // a colony is about to govern itself
+	EventWarNews     // how battles and wars went
 
 	NumEventKinds
 )
 
-// eventSeverity is the severity of each event kind.
+// eventSeverity is the severity of each event kind. Urgent is what has begun or
+// is about to happen and what the player can still act on; what is over and done
+// is notable at most, however bad (human).
 var eventSeverity = [NumEventKinds]Severity{
 	EventConstructionDone:    Info,
 	EventLifeSupport:         Urgent,
@@ -64,16 +69,19 @@ var eventSeverity = [NumEventKinds]Severity{
 	EventLogistics:           Info,
 	EventOrderFailed:         Notable,
 	EventUnrest:              Urgent,
-	EventRegimeChange:        Urgent,
+	EventRegimeChange:        Notable,
 	EventSecession:           Urgent,
 	EventGameLost:            Urgent,
 	EventSystemVisited:       Notable,
-	EventLifeFound:           Urgent,
-	EventContact:             Urgent,
+	EventLifeFound:           Notable,
+	EventContact:             Notable,
 	EventWar:                 Urgent,
 	EventCombat:              Urgent,
-	EventDisaster:            Urgent,
-	EventForgotten:           Urgent,
+	EventDisaster:            Notable,
+	EventForgotten:           Notable,
+	EventUprising:            Urgent,
+	EventContactLost:         Urgent,
+	EventWarNews:             Notable,
 }
 
 // eventKeys are stable names of the event kinds, for the ui.autopause
@@ -84,6 +92,7 @@ var eventKeys = [NumEventKinds]string{
 	"colony_founded", "logistics", "order_failed", "unrest", "regime_change",
 	"secession", "game_lost", "system_visited",
 	"life_found", "contact", "war", "combat", "disaster", "forgotten",
+	"uprising", "contact_lost", "war_news",
 }
 
 // Key returns the stable name of kind k.

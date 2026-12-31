@@ -597,7 +597,7 @@ func (w *World) defenseAutomation() {
 			continue
 		}
 		if err := (MoveShip{Ship: s.ID, Target: target}).apply(w); err == nil {
-			w.shipEvent(s, EventCombat, -1, true, "%s leaves to defend %s", s.Name, w.Bodies[target].Name)
+			w.shipEvent(s, EventWarNews, -1, true, "%s leaves to defend %s", s.Name, w.Bodies[target].Name)
 		}
 	}
 }
