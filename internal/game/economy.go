@@ -771,6 +771,29 @@ func civilWarText(w *sim.World, c *sim.Colony) (text, tip string) {
 			title(cw.Faction.String()), c.Faction, cw.Days, formatNumber(w.RebelStrength(c)), formatNumber(w.GroundDefense(c)))
 }
 
+// groundWarText returns the line and the tooltip about the war that c fights
+// against other colonies on its world, or nothing.
+func groundWarText(w *sim.World, c *sim.Colony) (text, tip string) {
+	foes := w.Foes(c)
+	if c.Owner != 0 || len(foes) == 0 {
+		return "", ""
+	}
+	return "Ground war with " + foes[0].Name,
+		fmt.Sprintf("%s The two fight until one of them falls and is taken, or until there is peace. Everyone there takes part, militia included.\n"+
+			"Soldiers on ships of ours in orbit land and join, once no enemy fleet and no working defense laser is there. Without more soldiers the stronger side wins.",
+			groundOdds(w, c, foes[0]))
+}
+
+// groundOdds compares the strength of our colony with that of another on its
+// world, as far as we know it.
+func groundOdds(w *sim.World, ours, theirs *sim.Colony) string {
+	strength := "unknown"
+	if p := &w.Polities[theirs.Owner-1]; p.Level < 4 || p.Info >= sim.InfoPeople {
+		strength = formatNumber(w.GroundStrength(theirs))
+	}
+	return fmt.Sprintf("Strength with technology: %s %s, %s %s.", ours.Name, formatNumber(w.GroundStrength(ours)), theirs.Name, strength)
+}
+
 const shutdownTip = "Closed, the job makes nothing, and the machines get no reinforcements from it."
 
 const switchTip = "The rebels become the government of this world, with what they hold now, and the government becomes the rebels. Soldiers trained here change sides with them; those trained elsewhere stay ours. Costs much loyalty and some stability on every world."
@@ -926,7 +949,7 @@ func formatAir(t sim.AirTarget, v float64) string {
 	return fmt.Sprintf("×%.3g", v)
 }
 
-// projectsColumn lays out colony c's uprising or civil war, construction mode, project
+// projectsColumn lays out colony c's uprising, civil or ground war, construction mode, project
 // queue, and the ships and habitats it can build.
 func (s *economyScreen) projectsColumn(l *rowList, c *sim.Colony) {
 	g, w := s.g, s.g.world
@@ -947,6 +970,9 @@ func (s *economyScreen) projectsColumn(l *rowList, c *sim.Colony) {
 				g.apply(sim.SwitchSides{Colony: c.ID})
 			})
 		}})
+	}
+	if text, tip := groundWarText(w, c); text != "" {
+		l.line(text, tip, colorHardship)
 	}
 	l.button("Construction: "+c.Construction.String(), constructionTip, sim.SetConstructionMode{Colony: c.ID, Mode: (c.Construction + 1) % 3})
 	for i, q := range c.Proposals {

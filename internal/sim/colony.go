@@ -68,6 +68,7 @@ type Colony struct {
 	Failing   bool    // life support covers less than the need; checked daily
 
 	Blockaded                  bool       // an enemy fleet is in orbit; set daily
+	Fighting                   bool       // a colony at war with it is on the same world; set daily, for ours
 	LaserDamage                float64    // points of damage the defense laser has taken
 	Bombarded                  Time       // the last day it was bombarded from orbit
 	Damage                     float64    // share of a habitat's living space that bombardment destroyed

@@ -808,6 +808,15 @@ only if they are stronger than those who defend the ship.
   battalions, enough for small colonies. A quarter of the fleets of polities with
   2 billion people or more are invasion fleets, which also bring an army per
   2 billion, five at most (human: large polities do).
+- **Two enemies on one world** (human): colonies of ours and of a polity at war with
+  us on the surface of the same world fight from the first day of the war, without an
+  order, until one side has no defenders left. All who defend them take part, militia
+  included (human). Both sides lose strength by the rules above, but recover 0.2% of
+  their militia a day. The winner takes the colony of the loser; people who cannot be
+  ruled fight on. Neither fleets nor defense lasers prevent it, and decadence falls.
+  Troops that land there fight on the side of their colony, and the hits of the enemy
+  fall on both by strength. Ours all fight the most populous enemy first. Habitats
+  in orbit stay out of it (decision).
 - **Machine uprisings**: all defenders and the soldiers on ships in orbit fight
   the machines, see [politics.md](politics.md#machine-uprisings).
 - **Civil wars** split the militia and the soldiers trained there, see

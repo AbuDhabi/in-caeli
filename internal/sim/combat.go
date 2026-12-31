@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 )
@@ -65,6 +66,27 @@ func (w *World) enemyLasersAt(b BodyID) []*Colony {
 func (w *World) enemyAt(b BodyID) *Colony {
 	return w.biggest(b, func(c *Colony) bool { return c.Owner != 0 && w.polity(c.Owner).War })
 }
+
+// Foes returns the colonies on the surface of the same world as c, itself on the
+// surface, that are at war with it, the most populous first. Habitats stay out
+// of the fight (decision).
+func (w *World) Foes(c *Colony) []*Colony {
+	var foes []*Colony
+	if c.Type != Surface || c.Owner == noOwner {
+		return nil
+	}
+	for o := range w.ColoniesAt(c.Body) {
+		if o.Type == Surface && (o.Owner == 0) != (c.Owner == 0) && w.polity(max(o.Owner, c.Owner)).War {
+			foes = append(foes, o)
+		}
+	}
+	slices.SortStableFunc(foes, func(a, b *Colony) int { return cmp.Compare(b.Population(), a.Population()) })
+	return foes
+}
+
+// GroundStrength returns the strength of all who defend colony c, militia
+// included, with technology.
+func (w *World) GroundStrength(c *Colony) float64 { return w.garrison(c) * w.defenderFactor(c) }
 
 // combatStep runs every tick: fleets arrive, and at every body where
 // fleets at war meet the player's ships or defenses, or our ships meet the
@@ -259,10 +281,36 @@ func (w *World) defenderFactor(c *Colony) float64 {
 }
 
 // groundStep runs daily: it trains soldiers, marks blockaded colonies, has both sides bombard
-// enemy colonies from orbit, lands troops on those without defending ships or a firing defense laser, and
-// lets quiet garrisons recover.
+// enemy colonies from orbit, lands troops on those without defending ships or a firing defense laser,
+// has colonies at war on one world fight, and lets quiet garrisons recover.
 func (w *World) groundStep() {
-	fought := map[ColonyID]bool{}
+	fought, met := map[ColonyID]bool{}, map[BodyID]bool{}
+	// clash fights a day of ground combat at colony c against troops ts of polity
+	// by, if any, and the colonies on its world that are at war with it. Those
+	// without defenders left change hands.
+	clash := func(c *Colony, ts []troops, f float64, by PolityID) {
+		foes, owner := w.Foes(c), c.Owner
+		if len(foes) > 0 {
+			met[c.Body] = true
+			for _, o := range append([]*Colony{c}, foes...) {
+				o.GarrisonLoss = max(0, o.GarrisonLoss-recruitRate*w.fullMilitia(o))
+				if !fought[o.ID] {
+					o.battle()
+				}
+				fought[o.ID] = true
+			}
+		}
+		fought[c.ID] = true
+		if w.invade(c, ts, f) {
+			w.capture(c, by)
+			return
+		}
+		for _, o := range foes {
+			if w.garrison(o) <= 0 && w.garrison(c) > 0 {
+				w.capture(o, owner)
+			}
+		}
+	}
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		w.train(c)
@@ -270,6 +318,13 @@ func (w *World) groundStep() {
 		c.Blockaded = c.Owner == 0 && !w.UnderWay(c) && w.hostileAt(c.Body)
 		if c.Blockaded && !was {
 			w.event(EventCombat, c.ID, false, "%s is blockaded", c.Name)
+		}
+		was, c.Fighting = c.Fighting, false
+		if foes := w.Foes(c); c.Owner == 0 && len(foes) > 0 {
+			c.Fighting = true
+			if !was {
+				w.event(EventCombat, c.ID, false, "Ground war on %s: %s and %s fight until one of them falls", w.Bodies[c.Body].Name, c.Name, foes[0].Name)
+			}
 		}
 	}
 	// Alien invasions of player colonies: the fleets of a polity land together.
@@ -300,9 +355,7 @@ func (w *World) groundStep() {
 			if c.Owner != 0 || len(w.lasersAt(b)) > 0 || strength(c, at[b]) == 0 {
 				continue
 			}
-			if w.invade(c, at[b], alienFactor(p)) {
-				w.capture(c, p.ID)
-			}
+			clash(c, at[b], alienFactor(p), p.ID)
 		}
 	}
 	for i := range w.Colonies {
@@ -326,9 +379,14 @@ func (w *World) groundStep() {
 		if c == nil || w.hostileAt(b) || len(w.enemyLasersAt(b)) > 0 || strength(c, at[b]) == 0 {
 			continue
 		}
-		fought[c.ID] = true
-		if w.invade(c, at[b], w.troopFactor()) {
-			w.capture(c, 0)
+		clash(c, at[b], w.troopFactor(), 0)
+	}
+	// Where nobody landed, the colonies fight alone.
+	for i := range w.Colonies {
+		if c := &w.Colonies[i]; c.Fighting && !met[c.Body] {
+			if foes := w.Foes(c); len(foes) > 0 {
+				clash(foes[0], nil, 0, 0)
+			}
 		}
 	}
 	for i := range w.Colonies {
@@ -367,17 +425,30 @@ func strength(c *Colony, ts []troops) float64 {
 }
 
 // invade fights one day of ground combat at colony c against troops ts with
-// technology factor f, and reports whether the garrison fell.
+// technology factor f, and the garrisons of its foes on the same world, and
+// reports whether its own garrison fell. Its hits fall on them by strength.
 func (w *World) invade(c *Colony, ts []troops, f float64) bool {
-	g, landed := w.garrison(c), 0.0
-	lossG := min(g, groundRate*strength(c, ts)*f)
+	g, landed, foes := w.garrison(c), 0.0, w.Foes(c)
+	attack := strength(c, ts) * f
+	sum := attack
+	for _, o := range foes {
+		sum += w.GroundStrength(o)
+	}
+	if sum == 0 {
+		return false
+	}
+	lossG, hits := min(g, groundRate*sum), groundRate*w.GroundStrength(c)
+	for _, o := range foes {
+		w.loseGarrison(o, hits*w.GroundStrength(o)/sum)
+	}
+	hits *= attack / sum
 	for _, t := range ts {
 		landed += *t.marines
 		if c.Type.TakesArmies() {
 			landed += *t.army
 		}
 	}
-	share := groundRate * g * w.defenderFactor(c) / landed
+	share := hits / landed
 	for _, t := range ts {
 		*t.marines = fallen(*t.marines, share)
 		if c.Type.TakesArmies() {

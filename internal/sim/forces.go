@@ -107,7 +107,7 @@ func (w *World) loseGarrison(c *Colony, d float64) {
 	share := min(1, d/g)
 	militia := share * w.militia(c)
 	c.GarrisonLoss += militia
-	c.takePeople(int64(math.Round(militia)))
+	c.takePeople(int64(math.Ceil(militia - 1e-6))) // up, so that the last few of a people who fight on fall, too
 	c.loseSoldiers(share)
 }
 

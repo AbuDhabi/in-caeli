@@ -26,3 +26,21 @@ func TestUprisingTexts(t *testing.T) {
 		t.Errorf("polity lines %q", got)
 	}
 }
+
+func TestGroundWarTexts(t *testing.T) {
+	w := &sim.World{Bodies: []sim.Body{{Name: "Earth"}}}
+	w.Polities = []sim.Polity{{ID: 1, Name: "Far Realm", Level: 5, Species: sim.Species{Name: "Farfolk"}}}
+	w.Colonies = []sim.Colony{{Name: "Earth", Pops: []sim.Pop{{Size: 1e9}}},
+		{ID: 1, Name: "Earth (Farfolk)", Owner: 1, Species: 1, Pops: []sim.Pop{{Size: 2e9}}}}
+	c, p := &w.Colonies[0], &w.Polities[0]
+	if text, _ := groundWarText(w, c); text != "" {
+		t.Errorf("at peace: %q", text)
+	}
+	if tip := sharedWorlds(w, p); !strings.Contains(tip, "We share Earth") || !strings.Contains(tip, "Earth 1,000,000, Earth (Farfolk) unknown") {
+		t.Errorf("before the war: %q", tip)
+	}
+	p.War, p.Info = true, 1
+	if text, tip := groundWarText(w, c); text != "Ground war with Earth (Farfolk)" || !strings.Contains(tip, "Earth 1,000,000, Earth (Farfolk) 2,000,000") {
+		t.Errorf("%q, %q", text, tip)
+	}
+}

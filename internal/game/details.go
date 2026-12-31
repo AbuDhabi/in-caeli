@@ -158,6 +158,9 @@ func colonyLines(w *sim.World, id sim.BodyID, line func(string, ...any)) {
 		if c.CivilWar != nil {
 			line("Civil war   rebels hold %.0f%%", 100*c.CivilWar.Held)
 		}
+		if foes := w.Foes(c); len(foes) > 0 {
+			line("Ground war  with %s", foes[0].Name)
+		}
 	}
 	for c := range w.ColoniesAt(id) {
 		if c.Ours() || w.Polities[c.Owner-1].Contact == sim.NoContact {

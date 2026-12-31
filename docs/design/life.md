@@ -227,6 +227,8 @@ Alien worlds are bombarded and invaded like human ones, see
   species of level 4 or 5 that is still independent, unless we are at war.
 - Their colony is run like any other. What its people do elsewhere is in
   [Subject species](#subject-species).
+- If we are at war with those we share a world with, the colonies there fight at
+  once (human), see [ships.md](ships.md#ground-combat).
 - With a colony of humans on the same world it
   [exchanges trade goods](economy.md#trade-goods), without ships (human).
 - Its loyalty loses 15 for being ruled by another species, and 15 more until a

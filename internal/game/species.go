@@ -137,6 +137,24 @@ var bioPolicyTips = [sim.NumBioPolicies]string{
 	sim.BioSterilize: "Needs atmospheric processors. Destroys the biosphere at once. Every world becomes much less stable for a while.",
 }
 
+// sharedWorlds warns of the colonies that would fight on the ground at once in a
+// war with p, since they are on one world.
+func sharedWorlds(w *sim.World, p *sim.Polity) string {
+	text := ""
+	for i := range w.Colonies {
+		ours := &w.Colonies[i]
+		if ours.Owner != 0 || ours.Type != sim.Surface {
+			continue
+		}
+		for c := range w.ColoniesAt(ours.Body) {
+			if c.Owner == p.ID && c.Type == sim.Surface {
+				text += "\nWe share " + w.Bodies[c.Body].Name + " with them: the colonies there fight at once until one falls. " + groundOdds(w, ours, c)
+			}
+		}
+	}
+	return text
+}
+
 // polityButtons returns what the player can do about polity p.
 func polityButtons(w *sim.World, p *sim.Polity) []item {
 	var its []item
@@ -144,7 +162,7 @@ func polityButtons(w *sim.World, p *sim.Polity) []item {
 	case p.Level == sim.MachineLevel: // they do not talk
 		return nil
 	case !p.War:
-		its = append(its, item{text: "Declare war", cmd: sim.DeclareWar{Polity: p.ID}, tip: fmt.Sprintf("Relation -%.0f. If they have starships, their fleets may attack our colonies.", w.WarCost())})
+		its = append(its, item{text: "Declare war", cmd: sim.DeclareWar{Polity: p.ID}, tip: fmt.Sprintf("Relation -%.0f. If they have starships, their fleets may attack our colonies.", w.WarCost()) + sharedWorlds(w, p)})
 	case p.PeaceUntil != 0:
 		its = append(its, item{text: "Accept peace", cmd: sim.AnswerPeace{Polity: p.ID, Accept: true}, tip: "They offer it. The war goes on until you accept."})
 	case p.CanTalk() == nil:

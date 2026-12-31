@@ -1063,3 +1063,7 @@ specified in [design/life.md](design/life.md#subject-species).
   forces, demobilizing, and habitability and targets for both species.
 - [ ] **M23.2 Screens and balance.** The lines on the sidebar, F4, F7 and F8 and the
   numbers of the traits wait for a human to look at them.
+- [x] **M23.3 Enemies on one world.** Colonies of ours and of a polity at war with us on
+  the same world fight on the ground at once, militia included, until one falls.
+  Done when: tests cover both outcomes, peace, soldiers who land there, habitats, people
+  who cannot be ruled, and the texts.
