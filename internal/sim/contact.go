@@ -399,6 +399,7 @@ func (c FoundColony) target(*World) (ColonyID, ShipID)         { return -1, c.Sh
 func (c DeployTerraformer) target(*World) (ColonyID, ShipID)   { return -1, c.Ship }
 func (c OnArrival) target(*World) (ColonyID, ShipID)           { return -1, c.Ship }
 func (c CancelOrder) target(*World) (ColonyID, ShipID)         { return -1, c.Ship }
+func (c RefuelShips) target(*World) (ColonyID, ShipID)         { return -1, c.From }
 func (c RefuelShip) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }
 func (c Settle) target(*World) (ColonyID, ShipID)              { return -1, c.Ship }
 func (c LoadColonists) target(*World) (ColonyID, ShipID)       { return -1, c.Ship }

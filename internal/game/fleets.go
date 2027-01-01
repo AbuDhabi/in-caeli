@@ -115,6 +115,8 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 		return "to tow a habitat"
 	case sim.TaskDrop:
 		return "to attack"
+	case sim.TaskRefuel:
+		return "to refuel ships"
 	}
 	switch {
 	case w.TowedHabitat(sh) != nil:
@@ -744,8 +746,40 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	return from
 }
 
-// refuelRows adds the buttons that send the selected ships sel to refuel.
+// tankerRows adds the buttons that have ships with refueling modules fill the
+// tanks of others at the same body: those among the selected ships sel all
+// others there, and any such ship those of sel.
+func (s *fleetsScreen) tankerRows(l *rowList, sel []sim.ShipID) {
+	w := s.g.world
+	ready := func(o *sim.Ship) bool { return o.Silent == nil && w.CanRefuel(o) == nil }
+	all := func(o *sim.Ship) sim.Command {
+		if !ready(o) || len(w.Thirsty(o, nil)) == 0 {
+			return nil
+		}
+		return sim.RefuelShips{From: o.ID}
+	}
+	if slices.ContainsFunc(sel, func(id sim.ShipID) bool { return all(w.Ship(id)) != nil }) {
+		s.orderButton(l, "Refuel the ships here", tankerTip+"\nOther ships with refueling modules get nothing: select them to fill them.", all)
+	}
+	for i := range w.Ships {
+		o := &w.Ships[i]
+		if !ready(o) {
+			continue
+		}
+		if to := w.Thirsty(o, sel); len(to) > 0 {
+			text := "Refuel from " + o.Name
+			if len(sel) > 1 {
+				text = fmt.Sprintf("Refuel %d from %s", len(to), o.Name)
+			}
+			l.button(text, tankerTip, sim.RefuelShips{From: o.ID, To: slices.Clone(sel)})
+		}
+	}
+}
+
+// refuelRows adds the buttons that refuel the selected ships sel where they are,
+// or send them to where they can.
 func (s *fleetsScreen) refuelRows(l *rowList, sel []sim.ShipID) {
+	s.tankerRows(l, sel)
 	s.orderButton(l, "Refuel at the nearest refinery", refineryTip, func(o *sim.Ship) sim.Command { return sim.RefuelShip{Ship: o.ID} })
 	if slices.ContainsFunc(sel, func(id sim.ShipID) bool { return s.g.world.Ship(id).Stats.Scoop > 0 }) {
 		s.orderButton(l, "Refuel at the nearest giant", giantTip, func(o *sim.Ship) sim.Command { return sim.RefuelShip{Ship: o.ID, Giant: true} })
@@ -909,6 +943,8 @@ func taskText(w *sim.World, t sim.Task) (text, tip string) {
 		return "Copy itself", cloneTip
 	case sim.TaskDrop:
 		return "Drop troops on the enemy", dropTip
+	case sim.TaskRefuel:
+		return "Refuel the ships there", tankerTip
 	case sim.TaskNone:
 		return "Just go there", goThereTip
 	}
@@ -989,6 +1025,7 @@ const (
 	goThereTip      = "The ship waits there for orders. It surveys, refuels and restocks by itself if it can."
 	cancelTip       = "Calls off the trip and what the ship was to do there. A ship that got its order within this hour has not left yet; one under way turns back to where it came from, on its own propellant."
 	refineryTip     = "Flies to the colony of ours with a fuel refinery that it reaches first, for propellant and, at a giant, helium-3."
+	tankerTip       = "Fills the tanks of our ships there with propellant and helium-3 from its own, of which it keeps 10%. If it has too little for all, each gets the same share of what it lacks."
 	giantTip        = "Flies to the gas or ice giant that it reaches first, where its fuel scoops fill its tanks with propellant and helium-3 day by day."
 	fleetOrderTip   = "With all its ships selected, a fleet carries out an order only if every ship can. If they are all at the same place they travel together, as fast as the slowest."
 	shipSilentTip   = "Outside the capital's system a ship needs a relay in its system, a colony's or another ship's, or a relay module of its own. Ships' relays need the capital, a colony's relay or another ship's relay in range. What you see is the last known state. The ship finishes its job; an automatic one with nothing to do then flies back into contact."
@@ -1052,6 +1089,9 @@ func classTip(w *sim.World, cl *sim.ShipClass) string {
 	}
 	if st.Scoop > 0 {
 		lines = append(lines, "Refuels at giants.")
+	}
+	if st.Refuels {
+		lines = append(lines, "Refuels other ships.")
 	}
 	if st.Replicate > 0 {
 		lines = append(lines, "Copies itself at belts.")

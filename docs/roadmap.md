@@ -1101,3 +1101,15 @@ specified in [design/ships.md](design/ships.md#automatic-colonization).
   Done when: tests cover the choice of the world for both modes, what keeps a ship
   from going, and an empty ship.
 - [ ] **M26.2 Screens.** The buttons on F7 wait for a human to look at them.
+
+## M27 Tankers
+
+Goal: the refueling module of [human_design/ships.md](human_design/ships.md), as
+specified in [design/ships.md](design/ships.md#tankers).
+
+- [x] **M27.1 Refueling module.** Ships that fill the tanks of others, on order or on
+  arrival.
+  Done when: tests cover what the tanker keeps, sharing, who gets fuel, and the
+  order for the arrival.
+- [ ] **M27.2 Screens and balance.** The buttons on F7 and the module's mass, crew and
+  price wait for a human to look at them.

@@ -255,8 +255,8 @@ each scrolling by itself:
    anywhere; [bombard](design/ships.md#orbital-bombardment) nothing, military targets or all, and
    what it bombards now; whether [troops drop](design/ships.md#ground-combat) by themselves
    or only on order, and at an enemy colony whether they fight or what stops them, with the
-   order to drop them or to call them back; refuel at the
-   nearest refinery or, with fuel scoops, giant; scrap at the nearest
+   order to drop them or to call them back; refuel the ships here, or
+   from a [tanker](design/ships.md#tankers) here; refuel at the nearest refinery or, with fuel scoops, giant; scrap at the nearest
    shipyard; scuttle (with a confirmation); found a colony or deploy a terraformer here, on an empty world or at a colony; load and
    settle people, with the numbers, where [their species](design/life.md#subject-species) is accepted; load and unload
    [trade goods](design/ships.md#cargo), in tons; land soldiers and load marines or an army, of people or robots; send the marines of a captured ship back to troop ships, the spare ones or all; tow and release a ship, habitat,

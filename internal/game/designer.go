@@ -212,6 +212,7 @@ func componentTip(c *sim.Component) string {
 	add(c.Repair > 0, "Repairs %g%% of the ship's hull points a day, anywhere; more of them do not add up.", 100*c.Repair)
 	add(c.Replicate > 0, "At an asteroid or comet belt, copies its ship from the belt's rocks with %g industry points a day; the ship needs enough automation modules.", c.Replicate)
 	add(c.Scoop > 0, "Collects %g t of propellant and as much helium-3 a day at a gas or ice giant into the ship's own tanks.", c.Scoop)
+	add(c.Refuels, "Fills the tanks of other ships at the same body from the ship's own, which keep 10%% of each fuel. One is enough.")
 	add(c.Power > 0, "Uses %g kW.", c.Power/1000)
 	add(c.Reactor > 0, "Makes %g kW anywhere.", c.Reactor/1000)
 	add(c.Solar > 0, "Makes %g kW at 1 AU from a Sun-like star, less farther out (with the square of the distance).", c.Solar/1000)
@@ -316,6 +317,7 @@ func classLines(w *sim.World, c *sim.ShipClass) []string {
 	add(st.Repair > 0, "Self-repair %g%% a day", 100*st.Repair)
 	add(st.Replicate > 0, "Copies itself with %g points a day", st.Replicate)
 	add(st.Scoop > 0, "Scoops      %g t/day of each fuel at a giant", st.Scoop)
+	add(st.Refuels, "Refuels other ships")
 	if use, nuclear, solar := w.Power(&base); use+nuclear+solar > 0 {
 		ls = append(ls, fmt.Sprintf("Power       %.0f of %.0f kW", use/1e3, (nuclear+solar)/1e3))
 	}

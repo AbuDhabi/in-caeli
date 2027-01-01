@@ -91,6 +91,7 @@ need none (human).
 | Construction | orbital assembly (core) | 2 000 | 200 | 1 000 | 100 000 | builds ships and habitats, see [Construction](#construction) |
 | Entanglement relay | start | 2 | | 20 | 2 500 | links the system it is in, within 25 ly, see [Contact](#contact) |
 | Cargo hold | start | 100 | | | 1 000 | 1 000 t of [trade goods](economy.md#trade-goods) |
+| Refueling | start | 20 | 2 | 50 | 2 000 | fills the tanks of other ships, see [Tankers](#tankers) |
 | Tug | asteroid capture (core) | 5 | 1 | | 1 500 | tows ships, habitats, asteroids and comets, see [Towing](#towing) |
 | Terraformer | atmospheric processors (core) | 20 000 | | 1 000 | 200 000 | deploys as an atmospheric processor, see [Terraformers](#terraformers) |
 | Von Neumann | self-replicating machines | 50 | | 200 | 25 000 | copies the ship, see [Construction](#construction) |
@@ -284,10 +285,27 @@ A habitat is built like a ship but is a colony (see
   the colonists board after it is back home. A habitat with a refinery at the
   giant does not shorten this; the ship has to call there too.
 - Each fuel scoop module collects 50 t of propellant and 50 t of helium-3 a
-  day at a gas or ice giant into the ship's own tanks. It cannot fill other
-  ships.
+  day at a gas or ice giant into the ship's own tanks. Passing that on to other
+  ships takes a [refueling module](#tankers).
 - Refueling at a colony takes no time. Nothing runs out: giants, colonies and
   belts have no stocks to track.
+
+### Tankers
+
+A ship with a refueling module fills the tanks of other ships of ours at the same
+body from its own, down to 10% of its propellant and 10% of its helium-3 (human).
+Code: `internal/sim/refuel.go`.
+
+- It does so on order, at once, for all ships there or for those selected. It can
+  also get the order [for its arrival](#orders-for-the-arrival). More modules on one
+  ship change nothing: how much it can give depends on its tanks.
+- If it has too little for all of them, each gets the same share of what it lacks,
+  of each fuel by itself.
+- "All ships" leaves out those with a refueling module, so that tankers do not
+  drain each other; they are filled when selected.
+- The tanker refuels like any other ship, at a colony or with fuel scoops.
+- It works anywhere, also next to an enemy fleet. It needs someone aboard, or
+  automation, to do the work.
 
 ## Supplies
 
@@ -430,6 +448,7 @@ way, in contact, it can be given one thing to do in the hour it arrives:
 - land its soldiers, or load marines or an army, of people or robots;
 - take a habitat [in tow](#towing), or capture an asteroid or comet;
 - [drop its troops](#ground-combat) on the enemy, if they do not do so by themselves;
+- refuel the ships there with its [refueling module](#tankers);
 - copy itself, or be scrapped at a shipyard.
 
 Only what the ship could do there now is offered. It carries the order out also

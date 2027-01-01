@@ -70,6 +70,7 @@ const (
 	CompCargo
 	CompRecycling
 	CompTerraformer
+	CompRefueling
 
 	NumComponents
 
@@ -103,6 +104,7 @@ type Component struct {
 	WarpSpeed       float64 // ly/day
 	WarpFuel        float64 // t of helium-3 it holds
 	Scoop           float64 // t/day each of propellant and of helium-3 it takes from a giant
+	Refuels         bool    // can fill the tanks of other ships from its own
 	Attack          float64 // firepower points; see docs/design/ships.md#conflict
 	Range           float64 // m a weapon reaches
 	Salvos          int     // hours a missile weapon can fire before it needs a munitions factory; 0 for weapons that never run out
@@ -191,6 +193,8 @@ var ShipComponents = [NumComponents]Component{
 	CompRecycling: {Name: "waste recycling", Tech: TechLifeSupport, Mass: 4 * tonne, Power: 20 * kilowatt, Points: 500, Recycles: 20},
 
 	CompTerraformer: {Name: "terraformer", Tech: TechAtmosphericProcessors, Mass: 20000 * tonne, Power: 1000 * kilowatt, Points: 200000, Terraforms: true},
+
+	CompRefueling: {Name: "refueling", Tech: TechSpaceIndustry, Mass: 20 * tonne, Crew: 2, Power: 50 * kilowatt, Points: 2000, Refuels: true},
 }
 
 // Part is a module and how many of it a class has.
@@ -236,6 +240,7 @@ type ClassStats struct {
 	Jamming         float64         // share of enemy shots and missiles it makes miss
 	Tow             bool
 	Scoop           float64 // t/day each of propellant and of helium-3 at a giant
+	Refuels         bool    // it can refuel other ships
 	PowerUse        float64 // W; see World.Power for what technologies change
 	Reactor         float64 // W made anywhere
 	Solar           float64 // W made in Earth's starlight
@@ -286,6 +291,7 @@ func (c *ShipClass) Stats() ClassStats {
 		s.Cargo += comp.Cargo * n
 		s.Tow = s.Tow || comp.Tow
 		s.Scoop += comp.Scoop * n
+		s.Refuels = s.Refuels || comp.Refuels
 		s.Build += comp.Build * n
 		s.Repair = max(s.Repair, comp.Repair)
 		s.Replicate += comp.Replicate * n

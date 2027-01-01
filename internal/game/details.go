@@ -319,6 +319,9 @@ func shipDetails(w *sim.World, s *sim.Ship) string {
 	if st.Relay {
 		line("Relay on board")
 	}
+	if st.Refuels {
+		line("Refuels other ships")
+	}
 	if st.Sail {
 		line("Laser sail on board")
 	}

@@ -52,6 +52,7 @@ const (
 	TaskBombard    // only in older saves, see Load
 	TaskDeploy     // deploy as an atmospheric processor
 	TaskDrop       // land the soldiers aboard at the enemy colony there
+	TaskRefuel     // refuel the other ships there
 )
 
 // Task is a ship's current job.

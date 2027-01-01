@@ -370,3 +370,48 @@ func TestColonizeRows(t *testing.T) {
 		t.Errorf("manual: %v", its)
 	}
 }
+
+// A tanker offers to refuel the other ships here, and they to refuel from it.
+func TestTankerRows(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	w := g.world
+	dry := sim.ClassStats{Propellant: 1e6, Crew: 1}
+	w.Ships = []sim.Ship{
+		{ID: 1, Name: "Tanker", Body: 4, HP: 1, Crew: 1, Propellant: 1e7, Stats: sim.ClassStats{Refuels: true, Propellant: 1e7, Crew: 1}},
+		{ID: 2, Name: "A", Body: 4, HP: 1, Crew: 1, Stats: dry},
+		{ID: 3, Name: "B", Body: 4, HP: 1, Crew: 1, Stats: dry},
+	}
+	rows := func(ids ...sim.ShipID) []string {
+		g.setShips(ids)
+		l := g.rowsIn(ui.Rect{X: 0, Y: 0, W: 200, H: 600})
+		g.screens[navFleets].(*fleetsScreen).tankerRows(l, ids)
+		var texts []string
+		for _, it := range l.its {
+			texts = append(texts, it.text)
+		}
+		return texts
+	}
+	for _, tt := range []struct {
+		sel  []sim.ShipID
+		want []string
+	}{
+		{[]sim.ShipID{1}, []string{"Refuel the ships here"}},
+		{[]sim.ShipID{2}, []string{"Refuel from Tanker"}},
+		{[]sim.ShipID{2, 3}, []string{"Refuel 2 from Tanker"}},
+		{[]sim.ShipID{1, 2}, []string{"Refuel the ships here", "Refuel 1 from Tanker"}},
+	} {
+		if got := rows(tt.sel...); !slices.Equal(got, tt.want) {
+			t.Errorf("%v: %q, want %q", tt.sel, got, tt.want)
+		}
+	}
+	if err := w.Apply(sim.RefuelShips{From: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []sim.ShipID{1, 2} {
+		if got := rows(id); len(got) != 0 {
+			t.Errorf("all full, ship %d: %q", id, got)
+		}
+	}
+}

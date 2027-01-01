@@ -70,7 +70,7 @@ from the start:
 | Technology | Field | Gives |
 |------------|-------|-------|
 | Entanglement relay | Physics | relay facility, relay module |
-| Space industry | Engineering | survey, colony, passenger, nuclear thermal rocket, propellant tank, solar reactor, nuclear reactor, hull, supply store, crew quarters and cargo hold modules; shipyard, fuel refinery and fortifications |
+| Space industry | Engineering | survey, colony, passenger, nuclear thermal rocket, propellant tank, solar reactor, nuclear reactor, hull, supply store, crew quarters, cargo hold and refueling modules; shipyard, fuel refinery and fortifications |
 | Autonomous probes | Computing | automation module |
 | Xenobiology | Biology | surveys can identify life |
 | Mass politics | Society | [populists, militarists and moralists](politics.md#factions) |

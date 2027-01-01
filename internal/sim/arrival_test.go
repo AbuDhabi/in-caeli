@@ -49,12 +49,16 @@ func TestOnArrival(t *testing.T) {
 		{"tow", CompTug, func(w *World, s *Ship) {
 			w.Colonies = append(w.Colonies, Colony{ID: 2, Name: "Mars habitat 1", Body: 2, Type: StandardHabitat})
 		}, Task{Kind: TaskTow, Colony: 2}, func(w *World, s *Ship) bool { return w.Colonies[2].TowedBy == s.ID }},
+		{"refuel", CompRefueling, func(w *World, s *Ship) {
+			w.Ships = append(w.Ships, Ship{ID: 99, Name: "Dry", Body: 2, Stats: ClassStats{Propellant: 1000 * tonne}})
+		}, Task{Kind: TaskRefuel}, func(w *World, s *Ship) bool { return w.Ship(99).Propellant == 1000*tonne }},
 		{"nothing", CompPassenger, func(w *World, s *Ship) { s.Colonists = 500 }, Task{},
 			func(w *World, s *Ship) bool { return s.Colonists == 500 }},
 	} {
 		w, s := arrivalWorld(t, Part{tt.part, 1})
 		id := s.ID
 		tt.setup(w, s)
+		s = w.Ship(id) // setup may have added ships
 		if w.Apply(OnArrival{Ship: id, Task: tt.task}) == nil {
 			t.Errorf("%s: a ship in orbit took it", tt.name)
 		}

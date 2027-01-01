@@ -52,6 +52,8 @@ func (w *World) ArrivalWork(s *Ship, t Task) (work bool, err error) {
 		return true, w.CanClone(&at)
 	case TaskDrop:
 		return s.HoldTroops, w.CanDrop(&at)
+	case TaskRefuel:
+		return len(w.Thirsty(&at, nil)) > 0, w.CanRefuel(&at)
 	}
 	c, err := w.docked(&at, t.Colony)
 	if err != nil {
@@ -110,7 +112,7 @@ func (w *World) ArrivalTasks(s *Ship) []Task {
 			ts = append(ts, t)
 		}
 	}
-	for _, k := range []TaskKind{TaskNone, TaskColonize, TaskDeploy, TaskCapture, TaskCopy, TaskDrop} {
+	for _, k := range []TaskKind{TaskNone, TaskColonize, TaskDeploy, TaskCapture, TaskCopy, TaskDrop, TaskRefuel} {
 		add(Task{Kind: k})
 	}
 	for _, c := range w.OwnColonies(s.Trip.Target) {
@@ -144,6 +146,8 @@ func (s *Ship) deed() Command {
 		return CloneShip{Ship: id}
 	case TaskDrop:
 		return DropTroops{Ship: id}
+	case TaskRefuel:
+		return RefuelShips{From: id}
 	case TaskSettle:
 		return Settle{Ship: id, Colony: c}
 	case TaskBoard:
