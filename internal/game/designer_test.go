@@ -196,3 +196,70 @@ func TestStrandedWarning(t *testing.T) {
 		}
 	}
 }
+
+// The buttons of a module row empty it or set what the design needs, and fit
+// beside the names.
+func TestModuleButtons(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	for i := range g.world.Research.Known {
+		g.world.Research.Known[i] = true
+	}
+	g.current = navFleets
+	g.relayout()
+	s := g.screens[navFleets].(*fleetsScreen)
+	s.design(sim.ShipClass{Name: "Probe", Parts: []sim.Part{{Component: sim.CompThermalRocket, Count: 1}, {Component: sim.CompTank, Count: 40}}})
+	press := func(module sim.ComponentType, button string) {
+		t.Helper()
+		its, _ := s.designItems()
+		i := slices.IndexFunc(its, func(it item) bool { return strings.HasSuffix(it.text, "  "+sim.ShipComponents[module].Name) })
+		for _, it := range its {
+			if i >= 0 && it.r.Y == its[i].r.Y && it.r.X > its[i].r.X && it.text == button {
+				it.do()
+				return
+			}
+		}
+		t.Fatalf("no button %q for %s", button, sim.ShipComponents[module].Name)
+	}
+	press(sim.CompQuarters, "Optimal")
+	press(sim.CompSupplies, "Optimal")
+	press(sim.CompReactor, "Optimal")
+	if err := g.world.ValidateClass(s.draft); err != nil {
+		t.Error(err)
+	}
+	s.setModule(sim.CompHull, 100)
+	press(sim.CompHull, "Optimal")
+	press(sim.CompTank, "0")
+	if n := s.draft.Count(sim.CompTank); n != 0 || s.hullsByHand || s.draft.Count(sim.CompHull) != 1 {
+		t.Errorf("%d tanks, %d hulls, by hand %v", n, s.draft.Count(sim.CompHull), s.hullsByHand)
+	}
+	s.automationByHand = true
+	press(sim.CompAutomation, "Optimal")
+	if s.automationByHand || s.draft.Count(sim.CompAutomation) != 1 {
+		t.Errorf("%d automation modules, by hand %v", s.draft.Count(sim.CompAutomation), s.automationByHand)
+	}
+	for m := range sim.NumComponents {
+		if sim.HasOptimal(m) != (optimalTips[m] != "") {
+			t.Errorf("tooltip of %s", sim.ShipComponents[m].Name)
+		}
+	}
+	for _, sz := range layoutSizes {
+		g := testGame(t, sz.w, sz.h, sz.scale)
+		for i := range g.world.Research.Known {
+			g.world.Research.Known[i] = true
+		}
+		g.current = navFleets
+		g.relayout()
+		g.world.DesignAuto = sim.Manual // the list of suggestions does not scroll
+		s := g.screens[navFleets].(*fleetsScreen)
+		s.design(sim.ShipClass{Name: "Probe"})
+		for _, s.modules = range []float64{0, 10, 20, 30, 1000} {
+			its, _ := s.designItems()
+			for _, it := range its {
+				if module := it.r.X > g.frame.main.X+designShares[0]*g.frame.main.W && it.r.X+it.r.W < g.frame.main.X+(1-designShares[2])*g.frame.main.W; module && sz.name != "small" && g.fitText(it) != it.text {
+					t.Errorf("%s: %q cut to %q", sz.name, it.text, g.fitText(it))
+				}
+			}
+			checkLayout(t, sz.name, its, g.frame.main)
+		}
+	}
+}

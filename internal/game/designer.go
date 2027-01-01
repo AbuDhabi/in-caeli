@@ -79,8 +79,18 @@ func (s *fleetsScreen) designItems() (its []item, top float64) {
 		n := d.Count(t)
 		r := row()
 		bw := r.H * 1.4
+		name := r.W - 3*bw
+		if sim.HasOptimal(t) {
+			ow, _ := p.Measure("Optimal")
+			ow += 2 * p.Pad()
+			name -= ow
+			its = append(its, item{r: ui.Rect{X: r.X + name, Y: r.Y, W: ow, H: r.H}, text: "Optimal", do: func() { s.optimize(t) }, tip: optimalTips[t]})
+		}
+		if t != sim.CompHull { // a ship always has some
+			its = append(its, item{r: ui.Rect{X: r.X + r.W - 3*bw, Y: r.Y, W: bw, H: r.H}, text: "0", do: func() { s.setModule(t, 0) }, tip: "Remove all of them."})
+		}
 		its = append(its,
-			item{r: ui.Rect{X: r.X, Y: r.Y, W: r.W - 2*bw, H: r.H}, text: fmt.Sprintf("%d  %s", n, sim.ShipComponents[t].Name), dim: n == 0,
+			item{r: ui.Rect{X: r.X, Y: r.Y, W: name, H: r.H}, text: fmt.Sprintf("%d  %s", n, sim.ShipComponents[t].Name), dim: n == 0,
 				tip: componentTip(&sim.ShipComponents[t])},
 			item{r: ui.Rect{X: r.X + r.W - 2*bw, Y: r.Y, W: bw, H: r.H}, text: "-", do: func() { s.setModule(t, n-moduleStep()) }},
 			item{r: ui.Rect{X: r.X + r.W - bw, Y: r.Y, W: bw, H: r.H}, text: "+", do: func() { s.setModule(t, n+moduleStep()) }})
@@ -141,6 +151,17 @@ const (
 
 // Tooltips of the class designer.
 const designAutoTip = "Suggests a \"Mk N\" of each class with every module swapped for the best known one in its line.\nManual: none. Advised: listed here. Automatic: added as classes monthly."
+
+// optimalTips explains the Optimal button of the modules that have one.
+var optimalTips = map[sim.ComponentType]string{
+	sim.CompHull:         "As many as the ship's mass needs. They follow the rest of the design from then on.",
+	sim.CompAutomation:   "As many as the ship needs to fly without a crew. They follow the rest of the design from then on.",
+	sim.CompQuarters:     "Berths for the whole crew; none on an automated ship.",
+	sim.CompSupplies:     "Two years of supplies for the crew that waste recycling does not feed; none on an automated ship. Modules for colonists, passengers and soldiers bring their own.",
+	sim.CompRecycling:    "Enough to feed the whole crew; none on an automated ship. Modules for colonists, passengers and soldiers bring supplies of their own.",
+	sim.CompReactor:      "Enough for all modules, less what the solar reactors make at 1 AU from a Sun-like star.",
+	sim.CompSolarReactor: "Enough for all modules at 1 AU from a Sun-like star, less what the nuclear reactors make. Farther out they make less.",
+}
 
 // classLineTips explains the designer's numbers, by line prefix.
 var classLineTips = map[string]string{
@@ -232,6 +253,18 @@ func (s *fleetsScreen) setModule(t sim.ComponentType, n int) {
 	}
 	s.draft.Set(t, n)
 	s.g.world.FitStructure(s.draft, !s.hullsByHand, !s.automationByHand)
+}
+
+// optimize gives the draft the number of modules of type t that the rest of it
+// needs. Hulls and automation modules follow the design again after that.
+func (s *fleetsScreen) optimize(t sim.ComponentType) {
+	switch t {
+	case sim.CompHull:
+		s.hullsByHand = false
+	case sim.CompAutomation:
+		s.automationByHand = false
+	}
+	s.g.world.Optimize(s.draft, t, !s.hullsByHand, !s.automationByHand)
 }
 
 // classLines describes a class's derived numbers for the designer, with the

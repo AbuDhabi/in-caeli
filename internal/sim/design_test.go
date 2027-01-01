@@ -117,3 +117,70 @@ func TestDropRetired(t *testing.T) {
 		t.Errorf("%d classes left after the last ship, want %d", len(w.Classes), n-2)
 	}
 }
+
+// Optimize gives the fewest modules that do: one less and something is missing.
+func TestOptimize(t *testing.T) {
+	w := solarWorld()
+	for i := range w.Research.Known {
+		w.Research.Known[i] = true
+	}
+	base := ShipClass{Name: "Probe", Parts: []Part{{CompHull, 1}, {CompThermalRocket, 2}, {CompTank, 3}, {CompConstruction, 1}, {CompLaser, 2}}}
+	all := []ComponentType{CompHull, CompQuarters, CompSupplies, CompReactor}
+	optimal := func(c ShipClass, ts ...ComponentType) ShipClass {
+		c.Parts = append([]Part(nil), c.Parts...)
+		for range 3 { // each can need more of the others
+			for _, m := range ts {
+				w.Optimize(&c, m, true, true)
+			}
+		}
+		return c
+	}
+	c := optimal(base, all...)
+	if err := w.ValidateClass(&c); err != nil {
+		t.Fatal(err)
+	}
+	if st := c.Stats(); c.Count(CompSupplies)*3000 < st.Crew*crewDays || (c.Count(CompSupplies)-1)*3000 >= st.Crew*crewDays {
+		t.Errorf("%d supply stores for %d crew", c.Count(CompSupplies), st.Crew)
+	}
+	for _, m := range []ComponentType{CompHull, CompQuarters, CompReactor} {
+		less := ShipClass{Name: c.Name, Parts: append([]Part(nil), c.Parts...)}
+		if less.Set(m, c.Count(m)-1); w.ValidateClass(&less) == nil {
+			t.Errorf("%d %s are more than needed", c.Count(m), ShipComponents[m].Name)
+		}
+	}
+
+	// Too many come down as well, and what is no one's need is left alone.
+	many := c
+	many.Parts = append([]Part(nil), c.Parts...)
+	for _, m := range all {
+		many.Set(m, 500)
+	}
+	if many = optimal(many, all...); !samePart(many.Parts, c.Parts) {
+		t.Errorf("from too many: %v, want %v", many.Parts, c.Parts)
+	}
+	if w.Optimize(&many, CompTank, true, true); !samePart(many.Parts, c.Parts) {
+		t.Error("changed the tanks")
+	}
+
+	// Recycling takes the place of the stores, and solar reactors that of nuclear ones.
+	green := c
+	green.Parts = append([]Part(nil), c.Parts...)
+	green.Set(CompSupplies, 0)
+	green.Set(CompReactor, 0)
+	green = optimal(green, CompHull, CompQuarters, CompRecycling, CompSolarReactor)
+	if err := w.ValidateClass(&green); err != nil {
+		t.Error(err)
+	}
+	if w.Optimize(&green, CompSupplies, true, true); green.Count(CompSupplies) != 0 {
+		t.Errorf("%d supply stores for a crew that recycling feeds", green.Count(CompSupplies))
+	}
+	if w.Optimize(&green, CompReactor, true, true); green.Count(CompReactor) != 0 {
+		t.Errorf("%d nuclear reactors beside enough solar ones", green.Count(CompReactor))
+	}
+
+	// An automated ship needs nothing for a crew.
+	auto := optimal(c, CompAutomation, CompQuarters, CompSupplies, CompRecycling, CompReactor)
+	if st := auto.Stats(); !st.Automated || st.Berths != 0 || st.Supplies != 0 || st.Recycles != 0 || w.ValidateClass(&auto) != nil {
+		t.Errorf("automated: %+v, %v", auto.Parts, w.ValidateClass(&auto))
+	}
+}

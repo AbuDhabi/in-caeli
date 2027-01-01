@@ -162,6 +162,26 @@ name it, see the derived numbers and why it cannot be saved. Changes:
 - - and + change a count by 10 with Shift held and by 100 with Ctrl, for tanks
   and troop bays.
 - Setting hulls or automation to 0 hands them back to the designer.
+- A **0** button removes all modules of a kind (human). Hulls have none, as a ship
+  always needs some.
+- An **Optimal** button sets the number that the rest of the design needs (human),
+  for the modules that have one. Only hulls and automation go on following the
+  design; the others are set once.
+
+  | Module | Optimal number |
+  |--------|----------------|
+  | Hull | carries the mass |
+  | Automation | flies the ship without a crew |
+  | Crew quarters | berths for the crew |
+  | Supply store | two years for the crew that recycling does not feed |
+  | Waste recycling | feeds the crew |
+  | Nuclear reactor | the power that the solar reactors do not make |
+  | Solar reactor | the power that the nuclear reactors do not make, at 1 AU from the Sun |
+
+  Modules for colonists, passengers and soldiers bring their own supplies, so
+  only the crew counts; an automated ship needs no quarters, stores or
+  recycling. Tanks, drives, weapons and the rest depend on what the ship is
+  for and have no optimum.
 - A class can be **retired**: it is no longer offered for building, but its
   ships and the orders for it stay, and it can be restored. A retired class
   without ships is deleted (human): at once, or on the day after its last ship

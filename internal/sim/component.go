@@ -423,6 +423,62 @@ func (w *World) FitStructure(c *ShipClass, hulls, automation bool) {
 	}
 }
 
+// crewDays is how long the supply stores of an optimal design feed its crew,
+// days: as long as colony and passenger modules feed their people.
+const crewDays = 730
+
+// HasOptimal reports whether the rest of a design sets how many modules of
+// type t it needs, see Optimize.
+func HasOptimal(t ComponentType) bool {
+	switch t {
+	case CompHull, CompAutomation, CompQuarters, CompSupplies, CompRecycling, CompReactor, CompSolarReactor:
+		return true
+	}
+	return false
+}
+
+// Optimize gives class c the fewest modules of type t that the rest of it
+// needs: hulls and automation for its mass, berths, supplies or recycling for
+// its crew, or reactors for the power that the other kind does not make, with
+// solar ones at 1 AU from the Sun. Types without an optimum stay as they are.
+// The hulls and automation modules follow if their flags are true, see
+// FitStructure.
+func (w *World) Optimize(c *ShipClass, t ComponentType, hulls, automation bool) {
+	switch {
+	case !HasOptimal(t):
+		return
+	case t == CompHull:
+		hulls = true
+	case t == CompAutomation:
+		c.Set(t, 1)
+		automation = true
+	default:
+		c.Set(t, 0)
+	}
+	for {
+		w.FitStructure(c, hulls, automation)
+		// More modules add mass, which can need more crew or power, so this
+		// repeats until nothing is missing.
+		st, m := c.Stats(), &ShipComponents[t]
+		var missing, each float64
+		switch t {
+		case CompQuarters:
+			missing, each = float64(st.Crew-st.Berths), float64(m.Berths)
+		case CompSupplies: // modules that carry people have supplies for them
+			missing, each = crewDays*float64(int64(st.Crew)-st.Recycles)-m.Supplies*float64(c.Count(t)), m.Supplies
+		case CompRecycling:
+			missing, each = float64(int64(st.Crew)-st.Recycles), float64(m.Recycles)
+		case CompReactor, CompSolarReactor:
+			use, nuclear, solar := w.Power(&st)
+			missing, each = use-(nuclear+solar), m.Reactor*w.Modifier(ModReactor)+m.Solar*w.Modifier(ModSolar)
+		}
+		if missing <= 0 {
+			return
+		}
+		c.Set(t, c.Count(t)+max(1, int(missing/each)))
+	}
+}
+
 // ComponentAvailable reports whether component t can be built.
 func (w *World) ComponentAvailable(t ComponentType) bool {
 	tech := ShipComponents[t].Tech
