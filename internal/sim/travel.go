@@ -377,7 +377,7 @@ func (c MoveShip) apply(w *World) error {
 	if s.Task.Kind == TaskScrap || s.deed() != nil {
 		s.Task = Task{}
 	}
-	s.Body, s.Trip = NoBody, &tr
+	s.Body, s.Trip, s.Drop = NoBody, &tr, false
 	if t := w.Towed(s); t != nil {
 		// The towed ship flies the same trip.
 		trip := tr

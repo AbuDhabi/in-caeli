@@ -50,11 +50,8 @@ func (w *World) ArrivalWork(s *Ship, t Task) (work bool, err error) {
 		return true, w.CanCapture(&at)
 	case TaskCopy:
 		return true, w.CanClone(&at)
-	case TaskBombard:
-		if w.enemyAt(at.Body) == nil {
-			return false, fmt.Errorf("no enemy colony is at %s", w.Bodies[at.Body].Name)
-		}
-		return !s.Bombard, w.CanBombard(&at)
+	case TaskDrop:
+		return s.HoldTroops, w.CanDrop(&at)
 	}
 	c, err := w.docked(&at, t.Colony)
 	if err != nil {
@@ -113,7 +110,7 @@ func (w *World) ArrivalTasks(s *Ship) []Task {
 			ts = append(ts, t)
 		}
 	}
-	for _, k := range []TaskKind{TaskNone, TaskColonize, TaskDeploy, TaskCapture, TaskCopy, TaskBombard} {
+	for _, k := range []TaskKind{TaskNone, TaskColonize, TaskDeploy, TaskCapture, TaskCopy, TaskDrop} {
 		add(Task{Kind: k})
 	}
 	for _, c := range w.OwnColonies(s.Trip.Target) {
@@ -145,8 +142,8 @@ func (s *Ship) deed() Command {
 		return CaptureAsteroid{Ship: id}
 	case TaskCopy:
 		return CloneShip{Ship: id}
-	case TaskBombard:
-		return SetBombard{Ship: id, On: true}
+	case TaskDrop:
+		return DropTroops{Ship: id}
 	case TaskSettle:
 		return Settle{Ship: id, Colony: c}
 	case TaskBoard:

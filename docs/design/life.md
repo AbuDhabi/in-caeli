@@ -215,7 +215,7 @@ Alien worlds are bombarded and invaded like human ones, see
   hierarchy of at least +1 and a sociality of at least 0, and we can talk to it.
   Its world becomes a colony of ours.
 - Others rise again at once. Troops can beat them any number of times; only the
-  death of all of them, usually by bombardment, pacifies the world (human). It is
+  death of all of them, usually by [bombarding everything](ships.md#orbital-bombardment), pacifies the world (human). It is
   then free to settle, with complex life left on it. Killing the last of a species
   costs 10 stability on every world, like a sterilized biosphere.
 

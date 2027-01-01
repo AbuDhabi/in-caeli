@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/AbuDhabi/in-caeli/internal/sim"
+	"github.com/AbuDhabi/in-caeli/internal/ui"
 )
 
 func TestPickShips(t *testing.T) {
@@ -262,5 +263,76 @@ func TestFleets(t *testing.T) {
 	press(orders(), "Disband Fleet 1")
 	if len(list()) != loose {
 		t.Error("the fleet is still listed")
+	}
+}
+
+// F7 sets what ships bombard and whether their troops land, and sends the
+// troops down.
+func TestStances(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	w := g.world
+	w.Polities = append(w.Polities, sim.Polity{ID: sim.PolityID(len(w.Polities) + 1), Name: "Foes", Level: -1, War: true})
+	b := sim.BodyID(4)
+	w.Colonies = append(w.Colonies, sim.Colony{ID: sim.ColonyID(len(w.Colonies)), Name: "Target", Body: b, Owner: w.Polities[len(w.Polities)-1].ID, Pops: []sim.Pop{{Size: 1e6}}})
+	w.Ships = []sim.Ship{
+		{ID: 1, Name: "Gun", Body: b, HP: 1, Crew: 1, Stats: sim.ClassStats{Attack: 10, Crew: 1}},
+		{ID: 2, Name: "Bus", Body: b, HP: 1, Crew: 1, Marines: 1000, Stats: sim.ClassStats{Troops: 1000, Crew: 1}},
+	}
+	var l *rowList
+	rows := func(ids ...sim.ShipID) {
+		g.setShips(ids)
+		l = g.rowsIn(ui.Rect{X: 0, Y: 0, W: 200, H: 600})
+		g.screens[navFleets].(*fleetsScreen).stanceRows(l, ids)
+	}
+	find := func(text string) *item {
+		if i := slices.IndexFunc(l.its, func(it item) bool { return it.text == text }); i >= 0 {
+			return &l.its[i]
+		}
+		return nil
+	}
+	press := func(text string) {
+		t.Helper()
+		it := find(text)
+		if it == nil {
+			t.Fatalf("no %q", text)
+		}
+		if it.do != nil {
+			it.do()
+		} else if err := w.Apply(it.cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows(1)
+	if !find("Military").on || find("No military targets here") == nil || find("Drop troops: by themselves") != nil {
+		t.Errorf("gunship: %v", l.its)
+	}
+	press("All")
+	if rows(1); !find("All").on || find("Military").on || find("Bombarding Target") == nil {
+		t.Errorf("gunship set to all: %v", l.its)
+	}
+	rows(1, 2)
+	press("Nothing")
+	if find("Fighting at Target") == nil {
+		t.Errorf("both: %v", l.its)
+	}
+	press("Call the troops back")
+	rows(1, 2)
+	if w.Ship(1).Bombs != sim.BombardNothing || !w.Ship(2).HoldTroops || find("Drop troops: only on order") == nil || find("Fighting at Target") != nil {
+		t.Errorf("called back: %v", l.its)
+	}
+	press("Drop troops on Target")
+	if rows(2); !w.Ship(2).Drop || find("Fighting at Target") == nil || find("Drop troops on Target") != nil {
+		t.Errorf("dropped: %v", l.its)
+	}
+	w.Fleets = []sim.Fleet{{Polity: w.Polities[len(w.Polities)-1].ID, Body: b, Target: sim.NoBody, HP: 1}}
+	if rows(2); find("Cannot land at Target yet") == nil {
+		t.Errorf("under a fleet: %v", l.its)
+	}
+	for _, it := range l.its {
+		if g.fitText(it) != it.text {
+			t.Errorf("%q cut to %q", it.text, g.fitText(it))
+		}
 	}
 }

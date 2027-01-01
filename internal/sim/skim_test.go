@@ -198,6 +198,7 @@ func TestIdleShipsTopUp(t *testing.T) {
 		{"building", colony, func(w *World, s *Ship) { s.Queue = []BuildItem{{Habitat: StandardHabitat}} }, false},
 		{"over a foreign colony", gunship, func(w *World, s *Ship) {
 			s.Body = 3
+			w.Polities = []Polity{{ID: 1}}
 			w.Colonies = append(w.Colonies, Colony{ID: 2, Body: 3, Owner: 1})
 		}, false},
 	} {

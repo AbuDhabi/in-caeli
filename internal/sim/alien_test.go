@@ -130,7 +130,7 @@ func TestStrike(t *testing.T) {
 	habitat.addPeople(1e5)
 	people := home.Population()
 	home.Infrastructure = 1e10
-	w.strike(home, 1000, "x")
+	w.strike(home, 1000, 0, "x")
 	if want := 1e10 * (1 - 1000/bombardWorld); !near(home.Infrastructure, want) {
 		t.Errorf("infrastructure %g, want %g", home.Infrastructure, want)
 	}
@@ -138,7 +138,7 @@ func TestStrike(t *testing.T) {
 		t.Errorf("a day of 1000 firepower points killed %d of %d", lost, people)
 	}
 	for range 10 {
-		w.strike(habitat, 1000, "x")
+		w.strike(habitat, 1000, 0, "x")
 	}
 	if !near(habitat.Damage, 0.5) || habitat.maxPeople(w) != 5e4 || habitat.Population() > 5e4 {
 		t.Errorf("damage %g, %d people", habitat.Damage, habitat.Population())
@@ -148,7 +148,7 @@ func TestStrike(t *testing.T) {
 		t.Errorf("damage %g after repairs", habitat.Damage)
 	}
 	for range 16 {
-		w.strike(habitat, 1000, "x")
+		w.strike(habitat, 1000, 0, "x")
 	}
 	if habitat.Owner != noOwner || len(w.OwnColonies(w.Home)) != 1 {
 		t.Error("the habitat still stands")
@@ -178,7 +178,7 @@ func TestBombardmentBothWays(t *testing.T) {
 	w, p := warWorld()
 	n := w.NativeColony(p.Home)
 	s = warship(w, sentinel)
-	s.Body, s.Bombard = p.Home, true
+	s.Body, s.Bombs = p.Home, BombardAll
 	s.Stats.HP, s.HP = 1e9, 1e9
 	people = n.Population()
 	w.combatStep()

@@ -67,19 +67,23 @@ func TestBombardmentPrice(t *testing.T) {
 		people   int64
 		machines float64
 		uprising bool
+		mode     BombardMode
 		want     float64
 	}{
-		{"people", 1e6, 0, false, 0.1},
-		{"nobody", 0, 0, false, 0},
-		{"machines", 1e6, 100, false, 0},
-		{"our own, in an uprising", 1e6, 0, true, 0.1},
+		{"people", 1e6, 0, false, BombardAll, 0.1},
+		{"nobody", 0, 0, false, BombardAll, 0},
+		{"machines", 1e6, 100, false, BombardAll, 0},
+		{"our own, in an uprising", 1e6, 0, true, BombardAll, 0.1},
+		{"military targets", 1e6, 0, false, BombardMilitary, 0.01},
+		{"machines in an uprising", 1e6, 0, true, BombardMilitary, 0.01},
+		{"nothing", 1e6, 0, false, BombardNothing, 0},
 	} {
 		w, home, mars := societyWorld()
 		w.learn(TechKineticBombardment)
 		w.Colonies = append(w.Colonies, Colony{ID: 2, Body: 1, Type: StandardHabitat, Loyalty: 50, Pops: []Pop{{Species: "human", Size: 1000}}})
 		home, mars = &w.Colonies[0], &w.Colonies[1]
 		s := w.Ship(shipAtMars(w, 0))
-		s.Bombard, s.Stats.Attack = true, 100
+		s.Bombs, s.Stats.Attack = tt.mode, 100
 		mars.Facilities[Fortifications] = true
 		mars.Pops[0].Size, mars.Machines = tt.people, tt.machines
 		if tt.uprising {
@@ -107,13 +111,13 @@ func TestOutrageCap(t *testing.T) {
 		mars.Faction = tt.f
 		calm := w.LoyaltyTarget(mars)
 		for range 30 {
-			w.bombedPeople()
+			w.bombedPeople(1)
 		}
 		if got := calm - w.LoyaltyTarget(mars); !closeTo(got, tt.month) {
 			t.Errorf("%v: a month costs %g, want %g", tt.f, got, tt.month)
 		}
 		for range 1000 {
-			w.bombedPeople()
+			w.bombedPeople(1)
 		}
 		if got := loyaltyPart(w, mars, "bombarding people"); !closeTo(-got, tt.most) {
 			t.Errorf("%v: years cost %g, want %g", tt.f, -got, tt.most)
@@ -134,7 +138,7 @@ func TestOutrageCap(t *testing.T) {
 	// A coup by militarists calms nobody at once, and adds nothing.
 	w, _, mars := loyaltyWorld()
 	mars.Outrage, mars.Faction = 15, Militarists
-	if w.bombedPeople(); mars.Outrage != 15 {
+	if w.bombedPeople(1); mars.Outrage != 15 {
 		t.Errorf("outrage %g after a coup, was 15", mars.Outrage)
 	}
 }

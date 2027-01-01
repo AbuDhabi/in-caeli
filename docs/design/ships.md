@@ -429,7 +429,8 @@ way, in contact, it can be given one thing to do in the hour it arrives:
 - unload or load [trade goods](#cargo);
 - land its soldiers, or load marines or an army, of people or robots;
 - take a habitat [in tow](#towing), or capture an asteroid or comet;
-- bombard the enemy, copy itself, or be scrapped at a shipyard.
+- [drop its troops](#ground-combat) on the enemy, if they do not do so by themselves;
+- copy itself, or be scrapped at a shipyard.
 
 Only what the ship could do there now is offered. It carries the order out also
 without contact, on what it finds then: it loads what the colony can spare at that
@@ -496,7 +497,7 @@ capital is the player's; the others are out of contact.
 - An automatic ship out of contact with nothing to do returns to the nearest
   place where it has contact, if it can. This goes for the ships that survey,
   defense, towing, resettlement and trade automation runs, while that automation is
-  Automatic; a ship ordered to bombard stays.
+  Automatic; a ship that [bombards](#orbital-bombardment) something there stays.
 
 **Losing a relay:** riots, bombardment, accidents, disasters and uprisings can
 destroy a colony's relay; it can be torn down; a ship with the only relay can
@@ -815,6 +816,13 @@ only if they are stronger than those who defend the ship.
   fires and no armed ship of ours is in orbit; ours land at an enemy colony when no
   enemy fleet is there and no defense laser there fires. All troops of a side at a body land together, every day,
   at the most populous enemy colony.
+- **By themselves or on order** (human): each ship with troop bays is set to land its
+  soldiers at an enemy colony whenever they can, as new ships are (decision), or
+  only on order. The order is given in orbit or for the arrival. It holds until
+  the colony has fallen, the ship leaves or the troops are called back: they fight
+  from the ship, so nothing keeps them on the ground. Soldiers who wait for it take no
+  part in a war between two colonies there. Against machines and rebels at our
+  own colonies they fight in any case, since those are not enemy colonies (decision).
 - **Defenders**: militia, armies, robots and marines there, twice as strong with
   **fortifications** (human). Decadence lowers their strength by up to half.
 - **A day**: each side loses a tenth of the other's strength. The attackers lose
@@ -845,10 +853,23 @@ only if they are stronger than those who defend the ship.
 ### Orbital bombardment
 
 Ships hit a colony from orbit while its owner has no navy there to stop them
-(human). Its defense laser fires at them, but does not prevent it (human). Ours do
-it on order, with any weapon (human), to the most populous enemy colony at the
-body; alien fleets at war with us do it to ours wherever no armed ship of ours is
-in orbit. It uses no missiles.
+(human). Its defense laser fires at them, but does not prevent it (human). It takes any
+weapon (human) and uses no missiles. Alien fleets at war with us do it to everything
+we have wherever no armed ship of ours is in orbit. Ours do what each is set to (human):
+
+| Set to | Bombards | Stops when |
+|--------|----------|------------|
+| Nothing | | |
+| Military targets, as new ships are (human) | armies, marines and robots, fortifications, defense lasers and munitions factories, and the machines that hold a world | none are left |
+| Everything | all of it, militia and people included | nobody is left |
+
+They go for the most populous enemy colony at the body that has such targets. Fire
+at **military targets** does to them what is said below, and does not touch the militia
+(human), but people, infrastructure, other facilities and the living space of habitats
+take a tenth of the harm (human: some is unavoidable; tune). Its political
+price is a tenth, too (decision). Most alien worlds have only militia and a few such
+facilities, so it ends there soon, and troops have to do the rest. A shipyard is
+no military target, since it builds all ships (decision).
 
 - A world is much bigger than a ship. A day lays waste to the share
   `firepower / (200 000 × (radius / Earth radius)²)` of it. For a habitat it is
@@ -866,6 +887,8 @@ in orbit. It uses no missiles.
   then industry points that its projects leave over repair it, at the price of a
   new one.
 - Decadence there falls as in a day of ground combat (human).
+- Machines that hold a world and are all destroyed from orbit are gone for good; the
+  first troops take it.
 - The technology kinetic bombardment doubles all of it for our ships (decision,
   human).
 - Its political price is in
@@ -873,7 +896,7 @@ in orbit. It uses no missiles.
   uprising at our own colony other numbers hold, see
   [politics.md](politics.md#machine-uprisings).
 
-An example: ten Lancers have 1 000 firepower. On a world like Earth with 16
+An example: ten Lancers set to everything have 1 000 firepower. On a world like Earth with 16
 billion people they kill 0.5% of the soldiers and 8 million others a day, and
 destroy a small habitat in 20 days.
 
@@ -953,6 +976,6 @@ telescope, fusion reactor, propellant refinery and drone swarm modules.
   it cannot; the human text only names ships and habitats.
 - Should a colony that has seceded, or an alien colony, mobilize armies or build
   robots? Now only the player does.
-- Should bombardment stop short of killing everyone by an order? Now it goes on
-  until the order is off.
+- Should alien fleets spare civilians, too, maybe by the nature of the species? Now
+  they bombard everything.
 - Can people board or refuel at friendly alien colonies? Not for now.

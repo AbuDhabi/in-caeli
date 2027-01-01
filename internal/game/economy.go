@@ -757,7 +757,7 @@ func uprisingText(w *sim.World, c *sim.Colony) (text, tip string) {
 	return fmt.Sprintf("Uprising: machines hold %.0f%%", 100*u.Held),
 		fmt.Sprintf("%s, day %d. Strength: machines %s, ours %s (militia, armies and marines here and on ships in orbit, with technology).\n"+
 			"What the machines hold makes nothing for us, and people die there. The longer it lasts, the more is destroyed.\n"+
-			"Ships with soldiers here join the fight. Armed ships here ordered to bombard kill machines, but civilians too.",
+			"Ships with soldiers here join the fight. Armed ships here kill machines, but some civilians too, unless they are set to bombard nothing.",
 			title(u.Source.String()), u.Days, formatNumber(u.Machines), formatNumber(w.GroundDefense(c)))
 }
 

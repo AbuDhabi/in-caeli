@@ -540,3 +540,66 @@ func (c LandTroops) apply(w *World) error {
 	}
 	return nil
 }
+
+// SetTroopDrop sets whether the soldiers aboard a ship land at an enemy colony
+// it orbits by themselves, or only on order, see DropTroops. With Hold it also
+// calls back those who fight there.
+type SetTroopDrop struct {
+	Ship ShipID
+	Hold bool
+}
+
+func (c SetTroopDrop) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	if s.Stats.Troops == 0 {
+		return fmt.Errorf("%s has no troop bays", s.Name)
+	}
+	s.HoldTroops, s.Drop = c.Hold, false
+	return nil
+}
+
+// DropTroops lands the soldiers aboard a ship at the enemy colony it orbits, as
+// soon as nothing stops them.
+type DropTroops struct{ Ship ShipID }
+
+func (c DropTroops) apply(w *World) error {
+	s := w.Ship(c.Ship)
+	if s == nil {
+		return fmt.Errorf("no ship %d", c.Ship)
+	}
+	if err := w.CanDrop(s); err != nil {
+		return err
+	}
+	s.Drop = true
+	return nil
+}
+
+// CanDrop reports why ship s has no soldiers to land at an enemy colony where it
+// is, or nil. Whether they can land yet is up to DropSite.
+func (w *World) CanDrop(s *Ship) error {
+	switch {
+	case s.Trip != nil:
+		return fmt.Errorf("%s is under way", s.Name)
+	case !s.lands():
+		return fmt.Errorf("%s has no soldiers to land", s.Name)
+	case w.enemyAt(s.Body) == nil:
+		return fmt.Errorf("no enemy colony is at %s", w.Bodies[s.Body].Name)
+	}
+	return nil
+}
+
+// DropSite returns the enemy colony at body b that our soldiers land at, or nil,
+// and what stops them, or "".
+func (w *World) DropSite(b BodyID) (c *Colony, stop string) {
+	switch c = w.enemyAt(b); {
+	case c == nil:
+	case w.hostileAt(b):
+		stop = "an enemy fleet is there"
+	case len(w.enemyLasersAt(b)) > 0:
+		stop = "a defense laser there still fires"
+	}
+	return c, stop
+}

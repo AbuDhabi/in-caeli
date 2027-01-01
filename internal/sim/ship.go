@@ -42,7 +42,9 @@ type Ship struct {
 	Asteroid              BodyKind    // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
 	Cloned                float64     // industry points done on a copy of itself
 	Manual                bool        // automation gives it no new jobs
-	Bombard               bool        // it bombards enemy colonies it orbits
+	Bombs                 BombardMode // what it bombards at enemy colonies it orbits
+	HoldTroops            bool        // its soldiers land at an enemy colony only on order
+	Drop                  bool        // they have that order for the colony it orbits
 	Queue                 []BuildItem // ships and habitats its construction modules build, in this order
 	Fleet                 int         // number of the player's fleet it is in, or 0
 	NextSearch            Time        // when survey automation searches other systems for it again, after a search in vain

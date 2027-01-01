@@ -61,8 +61,7 @@ func (w *World) enemyLasersAt(b BodyID) []*Colony {
 	return cs
 }
 
-// enemyAt returns the colony at b that the player's troops and bombardment
-// go for: the most populous one of a polity at war with us, or nil.
+// enemyAt returns the colony at b that the player's troops go for: the most populous one of a polity at war with us, or nil.
 func (w *World) enemyAt(b BodyID) *Colony {
 	return w.biggest(b, func(c *Colony) bool { return c.Owner != 0 && w.polity(c.Owner).War })
 }
@@ -350,7 +349,7 @@ func (w *World) groundStep() {
 			if c == nil || w.armedAt(b) {
 				continue
 			}
-			w.strike(c, fire[b], "a "+p.Species.Name+" fleet")
+			w.strike(c, fire[b], 0, "a "+p.Species.Name+" fleet")
 			fought[c.ID] = true
 			if c.Owner != 0 || len(w.lasersAt(b)) > 0 || strength(c, at[b]) == 0 {
 				continue
@@ -367,7 +366,11 @@ func (w *World) groundStep() {
 	at := map[BodyID][]troops{}
 	var bodies []BodyID
 	for i := range w.Ships {
-		if s := &w.Ships[i]; s.lands() && s.Trip == nil {
+		s := &w.Ships[i]
+		if s.Trip != nil || w.enemyAt(s.Body) == nil {
+			s.Drop = false
+		}
+		if s.lands() && s.Trip == nil && (!s.HoldTroops || s.Drop) {
 			if at[s.Body] == nil {
 				bodies = append(bodies, s.Body)
 			}
@@ -375,8 +378,8 @@ func (w *World) groundStep() {
 		}
 	}
 	for _, b := range bodies {
-		c := w.enemyAt(b)
-		if c == nil || w.hostileAt(b) || len(w.enemyLasersAt(b)) > 0 || strength(c, at[b]) == 0 {
+		c, stop := w.DropSite(b)
+		if c == nil || stop != "" || strength(c, at[b]) == 0 {
 			continue
 		}
 		clash(c, at[b], w.troopFactor(), 0)

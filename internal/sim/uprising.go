@@ -154,11 +154,15 @@ func (w *World) uprisingStep(c *Colony) bool {
 	escalation := 1 + float64(u.Days)/escalationDays
 	c.kill(int64(min(1, uprisingDeaths*escalation*u.Held) * float64(c.Population())))
 	w.wreck(c, min(1, uprisingWreck*escalation*4*u.Held*(1-u.Held)))
-	if fire := w.bombardFire(c); fire > 0 {
-		u.Machines -= bombardSoldiers * fire
-		c.kill(int64(bombardCivilians * fire))
-		w.bombedPeople()
-		w.wreckOne(c, bombardWreck*fire)
+	if all, aimed := w.bombardFire(c); all+aimed > 0 {
+		aside, price := all+bombardAside*aimed, 1.0
+		if all == 0 {
+			price = bombardAside
+		}
+		u.Machines -= bombardSoldiers * (all + aimed)
+		c.kill(int64(bombardCivilians * aside))
+		w.bombedPeople(price)
+		w.wreckOne(c, bombardWreck*aside)
 	}
 
 	switch ours = w.GroundDefense(c); {

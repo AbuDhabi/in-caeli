@@ -549,7 +549,7 @@ Interstellar law and narrative warfare also apply to polities that left
 
 | Deed | Price |
 |------|-------|
-| Bombarding a world with people | outrage: 0.1 [loyalty](#loyalty) a day on every world, at most 20 (human: a cap); half of both on worlds that xenophobes or militarists rule (human: less, and slower); it fades by 5 a year (tune); none on a world that machines hold |
+| Bombarding a world with people | outrage: 0.1 [loyalty](#loyalty) a day on every world, at most 20 (human: a cap); half of both on worlds that xenophobes or militarists rule (human: less, and slower); it fades by 5 a year (tune); a tenth a day if only [military targets](ships.md#orbital-bombardment) are bombarded; none on a world that machines hold |
 | Scuttling a ship with people aboard, troops included | 1 stability per 10 people on every world, from 2 to 20, once |
 | Protecting a biosphere | +1 stability on every world for each, at most +3 |
 | Exploiting a biosphere | −1 stability on every world for each, at most −3; none with gene drives |
@@ -644,10 +644,12 @@ accidents meanwhile.
   machines hold makes nothing for the player. The colony loses 20 stability,
   does not secede, and its construction automation stops.
 - **The player's means**: ships with soldiers there join the fight by
-  themselves. Ships there with the bombardment order kill 10 machines and
-  100 civilians a day per point of firepower (twice that with kinetic bombardment), destroy a facility with a
+  themselves. Ships there that [bombard](ships.md#orbital-bombardment) everything kill
+  10 machines and 100 civilians a day per point of firepower (twice that with kinetic
+  bombardment), destroy a facility with a
   chance of 1% per 1 000 points, and cost the loyalty that every bombardment
-  of people costs. An order on F4 closes the job the machines come from,
+  of people costs. Those set to military targets, as new ships are, kill as many
+  machines at a tenth of all the rest. An order on F4 closes the job the machines come from,
   research or industry: the machines get no reinforcements, the player none of the
   output.
 - **The end**: when the machines are gone, the colony goes on with what is

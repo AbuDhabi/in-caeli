@@ -277,7 +277,7 @@ func TestWarshipsAndLinersReturn(t *testing.T) {
 		want bool
 	}{
 		{"warship", func(s *Ship) { s.Stats.Attack = 1 }, true},
-		{"bombarding warship", func(s *Ship) { s.Stats.Attack, s.Bombard = 1, true }, false},
+		{"bombarding warship", func(s *Ship) { s.Stats.Attack, s.Bombs = 1, BombardAll }, false},
 		{"liner", func(s *Ship) { s.Stats.Passengers = 100 }, true},
 		{"neither", func(s *Ship) {}, false},
 	} {
@@ -286,6 +286,10 @@ func TestWarshipsAndLinersReturn(t *testing.T) {
 		s.Stats.Survey = 0
 		s.Propellant, s.Supplies = s.Stats.Propellant, s.Stats.Supplies
 		tt.set(s)
+		if s.Bombs == BombardAll {
+			w.Polities = []Polity{{ID: 1, War: true}}
+			w.Colonies = append(w.Colonies, Colony{ID: ColonyID(len(w.Colonies)), Body: s.Body, Owner: 1, Pops: []Pop{{Size: 1000}}})
+		}
 		w.DefenseAuto.Mode, w.Resettlement.Mode = Automatic, Automatic
 		w.defenseAutomation()
 		w.resettlement(false)

@@ -1076,3 +1076,17 @@ in [interface.md](interface.md#galaxy-map).
 - [x] **M24.1 Halos on both maps.** Rings by whose colonies are there.
   Done when: tests cover each kind, unknown polities, and several at one place.
 - [ ] **M24.2 Screens.** The colors and widths wait for a human to look at them.
+
+## M25 Rules of engagement
+
+Goal: the settings for bombardment and troop drops of
+[human_design/combat.md](human_design/combat.md), as specified in
+[design/ships.md](design/ships.md#orbital-bombardment).
+
+- [x] **M25.1 Bombardment and troop drops.** Ships bombard nothing, military targets or
+  everything; troops land by themselves or on order, also on arrival. Old saves
+  keep their orders to bombard.
+  Done when: tests cover what each setting hits, when it stops, its price, both ways
+  to land, and an old save.
+- [ ] **M25.2 Screens and balance.** The buttons on F7 and the tenth of the harm and
+  price wait for a human to look at them.

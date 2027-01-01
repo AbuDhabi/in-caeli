@@ -113,8 +113,8 @@ func shipJob(w *sim.World, sh *sim.Ship) string {
 		return "to copy itself"
 	case sim.TaskTow:
 		return "to tow a habitat"
-	case sim.TaskBombard:
-		return "to bombard"
+	case sim.TaskDrop:
+		return "to attack"
 	}
 	switch {
 	case w.TowedHabitat(sh) != nil:
@@ -506,6 +506,103 @@ func (s *fleetsScreen) fleetButtons(l *rowList, sel []sim.ShipID) {
 	}
 }
 
+// bombModes are the buttons for what ships bombard, mildest first.
+var bombModes = [...]struct {
+	mode      sim.BombardMode
+	text, tip string
+}{
+	{sim.BombardNothing, "Nothing", "They bombard no colony."},
+	{sim.BombardMilitary, "Military", "Only soldiers, fortifications, defense lasers and munitions factories, until none are left. Militia are no target. A tenth of the harm that bombarding everything does still hits people, infrastructure, other facilities and the living space of habitats, for a tenth of its political price.\nNew ships are set to this."},
+	{sim.BombardAll, "All", "Everything, until nobody is left."},
+}
+
+// stanceRows adds what the selected ships sel do by themselves at an enemy
+// colony: what those with weapons bombard, and whether the soldiers of those with
+// troop bays land.
+func (s *fleetsScreen) stanceRows(l *rowList, sel []sim.ShipID) {
+	w := s.g.world
+	var armed, bays []*sim.Ship
+	for _, id := range sel {
+		sh := w.Ship(id)
+		if w.CanBombard(sh) == nil {
+			armed = append(armed, sh)
+		}
+		if sh.Stats.Troops > 0 {
+			bays = append(bays, sh)
+		}
+	}
+	if len(armed) > 0 {
+		l.line("Bombard from orbit:", bombardTip, nil)
+		r := l.next()
+		bw := r.W / float64(len(bombModes))
+		for i, m := range bombModes {
+			other := slices.ContainsFunc(armed, func(o *sim.Ship) bool { return o.Bombs != m.mode })
+			l.add(item{r: ui.Rect{X: r.X + float64(i)*bw, Y: r.Y, W: bw - 2*s.g.scale, H: r.H}, text: m.text, tip: m.tip + "\n" + bombardTip, on: !other, do: func() {
+				s.g.orderShips(func(o *sim.Ship) sim.Command {
+					if w.CanBombard(o) != nil {
+						return nil
+					}
+					return sim.SetBombard{Ship: o.ID, Mode: m.mode}
+				}, func(int, string) {})
+			}})
+		}
+	}
+	if len(sel) == 1 && len(armed) == 1 {
+		if c := w.Bombarding(armed[0]); c != nil {
+			l.line("Bombarding "+c.Name, "", nil)
+		} else if c, _ := w.DropSite(armed[0].Body); c != nil && armed[0].Bombs == sim.BombardMilitary {
+			l.line("No military targets here", "An enemy fleet keeps our ships busy, or "+c.Name+" has no soldiers, fortifications, defense laser or munitions factory left.", nil)
+		}
+	}
+	if len(bays) == 0 {
+		return
+	}
+	hold := !slices.ContainsFunc(bays, func(o *sim.Ship) bool { return !o.HoldTroops })
+	text := "Drop troops: by themselves"
+	if hold {
+		text = "Drop troops: only on order"
+	}
+	l.add(item{r: l.next(), text: text, tip: dropTip, do: func() {
+		s.g.orderShips(func(o *sim.Ship) sim.Command {
+			if o.Stats.Troops == 0 {
+				return nil
+			}
+			return sim.SetTroopDrop{Ship: o.ID, Hold: !hold}
+		}, func(int, string) {})
+	}})
+	// The colonies where they could fight, or do.
+	var bodies []sim.BodyID
+	for _, sh := range bays {
+		if sh.Silent != nil || w.CanDrop(sh) != nil || slices.Contains(bodies, sh.Body) {
+			continue
+		}
+		bodies = append(bodies, sh.Body)
+		c, stop := w.DropSite(sh.Body)
+		here := func(o *sim.Ship) bool { return o.Body == c.Body && o.Silent == nil && w.CanDrop(o) == nil }
+		if slices.ContainsFunc(bays, func(o *sim.Ship) bool { return here(o) && (!o.HoldTroops || o.Drop) }) {
+			if stop == "" {
+				l.line("Fighting at "+c.Name, "", nil)
+			} else {
+				l.line("Cannot land at "+c.Name+" yet", "The troops land as soon as they can: "+stop+".", colorHardship)
+			}
+			s.orderButton(l, "Call the troops back", "They stay aboard until ordered to land.", func(o *sim.Ship) sim.Command {
+				if !here(o) {
+					return nil
+				}
+				return sim.SetTroopDrop{Ship: o.ID, Hold: true}
+			})
+		}
+		if slices.ContainsFunc(bays, func(o *sim.Ship) bool { return here(o) && o.HoldTroops && !o.Drop }) {
+			s.orderButton(l, "Drop troops on "+c.Name, dropTip, func(o *sim.Ship) sim.Command {
+				if !here(o) || !o.HoldTroops || o.Drop {
+					return nil
+				}
+				return sim.DropTroops{Ship: o.ID}
+			})
+		}
+	}
+}
+
 func (s *fleetsScreen) ordersColumn(l *rowList) int {
 	g, w := s.g, s.g.world
 	sel := g.selectedShips()
@@ -517,6 +614,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		l.head(head, "")
 		s.allButton(l, "All automatic", "Automation may give them jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID} })
 		s.allButton(l, "All manual", "Automation gives them no new jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: true} })
+		s.stanceRows(l, sel)
 		s.refuelRows(l, sel)
 		s.allButton(l, "Scrap all at the nearest shipyard", scrapTip, func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
 		s.scuttleButton(l, sel)
@@ -543,13 +641,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		auto = "Automatic: off"
 	}
 	l.button(auto, "On: automation may give this ship jobs, and when it is idle it fetches helium-3 from a colony in its system. Off: it gets no new jobs, but finishes its current one.", sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual})
-	if w.CanBombard(sh) == nil {
-		bombard := "Bombard: off"
-		if sh.Bombard {
-			bombard = "Bombard: on"
-		}
-		l.button(bombard, bombardTip, sim.SetBombard{Ship: sh.ID, On: !sh.Bombard})
-	}
+	s.stanceRows(l, sel)
 	if job := shipJob(w, sh); job != "" {
 		l.line("Now "+job, "", nil)
 	}
@@ -768,8 +860,8 @@ func taskText(w *sim.World, t sim.Task) (text, tip string) {
 		return "Capture an asteroid", captureTip
 	case sim.TaskCopy:
 		return "Copy itself", cloneTip
-	case sim.TaskBombard:
-		return "Bombard the enemy", bombardTip
+	case sim.TaskDrop:
+		return "Drop troops on the enemy", dropTip
 	case sim.TaskNone:
 		return "Just go there", goThereTip
 	}
@@ -869,11 +961,13 @@ const (
 
 const returnTip = "They captured this ship and are its crew until it gets one at a colony. This moves them to ships of ours here with free troop bays."
 
-const bombardTip = "On: whenever it orbits a colony of a polity we are at war with, and no enemy fleet is there, its weapons hit the colony every day. That lays waste to a share of the world: soldiers, infrastructure, facilities (defenses three times as likely), and a tenth of that share of the people. It takes 200,000 firepower points for a day to ruin a world like Earth, but each point kills at least 10 militia and 100 civilians. Kinetic bombardment doubles it all.\n" +
+const bombardTip = "Whenever they orbit a colony of a polity we are at war with, and no enemy fleet is there, their weapons hit it every day. That lays waste to a share of the world: soldiers, infrastructure, facilities (defenses three times as likely), and a tenth of that share of the people. It takes 200,000 firepower points for a day to ruin a world like Earth, but each point kills at least 10 soldiers or militia and 100 civilians. Kinetic bombardment doubles it all.\n" +
 	"A small habitat takes a tenth of that. It also loses living space, and is destroyed once all of it is gone.\n" +
-	"A defense laser there fires at the ship. That does not stop the bombardment.\n" +
-	"Each day of it: relation −1 with them and −0.2 with every other polity we have met; if there are people, the loyalty of every world of ours falls. That adds up over months, to a limit, and fades over years. Worlds ruled by xenophobes or militarists mind half as much.\n" +
-	"In a machine uprising at our own colony each point kills 10 machines and 100 of our civilians instead, and destroys a facility with a chance of 1% a day per 1,000 firepower. A world that machines hold can be bombarded without any political price."
+	"A defense laser there fires at the ships. That does not stop the bombardment.\n" +
+	"Each day of bombarding everything: relation −1 with them and −0.2 with every other polity we have met; if there are people, the loyalty of every world of ours falls. That adds up over months, to a limit, and fades over years. Worlds ruled by xenophobes or militarists mind half as much.\n" +
+	"In a machine uprising at our own colony each point kills 10 machines and 100 of our civilians instead, or 10 if they go for military targets. A world that machines hold can be bombarded without any political price."
+
+const dropTip = "Soldiers aboard land at an enemy colony in orbit once no enemy fleet and no firing defense laser is there, and fight every day until one side has nobody left.\nBy themselves: whenever they can. Only on order: when told to here, or on arrival.\nThey fight machines and rebels at our own colonies in any case."
 
 const towHabitatTip = "Couples this habitat of %s t to the ship. Then send the ship to another body in this system; it lets go there. The ship's drive moves the whole mass, so the trip can take years.\nUnder way everybody in the habitat works in life support: it makes no indulgences, industry or research, and no ship can reach it."
 

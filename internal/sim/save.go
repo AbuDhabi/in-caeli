@@ -149,6 +149,7 @@ func Load(src io.Reader) (*World, error) {
 			Central *Government
 			Risen   *[]bool
 			Trade   *ShipAutomation `json:"TradeAuto"`
+			Ships   []struct{ Bombard bool }
 		}
 	}
 	var f saveFile
@@ -186,6 +187,14 @@ func Load(src io.Reader) (*World, error) {
 		w.TradeAuto.Mode = Automatic
 		if classes := StartingClasses(); w.ClassIndex(freighter) < 0 {
 			w.Classes = append(w.Classes, classes[slices.IndexFunc(classes, func(c ShipClass) bool { return c.Name == freighter })])
+		}
+	}
+	for i, old := range head.World.Ships { // saves from when ships bombarded everything or nothing
+		if s := &w.Ships[i]; old.Bombard || s.Task.Kind == TaskBombard {
+			s.Bombs = BombardAll
+			if s.Task.Kind == TaskBombard {
+				s.Task = Task{}
+			}
 		}
 	}
 	for i := range w.Colonies {

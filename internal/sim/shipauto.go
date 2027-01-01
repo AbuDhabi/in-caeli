@@ -49,8 +49,9 @@ const (
 	TaskCapture    // capture an asteroid or comet
 	TaskCopy       // start a copy of itself
 	TaskTow        // take habitat Colony in tow
-	TaskBombard    // bombard the enemy colony there
+	TaskBombard    // only in older saves, see Load
 	TaskDeploy     // deploy as an atmospheric processor
+	TaskDrop       // land the soldiers aboard at the enemy colony there
 )
 
 // Task is a ship's current job.
@@ -593,7 +594,7 @@ func (w *World) defenseAutomation() {
 			}
 		}
 		if target == NoBody {
-			if !s.Bombard && !w.returnToContact(s, a) && !w.restockMissiles(s, a) {
+			if w.Bombarding(s) == nil && !w.returnToContact(s, a) && !w.restockMissiles(s, a) {
 				w.topUp(s, a)
 			}
 			continue

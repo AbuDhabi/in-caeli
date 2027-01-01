@@ -24,8 +24,9 @@ func (w *World) outrage(points float64) {
 }
 
 // bombedPeople outrages every world of the player's after a day of bombarding
-// people. That is a part of their loyalty target.
-func (w *World) bombedPeople() {
+// people, by the given share of what bombarding everything costs. That is a part
+// of their loyalty target.
+func (w *World) bombedPeople(share float64) {
 	for i := range w.Colonies {
 		c := &w.Colonies[i]
 		if c.Owner != 0 || c.Population() == 0 {
@@ -36,7 +37,7 @@ func (w *World) bombedPeople() {
 			f = outrageHawks
 		}
 		if c.Outrage < f*outrageMax { // more is from before a coup
-			c.Outrage = min(f*outrageMax, c.Outrage+f*bombardOutrage)
+			c.Outrage = min(f*outrageMax, c.Outrage+f*share*bombardOutrage)
 		}
 	}
 }

@@ -2,8 +2,11 @@ package sim
 
 import (
 	"bytes"
+	"compress/gzip"
+	"io"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -198,7 +201,7 @@ func TestBombardment(t *testing.T) {
 		s := warship(w, sentinel)
 		s.Body = 2
 		w.learn(TechKineticBombardment)
-		if err := applyNow(w, SetBombard{Ship: s.ID, On: true}); err != nil {
+		if err := applyNow(w, SetBombard{Ship: s.ID, Mode: BombardAll}); err != nil {
 			t.Fatal(err)
 		}
 		return w, c, s
@@ -229,7 +232,7 @@ func TestBombardment(t *testing.T) {
 	}
 
 	for name, stop := range map[string]func(w *World, c *Colony, s *Ship){
-		"order off":   func(w *World, c *Colony, s *Ship) { s.Bombard = false },
+		"order off":   func(w *World, c *Colony, s *Ship) { s.Bombs = BombardNothing },
 		"peace":       func(w *World, c *Colony, s *Ship) { w.endWar(w.polity(c.Owner)) },
 		"our colony":  func(w *World, c *Colony, s *Ship) { c.Owner = 0 },
 		"enemy fleet": func(w *World, c *Colony, s *Ship) { w.Fleets = []Fleet{testFleet(2)} },
@@ -246,11 +249,170 @@ func TestBombardment(t *testing.T) {
 
 	w, _ = warWorld()
 	s = warship(w, sentinel)
-	if err := applyNow(w, SetBombard{Ship: s.ID, On: true}); err != nil {
+	if err := applyNow(w, SetBombard{Ship: s.ID}); err != nil {
 		t.Errorf("an armed ship cannot bombard: %v", err)
 	}
-	if err := applyNow(w, SetBombard{Ship: warship(w, legion).ID, On: true}); err == nil {
+	if err := applyNow(w, SetBombard{Ship: warship(w, legion).ID, Mode: BombardAll}); err == nil {
 		t.Error("an unarmed ship bombards")
+	}
+}
+
+// Ships that go for military targets (human: by default) spare the militia, do
+// little harm to all else and stop when none are left.
+func TestBombardMilitary(t *testing.T) {
+	w, _ := warWorld()
+	c := enemyMars(w)
+	s := warship(w, sentinel)
+	s.Body = 2
+	only(c, Fortifications, Munitions, Shipyard)
+	c.Marines = 5000
+	other, victim := w.polity(1), w.polity(c.Owner)
+	other.Relation, victim.Relation = 0, 0
+	people, militia, fire := c.Population(), w.militia(c), w.ShipFirepower(s)
+	loss := bombardSoldiers * fire / w.fort(c) / marineStrength
+	if w.Bombarding(s) != c {
+		t.Fatal("not bombarding")
+	}
+	w.groundStep()
+	if c.GarrisonLoss != 0 || math.Abs(c.Marines-(5000-loss)) > 1 || math.Abs(float64(people-c.Population())-10*fire) > 2 {
+		t.Errorf("militia lost %g, %g marines of 5000 left, %d people died", c.GarrisonLoss, c.Marines, people-c.Population())
+	}
+	if !near(victim.Relation, -0.1) || !near(other.Relation, -0.02) {
+		t.Errorf("relations %g and %g", victim.Relation, other.Relation)
+	}
+	s.Stats.Attack = 1e5
+	for range 200 {
+		w.groundStep()
+	}
+	if c.Marines != 0 || c.Has(Fortifications) || c.Has(Munitions) || w.Bombarding(s) != nil {
+		t.Errorf("still there: %g marines, facilities %v", c.Marines, c.Facilities)
+	}
+	if e := w.Events[len(w.Events)-1]; !strings.Contains(e.Text, "No military targets") {
+		t.Errorf("last event %q", e.Text)
+	}
+	people = c.Population()
+	if w.groundStep(); c.Population() != people || people == 0 || w.militia(c) < 0.5*militia*float64(people)/1e7 {
+		t.Errorf("went on without targets: %d people of %d, militia %g", c.Population(), people, w.militia(c))
+	}
+
+	// They go for a smaller colony there that has targets; others raze the larger one.
+	w.Colonies = append(w.Colonies, Colony{ID: ColonyID(len(w.Colonies)), Name: "Base", Body: 2, Type: StandardHabitat, Owner: w.Colonies[1].Owner, Pops: []Pop{{Size: 1000}}, Marines: 1000})
+	c, base := &w.Colonies[len(w.Colonies)-2], &w.Colonies[len(w.Colonies)-1]
+	base.Owner = c.Owner
+	if w.Bombarding(s) != base {
+		t.Error("ignores the other colony")
+	}
+	if s.Bombs = BombardAll; w.Bombarding(s) != c {
+		t.Error("does not raze the larger one")
+	}
+
+	// Machines that hold a world are soldiers, and do not build themselves anew.
+	w, _ = warWorld()
+	c = enemyMars(w)
+	s = warship(w, sentinel)
+	s.Body = 2
+	c.Pops, c.Machines = nil, 1000
+	for range 20 {
+		w.groundStep()
+	}
+	if c.Machines != 0 || w.Bombarding(s) != nil {
+		t.Errorf("%g machines left", c.Machines)
+	}
+}
+
+// Soldiers aboard land by themselves, or only when told to (human).
+func TestTroopDrop(t *testing.T) {
+	setup := func() (*World, *Colony, *Ship) {
+		w, _ := warWorld()
+		c := enemyMars(w)
+		s := warship(w, legion)
+		s.Body, s.Marines = 2, 2000
+		return w, c, s
+	}
+	w, c, s := setup()
+	if w.groundStep(); s.Marines == 2000 {
+		t.Error("did not land by themselves")
+	}
+	w, c, s = setup()
+	apply := func(cmd Command) {
+		t.Helper()
+		if err := applyNow(w, cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(SetTroopDrop{Ship: s.ID, Hold: true})
+	if w.groundStep(); s.Marines != 2000 || c.GarrisonLoss != 0 {
+		t.Error("landed without an order")
+	}
+	apply(DropTroops{Ship: s.ID})
+	if w.groundStep(); s.Marines == 2000 || c.GarrisonLoss == 0 {
+		t.Error("did not land on order")
+	}
+	left := s.Marines
+	apply(SetTroopDrop{Ship: s.ID, Hold: true})
+	if w.groundStep(); s.Marines != left {
+		t.Error("fought on after they were called back")
+	}
+	apply(DropTroops{Ship: s.ID})
+	w.Fleets = []Fleet{testFleet(2)}
+	if _, stop := w.DropSite(2); stop == "" {
+		t.Error("nothing stops them")
+	}
+	if w.groundStep(); s.Marines != left || !s.Drop {
+		t.Error("landed past a fleet, or forgot the order")
+	}
+	w.Fleets = nil
+	w.endWar(w.polity(c.Owner))
+	if w.groundStep(); s.Drop || applyNow(w, DropTroops{Ship: s.ID}) == nil {
+		t.Error("an order to attack in peace")
+	}
+
+	// As an order for the arrival.
+	w, c, s = setup()
+	s.Body, s.HoldTroops, s.Propellant = 1, true, s.Stats.Propellant
+	apply(MoveShip{Ship: s.ID, Target: 2})
+	if !slices.Contains(w.ArrivalTasks(s), Task{Kind: TaskDrop}) {
+		t.Fatalf("not offered: %v", w.ArrivalTasks(s))
+	}
+	apply(OnArrival{Ship: s.ID, Task: Task{Kind: TaskDrop}})
+	s.Body, s.Trip = 2, nil
+	if w.doArrived(); !s.Drop {
+		t.Error("no attack on arrival")
+	}
+	s.HoldTroops = false
+	if work, err := w.ArrivalWork(s, Task{Kind: TaskDrop}); work || err != nil {
+		t.Errorf("troops that land by themselves: %v, %v", work, err)
+	}
+}
+
+// Saves from when a ship bombarded everything or nothing keep the order.
+func TestOldBombardOrders(t *testing.T) {
+	w, _ := warWorld()
+	warship(w, sentinel)
+	warship(w, sentinel).Task.Kind = TaskBombard
+	warship(w, sentinel)
+	var buf bytes.Buffer
+	if err := w.Save(&buf); err != nil {
+		t.Fatal(err)
+	}
+	zr, err := gzip.NewReader(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old bytes.Buffer
+	zw := gzip.NewWriter(&old)
+	zw.Write(bytes.Replace(data, []byte(`"Bombs":0`), []byte(`"Bombard":true`), 1))
+	zw.Close()
+	got, err := Load(&old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := got.Ships; s[0].Bombs != BombardAll || s[1].Bombs != BombardAll || s[1].Task.Kind != TaskNone || s[2].Bombs != BombardMilitary {
+		t.Errorf("modes %v, %v, %v, task %v", s[0].Bombs, s[1].Bombs, s[2].Bombs, s[1].Task)
 	}
 }
 
@@ -403,7 +565,7 @@ func TestMilitaryUpgrades(t *testing.T) {
 func TestMilitarySaved(t *testing.T) {
 	w, _ := warWorld()
 	s := warship(w, sentinel)
-	s.Bombard = true
+	s.Bombs, s.HoldTroops = BombardAll, true
 	w.Policies[PolicyNavy] = true
 	only(&w.Colonies[0], DefenseLaser)
 	w.Colonies[0].LaserDamage = 123
@@ -416,7 +578,7 @@ func TestMilitarySaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &got.Colonies[0]
-	if !got.Ships[0].Bombard || !got.Policies[PolicyNavy] || !c.Has(DefenseLaser) || c.LaserDamage != 123 {
-		t.Errorf("loaded: bombard %v, policies %v, laser %v, damage %g", got.Ships[0].Bombard, got.Policies, c.Has(DefenseLaser), c.LaserDamage)
+	if got.Ships[0].Bombs != BombardAll || !got.Ships[0].HoldTroops || !got.Policies[PolicyNavy] || !c.Has(DefenseLaser) || c.LaserDamage != 123 {
+		t.Errorf("loaded: bombard %v, policies %v, laser %v, damage %g", got.Ships[0].Bombs, got.Policies, c.Has(DefenseLaser), c.LaserDamage)
 	}
 }
