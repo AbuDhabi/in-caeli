@@ -78,13 +78,7 @@ func (w *World) surveyAutomation() {
 	if a.Mode == Manual {
 		return
 	}
-	claimed := map[BodyID]bool{}
-	for i := range w.Colonies { // not under the fire of a defense laser
-		c := &w.Colonies[i]
-		if p := w.polity(c.Owner); p != nil && p.War && w.lasing(c) {
-			claimed[c.Body] = true
-		}
-	}
+	claimed := w.enemyLasers()
 	ftl := map[ftlKey]bool{}
 	for _, s := range w.Ships {
 		if !s.isSurveyor() {
@@ -141,6 +135,18 @@ func (w *World) surveyAutomation() {
 		}
 		w.restock(s, base, a) // nothing to survey
 	}
+}
+
+// enemyLasers returns the bodies under the fire of an enemy defense laser.
+func (w *World) enemyLasers() map[BodyID]bool {
+	at := map[BodyID]bool{}
+	for i := range w.Colonies {
+		c := &w.Colonies[i]
+		if p := w.polity(c.Owner); p != nil && p.War && w.lasing(c) {
+			at[c.Body] = true
+		}
+	}
+	return at
 }
 
 // heliumAbroad sends s to another system for helium-3, and reports whether it

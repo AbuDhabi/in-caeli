@@ -516,6 +516,51 @@ var bombModes = [...]struct {
 	{sim.BombardAll, "All", "Everything, until nobody is left."},
 }
 
+// colonizeModes are the buttons for where colony ships found colonies by
+// themselves.
+var colonizeModes = [...]struct {
+	text, tip string
+	width     float64 // share of the row
+}{
+	sim.ColonizeNever:    {"Never", "Only on order. New ships are set to this.", 0.28},
+	sim.ColonizeSystem:   {"System", "In the system the ship is in.", 0.32},
+	sim.ColonizeAnywhere: {"Anywhere", "In any explored system the ship can get to with its helium-3 and supplies. It fills its tanks first if a colony in its system has helium-3.", 0.4},
+}
+
+// colonizeRows adds where those of the selected ships sel that have colony
+// modules found colonies by themselves.
+func (s *fleetsScreen) colonizeRows(l *rowList, sel []sim.ShipID) {
+	w := s.g.world
+	var ships []*sim.Ship
+	for _, id := range sel {
+		if sh := w.Ship(id); sh.Stats.Colonists > 0 {
+			ships = append(ships, sh)
+		}
+	}
+	if len(ships) == 0 {
+		return
+	}
+	if !slices.ContainsFunc(ships, func(o *sim.Ship) bool { return !o.Manual }) {
+		l.line("Colonizes only if automatic", autoColonizeTip, nil)
+		return
+	}
+	l.line("Colonize by itself:", autoColonizeTip, nil)
+	r := l.next()
+	for i, m := range colonizeModes {
+		mode, x := sim.ColonizeMode(i), r.X
+		r.X += m.width * r.W
+		other := slices.ContainsFunc(ships, func(o *sim.Ship) bool { return o.Colonize != mode })
+		l.add(item{r: ui.Rect{X: x, Y: r.Y, W: m.width*r.W - 2*s.g.scale, H: r.H}, text: m.text, tip: m.tip + "\n" + autoColonizeTip, on: !other, do: func() {
+			s.g.orderShips(func(o *sim.Ship) sim.Command {
+				if o.Stats.Colonists == 0 {
+					return nil
+				}
+				return sim.SetColonize{Ship: o.ID, Mode: mode}
+			}, func(int, string) {})
+		}})
+	}
+}
+
 // stanceRows adds what the selected ships sel do by themselves at an enemy
 // colony: what those with weapons bombard, and whether the soldiers of those with
 // troop bays land.
@@ -614,6 +659,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		l.head(head, "")
 		s.allButton(l, "All automatic", "Automation may give them jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID} })
 		s.allButton(l, "All manual", "Automation gives them no new jobs.", func(o *sim.Ship) sim.Command { return sim.SetShipManual{Ship: o.ID, Manual: true} })
+		s.colonizeRows(l, sel)
 		s.stanceRows(l, sel)
 		s.refuelRows(l, sel)
 		s.allButton(l, "Scrap all at the nearest shipyard", scrapTip, func(o *sim.Ship) sim.Command { return sim.ScrapShip{Ship: o.ID} })
@@ -641,6 +687,7 @@ func (s *fleetsScreen) ordersColumn(l *rowList) int {
 		auto = "Automatic: off"
 	}
 	l.button(auto, "On: automation may give this ship jobs, and when it is idle it fetches helium-3 from a colony in its system. Off: it gets no new jobs, but finishes its current one.", sim.SetShipManual{Ship: sh.ID, Manual: !sh.Manual})
+	s.colonizeRows(l, sel)
 	s.stanceRows(l, sel)
 	if job := shipJob(w, sh); job != "" {
 		l.line("Now "+job, "", nil)
@@ -948,6 +995,7 @@ const (
 	silentTargetTip = "\nWarning: out of contact there. The ship would take no orders."
 	autoModesTip    = "Manual: off. Advised: proposes trips to accept. Automatic: sends ships. Ships set to manual are left alone."
 	colonizeTip     = "Founds a colony as soon as it arrives. Uses up the ship."
+	autoColonizeTip = "An idle automatic ship flies to the most habitable world it can found a colony on, the nearest of equals, and is used up there. It goes with or without colonists: without anyone aboard it founds an empty colony. It leaves worlds with known civilizations to you."
 	foundColonyTip  = "Uses up the ship: its colonists and crew become the people; an automated ship without colonists founds an empty colony. Each species has its own colony on a world. Bodies without a solid surface take habitats instead, from a shipyard or a construction ship. The colony module includes an entanglement relay for the colony. A terraformer deployed here before becomes the atmospheric processor of the colony."
 	deployTip       = "Uses up the ship, which becomes an atmospheric processor, with an entanglement relay if it has one. A colony of ours there gets both, and the crew joins its people.\nOn an empty world it runs by itself, as if 50,000 people worked at it, toward the targets on F4. Nobody can live there until a colony ship founds a colony, which keeps the processor: a crew would be stranded and die. Native life dies when its world changes too much."
 	builderTip      = "This ship builds where it is, with its construction modules and a queue of its own. Under way, or next to an enemy fleet, the work stops. Ships that need a crew take it from a colony of ours at the same body."

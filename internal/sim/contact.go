@@ -415,6 +415,7 @@ func (c ReleaseTow) target(*World) (ColonyID, ShipID)          { return -1, c.Tu
 func (c ScrapShip) target(*World) (ColonyID, ShipID)           { return -1, c.Ship }
 func (c ScuttleShip) target(*World) (ColonyID, ShipID)         { return -1, c.Ship }
 func (c SetShipManual) target(*World) (ColonyID, ShipID)       { return -1, c.Ship }
+func (c SetColonize) target(*World) (ColonyID, ShipID)         { return -1, c.Ship }
 func (c SetBombard) target(*World) (ColonyID, ShipID)          { return -1, c.Ship }
 func (c CaptureAsteroid) target(*World) (ColonyID, ShipID)     { return -1, c.Ship }
 func (c ReleaseAsteroid) target(*World) (ColonyID, ShipID)     { return -1, c.Ship }

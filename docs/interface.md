@@ -250,8 +250,9 @@ each scrolling by itself:
    range. [Fleets](design/ships.md#fleets) come first, each as one row with its
    number, size and place, and a button that shows or hides its ships. A click
    on the row selects them all; Ctrl+click adds or removes them.
-2. **Orders** of the selected ship where it is: automatic or manual;
-   [bombard](design/ships.md#orbital-bombardment) nothing, military targets or all, and
+2. **Orders** of the selected ship where it is: automatic or manual; for a ship with a colony module, where it
+   [colonizes by itself](design/ships.md#automatic-colonization): never, in its system or
+   anywhere; [bombard](design/ships.md#orbital-bombardment) nothing, military targets or all, and
    what it bombards now; whether [troops drop](design/ships.md#ground-combat) by themselves
    or only on order, and at an enemy colony whether they fight or what stops them, with the
    order to drop them or to call them back; refuel at the
@@ -261,7 +262,7 @@ each scrolling by itself:
    [trade goods](design/ships.md#cargo), in tons; land soldiers and load marines or an army, of people or robots; send the marines of a captured ship back to troop ships, the spare ones or all; tow and release a ship, habitat,
    asteroid or comet; copy itself. A ship without contact shows why
    its orders are off. With several ships selected: refuel, scrap or
-   scuttle all, all automatic, all manual, what they bombard and whether troops drop, and load and settle people, goods and soldiers for all of them that orbit
+   scuttle all, all automatic, all manual, where they colonize by themselves, what they bombard and whether troops drop, and load and settle people, goods and soldiers for all of them that orbit
    the colony, with the totals; form a new fleet or add them to a selected one.
    Ships in a fleet can leave it, and a whole fleet can be disbanded.
 3. **Go elsewhere**: "Pick on galaxy map", then the system the ship is in, by

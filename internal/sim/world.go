@@ -89,7 +89,9 @@ func (w *World) Tick() {
 		w.towingAutomation()
 		w.resettlement(false)
 		w.tradeAutomation(false)
+		w.colonization(ColonizeSystem)
 		w.refuelIdle()
+		w.colonization(ColonizeAnywhere) // on full tanks, if there is helium-3 in the system
 		w.terraformStep()
 		w.dropRetired()
 	}

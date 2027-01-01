@@ -1090,3 +1090,14 @@ Goal: the settings for bombardment and troop drops of
   to land, and an old save.
 - [ ] **M25.2 Screens and balance.** The buttons on F7 and the tenth of the harm and
   price wait for a human to look at them.
+
+## M26 Colonization by itself
+
+Goal: the per-ship switch of [human_design/automation.md](human_design/automation.md), as
+specified in [design/ships.md](design/ships.md#automatic-colonization).
+
+- [x] **M26.1 Automatic colonization.** Colony ships found colonies by themselves on the
+  most habitable world in their system or anywhere they can get to, if told to.
+  Done when: tests cover the choice of the world for both modes, what keeps a ship
+  from going, and an empty ship.
+- [ ] **M26.2 Screens.** The buttons on F7 wait for a human to look at them.

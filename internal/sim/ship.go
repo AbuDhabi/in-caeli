@@ -25,29 +25,30 @@ type Ship struct {
 	Propellant            float64  // kg
 	WarpFuel              float64  // t of helium-3
 	Colonists             int64
-	Settlers              PolityID    // the species of the colonists; 0 for humans
-	Cargo                 float64     // t of trade goods aboard
-	CargoFrom             BodyID      // where they were made
-	NextTrade             Time        // when an idle freighter that found nothing to do looks again
-	HP                    float64     // points; the ship is destroyed at 0
-	Marines               float64     `json:"Troops"` // soldiers of marine battalions aboard; under its old name in saves
-	Army                  float64     // soldiers of armies aboard
-	RobotArmy             float64     // soldiers of robot armies aboard
-	RobotMarines          float64     // soldiers of robot marine battalions aboard
-	ArmyFrom, MarinesFrom []Origin    // the shares of them trained elsewhere than on the home world
-	RobotArmyFrom         []Origin    // the shares of them built elsewhere than on the home world
-	RobotMarinesFrom      []Origin    //
-	Towing                ShipID      // ship this one tows, or 0
-	TowedBy               ShipID      // ship towing this one, or 0
-	Asteroid              BodyKind    // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
-	Cloned                float64     // industry points done on a copy of itself
-	Manual                bool        // automation gives it no new jobs
-	Bombs                 BombardMode // what it bombards at enemy colonies it orbits
-	HoldTroops            bool        // its soldiers land at an enemy colony only on order
-	Drop                  bool        // they have that order for the colony it orbits
-	Queue                 []BuildItem // ships and habitats its construction modules build, in this order
-	Fleet                 int         // number of the player's fleet it is in, or 0
-	NextSearch            Time        // when survey automation searches other systems for it again, after a search in vain
+	Settlers              PolityID     // the species of the colonists; 0 for humans
+	Cargo                 float64      // t of trade goods aboard
+	CargoFrom             BodyID       // where they were made
+	NextTrade             Time         // when an idle freighter that found nothing to do looks again
+	HP                    float64      // points; the ship is destroyed at 0
+	Marines               float64      `json:"Troops"` // soldiers of marine battalions aboard; under its old name in saves
+	Army                  float64      // soldiers of armies aboard
+	RobotArmy             float64      // soldiers of robot armies aboard
+	RobotMarines          float64      // soldiers of robot marine battalions aboard
+	ArmyFrom, MarinesFrom []Origin     // the shares of them trained elsewhere than on the home world
+	RobotArmyFrom         []Origin     // the shares of them built elsewhere than on the home world
+	RobotMarinesFrom      []Origin     //
+	Towing                ShipID       // ship this one tows, or 0
+	TowedBy               ShipID       // ship towing this one, or 0
+	Asteroid              BodyKind     // the kind of belt the captured asteroid or comet it pushes is from; 0 for none
+	Cloned                float64      // industry points done on a copy of itself
+	Manual                bool         // automation gives it no new jobs
+	Bombs                 BombardMode  // what it bombards at enemy colonies it orbits
+	Colonize              ColonizeMode // where it founds a colony by itself
+	HoldTroops            bool         // its soldiers land at an enemy colony only on order
+	Drop                  bool         // they have that order for the colony it orbits
+	Queue                 []BuildItem  // ships and habitats its construction modules build, in this order
+	Fleet                 int          // number of the player's fleet it is in, or 0
+	NextSearch            Time         // when automation searches other systems for it again, after a search in vain for something to survey or colonize
 
 	AutomationLost int             // automation modules destroyed and not yet replaced
 	Fired          [numWeapons]int // salvos of each missile weapon used up since it was last restocked

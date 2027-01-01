@@ -560,6 +560,31 @@ it passes over a colony that it would starve on the way to or be stuck at.
   room for all of them. If not, or if the world turns out to be the home of a
   civilization, the ship waits in orbit and a message says why.
 
+### Automatic colonization
+
+Each ship with a colony module has a switch for founding a colony by itself (human).
+Code: `internal/sim/autocolonize.go`.
+
+- **Never** is the default. **This system** covers the worlds of the system the ship
+  is in, **anywhere** those of every explored system that it can get to with the
+  helium-3 and supplies it has.
+- Once a day an idle ship picks the most [habitable](terraforming.md) world for the
+  species aboard where it can found a colony (human), the nearest of equals. So with
+  nothing better in reach it takes a world of habitability 0. It flies there
+  with the order to found the colony on arrival, or founds it at once where it is.
+- It goes with or without colonists aboard (human): it fetches none, and
+  without anyone aboard it founds an empty colony.
+- It passes over worlds that another ship is on its way to colonize, that an enemy
+  fleet or defense laser guards, and where a civilization is known to live. Settling
+  among those is left to the player.
+- It leaves only with supplies for the whole trip. It stays while it is manual,
+  builds, tows, has soldiers aboard, or carries the relay that keeps its system in
+  contact (then it still takes worlds in that system).
+- Set to anywhere, it first fetches [helium-3](#automation-of-ships) in its
+  system if it can. After a search in vain it looks again ten days later,
+  because planning all those trips is slow; changing the switch makes it look at
+  once.
+
 ### Terraformers
 
 A ship with a terraformer module can deploy on a world and become an
@@ -910,7 +935,8 @@ destroy a small habitat in 20 days.
 
 ## Automation of ships
 
-Survey, resettlement, [trade](#cargo), defense, comet towing, ship class design.
+Survey, resettlement, [trade](#cargo), defense, comet towing, ship class design, and
+per ship [colonization](#automatic-colonization).
 Logistics and helium-3 skimming rounds are gone. Each ship is automatic or
 manual, as before. Defense automation sends idle armed ships to blockaded
 colonies in their system, and to a munitions factory there once half of their

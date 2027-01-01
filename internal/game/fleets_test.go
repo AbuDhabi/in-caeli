@@ -336,3 +336,37 @@ func TestStances(t *testing.T) {
 		}
 	}
 }
+
+// The buttons for colonization by itself set every selected ship with a colony
+// module, and say why they are off for manual ships.
+func TestColonizeRows(t *testing.T) {
+	g := testGame(t, 1280, 720, 1)
+	g.current = navFleets
+	g.relayout()
+	w := g.world
+	w.Ships = []sim.Ship{
+		{ID: 1, Name: "Ark", Body: w.Home, HP: 1, Crew: 1, Stats: sim.ClassStats{Colonists: 100, Crew: 1}},
+		{ID: 2, Name: "Scout", Body: w.Home, HP: 1, Crew: 1, Stats: sim.ClassStats{Survey: 1, Crew: 1}},
+	}
+	rows := func(ids ...sim.ShipID) []item {
+		g.setShips(ids)
+		l := g.rowsIn(ui.Rect{X: 0, Y: 0, W: 200, H: 600})
+		g.screens[navFleets].(*fleetsScreen).colonizeRows(l, ids)
+		return l.its
+	}
+	if its := rows(2); len(its) != 0 {
+		t.Errorf("scout: %v", its)
+	}
+	its := rows(1, 2)
+	if len(its) != 4 || !its[1].on || its[3].text != "Anywhere" {
+		t.Fatalf("both: %v", its)
+	}
+	its[3].do()
+	if its = rows(1); w.Ships[0].Colonize != sim.ColonizeAnywhere || its[1].on || !its[3].on || g.notice != "" {
+		t.Errorf("after the click: mode %d, %v, notice %q", w.Ships[0].Colonize, its, g.notice)
+	}
+	w.Ships[0].Manual = true
+	if its = rows(1); len(its) != 1 {
+		t.Errorf("manual: %v", its)
+	}
+}
