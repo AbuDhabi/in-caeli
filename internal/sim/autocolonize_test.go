@@ -32,7 +32,11 @@ func TestAutoColonize(t *testing.T) {
 		}, moon},
 		{"equals: the nearest", ColonizeAnywhere, func(w *World, s *Ship) {
 			w.Bodies[mars].Habitability, w.Bodies[far].Habitability = 0, 0
+			w.Bodies[mars].Mass = 0 // no processor helps any of them
 		}, moon},
+		{"improvable before nearer", ColonizeAnywhere, func(w *World, s *Ship) {
+			w.Bodies[mars].Habitability, w.Bodies[far].Habitability = 0, 0
+		}, mars},
 		{"a colony there", ColonizeSystem, func(w *World, s *Ship) {
 			w.Colonies = append(w.Colonies, Colony{ID: 1, Body: mars, Pops: []Pop{{Species: "human", Size: 1}}})
 		}, moon},

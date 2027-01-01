@@ -421,3 +421,18 @@ func TestImprovable(t *testing.T) {
 		}
 	}
 }
+
+// Whether a world can be improved depends on who is to live there.
+func TestImprovableForSpecies(t *testing.T) {
+	w := solarWorld()
+	b := &w.Bodies[2]
+	b.Mass, b.Radius, b.Pressure, b.Orbit.A = 0.8*EarthMass, 0.9*EarthRadius, 0.006*StandardAtmosphere, 0.45*AU
+	w.updateClimate(b)
+	hot := Needs{Gravity: 1, Temperature: 420, Pressure: 1}
+	if w.improvable(2, Humans) || !w.improvable(2, hot) {
+		t.Errorf("humans %v, those who like it hot %v", w.improvable(2, Humans), w.improvable(2, hot))
+	}
+	if heavy := (Needs{Gravity: 50, Temperature: 420, Pressure: 1}); w.improvable(2, heavy) {
+		t.Error("improvable at a tenth of the gravity they need")
+	}
+}

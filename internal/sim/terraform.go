@@ -328,36 +328,39 @@ func (w *World) atTargets(c *Colony, n Needs) Body {
 // Improvable reports whether an atmospheric processor could raise the
 // habitability of body id for humans above 0 with some targets that a player can set. What
 // water and a magnetic field would add makes no difference to that.
-func (w *World) Improvable(id BodyID) bool {
-	b, ok := w.mildest(id)
-	c := w.Conditions(&b)
+func (w *World) Improvable(id BodyID) bool { return w.improvable(id, Humans) }
+
+// improvable is Improvable for a species with needs n.
+func (w *World) improvable(id BodyID, n Needs) bool {
+	b, ok := w.mildest(id, n)
+	c := w.conditions(&b, n)
 	return ok && c.Habitability() > 0
 }
 
 // mildest returns body id as an atmospheric processor would bring it closest to
-// the ideal temperature with air that people can live in, or false if it cannot
-// have such air.
-func (w *World) mildest(id BodyID) (best Body, ok bool) {
+// the ideal temperature with air that a species with needs n can live in, or
+// false if it cannot have such air.
+func (w *World) mildest(id BodyID, n Needs) (best Body, ok bool) {
 	b := w.Bodies[id]
 	if !b.Kind.IsSolid() {
 		return b, false
 	}
 	// Most worlds fail for their gravity, or for air that they cannot hold.
-	if b.Pressure = min(b.Pressure, StandardAtmosphere); b.HoldsAir() {
-		b.Pressure = StandardAtmosphere
+	if b.Pressure = min(b.Pressure, n.Pressure*StandardAtmosphere); b.HoldsAir() {
+		b.Pressure = n.Pressure * StandardAtmosphere
 	}
-	if c := w.Conditions(&b); len(c.Gates) > 0 {
+	if c := w.conditions(&b, n); len(c.Gates) > 0 {
 		return b, false
 	}
 	// With the best greenhouse strength for each, these pressures cover all
 	// the warming there can be.
 	for _, atm := range []float64{1, 5, 0.101} {
 		c := Colony{Body: id}
-		c.Air[AirPressure] = AirSetting{Manual: true, Value: atm}
-		if b := w.atTargets(&c, Humans); !ok || math.Abs(b.Temperature-idealTemp) < math.Abs(best.Temperature-idealTemp) {
+		c.Air[AirPressure] = AirSetting{Manual: true, Value: min(atm*n.Pressure, AirTargets[AirPressure].Max)}
+		if b := w.atTargets(&c, n); !ok || math.Abs(b.Temperature-n.Temperature) < math.Abs(best.Temperature-n.Temperature) {
 			best, ok = b, true
 		}
-		if warmth(best.Temperature, idealTemp) == 1 {
+		if warmth(best.Temperature, n.Temperature) == 1 {
 			break
 		}
 	}

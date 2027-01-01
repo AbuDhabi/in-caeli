@@ -569,9 +569,11 @@ Code: `internal/sim/autocolonize.go`.
   is in, **anywhere** those of every explored system that it can get to with the
   helium-3 and supplies it has.
 - Once a day an idle ship picks the most [habitable](terraforming.md) world for the
-  species aboard where it can found a colony (human), the nearest of equals. So with
-  nothing better in reach it takes a world of habitability 0. It flies there
-  with the order to found the colony on arrival, or founds it at once where it is.
+  species aboard where it can found a colony (human), the nearest of equals.
+  Worlds of habitability 0 come last: first those that an atmospheric processor
+  could [improve](../interface.md#galaxy-map) for that species, then the rest
+  (human). It flies there with the order to found the colony on arrival, or founds
+  it at once where it is.
 - It goes with or without colonists aboard (human): it fetches none, and
   without anyone aboard it founds an empty colony.
 - It passes over worlds that another ship is on its way to colonize, that an enemy

@@ -71,12 +71,13 @@ func (w *World) colonization(mode ColonizeMode) {
 	}
 }
 
-// newWorld returns the most habitable world for the species aboard s, the
-// nearest of equals, that s can found a colony on and reach with supplies for the
-// whole trip, or NoBody. It knows only systems that were visited. It passes over
-// worlds that another ship is on its way to colonize for the same species, that
-// enemies guard, and where a civilization is known to live, or found by the ship
-// in orbit: to settle among those is up to the player.
+// newWorld returns the most habitable world for the species aboard s that it can
+// found a colony on and reach with supplies for the whole trip, or NoBody. Of
+// worlds without habitability, those that an atmospheric processor could improve
+// come first (human); of equals the nearest does. It knows only systems that were
+// visited. It passes over worlds that another ship is on its way to colonize for
+// the same species, that enemies guard, and where a civilization is known to live,
+// or found by the ship in orbit: to settle among those is up to the player.
 func (w *World) newWorld(s *Ship, lasers map[BodyID]bool) BodyID {
 	here, id := w.SystemOf(s.Body), s.Founders()
 	taken := map[BodyID]bool{}
@@ -87,7 +88,7 @@ func (w *World) newWorld(s *Ship, lasers map[BodyID]bool) BodyID {
 	}
 	type site struct {
 		body BodyID
-		hab  int     // for the species aboard, 0 to 100
+		hab  int     // for the species aboard, 0 to 100, or -1 if no processor could ever raise it above 0
 		ly   float64 // to its system
 		d    float64 // m, within the system
 	}
@@ -116,6 +117,9 @@ func (w *World) newWorld(s *Ship, lasers map[BodyID]bool) BodyID {
 		at := site{body: b.ID, hab: b.Habitability, ly: ly}
 		if id != 0 {
 			at.hab = w.HabitabilityFor(id, b)
+		}
+		if at.hab == 0 && !w.improvable(b.ID, w.speciesNeeds(id)) {
+			at.hab = -1
 		}
 		if ly == 0 {
 			at.d = math.Hypot(x-sx, y-sy)

@@ -266,7 +266,7 @@ func (w *World) HabitabilityProblems(b *Body) []HabitabilityProblem {
 	if b.Temperature < idealTemp {
 		text = fmt.Sprintf("cold, %.0f K", b.Temperature)
 	}
-	if best, ok := w.mildest(b.ID); ok && warmth(best.Temperature, idealTemp) < 1 {
+	if best, ok := w.mildest(b.ID, Humans); ok && warmth(best.Temperature, idealTemp) < 1 {
 		t := best.Temperature
 		f.Temperature = max(c.Temperature, warmth(t, idealTemp))
 		if math.Abs(t-idealTemp) < math.Abs(b.Temperature-idealTemp)-1 {
