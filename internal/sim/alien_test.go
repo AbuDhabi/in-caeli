@@ -339,3 +339,64 @@ func TestOldAliensSettle(t *testing.T) {
 		t.Error("the old fleet has no design")
 	}
 }
+
+// Bombarding the last people of a polity ends it and the war, whatever their
+// species, and it never comes back.
+func TestBombardedToExtinction(t *testing.T) {
+	for _, name := range []string{"aliens", "humans"} {
+		w, p := warWorld()
+		c := w.NativeColony(p.Home)
+		if name == "humans" {
+			w.endWar(p)
+			c = enemyMars(w)
+			p = w.polity(c.Owner)
+		}
+		s := warship(w, sentinel)
+		s.Body, s.Bombs, s.Stats.Attack, s.Stats.HP, s.HP = c.Body, BombardAll, 1e9, 1e12, 1e12
+		w.Fleets = nil
+		for range 30 {
+			w.groundStep()
+		}
+		if !c.Gone() || !p.Gone() || p.War || w.Wars() != 0 {
+			t.Fatalf("%s: colony of %d with %d people, polity gone %v, at war %v", name, c.Owner, c.Population(), p.Gone(), p.War)
+		}
+		p.Attitude, p.Relation = Hostile, -100
+		for range 2000 {
+			w.warStep()
+		}
+		if p.War || w.fleetCount(p.ID) != 0 {
+			t.Errorf("%s: at war again %v, %d fleets", name, p.War, w.fleetCount(p.ID))
+		}
+
+		// A save in which they did it anyway.
+		p.War = true
+		var buf bytes.Buffer
+		if err := w.Save(&buf); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Load(&buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Wars() != 0 {
+			t.Errorf("%s: still at war after loading", name)
+		}
+	}
+}
+
+// What machines hold and terraformers without people are no empty worlds.
+func TestEmptyEnemyColoniesKept(t *testing.T) {
+	for name, edit := range map[string]func(c *Colony){
+		"machines":    func(c *Colony) { c.Machines = 100 },
+		"terraformer": func(c *Colony) { c.Outpost = true },
+		"soldiers":    func(c *Colony) { c.Marines = 100 },
+	} {
+		w, _ := warWorld()
+		c := enemyMars(w)
+		c.Pops = nil
+		edit(c)
+		if w.groundStep(); c.Gone() {
+			t.Errorf("%s: gone", name)
+		}
+	}
+}

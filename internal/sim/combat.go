@@ -403,6 +403,9 @@ func (w *World) groundStep() {
 			} else {
 				w.extinct(c)
 			}
+		} else if c.Owner > 0 && !c.Outpost && c.Population() == 0 && w.garrison(c) == 0 {
+			w.event(EventWarNews, c.ID, false, "Nobody is left at %s", c.Name)
+			w.remove(c) // so that nobody rules an empty world
 		}
 		if full, _ := w.LaserHP(c); full > 0 && (c.Owner == 0 && !w.hostileAt(c.Body) || c.Owner != 0 && !w.armedAt(c.Body)) {
 			c.LaserDamage = min(max(0, c.LaserDamage-laserRegain*full), full)

@@ -243,7 +243,7 @@ func (w *World) warStep() {
 	}
 	for i := range w.Polities {
 		p := &w.Polities[i]
-		if p.Contact != Contacted || p.Level < 6 {
+		if p.Contact != Contacted || p.Level < 6 || p.Gone() {
 			continue
 		}
 		if !p.War {

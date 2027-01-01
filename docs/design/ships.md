@@ -887,8 +887,9 @@ no military target, since it builds all ships (decision).
   then industry points that its projects leave over repair it, at the price of a
   new one.
 - Decadence there falls as in a day of ground combat (human).
-- Machines that hold a world and are all destroyed from orbit are gone for good; the
-  first troops take it.
+- An enemy colony with **nobody left**, neither people nor soldiers nor machines, is gone with
+  all it had, and its world is free to settle. A polity that loses its last one this way is
+  gone, too, and the war with it is over.
 - The technology kinetic bombardment doubles all of it for our ships (decision,
   human).
 - Its political price is in

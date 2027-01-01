@@ -111,6 +111,10 @@ type Polity struct {
 	Inflicted float64 // points of the player's forces they destroyed in this war
 }
 
+// Gone reports whether p has lost its last world. It stays in World.Polities,
+// whose order is that of the IDs, but takes no part in anything any more.
+func (p *Polity) Gone() bool { return len(p.Systems) == 0 }
+
 // Alien AI and contact rules.
 const (
 	popGrowth        = 0.001 // per month for industrial and later civilizations
@@ -272,7 +276,7 @@ func (w *World) civStep() {
 	r := w.rand()
 	for i := range w.Polities {
 		p := &w.Polities[i]
-		if p.Level == MachineLevel || p.Level >= 4 && len(p.Systems) == 0 {
+		if p.Level == MachineLevel || p.Gone() {
 			continue // no politics and no change of mind, or gone
 		}
 		if p.Level >= 4 {

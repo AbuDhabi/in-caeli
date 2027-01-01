@@ -84,8 +84,8 @@ func (s *speciesScreen) all() ([]item, float64) {
 		if pol.Contact == sim.NoContact {
 			continue
 		}
-		if len(pol.Systems) == 0 {
-			continue // we took their last world back
+		if pol.Gone() {
+			continue
 		}
 		known++
 		for _, l := range polityLines(w, pol) {

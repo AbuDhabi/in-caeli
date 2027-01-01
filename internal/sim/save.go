@@ -189,6 +189,11 @@ func Load(src io.Reader) (*World, error) {
 			w.Classes = append(w.Classes, classes[slices.IndexFunc(classes, func(c ShipClass) bool { return c.Name == freighter })])
 		}
 	}
+	for i := range w.Polities { // saves from when those without a world left could declare war
+		if p := &w.Polities[i]; p.War && p.Gone() {
+			w.endWar(p)
+		}
+	}
 	for i, old := range head.World.Ships { // saves from when ships bombarded everything or nothing
 		if s := &w.Ships[i]; old.Bombard || s.Task.Kind == TaskBombard {
 			s.Bombs = BombardAll
