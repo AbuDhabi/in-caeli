@@ -40,6 +40,11 @@ If unlocked by technology, robot armies become a possibility. They are built wit
 industry and take no manpower. They consume no supplies when loaded on space craft, 
 but are otherwise the same as normal armies or marines.
 
+## Dropping on planets
+
+Troop transports can be set to automatically drop their troops onto a hostile colony
+they orbit, or to only manually do that.
+
 ## Ship combat
 
 ### Projectile and beam weapons
@@ -82,4 +87,10 @@ For purposes of orbital bombardment, habitats are worlds, with one additional pr
 ie. bombarding them also gradually damages the habitat, reducing the maximum amount of
 people who can live there. If all living space is destroyed this way, the habitat is 
 destroyed. 
+
+Ships capable of bombardment can be set to either not bombard, bombard discriminately 
+(only military installations and military units bombarded, with some collateral
+damage unavoidable; they stop once legitimate targets run out, militia are not
+considered targets), or bombard indiscriminately (everything is a target, and 
+bombardment only stops once nothing moves anymore). By default, set to discriminate.
 
