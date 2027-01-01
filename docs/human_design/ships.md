@@ -65,6 +65,7 @@ worlds (since surfaceless worlds cannot be colonized otherwise) with a fuel refi
 47. Cargo hold, provides space to move trade goods around.
 48. Waste recycling, reduces supply consumption; possibly to zero with enough of them.
 49. Terraformer, allows deploying the ship on a world into an automated atmospheric processor; very large.
+50. Refueling, allows the ship to refuel other ships down to 10% of its own propellant and helium-3 tanks.
 
 ## Orbital habitats
 
